@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+blocked=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/develop)
+      echo "✖ Push directo a '$remote_ref' bloqueado." >&2
+      echo "  Empuja una rama feature/* y abre una PR." >&2
+      blocked=1
+      ;;
+  esac
+done
+
+[ "$blocked" -eq 1 ] && exit 1
+
+if [ -f backend/uv.lock ] && command -v uv >/dev/null 2>&1; then
+  echo "→ Pruebas rápidas del backend…"
+  (cd backend && uv run pytest -q)
+fi
+
+exit 0
