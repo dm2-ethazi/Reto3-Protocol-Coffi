@@ -1,0 +1,8 @@
+newmtl Piedra
+Kd 0.6 0.6 0.6
+newmtl Losa
+Kd 0.5 0.5 0.5
+newmtl Madera
+Kd 0.4 0.3 0.2
+newmtl Terciopelo
+Kd 0.4 0.05 0.05
