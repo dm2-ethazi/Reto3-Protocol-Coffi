@@ -1,0 +1,85 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Anuario.Jugador
+{
+    /// <summary>
+    /// Movimiento en primera persona para recorrer la sala.
+    /// WASD o flechas para andar, ratón para mirar, Shift para ir más rápido.
+    /// Esc libera el cursor; clic izquierdo lo vuelve a capturar.
+    /// Usa CharacterController, así que los muros y columnas bloquean el paso.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    public class ControladorPrimeraPersona : MonoBehaviour
+    {
+        [Header("Referencias")]
+        [SerializeField] private Transform camara;
+
+        [Header("Movimiento")]
+        [SerializeField] private float velocidadAndar = 2.5f;
+        [SerializeField] private float velocidadCorrer = 4.5f;
+        [SerializeField] private float gravedad = -15f;
+
+        [Header("Cámara")]
+        [SerializeField] private float sensibilidadRaton = 0.12f;
+        [SerializeField] private float limiteVertical = 80f;
+
+        private CharacterController controlador;
+        private float pitch;
+        private float velocidadVertical;
+        private bool cursorBloqueado;
+
+        private void Awake()
+        {
+            controlador = GetComponent<CharacterController>();
+            if (camara == null && Camera.main != null) camara = Camera.main.transform;
+        }
+
+        private void Start() => BloquearCursor(true);
+
+        private void Update()
+        {
+            var teclado = Keyboard.current;
+            var raton = Mouse.current;
+            if (teclado == null || raton == null) return;
+
+            if (teclado.escapeKey.wasPressedThisFrame) BloquearCursor(false);
+            else if (!cursorBloqueado && raton.leftButton.wasPressedThisFrame) BloquearCursor(true);
+
+            if (cursorBloqueado) Mirar(raton.delta.ReadValue());
+            Mover(teclado);
+        }
+
+        private void Mirar(Vector2 delta)
+        {
+            transform.Rotate(Vector3.up, delta.x * sensibilidadRaton);
+            pitch = Mathf.Clamp(pitch - delta.y * sensibilidadRaton, -limiteVertical, limiteVertical);
+            if (camara != null) camara.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        }
+
+        private void Mover(Keyboard teclado)
+        {
+            Vector2 entrada = Vector2.zero;
+            if (teclado.wKey.isPressed || teclado.upArrowKey.isPressed) entrada.y += 1;
+            if (teclado.sKey.isPressed || teclado.downArrowKey.isPressed) entrada.y -= 1;
+            if (teclado.dKey.isPressed || teclado.rightArrowKey.isPressed) entrada.x += 1;
+            if (teclado.aKey.isPressed || teclado.leftArrowKey.isPressed) entrada.x -= 1;
+            entrada = Vector2.ClampMagnitude(entrada, 1f);
+
+            float velocidad = teclado.leftShiftKey.isPressed ? velocidadCorrer : velocidadAndar;
+            Vector3 horizontal = (transform.right * entrada.x + transform.forward * entrada.y) * velocidad;
+
+            if (controlador.isGrounded && velocidadVertical < 0f) velocidadVertical = -2f;
+            velocidadVertical += gravedad * Time.deltaTime;
+
+            controlador.Move((horizontal + Vector3.up * velocidadVertical) * Time.deltaTime);
+        }
+
+        private void BloquearCursor(bool bloquear)
+        {
+            cursorBloqueado = bloquear;
+            Cursor.lockState = bloquear ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !bloquear;
+        }
+    }
+}
