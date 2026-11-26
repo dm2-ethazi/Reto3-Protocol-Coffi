@@ -1,0 +1,279 @@
+package com.dm2.anuario.desktop.api;
+
+import com.dm2.anuario.desktop.config.AppConfig;
+import com.dm2.anuario.desktop.model.Character;
+import com.dm2.anuario.desktop.model.CharacterPage;
+import com.dm2.anuario.desktop.model.House;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Cliente HTTP del contrato (§3). Todos los clientes hablan el mismo JSON; el escritorio no
+ * conoce PostgreSQL, BaseX ni ANR1.
+ */
+public final class ApiClient {
+
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(20);
+    private static final String JSON = "application/json";
+
+    private final AppConfig config;
+    private final HttpClient http = HttpClient.newBuilder()
+            .connectTimeout(CONNECT_TIMEOUT)
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
+
+    public ApiClient(AppConfig config) {
+        this.config = config;
+    }
+
+    /** Cuerpo sin interpretar: el CSV, el XML y los medios no son JSON. */
+    public record Raw(String contentType, byte[] body) {
+
+        public String text() {
+            return new String(body, StandardCharsets.UTF_8);
+        }
+    }
+
+    // --- Personajes ---------------------------------------------------------------------
+
+    /**
+     * {@code GET /characters?q&house&role&page&size&sort}.
+     *
+     * <p>El orden se pide con {@code sort=columna} o {@code sort=-columna}; es la convención que
+     * el backend de #6/#7 debe respetar para que el escritorio no reordene solo la página actual.</p>
+     */
+    public CharacterPage characters(String q, String house, String role, int page, int size, String sort) {
+        Map<String, String> query = new LinkedHashMap<>();
+        putIfPresent(query, "q", q);
+        putIfPresent(query, "house", house);
+        putIfPresent(query, "role", role);
+        query.put("page", String.valueOf(Math.max(1, page)));
+        query.put("size", String.valueOf(size));
+        putIfPresent(query, "sort", sort);
+        return CharacterPage.from(get("/characters", query));
+    }
+
+    public Character character(String slug) {
+        return Character.from(get("/characters/" + segment(slug), Map.of()));
+    }
+
+    public Character create(Character character) {
+        return Character.from(post("/characters", character.toWriteJson(true)));
+    }
+
+    public Character update(Character character) {
+        return Character.from(patch("/characters/" + segment(character.slug), character.toWriteJson(false)));
+    }
+
+    public void delete(String slug) {
+        sendJson(request("/characters/" + segment(slug), Map.of()).DELETE().build());
+    }
+
+    public List<House> houses() {
+        JsonNode root = get("/houses", Map.of());
+        List<House> houses = new ArrayList<>();
+        JsonNode array = root.isArray() ? root : root.get("items");
+        if (array != null && array.isArray()) {
+            for (JsonNode item : array) {
+                houses.add(House.from(item));
+            }
+        }
+        return houses;
+    }
+
+    public JsonNode trace(String slug) {
+        return get("/characters/" + segment(slug) + "/trace", Map.of());
+    }
+
+    public byte[] media(String slug, String tipo) {
+        return bytes("/characters/" + segment(slug) + "/media/" + segment(tipo), "*/*");
+    }
+
+    public byte[] csv() {
+        return bytes("/sources/csv/characters", "text/csv");
+    }
+
+    /** XML: la reseña es el único campo escribible de la ficha documental. */
+    public JsonNode updateResena(String slug, String resena) {
+        ObjectNode body = Json.mapper().createObjectNode();
+        body.put("resena", resena == null ? "" : resena);
+        return put("/sources/xml/characters/" + segment(slug), body);
+    }
+
+    // --- Capas y consultas --------------------------------------------------------------
+
+    public Raw source(String capa, String slug) {
+        String path = "/sources/" + segment(capa) + "/characters";
+        if (slug != null && !slug.isBlank()) {
+            path += "/" + segment(slug);
+        }
+        return raw(path);
+    }
+
+    public JsonNode xquery(String query, Map<String, String> variables) {
+        ObjectNode body = Json.mapper().createObjectNode();
+        body.put("query", query);
+        ObjectNode vars = body.putObject("variables");
+        variables.forEach(vars::put);
+        return post("/sources/xml/query", body);
+    }
+
+    public JsonNode health() {
+        return get("/health", Map.of());
+    }
+
+    // --- Transporte ---------------------------------------------------------------------
+
+    public JsonNode get(String path, Map<String, String> query) {
+        return sendJson(request(path, query).GET().build());
+    }
+
+    public JsonNode post(String path, Object body) {
+        return sendJson(request(path, Map.of())
+                .header("Content-Type", JSON)
+                .POST(jsonBody(body))
+                .build());
+    }
+
+    public JsonNode put(String path, Object body) {
+        return sendJson(request(path, Map.of())
+                .header("Content-Type", JSON)
+                .PUT(jsonBody(body))
+                .build());
+    }
+
+    public JsonNode patch(String path, Object body) {
+        return sendJson(request(path, Map.of())
+                .header("Content-Type", JSON)
+                .method("PATCH", jsonBody(body))
+                .build());
+    }
+
+    private JsonNode deleteJson(String path) {
+        return sendJson(request(path, Map.of()).DELETE().build());
+    }
+
+    public Raw raw(String path) {
+        HttpResponse<byte[]> response = send(request(path, Map.of()).GET().build());
+        String contentType = response.headers().firstValue("Content-Type").orElse("");
+        return new Raw(contentType, response.body());
+    }
+
+    public byte[] bytes(String path, String accept) {
+        HttpResponse<byte[]> response = send(request(path, Map.of())
+                .header("Accept", accept)
+                .GET()
+                .build());
+        return response.body();
+    }
+
+    private JsonNode sendJson(HttpRequest request) {
+        HttpResponse<byte[]> response = send(request);
+        if (response.body().length == 0) {
+            return Json.mapper().createObjectNode();
+        }
+        try {
+            return Json.mapper().readTree(response.body());
+        } catch (IOException exception) {
+            return Json.mapper().createObjectNode();
+        }
+    }
+
+    private HttpResponse<byte[]> send(HttpRequest request) {
+        HttpResponse<byte[]> response;
+        try {
+            response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        } catch (IOException exception) {
+            throw new ApiException("NETWORK_ERROR", exception.getMessage(), 0, null);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new ApiException("NETWORK_ERROR", interrupted.getMessage(), 0, null);
+        }
+        if (response.statusCode() >= 400) {
+            throw error(response);
+        }
+        return response;
+    }
+
+    private ApiException error(HttpResponse<byte[]> response) {
+        String code = "HTTP_" + response.statusCode();
+        String message = "";
+        String requestId = response.headers().firstValue("request_id")
+                .or(() -> response.headers().firstValue("X-Request-ID"))
+                .orElse(null);
+        try {
+            JsonNode body = Json.mapper().readTree(response.body());
+            if (body != null && body.isObject()) {
+                code = body.path("code").asText(code);
+                message = body.path("message").asText("");
+                if (body.hasNonNull("request_id")) {
+                    requestId = body.path("request_id").asText(requestId);
+                }
+            }
+        } catch (IOException ignored) {
+            message = new String(response.body(), StandardCharsets.UTF_8);
+        }
+        return new ApiException(code, message, response.statusCode(), requestId);
+    }
+
+    private HttpRequest.Builder request(String path, Map<String, String> query) {
+        StringBuilder url = new StringBuilder(config.normalizedBaseUrl()).append(path);
+        if (!query.isEmpty()) {
+            url.append('?');
+            boolean first = true;
+            for (Map.Entry<String, String> entry : query.entrySet()) {
+                if (entry.getValue() == null || entry.getValue().isBlank()) {
+                    continue;
+                }
+                if (!first) {
+                    url.append('&');
+                }
+                url.append(encode(entry.getKey())).append('=').append(encode(entry.getValue()));
+                first = false;
+            }
+        }
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url.toString()))
+                .timeout(REQUEST_TIMEOUT)
+                .header("Accept", JSON);
+        if (!config.token().isBlank()) {
+            builder.header("Authorization", "Bearer " + config.token());
+        }
+        return builder;
+    }
+
+    private static HttpRequest.BodyPublisher jsonBody(Object body) {
+        try {
+            return HttpRequest.BodyPublishers.ofString(Json.mapper().writeValueAsString(body), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private static void putIfPresent(Map<String, String> query, String key, String value) {
+        if (value != null && !value.isBlank()) {
+            query.put(key, value.trim());
+        }
+    }
+
+    private static String segment(String value) {
+        return encode(value == null ? "" : value).replace("+", "%20");
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+}

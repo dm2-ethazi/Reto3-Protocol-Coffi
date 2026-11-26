@@ -1,0 +1,385 @@
+package com.dm2.anuario.desktop.ui;
+
+import com.dm2.anuario.desktop.model.Character;
+import com.dm2.anuario.desktop.model.CharacterPage;
+import com.dm2.anuario.desktop.model.House;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.util.StringConverter;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+/** Anuario: tabla paginada con búsqueda, filtro por casa y rol y orden por columna (§6.2). */
+public final class AnuarioController extends BaseController implements RoutedScreen, Refreshable {
+
+    private static final List<String> FALLBACK_HOUSES =
+            List.of("Gryffindor", "Slytherin", "Ravenclaw", "Hufflepuff");
+
+    @FXML private TextField searchField;
+    @FXML private ComboBox<String> houseFilter;
+    @FXML private ComboBox<String> roleFilter;
+    @FXML private ComboBox<Integer> sizeBox;
+    @FXML private TableView<Character> table;
+    @FXML private TableColumn<Character, String> colNombre;
+    @FXML private TableColumn<Character, String> colCasa;
+    @FXML private TableColumn<Character, String> colRol;
+    @FXML private TableColumn<Character, String> colEspecie;
+    @FXML private TableColumn<Character, String> colLugar;
+    @FXML private TableColumn<Character, String> colActualizado;
+    @FXML private Button searchButton;
+    @FXML private Button clearButton;
+    @FXML private Button newButton;
+    @FXML private Button refreshButton;
+    @FXML private Button viewButton;
+    @FXML private Button editButton;
+    @FXML private Button deleteButton;
+    @FXML private Button prevButton;
+    @FXML private Button nextButton;
+    @FXML private Label pageLabel;
+    @FXML private Label totalLabel;
+    @FXML private ProgressIndicator spinner;
+
+    private final ObservableList<Character> items = FXCollections.observableArrayList();
+    private final List<TableColumn<Character, ?>> columns = new ArrayList<>();
+
+    private int page = 1;
+    private int size = 25;
+    private int pages = 1;
+    private long total;
+    private boolean busy;
+    private boolean ready;
+    private boolean suppressFilters;
+
+    @FXML
+    private void initialize() {
+        columns.addAll(List.of(colNombre, colCasa, colRol, colEspecie, colLugar, colActualizado));
+
+        bindColumn(colNombre, c -> c.nombre);
+        bindColumn(colCasa, c -> i18n.house(c.casa));
+        bindColumn(colRol, c -> Ui.orDash(c.rol));
+        bindColumn(colEspecie, c -> Ui.orDash(c.especie));
+        bindColumn(colLugar, c -> Ui.orDash(c.nombreLugar));
+        bindColumn(colActualizado, c -> Ui.orDash(c.actualizadoEn));
+
+        table.setItems(items);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setPlaceholder(new Label(i18n.t("anuario.empty")));
+        table.getSelectionModel().selectedItemProperty().addListener((observable, old, selected) -> updateActions());
+        table.setRowFactory(view -> {
+            TableRow<Character> row = new TableRow<>();
+            row.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2 && !row.isEmpty()) {
+                    nav.showFicha(row.getItem().slug);
+                }
+            });
+            return row;
+        });
+        table.getSortOrder().addListener((ListChangeListener<TableColumn<Character, ?>>) change -> serverSort());
+
+        sizeBox.setItems(FXCollections.observableArrayList(25, 50, 100));
+        sizeBox.setValue(size);
+        sizeBox.valueProperty().addListener((observable, old, value) -> {
+            if (value != null && ready) {
+                size = value;
+                page = 1;
+                load();
+            }
+        });
+
+        houseFilter.setConverter(converter(i18n.t("filter.all")));
+        roleFilter.setConverter(converter(i18n.t("filter.all")));
+        houseFilter.setOnAction(event -> filterChanged());
+        roleFilter.setOnAction(event -> filterChanged());
+        roleFilter.setEditable(true);
+        roleFilter.setItems(FXCollections.observableArrayList(""));
+        roleFilter.getSelectionModel().selectFirst();
+
+        searchField.setOnAction(event -> search());
+        searchField.sceneProperty().addListener((observable, oldScene, scene) -> {
+            if (scene != null) {
+                scene.getAccelerators().put(
+                        new KeyCodeCombination(KeyCode.B, KeyCombination.CONTROL_DOWN),
+                        searchField::requestFocus);
+            }
+        });
+
+        pageLabel.setText(i18n.t("anuario.page", 1, 1));
+        totalLabel.setText(i18n.t("anuario.total", 0L));
+        spinner.setVisible(false);
+        updateActions();
+        loadHouses();
+        ready = true;
+        load();
+    }
+
+    private void bindColumn(TableColumn<Character, String> column, Function<Character, String> value) {
+        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
+        column.setComparator(null);
+        column.sortTypeProperty().addListener((observable, old, current) -> {
+            if (ready && table.getSortOrder().contains(column)) {
+                serverSort();
+            }
+        });
+    }
+
+    private void serverSort() {
+        if (!ready) {
+            return;
+        }
+        page = 1;
+        load();
+    }
+
+    private String sortParameter() {
+        if (table.getSortOrder().isEmpty()) {
+            return null;
+        }
+        TableColumn<Character, ?> column = table.getSortOrder().get(0);
+        String id = column.getId();
+        if (id == null || id.isBlank()) {
+            return null;
+        }
+        return column.getSortType() == TableColumn.SortType.DESCENDING ? "-" + id : id;
+    }
+
+    @FXML
+    private void search() {
+        page = 1;
+        load();
+    }
+
+    @FXML
+    private void clearFilters() {
+        searchField.clear();
+        houseFilter.getSelectionModel().selectFirst();
+        roleFilter.getSelectionModel().selectFirst();
+        page = 1;
+        load();
+    }
+
+    @FXML
+    private void newCharacter() {
+        nav.showEditor(null);
+    }
+
+    @Override
+    @FXML
+    public void refresh() {
+        load();
+    }
+
+    @FXML
+    private void openSelected() {
+        Character selected = table.getSelectionModel().getSelectedItem();
+        if (selected != null) {
+            nav.showFicha(selected.slug);
+        }
+    }
+
+    @FXML
+    private void editSelected() {
+        Character selected = table.getSelectionModel().getSelectedItem();
+        if (selected != null) {
+            nav.showEditor(selected.copy());
+        }
+    }
+
+    @FXML
+    private void deleteSelected() {
+        Character selected = table.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            return;
+        }
+        boolean confirmed = Ui.confirm(i18n, window(),
+                i18n.t("delete.header", selected.nombre),
+                i18n.t("delete.body", selected.nombre, selected.slug));
+        if (!confirmed) {
+            return;
+        }
+        Async.run(() -> {
+            api.delete(selected.slug);
+            return selected.slug;
+        }, deleted -> {
+            load();
+            Ui.info(i18n, window(), i18n.t("delete.doneHeader"), i18n.t("delete.doneBody", selected.nombre));
+        }, error -> Ui.error(i18n, window(), error));
+    }
+
+    @FXML
+    private void previousPage() {
+        if (page > 1) {
+            page--;
+            load();
+        }
+    }
+
+    @FXML
+    private void nextPage() {
+        if (page < pages) {
+            page++;
+            load();
+        }
+    }
+
+    @Override
+    public void onShown(Route route) {
+        // La pantalla se construye de nuevo al volver del editor o de la ficha.
+    }
+
+    private void loadHouses() {
+        replaceHouses(FXCollections.observableArrayList(""));
+        Async.run(api::houses, houses -> {
+            ObservableList<String> values = FXCollections.observableArrayList("");
+            for (House house : houses) {
+                if (house.nombre() != null && !house.nombre().isBlank()) {
+                    values.add(house.nombre());
+                }
+            }
+            if (values.size() == 1) {
+                values.addAll(FALLBACK_HOUSES);
+            }
+            replaceHouses(values);
+        }, error -> {
+            ObservableList<String> values = FXCollections.observableArrayList("");
+            values.addAll(FALLBACK_HOUSES);
+            replaceHouses(values);
+        });
+    }
+
+    private void replaceHouses(ObservableList<String> values) {
+        suppressFilters = true;
+        String selected = houseFilter.getValue();
+        houseFilter.setItems(values);
+        if (selected != null && values.contains(selected)) {
+            houseFilter.setValue(selected);
+        } else {
+            houseFilter.getSelectionModel().selectFirst();
+        }
+        suppressFilters = false;
+    }
+
+    private void load() {
+        if (busy) {
+            return;
+        }
+        busy = true;
+        setBusy(true);
+        String query = searchField.getText();
+        String house = houseFilter.getValue();
+        String role = roleFilter.getValue();
+        String sort = sortParameter();
+        Async.run(() -> api.characters(query, house, role, page, size, sort), result -> {
+            busy = false;
+            setBusy(false);
+            apply(result);
+        }, error -> {
+            busy = false;
+            setBusy(false);
+            totalLabel.setText("—");
+            Ui.error(i18n, window(), error);
+        });
+    }
+
+    private void apply(CharacterPage result) {
+        items.setAll(result.items());
+        page = result.page();
+        size = result.size() > 0 ? result.size() : size;
+        pages = result.pages();
+        total = result.total();
+
+        pageLabel.setText(i18n.t("anuario.page", page, pages));
+        totalLabel.setText(i18n.t("anuario.total", total));
+        prevButton.setDisable(!result.hasPrevious());
+        nextButton.setDisable(!result.hasNext());
+        table.getSelectionModel().clearSelection();
+        refreshRoleSuggestions();
+        updateActions();
+    }
+
+    private void refreshRoleSuggestions() {
+        suppressFilters = true;
+        ObservableList<String> values = FXCollections.observableArrayList(roleFilter.getItems());
+        if (values.isEmpty()) {
+            values.add("");
+        }
+        String selected = roleFilter.getValue();
+        for (Character character : items) {
+            if (character.rol != null && !character.rol.isBlank() && !values.contains(character.rol)) {
+                values.add(character.rol);
+            }
+        }
+        roleFilter.setItems(values);
+        if (selected != null) {
+            roleFilter.setValue(selected);
+        } else {
+            roleFilter.getSelectionModel().selectFirst();
+        }
+        suppressFilters = false;
+    }
+
+    private void filterChanged() {
+        if (ready && !suppressFilters) {
+            page = 1;
+            load();
+        }
+    }
+
+    private void setBusy(boolean value) {
+        spinner.setVisible(value);
+        searchButton.setDisable(value);
+        refreshButton.setDisable(value);
+        newButton.setDisable(value);
+        clearButton.setDisable(value);
+        sizeBox.setDisable(value);
+        houseFilter.setDisable(value);
+        roleFilter.setDisable(value);
+        if (value) {
+            viewButton.setDisable(true);
+            editButton.setDisable(true);
+            deleteButton.setDisable(true);
+        } else {
+            updateActions();
+        }
+    }
+
+    private void updateActions() {
+        boolean empty = table.getSelectionModel().getSelectedItem() == null;
+        viewButton.setDisable(empty);
+        editButton.setDisable(empty);
+        deleteButton.setDisable(empty);
+    }
+
+    private javafx.stage.Window window() {
+        return table.getScene() == null ? null : table.getScene().getWindow();
+    }
+
+    private static StringConverter<String> converter(String allLabel) {
+        return new StringConverter<>() {
+            @Override
+            public String toString(String value) {
+                return value == null || value.isBlank() ? allLabel : value;
+            }
+
+            @Override
+            public String fromString(String text) {
+                return text == null ? "" : text.trim();
+            }
+        };
+    }
+}

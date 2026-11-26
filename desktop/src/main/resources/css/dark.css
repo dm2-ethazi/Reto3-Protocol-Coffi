@@ -1,0 +1,158 @@
+/* Tema oscuro: tinta de noche (#1B2340) con texto pergamino y el mismo dorado. */
+
+.app-root,
+.content,
+.screen,
+.screen-scroll,
+.screen-scroll > .viewport {
+    -fx-background-color: #161A24;
+}
+
+.root {
+    -fx-text-fill: #F2EDE3;
+}
+
+.topbar {
+    -fx-background-color: #1B2340;
+    -fx-border-color: transparent transparent #2C3550 transparent;
+}
+
+.screen-title {
+    -fx-text-fill: #E9E1CF;
+}
+
+.api-chip {
+    -fx-background-color: #2C3550;
+    -fx-text-fill: #D8CFBA;
+}
+
+.statusbar {
+    -fx-background-color: #1B2340;
+    -fx-border-color: #2C3550 transparent transparent transparent;
+    -fx-text-fill: #D8CFBA;
+}
+
+.muted {
+    -fx-text-fill: #A9A08C;
+}
+
+.field-label {
+    -fx-text-fill: #C9BFA8;
+}
+
+.page-title,
+.section-title {
+    -fx-text-fill: #EFE6D2;
+}
+
+.ficha-name {
+    -fx-text-fill: #F7F2E7;
+}
+
+.ficha-role {
+    -fx-text-fill: #C9BFA8;
+}
+
+.button {
+    -fx-background-color: #232C44;
+    -fx-text-fill: #F2EDE3;
+    -fx-border-color: #3A4460;
+}
+
+.button:hover {
+    -fx-background-color: #2C3550;
+}
+
+.button.primary {
+    -fx-background-color: #B08D57;
+    -fx-text-fill: #161A24;
+    -fx-border-color: #B08D57;
+}
+
+.button.primary:hover {
+    -fx-background-color: #C6A36C;
+}
+
+.button.danger {
+    -fx-text-fill: #F0B4B4;
+    -fx-border-color: #6A4A4A;
+}
+
+.text-field,
+.password-field,
+.text-area,
+.combo-box {
+    -fx-background-color: #1F2637;
+    -fx-text-fill: #F2EDE3;
+    -fx-border-color: #3A4460;
+}
+
+.text-area .content,
+.review-area .content,
+.code-area .content,
+.vars-area .content {
+    -fx-background-color: #1F2637;
+}
+
+.text-area,
+.text-area .text,
+.review-area,
+.review-area .text,
+.code-area,
+.code-area .text,
+.vars-area,
+.vars-area .text {
+    -fx-text-fill: #EDE6D6;
+    -fx-fill: #EDE6D6;
+}
+
+.text-field {
+    -fx-text-fill: #F2EDE3;
+    -fx-prompt-text-fill: #8A836F;
+}
+
+.combo-box .list-cell {
+    -fx-background-color: #1F2637;
+    -fx-text-fill: #F2EDE3;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: #1F2637;
+}
+
+.anuario-table {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #2C3550;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #2C3550;
+}
+
+.table-view .filler,
+.table-view .column-header-background .filler {
+    -fx-background-color: #2C3550;
+}
+
+.table-row-cell {
+    -fx-background-color: #1B2130;
+    -fx-border-color: transparent transparent #262E42 transparent;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: #1F2637;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #6E5B38;
+}
+
+.table-cell,
+.table-row-cell:selected .text {
+    -fx-text-fill: #F2EDE3;
+    -fx-fill: #F2EDE3;
+}
+
+.error-text {
+    -fx-text-fill: #F0B4B4;
+}

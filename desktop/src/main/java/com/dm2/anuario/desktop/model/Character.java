@@ -1,0 +1,339 @@
+package com.dm2.anuario.desktop.model;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Ficha de personaje tal como la sirve {@code GET /characters/{slug}} (contrato §3 y §5.1).
+ *
+ * <p>El modelo es tolerante: acepta los nombres snake_case del contrato y también la forma
+ * anidada de {@code varita} y {@code ubicacion}. Los campos documentales (nacimiento, muerte,
+ * familia, puestos, títulos y reseña) llegan del documento de BaseX dentro de la ficha y se
+ * muestran en modo lectura; solo la reseña se edita, y por la ruta XML.</p>
+ */
+public final class Character {
+
+    public String slug = "";
+    public String nombre = "";
+    public String nombreOriginal;
+    public String especie;
+    public String genero;
+    public String casa;
+    public String rol;
+    public String descripcion;
+    public String patronus;
+    public Boolean vivo;
+    public List<String> alias = new ArrayList<>();
+
+    public String varitaMadera;
+    public String varitaNucleo;
+    public Double varitaCm;
+
+    public Double latitud;
+    public Double longitud;
+    public String nombreLugar;
+    public Boolean muggle;
+
+    public String retratoRef;
+    public String videoRef;
+    public Integer videoDuracionS;
+
+    public String potterdbId;
+    public String importId;
+    public String rowHash;
+    public String actualizadoEn;
+    public String borradoEn;
+    public List<String> camposEditados = new ArrayList<>();
+
+    public String nacimiento;
+    public String muerte;
+    public List<String> familia = new ArrayList<>();
+    public List<String> puestos = new ArrayList<>();
+    public List<String> titulos = new ArrayList<>();
+    public String resena;
+
+    public boolean editado(String campo) {
+        return camposEditados.contains(campo);
+    }
+
+    public boolean tieneUbicacion() {
+        return latitud != null && longitud != null;
+    }
+
+    public String varitaTexto() {
+        List<String> partes = new ArrayList<>();
+        if (varitaMadera != null && !varitaMadera.isBlank()) {
+            partes.add(varitaMadera);
+        }
+        if (varitaNucleo != null && !varitaNucleo.isBlank()) {
+            partes.add(varitaNucleo);
+        }
+        if (varitaCm != null) {
+            partes.add(varitaCm + " cm");
+        }
+        return String.join(" · ", partes);
+    }
+
+    public static Character from(JsonNode node) {
+        Character c = new Character();
+        if (node == null || !node.isObject()) {
+            return c;
+        }
+        c.slug = text(node, "slug");
+        c.nombre = text(node, "nombre", "name");
+        c.nombreOriginal = text(node, "nombre_original", "nombreOriginal");
+        c.especie = text(node, "especie", "species");
+        c.genero = text(node, "genero", "gender");
+        c.casa = text(node, "casa", "house");
+        c.rol = text(node, "rol", "role");
+        c.descripcion = text(node, "descripcion", "description");
+        c.patronus = text(node, "patronus");
+        c.vivo = bool(node, "vivo", "alive");
+        c.alias = strings(node.get("alias"));
+        c.retratoRef = text(node, "retrato_ref", "retratoRef");
+        c.videoRef = text(node, "video_ref", "videoRef");
+        c.videoDuracionS = integer(node, "video_duracion_s", "videoDuracionS");
+        c.potterdbId = text(node, "potterdb_id", "potterdbId");
+        c.importId = text(node, "import_id", "importId");
+        c.rowHash = text(node, "row_hash", "rowHash");
+        c.actualizadoEn = text(node, "actualizado_en", "actualizadoEn");
+        c.borradoEn = text(node, "borrado_en", "borradoEn");
+        c.camposEditados = strings(node.get("campos_editados"));
+
+        JsonNode varita = node.get("varita");
+        if (varita != null && varita.isObject()) {
+            c.varitaMadera = text(varita, "madera", "wood");
+            c.varitaNucleo = text(varita, "nucleo", "core");
+            c.varitaCm = decimal(varita, "cm", "length");
+        } else {
+            c.varitaMadera = text(node, "varita_madera");
+            c.varitaNucleo = text(node, "varita_nucleo");
+            c.varitaCm = decimal(node, "varita_cm");
+        }
+
+        JsonNode ubicacion = node.get("ubicacion");
+        if (ubicacion != null && ubicacion.isObject()) {
+            c.latitud = decimal(ubicacion, "latitud", "lat");
+            c.longitud = decimal(ubicacion, "longitud", "lon", "lng");
+            c.nombreLugar = text(ubicacion, "nombre_lugar", "lugar");
+            c.muggle = bool(ubicacion, "muggle");
+        } else {
+            c.latitud = decimal(node, "latitud");
+            c.longitud = decimal(node, "longitud");
+            c.nombreLugar = text(node, "nombre_lugar", "lugar_muggle");
+            c.muggle = bool(node, "lugar_muggle", "muggle");
+        }
+
+        JsonNode documental = firstObject(node, "documento", "documental", "xml");
+        JsonNode origenDocumental = documental != null ? documental : node;
+        c.nacimiento = text(origenDocumental, "nacimiento", "born");
+        c.muerte = text(origenDocumental, "muerte", "died");
+        c.familia = strings(origenDocumental.get("familia"));
+        c.puestos = strings(origenDocumental.get("puestos"));
+        c.titulos = strings(origenDocumental.get("titulos"));
+        c.resena = text(origenDocumental, "resena", "review");
+        return c;
+    }
+
+    /** Cuerpo de alta y modificación: solo los campos que posee PostgreSQL. */
+    public ObjectNode toWriteJson(boolean includeSlug) {
+        ObjectNode node = com.dm2.anuario.desktop.api.Json.mapper().createObjectNode();
+        if (includeSlug) {
+            node.put("slug", slug);
+        }
+        node.put("nombre", nombre);
+        putIfPresent(node, "casa", casa);
+        putIfPresent(node, "rol", rol);
+        putIfPresent(node, "especie", especie);
+        putIfPresent(node, "genero", genero);
+        putIfPresent(node, "patronus", patronus);
+        putIfPresent(node, "descripcion", descripcion);
+
+        ArrayNode aliasNode = node.putArray("alias");
+        for (String value : alias) {
+            if (value != null && !value.isBlank()) {
+                aliasNode.add(value.trim());
+            }
+        }
+
+        if (notBlank(varitaMadera) || notBlank(varitaNucleo) || varitaCm != null) {
+            ObjectNode varita = node.putObject("varita");
+            putIfPresent(varita, "madera", varitaMadera);
+            putIfPresent(varita, "nucleo", varitaNucleo);
+            if (varitaCm != null) {
+                varita.put("cm", varitaCm);
+            }
+        }
+
+        if (tieneUbicacion()) {
+            ObjectNode ubicacion = node.putObject("ubicacion");
+            ubicacion.put("latitud", latitud);
+            ubicacion.put("longitud", longitud);
+            ubicacion.put("nombre_lugar", nombreLugar == null ? "" : nombreLugar);
+            ubicacion.put("muggle", Boolean.TRUE.equals(muggle));
+        }
+        return node;
+    }
+
+    private static void putIfPresent(ObjectNode node, String field, String value) {
+        if (value != null && !value.isBlank()) {
+            node.put(field, value.trim());
+        }
+    }
+
+    private static boolean notBlank(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private static JsonNode firstObject(JsonNode node, String... names) {
+        for (String name : names) {
+            JsonNode value = node.get(name);
+            if (value != null && value.isObject()) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static String text(JsonNode node, String... names) {
+        for (String name : names) {
+            JsonNode value = node.get(name);
+            if (value != null && !value.isNull() && value.isValueNode()) {
+                String text = value.asText();
+                if (!text.isBlank()) {
+                    return text;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Boolean bool(JsonNode node, String... names) {
+        for (String name : names) {
+            JsonNode value = node.get(name);
+            if (value != null && value.isBoolean()) {
+                return value.asBoolean();
+            }
+            if (value != null && value.isTextual()) {
+                String text = value.asText();
+                if ("true".equalsIgnoreCase(text)) {
+                    return Boolean.TRUE;
+                }
+                if ("false".equalsIgnoreCase(text)) {
+                    return Boolean.FALSE;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Integer integer(JsonNode node, String... names) {
+        for (String name : names) {
+            JsonNode value = node.get(name);
+            if (value != null && value.isNumber()) {
+                return value.asInt();
+            }
+            if (value != null && value.isTextual() && !value.asText().isBlank()) {
+                try {
+                    return Integer.valueOf(value.asText().trim());
+                } catch (NumberFormatException ignored) {
+                    // se prueba el siguiente nombre
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Double decimal(JsonNode node, String... names) {
+        for (String name : names) {
+            JsonNode value = node.get(name);
+            if (value != null && value.isNumber()) {
+                return value.asDouble();
+            }
+            if (value != null && value.isTextual() && !value.asText().isBlank()) {
+                try {
+                    return Double.valueOf(value.asText().trim().replace(',', '.'));
+                } catch (NumberFormatException ignored) {
+                    // se prueba el siguiente nombre
+                }
+            }
+        }
+        return null;
+    }
+
+    private static List<String> strings(JsonNode node) {
+        List<String> values = new ArrayList<>();
+        if (node == null || node.isNull()) {
+            return values;
+        }
+        if (node.isArray()) {
+            for (JsonNode item : node) {
+                if (item != null && !item.isNull()) {
+                    String text = item.asText();
+                    if (!text.isBlank()) {
+                        values.add(text.trim());
+                    }
+                }
+            }
+            return values;
+        }
+        String text = node.asText();
+        if (text == null || text.isBlank()) {
+            return values;
+        }
+        for (String part : text.split("\\s*\\|\\s*|\\s*;\\s*")) {
+            if (!part.isBlank()) {
+                values.add(part.trim());
+            }
+        }
+        return values;
+    }
+
+    /** Copia para el editor: evita que Cancelar deje el modelo de la tabla a medias. */
+    public Character copy() {
+        Character c = new Character();
+        c.slug = slug;
+        c.nombre = nombre;
+        c.nombreOriginal = nombreOriginal;
+        c.especie = especie;
+        c.genero = genero;
+        c.casa = casa;
+        c.rol = rol;
+        c.descripcion = descripcion;
+        c.patronus = patronus;
+        c.vivo = vivo;
+        c.alias = new ArrayList<>(alias);
+        c.varitaMadera = varitaMadera;
+        c.varitaNucleo = varitaNucleo;
+        c.varitaCm = varitaCm;
+        c.latitud = latitud;
+        c.longitud = longitud;
+        c.nombreLugar = nombreLugar;
+        c.muggle = muggle;
+        c.retratoRef = retratoRef;
+        c.videoRef = videoRef;
+        c.videoDuracionS = videoDuracionS;
+        c.potterdbId = potterdbId;
+        c.importId = importId;
+        c.rowHash = rowHash;
+        c.actualizadoEn = actualizadoEn;
+        c.borradoEn = borradoEn;
+        c.camposEditados = new ArrayList<>(camposEditados);
+        c.nacimiento = nacimiento;
+        c.muerte = muerte;
+        c.familia = new ArrayList<>(familia);
+        c.puestos = new ArrayList<>(puestos);
+        c.titulos = new ArrayList<>(titulos);
+        c.resena = resena;
+        return c;
+    }
+
+    public static Character fromUnknown(Object value) {
+        return value instanceof Character c ? c : new Character();
+    }
+
+}

@@ -1,0 +1,336 @@
+/* Anuario Digital · identidad pergamino (#F5EFE1), tinta (#1B1B1B) y dorado (#B08D57). */
+
+.root {
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 14px;
+    -fx-text-fill: #1B1B1B;
+}
+
+.app-root {
+    -fx-background-color: #F5EFE1;
+}
+
+/* --- Navegación ---------------------------------------------------------------- */
+
+.sidebar {
+    -fx-background-color: #1E3B2F;
+}
+
+.brand {
+    -fx-text-fill: #F5EFE1;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
+.brand-sub {
+    -fx-text-fill: #C9B98F;
+    -fx-font-size: 11.5px;
+}
+
+.version {
+    -fx-text-fill: #8FA396;
+    -fx-font-size: 11px;
+}
+
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #E9E1CF;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 10 12 10 12;
+    -fx-background-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 0 3;
+    -fx-font-size: 14.5px;
+    -fx-cursor: hand;
+}
+
+.nav-button:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+}
+
+.nav-button.selected {
+    -fx-background-color: rgba(176, 141, 87, 0.24);
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: #B08D57;
+}
+
+.nav-button:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+    -fx-border-radius: 6;
+}
+
+/* --- Cabecera y estado --------------------------------------------------------- */
+
+.topbar {
+    -fx-background-color: #FBF7EC;
+    -fx-border-color: transparent transparent #DED3B8 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.screen-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+}
+
+.api-chip {
+    -fx-background-color: #E8DFC9;
+    -fx-background-radius: 10;
+    -fx-padding: 3 10 3 10;
+    -fx-font-size: 11px;
+    -fx-text-fill: #4A4436;
+}
+
+.content {
+    -fx-background-color: #F5EFE1;
+}
+
+.statusbar {
+    -fx-background-color: #EFE6D2;
+    -fx-border-color: #DED3B8 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-font-size: 12px;
+}
+
+.muted {
+    -fx-text-fill: #6B6252;
+    -fx-font-size: 12px;
+}
+
+.field-label {
+    -fx-text-fill: #5C5443;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+}
+
+.page-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+}
+
+.section-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+    -fx-border-color: transparent transparent #B08D57 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 0 0 4 0;
+}
+
+.error-text {
+    -fx-text-fill: #7F0909;
+    -fx-font-size: 12.5px;
+}
+
+/* --- Controles ----------------------------------------------------------------- */
+
+.button {
+    -fx-background-color: #EFE6D2;
+    -fx-text-fill: #1B1B1B;
+    -fx-background-radius: 6;
+    -fx-border-color: #D6C9AC;
+    -fx-border-radius: 6;
+    -fx-padding: 7 14 7 14;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: #E4D8BC;
+}
+
+.button.primary {
+    -fx-background-color: #1E3B2F;
+    -fx-text-fill: #F5EFE1;
+    -fx-border-color: #1E3B2F;
+}
+
+.button.primary:hover {
+    -fx-background-color: #2A5141;
+}
+
+.button.danger {
+    -fx-text-fill: #7F0909;
+    -fx-border-color: #C9A9A9;
+}
+
+.button:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+.text-field,
+.password-field,
+.text-area,
+.combo-box {
+    -fx-background-color: #FFFDF7;
+    -fx-border-color: #D6C9AC;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+}
+
+.text-field:focused,
+.password-field:focused,
+.text-area:focused,
+.combo-box:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+.combo-box .list-cell {
+    -fx-text-fill: #1B1B1B;
+    -fx-background-color: #FFFDF7;
+}
+
+.check-box {
+    -fx-text-fill: #1B1B1B;
+}
+
+/* --- Tabla del anuario -------------------------------------------------------- */
+
+.anuario-table {
+    -fx-background-color: #FFFDF7;
+    -fx-border-color: #DED3B8;
+    -fx-border-radius: 6;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #1E3B2F;
+}
+
+.table-view .column-header {
+    -fx-background-color: transparent;
+    -fx-size: 36;
+}
+
+.table-view .filler,
+.table-view .column-header-background .filler {
+    -fx-background-color: #1E3B2F;
+    -fx-size: 36;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #F5EFE1;
+    -fx-font-weight: bold;
+}
+
+.table-row-cell {
+    -fx-background-color: #FFFDF7;
+    -fx-border-color: transparent transparent #EEE4CD transparent;
+    -fx-table-cell-border-color: transparent;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: #FAF5E9;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #DCCBA4;
+}
+
+.table-row-cell:selected .text {
+    -fx-fill: #1B1B1B;
+}
+
+.table-cell {
+    -fx-padding: 6 10 6 10;
+    -fx-text-fill: #1B1B1B;
+}
+
+.table-view .placeholder .label {
+    -fx-text-fill: #6B6252;
+}
+
+.pager {
+    -fx-padding: 4 10 4 10;
+}
+
+.pager-label {
+    -fx-font-size: 12.5px;
+}
+
+/* --- Ficha -------------------------------------------------------------------- */
+
+.screen {
+    -fx-background-color: #F5EFE1;
+}
+
+.screen-scroll,
+.screen-scroll > .viewport {
+    -fx-background-color: #F5EFE1;
+}
+
+.ficha-name {
+    -fx-font-size: 30px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1B1B1B;
+}
+
+.ficha-role {
+    -fx-font-size: 14px;
+    -fx-text-fill: #5C5443;
+}
+
+.portrait {
+    -fx-background-color: #E8DFC9;
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+.house-tag {
+    -fx-padding: 3 10 3 10;
+    -fx-background-radius: 10;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #FFFFFF;
+    -fx-background-color: #6B6252;
+}
+
+.house-gryffindor {
+    -fx-background-color: #7F0909;
+}
+
+.house-slytherin {
+    -fx-background-color: #1A472A;
+}
+
+.house-ravenclaw {
+    -fx-background-color: #0E1A40;
+}
+
+.house-hufflepuff {
+    -fx-background-color: #ECB939;
+    -fx-text-fill: #1B1B1B;
+}
+
+.review-area {
+    -fx-font-size: 14px;
+}
+
+.review-area .content {
+    -fx-background-color: #FFFDF7;
+}
+
+/* --- Capas -------------------------------------------------------------------- */
+
+.code-area,
+.vars-area {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 12px;
+}
+
+.code-area .content,
+.vars-area .content {
+    -fx-background-color: #FFFDF7;
+}
+
+.capas-split {
+    -fx-background-color: transparent;
+    -fx-padding: 10 0 0 0;
+}
+
+.split-pane-divider {
+    -fx-background-color: #DED3B8;
+    -fx-padding: 0 1 0 1;
+}

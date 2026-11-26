@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<ScrollPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.dm2.anuario.desktop.ui.FichaController"
+            fitToWidth="true" styleClass="screen-scroll" hbarPolicy="NEVER">
+    <VBox spacing="16" styleClass="screen">
+        <padding>
+            <Insets top="22" right="26" bottom="26" left="26"/>
+        </padding>
+
+        <HBox spacing="20" alignment="TOP_LEFT">
+            <ImageView fx:id="portrait" fitWidth="168" fitHeight="168" preserveRatio="true"
+                       styleClass="portrait" accessibleText="%ficha.portraitA11y"/>
+            <VBox spacing="8" HBox.hgrow="ALWAYS">
+                <Label fx:id="nameLabel" styleClass="ficha-name" wrapText="true"/>
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Label fx:id="houseLabel" styleClass="house-tag"/>
+                    <Label fx:id="vitalLabel" styleClass="muted"/>
+                </HBox>
+                <Label fx:id="roleLabel" styleClass="ficha-role"/>
+                <Region prefHeight="6"/>
+                <HBox spacing="8">
+                    <Button fx:id="editButton" text="%action.edit" onAction="#editCharacter" styleClass="primary"/>
+                    <Button fx:id="reviewButton" text="%ficha.editReview" onAction="#editReview"/>
+                    <Button fx:id="refreshButton" text="%action.refresh" onAction="#refresh"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="backButton" text="%action.back" onAction="#goBack"/>
+                </HBox>
+            </VBox>
+        </HBox>
+
+        <Separator/>
+
+        <GridPane hgap="14" vgap="9">
+            <columnConstraints>
+                <ColumnConstraints minWidth="118" prefWidth="130"/>
+                <ColumnConstraints hgrow="ALWAYS" prefWidth="280"/>
+                <ColumnConstraints minWidth="118" prefWidth="130"/>
+                <ColumnConstraints hgrow="ALWAYS" prefWidth="280"/>
+            </columnConstraints>
+
+            <Label text="%ficha.species" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+            <Label fx:id="speciesValue" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+            <Label text="%ficha.gender" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="0"/>
+            <Label fx:id="genderValue" wrapText="true" GridPane.columnIndex="3" GridPane.rowIndex="0"/>
+
+            <Label text="%ficha.patronus" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+            <Label fx:id="patronusValue" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+            <Label text="%ficha.wand" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="1"/>
+            <Label fx:id="wandValue" wrapText="true" GridPane.columnIndex="3" GridPane.rowIndex="1"/>
+
+            <Label text="%ficha.alias" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+            <Label fx:id="aliasValue" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="2" GridPane.columnSpan="3"/>
+
+            <Label text="%ficha.location" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+            <Label fx:id="locationValue" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="3" GridPane.columnSpan="3"/>
+
+            <Label text="%ficha.media" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="4"/>
+            <Label fx:id="mediaValue" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="4" GridPane.columnSpan="3"/>
+
+            <Label text="%ficha.updated" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="5"/>
+            <Label fx:id="updatedValue" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="5"/>
+            <Label text="%ficha.source" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="5"/>
+            <Label fx:id="sourceValue" wrapText="true" GridPane.columnIndex="3" GridPane.rowIndex="5"/>
+        </GridPane>
+
+        <Label text="%ficha.documental" styleClass="section-title"/>
+        <GridPane hgap="14" vgap="9">
+            <columnConstraints>
+                <ColumnConstraints minWidth="118" prefWidth="130"/>
+                <ColumnConstraints hgrow="ALWAYS" prefWidth="280"/>
+                <ColumnConstraints minWidth="118" prefWidth="130"/>
+                <ColumnConstraints hgrow="ALWAYS" prefWidth="280"/>
+            </columnConstraints>
+
+            <Label text="%ficha.birth" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+            <Label fx:id="birthValue" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+            <Label text="%ficha.death" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="0"/>
+            <Label fx:id="deathValue" wrapText="true" GridPane.columnIndex="3" GridPane.rowIndex="0"/>
+
+            <Label text="%ficha.family" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+            <Label fx:id="familyValue" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" GridPane.columnSpan="3"/>
+
+            <Label text="%ficha.jobs" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+            <Label fx:id="jobsValue" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="2" GridPane.columnSpan="3"/>
+
+            <Label text="%ficha.titles" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+            <Label fx:id="titlesValue" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="3" GridPane.columnSpan="3"/>
+        </GridPane>
+
+        <Label fx:id="reviewTitle" text="%ficha.review" styleClass="section-title"/>
+        <Label fx:id="editHint" text="%ficha.reviewHint" styleClass="muted" wrapText="true"/>
+        <TextArea fx:id="reviewArea" editable="false" wrapText="true" prefRowCount="6"
+                  styleClass="review-area"/>
+    </VBox>
+</ScrollPane>

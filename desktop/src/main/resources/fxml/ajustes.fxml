@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.dm2.anuario.desktop.ui.AjustesController"
+      styleClass="screen" spacing="16">
+    <padding>
+        <Insets top="22" right="26" bottom="26" left="26"/>
+    </padding>
+
+    <Label text="%ajustes.title" styleClass="page-title"/>
+
+    <GridPane hgap="14" vgap="12">
+        <columnConstraints>
+            <ColumnConstraints minWidth="120" prefWidth="140"/>
+            <ColumnConstraints hgrow="ALWAYS" prefWidth="420"/>
+            <ColumnConstraints minWidth="120" prefWidth="140"/>
+            <ColumnConstraints prefWidth="220"/>
+        </columnConstraints>
+
+        <Label fx:id="urlLabel" text="%ajustes.url" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+        <TextField fx:id="urlField" promptText="http://localhost:8000/api/v1"
+                   GridPane.columnIndex="1" GridPane.rowIndex="0" GridPane.columnSpan="3"/>
+
+        <Label fx:id="tokenLabel" text="%ajustes.token" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+        <PasswordField fx:id="tokenField" GridPane.columnIndex="1" GridPane.rowIndex="1" GridPane.columnSpan="3"/>
+
+        <Label fx:id="languageLabel" text="%ajustes.language" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+        <ComboBox fx:id="languageBox" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+
+        <Label fx:id="themeLabel" text="%ajustes.theme" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="2"/>
+        <ComboBox fx:id="themeBox" maxWidth="Infinity" GridPane.columnIndex="3" GridPane.rowIndex="2"/>
+    </GridPane>
+
+    <Label fx:id="hintLabel" text="%ajustes.hint" styleClass="muted" wrapText="true"/>
+    <Label fx:id="statusLabel" wrapText="true"/>
+
+    <HBox spacing="10">
+        <Button fx:id="testButton" text="%ajustes.test" onAction="#testConnection"/>
+        <Button fx:id="saveButton" text="%ajustes.save" onAction="#save" styleClass="primary"/>
+    </HBox>
+</VBox>

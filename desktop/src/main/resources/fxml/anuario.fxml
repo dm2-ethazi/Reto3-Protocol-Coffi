@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.dm2.anuario.desktop.ui.AnuarioController"
+            styleClass="screen">
+    <padding>
+        <Insets top="0" right="20" bottom="0" left="20"/>
+    </padding>
+    <top>
+        <VBox spacing="10">
+            <padding>
+                <Insets top="18" right="0" bottom="12" left="0"/>
+            </padding>
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Label text="%anuario.search" styleClass="field-label" minWidth="-Infinity"/>
+                <TextField fx:id="searchField" promptText="%anuario.searchPrompt"
+                           HBox.hgrow="ALWAYS" minWidth="150" maxWidth="560"/>
+                <Label text="%anuario.house" styleClass="field-label" minWidth="-Infinity"/>
+                <ComboBox fx:id="houseFilter" prefWidth="150" minWidth="120"/>
+                <Label text="%anuario.role" styleClass="field-label" minWidth="-Infinity"/>
+                <ComboBox fx:id="roleFilter" prefWidth="140" minWidth="120"/>
+                <Button fx:id="searchButton" text="%action.search" onAction="#search" styleClass="primary"/>
+                <Button fx:id="clearButton" text="%action.clear" onAction="#clearFilters"/>
+            </HBox>
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Button fx:id="newButton" text="%action.new" onAction="#newCharacter" styleClass="primary"/>
+                <Button fx:id="viewButton" text="%action.view" onAction="#openSelected"/>
+                <Button fx:id="editButton" text="%action.edit" onAction="#editSelected"/>
+                <Button fx:id="deleteButton" text="%action.delete" onAction="#deleteSelected" styleClass="danger"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <ProgressIndicator fx:id="spinner" prefWidth="20" prefHeight="20"/>
+                <Button fx:id="refreshButton" text="%action.refresh" onAction="#refresh"/>
+            </HBox>
+        </VBox>
+    </top>
+    <center>
+        <TableView fx:id="table" styleClass="anuario-table">
+            <columns>
+                <TableColumn fx:id="colNombre" id="nombre" text="%anuario.col.name" prefWidth="240"/>
+                <TableColumn fx:id="colCasa" id="casa" text="%anuario.col.house" prefWidth="120"/>
+                <TableColumn fx:id="colRol" id="rol" text="%anuario.col.role" prefWidth="130"/>
+                <TableColumn fx:id="colEspecie" id="especie" text="%anuario.col.species" prefWidth="130"/>
+                <TableColumn fx:id="colLugar" id="nombre_lugar" text="%anuario.col.place" prefWidth="190"/>
+                <TableColumn fx:id="colActualizado" id="actualizado_en" text="%anuario.col.updated" prefWidth="180"/>
+            </columns>
+        </TableView>
+    </center>
+    <bottom>
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <padding>
+                <Insets top="10" right="0" bottom="12" left="0"/>
+            </padding>
+            <Button fx:id="prevButton" text="‹" onAction="#previousPage" styleClass="pager"/>
+            <Label fx:id="pageLabel" styleClass="pager-label"/>
+            <Button fx:id="nextButton" text="›" onAction="#nextPage" styleClass="pager"/>
+            <Label fx:id="totalLabel" styleClass="muted"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="%anuario.pageSize" styleClass="field-label" minWidth="-Infinity"/>
+            <ComboBox fx:id="sizeBox" prefWidth="86"/>
+        </HBox>
+    </bottom>
+</BorderPane>
