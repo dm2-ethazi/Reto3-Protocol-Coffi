@@ -89,7 +89,7 @@ valor del contrato fijo para que se puedan lanzar sin parámetros.
 
 ## Decisiones
 
-**19 columnas, no 17 ni 18.** §5.1 habla de 17 columnas y el issue de 18, pero §4.2.2 exige
+**19 columnas, no 18.** §5.1 y el issue hablan de 18 columnas, pero §4.2.2 exige
 `campos_editados` para registrar qué campos tocó cada cliente. Contando la tabla real: `id`, `slug`,
 `nombre`, `nombre_original`, `casa`, `rol`, `descripcion`, `vivo`, `alias`, `varita`, `ubicacion`,
 `retrato_ref`, `video_ref`, `video_duracion_s`, `import_id`, `actualizado_en`, `row_hash`,
@@ -128,6 +128,9 @@ lo fija el importador (#8), no el esquema, y un CHECK de 64 hex lo ataría antes
 Generada por `sql/tests/test_schema.sh` contra PostgreSQL 16.15 con `enable_seqscan = off` (la tabla
 de prueba tiene tres filas; sin ese ajuste el planificador prefiere un seq scan, que no demuestra
 nada sobre los índices). Los planes completos están en `explain/`.
+
+El test valida los planes en un directorio temporal y no reescribe la evidencia en cada ejecución.
+Para regenerarla a propósito: `UPDATE_EXPLAIN=1 bash sql/tests/test_schema.sh`.
 
 `explain/q1_vitoria_gasteiz.txt` — Q1 usa el índice de expresión:
 

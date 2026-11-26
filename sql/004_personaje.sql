@@ -1,6 +1,6 @@
 -- 004 · Personaje: 19 columnas, tipos compuestos, array e índices (contrato §4.2, §5.1)
--- El contrato dice «17» en §5.1 y el issue «18»; §4.2.2 exige campos_editados, así que
--- el esquema tiene 19 y la marca queda documentada en sql/README.md.
+-- §5.1 y el issue dicen «18»; §4.2.2 exige campos_editados, así que el esquema tiene
+-- 19 columnas y la marca queda documentada en sql/README.md.
 
 CREATE TABLE IF NOT EXISTS personaje (
     id                bigserial PRIMARY KEY,

@@ -224,7 +224,8 @@ check_eq "el índice de alias es GIN" "gin" \
 check_eq "el slug es único" "1" \
     "$(psql "$DATABASE_URL" -tA -c "SELECT count(*) FROM pg_indexes WHERE tablename = 'personaje' AND indexname = 'personaje_slug_key'")"
 
-mkdir -p "$SQL_DIR/explain"
+EXPLAIN_DIR="$TMP_DIR/explain"
+mkdir -p "$EXPLAIN_DIR"
 version="$(psql "$DATABASE_URL" -tA -c 'SHOW server_version')"
 {
     echo "Q1 · personajes de Vitoria-Gasteiz · PostgreSQL $version"
@@ -237,7 +238,7 @@ SELECT nombre, (ubicacion).nombre_lugar AS lugar, round((ubicacion).latitud, 4) 
  WHERE (ubicacion).nombre_lugar = 'Vitoria-Gasteiz'
  ORDER BY nombre;
 SQL
-} | sed -e 's/[[:space:]]*$//' -e '${/^$/d;}' > "$SQL_DIR/explain/q1_vitoria_gasteiz.txt"
+} | sed -e 's/[[:space:]]*$//' -e '${/^$/d;}' > "$EXPLAIN_DIR/q1_vitoria_gasteiz.txt"
 
 {
     echo "Q2 · alias con contención (@>) · PostgreSQL $version"
@@ -250,13 +251,19 @@ SELECT slug, nombre, alias
  WHERE alias @> ARRAY['The Boy Who Lived']::text[]
  ORDER BY slug;
 SQL
-} | sed -e 's/[[:space:]]*$//' -e '${/^$/d;}' > "$SQL_DIR/explain/q2_alias_gin.txt"
+} | sed -e 's/[[:space:]]*$//' -e '${/^$/d;}' > "$EXPLAIN_DIR/q2_alias_gin.txt"
 
-plan_q1="$(cat "$SQL_DIR/explain/q1_vitoria_gasteiz.txt")"
-plan_q2="$(cat "$SQL_DIR/explain/q2_alias_gin.txt")"
+plan_q1="$(cat "$EXPLAIN_DIR/q1_vitoria_gasteiz.txt")"
+plan_q2="$(cat "$EXPLAIN_DIR/q2_alias_gin.txt")"
 check_contains "Q1 usa el índice de expresión" "personaje_ubicacion_lugar_idx" "$plan_q1"
 check_contains "Q2 usa el índice GIN" "personaje_alias_gin" "$plan_q2"
-echo "    $SQL_DIR/explain/q1_vitoria_gasteiz.txt y q2_alias_gin.txt"
+if [ "${UPDATE_EXPLAIN:-0}" = "1" ]; then
+    mkdir -p "$SQL_DIR/explain"
+    cp "$EXPLAIN_DIR/q1_vitoria_gasteiz.txt" "$EXPLAIN_DIR/q2_alias_gin.txt" "$SQL_DIR/explain/"
+    echo "    evidencia actualizada en $SQL_DIR/explain/"
+else
+    echo "    evidencia verificada; usa UPDATE_EXPLAIN=1 para regenerarla"
+fi
 
 # ---------------------------------------------------------------------------
 # 4. Consultas Q1–Q5 (§5.2)
