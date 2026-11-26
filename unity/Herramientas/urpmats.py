@@ -1,9 +1,15 @@
 import os,re,glob,sys
-D=os.path.expanduser('~/mnt/Reto3-Protocol-Coffi/unity/Assets/_Anuario/Modelos/Tripo')
+D=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','Assets','_Anuario','Modelos','Tripo').replace('\\','/')
+SOLO=sys.argv[1:]   # nombres de carpeta: si se dan, solo se rehacen esas
 def g(p): return re.search(r'guid: (\w+)',open(p+'.meta').read()).group(1) if p and os.path.exists(p+'.meta') else None
+METAL={'brasero':(0.85,0.5),'cadenas':(0.9,0.55),'candelabro':(0.85,0.55),'candelabro_pie':(0.85,0.55),'reja_ala':(0.9,0.5),
+       'antorcha_pared':(0.55,0.45),'caldero':(0.8,0.45),'cofre':(0.35,0.45),'marco_retrato':(0.5,0.5),'emblema_casa':(0.6,0.5),'bola_cristal':(0.3,0.85)}
+PIEDRA={'estatua_caballero','trono','sarcofago','escombros'}   # piedra: mate
+TINTE={'trono':(0.62,0.6,0.57),'sarcofago':(0.6,0.6,0.58),'estatua_caballero':(0.85,0.85,0.85),'escombros':(0.6,0.6,0.58),'atril':(0.8,0.78,0.75)}
 EMIS={'vela_flotante':0.8,'bola_cristal':0.4,'estante_pociones':0.45,'caldero':0.4}
 for mdir in sorted(glob.glob(D+'/*/')):
-    em=EMIS.get(os.path.basename(mdir.rstrip('/')),0)
+    if SOLO and os.path.basename(os.path.normpath(mdir)) not in SOLO: continue
+    carpeta=os.path.basename(os.path.normpath(mdir)); em=EMIS.get(carpeta,0)
     fbm=glob.glob(mdir+'*.fbm')
     if not fbm: continue
     fbm=fbm[0]
@@ -45,8 +51,8 @@ Material:
     m_Floats:
     - _BumpScale: 1
     - _Cull: {0 if 'tela' in name else 2}
-    - _Metallic: {1 if ms else 0}
-    - _Smoothness: {1 if ms else 0.25}
+    - _Metallic: {1 if ms else METAL.get(carpeta,(0,0))[0]}
+    - _Smoothness: {1 if ms else (METAL[carpeta][1] if carpeta in METAL else (0.12 if carpeta in PIEDRA else 0.25))}
     - _SmoothnessTextureChannel: 0
     - _WorkflowMode: 1
     - _Surface: 0
@@ -54,8 +60,8 @@ Material:
     - _EnvironmentReflections: 1
     - _SpecularHighlights: 1
     m_Colors:
-    - _BaseColor: {{r: 1, g: 1, b: 1, a: 1}}
-    - _Color: {{r: 1, g: 1, b: 1, a: 1}}
+    - _BaseColor: {{r: {TINTE.get(carpeta,(1,1,1))[0]}, g: {TINTE.get(carpeta,(1,1,1))[1]}, b: {TINTE.get(carpeta,(1,1,1))[2]}, a: 1}}
+    - _Color: {{r: {TINTE.get(carpeta,(1,1,1))[0]}, g: {TINTE.get(carpeta,(1,1,1))[1]}, b: {TINTE.get(carpeta,(1,1,1))[2]}, a: 1}}
     - _EmissionColor: {{r: {em}, g: {em}, b: {em}, a: 1}}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

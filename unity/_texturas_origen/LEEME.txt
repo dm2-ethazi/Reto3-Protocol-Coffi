@@ -1,0 +1,21 @@
+﻿Texturas PBR de Poly Haven (https://polyhaven.com) - licencia CC0 (dominio publico, sin atribucion obligatoria).
+Descargadas el 25/11/2026 a 2K (JPG) desde la API oficial https://api.polyhaven.com/files/<id>.
+
+id                     autor          tamano real   uso en el proyecto
+medieval_blocks_02     Rob Tuytel     1.5 x 1.5 m   M_Piedra (sillería de muros, pilares, nervios)
+castle_brick_07        Rob Tuytel     2.5 x 2.5 m   M_Boveda (plementería de las bóvedas)
+medieval_red_brick     Rob Tuytel     2.0 x 2.0 m   M_Ladrillo (bodega de Hufflepuff)
+monastery_stone_floor  Amal Kumar     1.8 x 1.8 m   M_Losa (suelos)
+castle_wall_slates     Rob Tuytel     2.5 x 2.5 m   M_PiedraOscura (cripta de Slytherin)
+dark_rock              Amal Kumar     2.4 x 2.4 m   M_Roca (escombros y rocas de derrumbes)
+
+Mapas: Diffuse (color), nor_gl (normal OpenGL, el que usa Unity), Rough (rugosidad -> se convierte en
+suavidad para URP), AO (oclusion), Displacement (altura, para el relieve parallax de URP Lit).
+Esta carpeta es solo el origen; las copias que usa Unity estan en Assets/_Anuario/Texturas/CC0.
+
+Anadidas despues (mismo origen y licencia CC0):
+stone_wall_04          Amal Kumar     1.7 x 1.7 m   M_Piedra (muros: sillería vieja de juntas hundidas)
+medieval_blocks_03     Rob Tuytel     2.0 x 2.0 m   M_Sillar (pilares, nervios, molduras)
+mossy_stone_wall       Amal Kumar     2.0 x 2.0 m   M_PiedraOscura (cripta)
+medieval_blocks_02 y castle_wall_slates ya no se usan.
+bark_brown_02          Rob Tuytel     1.0 x 1.0 m   M_Raiz (raices que bajan por muros y bovedas)
