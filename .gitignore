@@ -1,0 +1,24 @@
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Datos generados
+data/logs/
+data/raw/
+data/anr1/
+*.log
+
+# Sistema
+.DS_Store
+Thumbs.db
