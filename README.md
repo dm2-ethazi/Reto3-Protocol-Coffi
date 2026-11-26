@@ -22,5 +22,5 @@ Anuario Digital de Hogwarts — Reto 3 del modelo ETHAZI (DM2).
 
 ## Estado
 
-Sprint 2 en curso: API base en `feature/api` (#1) y esquema PostgreSQL en
-`feature/sql` (#2). La CI y los hooks están operativos desde el primer PR.
+Sprint 2 en curso: API base (#1) y esquema PostgreSQL (#2) integrados en `develop`;
+la CI y los hooks están operativos desde el primer PR.
