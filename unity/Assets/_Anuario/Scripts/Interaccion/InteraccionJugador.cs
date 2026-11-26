@@ -1,0 +1,104 @@
+﻿using Anuario.Jugador;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Anuario.Interaccion
+{
+    /// <summary>
+    /// Lanza un rayo desde la cámara; si da con un Interactuable cercano muestra su aviso
+    /// y la tecla E lo usa. Mientras se mira un retrato bloquea el movimiento del jugador
+    /// y E o Esc sirven para salir.
+    /// </summary>
+    [DefaultExecutionOrder(-50)]
+    [RequireComponent(typeof(ControladorPrimeraPersona))]
+    public class InteraccionJugador : MonoBehaviour
+    {
+        [SerializeField] private float alcance = 2.6f;
+
+        private ControladorPrimeraPersona control;
+        private Transform camara;
+        private Interactuable mirado;
+        private InteractuableConFoco enFoco;
+        private GUIStyle estilo;
+        private readonly RaycastHit[] impactos = new RaycastHit[16];
+
+        public Transform Camara => camara;
+
+        private void Awake()
+        {
+            control = GetComponent<ControladorPrimeraPersona>();
+            camara = Camera.main != null ? Camera.main.transform : GetComponentInChildren<Camera>().transform;
+        }
+
+        private void Update()
+        {
+            var teclado = Keyboard.current;
+            if (teclado == null) return;
+
+            if (enFoco != null)
+            {
+                mirado = null;
+                if (teclado.eKey.wasPressedThisFrame || teclado.escapeKey.wasPressedThisFrame) enFoco.Salir();
+                return;
+            }
+
+            mirado = Buscar();
+            if (mirado != null && mirado.Disponible && teclado.eKey.wasPressedThisFrame) mirado.Interactuar(this);
+        }
+
+        /// <summary>
+        /// Lo más cercano que se mira. Los volúmenes trigger de niebla o sonido no tapan;
+        /// un muro (collider sólido que no es interactuable) sí.
+        /// </summary>
+        private Interactuable Buscar()
+        {
+            // el rayo sale un poco por detrás de la cámara: así también detecta un retrato aunque estés pegado a él
+            const float atras = 0.4f;
+            int n = Physics.RaycastNonAlloc(camara.position - camara.forward * atras, camara.forward, impactos, alcance + atras, ~0, QueryTriggerInteraction.Collide);
+            Interactuable mejor = null;
+            float dist = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                var h = impactos[i];
+                if (h.distance >= dist || h.collider.transform.IsChildOf(transform)) continue;
+                var it = h.collider.GetComponentInParent<Interactuable>();
+                if (it != null) { mejor = it; dist = h.distance; }
+                else if (!h.collider.isTrigger) { mejor = null; dist = h.distance; }
+            }
+            return mejor;
+        }
+
+        public void EmpezarFoco(InteractuableConFoco r)
+        {
+            enFoco = r;
+            control.Bloqueado = true;
+        }
+
+        public void TerminarFoco(InteractuableConFoco r)
+        {
+            if (enFoco != r) return;
+            enFoco = null;
+            control.Bloqueado = false;
+        }
+
+        private void OnGUI()
+        {
+            string texto = enFoco != null ? (enFoco.Disponible ? "E / Esc - Volver" : null)
+                         : (mirado != null && mirado.Disponible ? mirado.Aviso : null);
+            if (string.IsNullOrEmpty(texto)) return;
+            estilo ??= new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = Mathf.RoundToInt(Screen.height * 0.028f),
+                normal = { textColor = new Color(0.93f, 0.88f, 0.76f) }
+            };
+            var zona = new Rect(0, Screen.height * 0.78f, Screen.width, Screen.height * 0.06f);
+            var sombra = new Rect(zona.x + 2, zona.y + 2, zona.width, zona.height);
+            var color = estilo.normal.textColor;
+            estilo.normal.textColor = new Color(0, 0, 0, 0.8f);
+            GUI.Label(sombra, texto, estilo);
+            estilo.normal.textColor = color;
+            GUI.Label(zona, texto, estilo);
+        }
+    }
+}

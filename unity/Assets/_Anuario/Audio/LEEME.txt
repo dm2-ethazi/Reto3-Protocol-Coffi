@@ -1,0 +1,5 @@
+Sonidos de la Sala: todos sintetizados con Herramientas/sonidos.py (numpy), sin grabaciones de terceros.
+Se pueden regenerar o cambiar ahi. Pasos: piedra, madera y charco (5 variantes de cada).
+Reja_Subir / Reja_Golpe: reja levadiza. Cofre_Abrir / Cofre_Cerrar: cofres. Fuego_Bucle: antorchas, braseros y chimenea.
+Goteo_Bucle: cripta y bodega. Viento_Galeria / Viento_Cripta: fondo de cada sala.
+Si se quieren grabaciones reales (p. ej. packs CC0 de Kenney), basta con cambiar los .wav manteniendo el nombre y el .meta.

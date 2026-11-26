@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe1d2ba8c80544d280916da8ed85cef1, type: 3}
+  m_Name: IndiceAnuario
+  m_EditorClassIdentifier: 
+  titulo: Anuario
+  subtitulo: 'Promoción de relleno: cambia estos datos en Assets/_Anuario/Datos/IndiceAnuario.asset'
+  casas:
+  - nombre: Gryffindor
+    lema: Valor ante la oscuridad
+    color: {r: 0.75, g: 0.15, b: 0.1, a: 1}
+    ala: la capilla del norte
+    retratos:
+    - Retrato 1 (pendiente)
+    - Retrato 2 (pendiente)
+  - nombre: Hufflepuff
+    lema: Constancia y trabajo
+    color: {r: 0.85, g: 0.65, b: 0.15, a: 1}
+    ala: la bodega del este
+    retratos:
+    - Retrato 1 (pendiente)
+    - Retrato 2 (pendiente)
+  - nombre: Ravenclaw
+    lema: El saber ilumina
+    color: {r: 0.2, g: 0.35, b: 0.75, a: 1}
+    ala: la torre del sur
+    retratos:
+    - Retrato 1 (pendiente)
+    - Retrato 2 (pendiente)
+  - nombre: Slytherin
+    lema: Ambición y astucia
+    color: {r: 0.15, g: 0.55, b: 0.3, a: 1}
+    ala: la cripta del oeste
+    retratos:
+    - Retrato 1 (pendiente)
+    - Retrato 2 (pendiente)

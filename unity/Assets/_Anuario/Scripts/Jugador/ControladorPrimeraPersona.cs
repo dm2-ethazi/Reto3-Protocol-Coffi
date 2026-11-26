@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Anuario.Jugador
@@ -6,7 +6,7 @@ namespace Anuario.Jugador
     /// <summary>
     /// Movimiento en primera persona para recorrer la sala.
     /// WASD o flechas para andar, ratón para mirar, Shift para ir más rápido.
-    /// Esc libera el cursor; clic izquierdo lo vuelve a capturar.
+    /// Esc libera el cursor (y MenuPausa abre la pausa); clic izquierdo lo vuelve a capturar.
     /// Usa CharacterController, así que los muros y columnas bloquean el paso.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
@@ -29,6 +29,12 @@ namespace Anuario.Jugador
         private float velocidadVertical;
         private bool cursorBloqueado;
 
+        /// <summary>
+        /// Mientras es verdadero el jugador no se mueve ni mira (p. ej. al contemplar un retrato
+        /// o con el menú abierto). Esc tampoco suelta el cursor: lo gestiona quien bloquea.
+        /// </summary>
+        public bool Bloqueado { get; set; }
+
         private void Awake()
         {
             controlador = GetComponent<CharacterController>();
@@ -41,7 +47,7 @@ namespace Anuario.Jugador
         {
             var teclado = Keyboard.current;
             var raton = Mouse.current;
-            if (teclado == null || raton == null) return;
+            if (teclado == null || raton == null || Bloqueado) return;
 
             if (teclado.escapeKey.wasPressedThisFrame) BloquearCursor(false);
             else if (!cursorBloqueado && raton.leftButton.wasPressedThisFrame) BloquearCursor(true);
@@ -75,7 +81,7 @@ namespace Anuario.Jugador
             controlador.Move((horizontal + Vector3.up * velocidadVertical) * Time.deltaTime);
         }
 
-        private void BloquearCursor(bool bloquear)
+        public void BloquearCursor(bool bloquear)
         {
             cursorBloqueado = bloquear;
             Cursor.lockState = bloquear ? CursorLockMode.Locked : CursorLockMode.None;

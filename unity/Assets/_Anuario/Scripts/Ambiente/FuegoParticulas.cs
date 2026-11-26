@@ -1,0 +1,273 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Anuario.Ambiente
+{
+    /// <summary>
+    /// Fuego animado con partículas: llamas que suben y se mueven con ruido, chispas y un humo tenue.
+    /// Se crea al arrancar (sin assets extra). Para antorchas, braseros y la chimenea; las velas usan
+    /// el shader Anuario/LlamaVela, que es mucho más barato.
+    /// </summary>
+    public class FuegoParticulas : MonoBehaviour
+    {
+        [SerializeField] private float tamano = 1f;
+        [SerializeField] private bool frio = false;
+        [SerializeField] private bool chispas = true;
+        [SerializeField] private bool humo = true;
+        [Tooltip("Crepitar en bucle (3D). Vacío o fuego frío: sin sonido")]
+        [SerializeField] private AudioClip sonido;
+
+        private static Texture2D texLlama, texHumo;
+        private static Material matAditivo, matHumo;
+
+        private void Start()
+        {
+            CrearLlamas();
+            if (chispas) CrearChispas();
+            if (humo) CrearHumo();
+            if (sonido != null && !frio) CrearSonido();
+            foreach (var ps in GetComponentsInChildren<ParticleSystem>()) bases.Add((ps, ps.emission.rateOverTimeMultiplier));
+            AjustarCalidad(QualitySettings.GetQualityLevel());
+            QualitySettings.activeQualityLevelChanged += AlCambiarCalidad;
+        }
+
+        private readonly System.Collections.Generic.List<(ParticleSystem ps, float tasa)> bases = new();
+
+        private void OnDestroy() => QualitySettings.activeQualityLevelChanged -= AlCambiarCalidad;
+        private void AlCambiarCalidad(int anterior, int nuevo) => AjustarCalidad(nuevo);
+
+        /// <summary>En el nivel "Clase" (equipos del aula) menos llamas y chispas, y sin humo.</summary>
+        private void AjustarCalidad(int nivel)
+        {
+            bool clase = QualitySettings.names[nivel] == "Clase";
+            foreach (var (ps, tasa) in bases)
+            {
+                float f = !clase ? 1f : ps.name == "Humo" ? 0f : ps.name == "Chispas" ? 0.4f : 0.6f;
+                var em = ps.emission;
+                em.rateOverTimeMultiplier = tasa * f;
+            }
+        }
+
+        private void CrearSonido()
+        {
+            var a = gameObject.AddComponent<AudioSource>();
+            a.clip = sonido;
+            a.loop = true;
+            a.spatialBlend = 1f;
+            a.rolloffMode = AudioRolloffMode.Linear;
+            a.minDistance = 0.6f * tamano;
+            a.maxDistance = 5f + 5f * tamano;
+            a.volume = Mathf.Clamp(0.25f * tamano, 0.12f, 0.6f);
+            a.pitch = Random.Range(0.9f, 1.1f);                       // que dos fuegos no suenen igual
+            a.time = Random.Range(0f, sonido.length);
+            a.Play();
+        }
+
+        private ParticleSystem Nuevo(string nombre, Material mat)
+        {
+            var go = new GameObject(nombre);
+            go.transform.SetParent(transform, false);
+            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);   // el cono emite hacia arriba
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return ps;
+        }
+
+        private void CrearLlamas()
+        {
+            var ps = Nuevo("Llamas", MaterialAditivo());
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f * tamano, 0.6f * tamano);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.22f * tamano, 0.42f * tamano);
+            main.startRotation = new ParticleSystem.MinMaxCurve(-0.35f, 0.35f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = Mathf.RoundToInt(70 * Mathf.Clamp(tamano, 0.5f, 2.5f));
+            main.prewarm = true;
+
+            var em = ps.emission;
+            em.rateOverTime = 38f * Mathf.Clamp(tamano, 0.5f, 2.5f);
+
+            var forma = ps.shape;
+            forma.shapeType = ParticleSystemShapeType.Cone;
+            forma.angle = 6f;
+            forma.radius = 0.07f * tamano;
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            col.color = frio
+                ? Gradiente(new Color(0.75f, 0.95f, 1f), new Color(0.35f, 0.65f, 1f), new Color(0.15f, 0.3f, 0.9f), 0.9f)
+                : Gradiente(new Color(1f, 0.9f, 0.6f), new Color(1f, 0.55f, 0.15f), new Color(0.8f, 0.18f, 0.03f), 0.9f);
+
+            var tam = ps.sizeOverLifetime;
+            tam.enabled = true;
+            tam.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.55f), new Keyframe(0.25f, 1f), new Keyframe(1f, 0.15f)));
+
+            var ruido = ps.noise;
+            ruido.enabled = true;
+            ruido.strength = 0.25f * tamano;
+            ruido.frequency = 1.6f;
+            ruido.scrollSpeed = 1.2f;
+
+            var rot = ps.rotationOverLifetime;
+            rot.enabled = true;
+            rot.z = new ParticleSystem.MinMaxCurve(-1f, 1f);
+
+            ps.Play();
+        }
+
+        private void CrearChispas()
+        {
+            var ps = Nuevo("Chispas", MaterialAditivo());
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f * tamano, 1.2f * tamano);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.028f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = -0.05f;
+            main.maxParticles = 30;
+            main.startColor = frio ? new Color(0.5f, 0.8f, 1f) : new Color(1f, 0.6f, 0.2f);
+
+            var em = ps.emission;
+            em.rateOverTime = 5f * Mathf.Clamp(tamano, 0.5f, 2.5f);
+
+            var forma = ps.shape;
+            forma.shapeType = ParticleSystemShapeType.Cone;
+            forma.angle = 18f;
+            forma.radius = 0.06f * tamano;
+
+            var ruido = ps.noise;
+            ruido.enabled = true;
+            ruido.strength = 0.6f;
+            ruido.frequency = 2.5f;
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            col.color = Gradiente(Color.white, Color.white, Color.white, 1f);
+
+            ps.Play();
+        }
+
+        private void CrearHumo()
+        {
+            var ps = Nuevo("Humo", MaterialHumo());
+            ps.transform.localPosition = new Vector3(0f, 0.35f * tamano, 0f);
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, 4f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.45f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.3f * tamano, 0.5f * tamano);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, 6.28f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 20;
+            main.startColor = new Color(0.12f, 0.11f, 0.1f, 0.22f);
+
+            var em = ps.emission;
+            em.rateOverTime = 3f * Mathf.Clamp(tamano, 0.5f, 2f);
+
+            var forma = ps.shape;
+            forma.shapeType = ParticleSystemShapeType.Cone;
+            forma.angle = 10f;
+            forma.radius = 0.05f * tamano;
+
+            var tam = ps.sizeOverLifetime;
+            tam.enabled = true;
+            tam.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(1f, 2.2f)));
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                      new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(0f, 1f) });
+            col.color = g;
+
+            var ruido = ps.noise;
+            ruido.enabled = true;
+            ruido.strength = 0.2f;
+            ruido.frequency = 0.6f;
+
+            ps.Play();
+        }
+
+        private static Gradient Gradiente(Color a, Color b, Color c, float alfa)
+        {
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(a, 0f), new GradientColorKey(b, 0.3f), new GradientColorKey(c, 0.75f), new GradientColorKey(c * 0.4f, 1f) },
+                      new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(alfa, 0.12f), new GradientAlphaKey(alfa * 0.6f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            return g;
+        }
+
+        // Material aditivo compartido por todas las llamas (una sola instancia: se agrupan en el dibujado).
+        private static Material MaterialAditivo()
+        {
+            if (matAditivo != null) return matAditivo;
+            matAditivo = MaterialParticulas(true);
+            matAditivo.SetTexture("_BaseMap", TexLlama());
+            return matAditivo;
+        }
+
+        private static Material MaterialHumo()
+        {
+            if (matHumo != null) return matHumo;
+            matHumo = MaterialParticulas(false);
+            matHumo.SetTexture("_BaseMap", TexHumo());
+            return matHumo;
+        }
+
+        private static Material MaterialParticulas(bool aditivo)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (shader == null) { Debug.LogError("FuegoParticulas: no encuentro el shader 'Universal Render Pipeline/Particles/Unlit'"); return new Material(Shader.Find("Sprites/Default")); }
+            var mat = new Material(shader);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", aditivo ? 2f : 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", aditivo ? (int)BlendMode.One : (int)BlendMode.OneMinusSrcAlpha);
+            mat.SetInt("_ZWrite", 0);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            return mat;
+        }
+
+        // Lengua de fuego: mas ancha abajo, afilada arriba, bordes suaves.
+        private static Texture2D TexLlama()
+        {
+            if (texLlama != null) return texLlama;
+            const int n = 64;
+            texLlama = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n;
+                    float ancho = Mathf.Lerp(0.75f, 0.08f, Mathf.Pow(v, 0.8f));
+                    float a = Mathf.Clamp01(1f - Mathf.Abs(u) / ancho) * Mathf.Clamp01(v * 5f) * Mathf.Clamp01((1f - v) * 1.4f);
+                    texLlama.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
+                }
+            texLlama.Apply();
+            return texLlama;
+        }
+
+        private static Texture2D TexHumo()
+        {
+            if (texHumo != null) return texHumo;
+            const int n = 64;
+            texHumo = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float ruido = Mathf.PerlinNoise(x * 0.15f, y * 0.15f);
+                    float a = Mathf.Clamp01(1f - r) * (0.6f + 0.4f * ruido);
+                    texHumo.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
+                }
+            texHumo.Apply();
+            return texHumo;
+        }
+    }
+}

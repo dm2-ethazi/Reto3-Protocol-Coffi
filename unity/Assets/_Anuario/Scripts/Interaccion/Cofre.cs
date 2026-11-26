@@ -1,0 +1,82 @@
+﻿using UnityEngine;
+
+namespace Anuario.Interaccion
+{
+    /// <summary>
+    /// Cofre con la tapa separada (hijo "Tapa", cortado en Blender por la junta). Con E la tapa gira
+    /// sobre la bisagra trasera con sonido de madera y herrajes; con E se vuelve a cerrar.
+    /// La bisagra se calcula al arrancar: arista trasera (+Z local, el frente del prefab es -Z) y
+    /// parte baja de la tapa.
+    /// </summary>
+    public class Cofre : Interactuable
+    {
+        [SerializeField] private Transform tapa;
+        [SerializeField] private float angulo = 100f;
+        [SerializeField] private float duracion = 0.9f;
+        [SerializeField] private AudioClip sonidoAbrir;
+        [SerializeField] private AudioClip sonidoCerrar;
+
+        private Vector3 bisagra, eje;            // en el espacio local del cofre
+        private Vector3 tapaPos; private Quaternion tapaRot;
+        private float k; private int sentido;
+        private AudioSource fuente;
+
+        public override string Aviso => k > 0.5f ? "E - Cerrar cofre" : "E - Abrir cofre";
+        public override bool Disponible => sentido == 0;
+
+        private void Awake()
+        {
+            if (tapa == null) tapa = BuscarHijo(transform, "Tapa");
+            if (tapa == null) { enabled = false; return; }
+            tapaPos = tapa.localPosition; tapaRot = tapa.localRotation;
+
+            // bisagra: arista trasera e inferior de la tapa, en el espacio del cofre
+            var mf = tapa.GetComponentInChildren<MeshFilter>();
+            var b = mf.sharedMesh.bounds;            // caja de la malla (no la del mundo, que con el giro del cofre crece)
+            Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+            for (int i = 0; i < 8; i++)
+            {
+                var p = transform.InverseTransformPoint(mf.transform.TransformPoint(new Vector3(i % 2 == 0 ? b.min.x : b.max.x, (i / 2) % 2 == 0 ? b.min.y : b.max.y, i / 4 == 0 ? b.min.z : b.max.z)));
+                min = Vector3.Min(min, p); max = Vector3.Max(max, p);
+            }
+            bisagra = new Vector3(0f, min.y, max.z);
+            eje = Vector3.right;
+            // el sentido que levanta el frente de la tapa
+            var frente = new Vector3(0f, min.y, min.z) - bisagra;
+            if ((Quaternion.AngleAxis(30f, eje) * frente).y < 0f) eje = -eje;
+
+            fuente = gameObject.AddComponent<AudioSource>();
+            fuente.spatialBlend = 1f; fuente.minDistance = 1.5f; fuente.maxDistance = 12f; fuente.playOnAwake = false;
+        }
+
+        private static Transform BuscarHijo(Transform t, string nombre)
+        {
+            foreach (Transform h in t)
+            {
+                if (h.name == nombre) return h;
+                var r = BuscarHijo(h, nombre); if (r != null) return r;
+            }
+            return null;
+        }
+
+        public override void Interactuar(InteraccionJugador jugador)
+        {
+            if (sentido != 0) return;
+            sentido = k > 0.5f ? -1 : 1;
+            var clip = sentido > 0 ? sonidoAbrir : sonidoCerrar;
+            if (clip != null) { fuente.pitch = Random.Range(0.95f, 1.05f); fuente.PlayOneShot(clip); }
+        }
+
+        private void Update()
+        {
+            if (sentido == 0) return;
+            k = Mathf.Clamp01(k + sentido * Time.deltaTime / duracion);
+            // al abrir arranca despacio (pesa) y al cerrar cae
+            float a = angulo * (sentido > 0 ? Mathf.SmoothStep(0f, 1f, k) : k * k);
+            var giro = Quaternion.AngleAxis(a, eje);
+            tapa.localPosition = bisagra + giro * (tapaPos - bisagra);
+            tapa.localRotation = giro * tapaRot;
+            if ((sentido > 0 && k >= 1f) || (sentido < 0 && k <= 0f)) sentido = 0;
+        }
+    }
+}
