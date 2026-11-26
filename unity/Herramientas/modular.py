@@ -1,5 +1,7 @@
-import os, uuid, itertools, math, re, glob
-BASE=os.path.expanduser('~/mnt/Reto3-Protocol-Coffi/unity/Assets/_Anuario')
+import os, uuid, itertools, math, re, glob, sys
+# rutas relativas a este archivo (Herramientas/..): funciona en cualquier PC
+HERR=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERR)
+BASE=os.path.normpath(os.path.join(HERR,'..','Assets','_Anuario')).replace('\\','/')
 KIT=BASE+'/Prefabs/Kit'; MOD=BASE+'/Prefabs/Modulos'
 os.makedirs(KIT,exist_ok=True); os.makedirs(MOD,exist_ok=True)
 MAT={}
@@ -11,25 +13,33 @@ ids=itertools.count(2000000001,11)
 HDR="%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n"
 def q(ry):
     a=math.radians(ry)/2; return (0,round(math.sin(a),6),0,round(math.cos(a),6))
+def qe(rx,ry):
+    """Cuaternion de Unity para los angulos (rx, ry, 0): q = qy * qx."""
+    if not rx: return q(ry)   # igual que antes para lo que solo gira en Y (no cambia los prefabs existentes)
+    sx,cx=math.sin(math.radians(rx)/2),math.cos(math.radians(rx)/2); sy,cy=math.sin(math.radians(ry)/2),math.cos(math.radians(ry)/2)
+    return (round(cy*sx,6),round(cx*sy,6),round(-sx*sy,6),round(cx*cy,6))
 class GO:
-    def __init__(s,name,parent=None,pos=(0,0,0),scale=(1,1,1),mat=None,ry=0,static=True,light=None,scripts=()):
-        s.light=light;s.lt=next(ids) if light else None
+    def __init__(s,name,parent=None,pos=(0,0,0),scale=(1,1,1),mat=None,ry=0,static=True,light=None,scripts=(),rx=0,sonda=None):
+        # light: (color, intensidad, alcance) para un punto de luz, o dict con tipo='foco', ang y sombra
+        if isinstance(light,tuple): light=dict(col=light[0],i=light[1],r=light[2])
+        s.sonda=sonda; s.sd=next(ids) if sonda else None
+        s.rx=rx; s.light=light;s.lt=next(ids) if light else None
         s.scripts=[(g,f,next(ids)) for g,f in scripts]
         s.name=name;s.parent=parent;s.pos=tuple(round(v,3) for v in pos);s.scale=scale;s.mat=mat;s.ry=ry;s.static=static
         s.go=next(ids);s.tr=next(ids);s.children=[]
         if mat: s.mf,s.mr,s.bc=next(ids),next(ids),next(ids)
         if parent: parent.children.append(s)
 class PI:
-    def __init__(s,src,name,parent,pos=(0,0,0),ry=0,scale=1):
-        s.src=src;s.name=name;s.parent=parent;s.pos=tuple(round(v,3) for v in pos);s.ry=ry;s.scale=scale
+    def __init__(s,src,name,parent,pos=(0,0,0),ry=0,scale=1,rx=0):
+        s.rx=rx; s.src=src;s.name=name;s.parent=parent;s.pos=tuple(round(v,3) for v in pos);s.ry=ry;s.scale=scale
         s.pi=next(ids);s.tr=next(ids)
         if parent: parent.children.append(s)
 def walk(n):
     yield n
     for c in getattr(n,'children',[]): yield from walk(c)
 def emitGO(s,fatherTr):
-    comps=[s.tr]+([s.mf,s.mr,s.bc] if s.mat else [])+([s.lt] if s.light else [])+[c for _,_,c in s.scripts]
-    x,y,z,w=q(s.ry)
+    comps=[s.tr]+([s.mf,s.mr,s.bc] if s.mat else [])+([s.lt] if s.light else [])+([s.sd] if s.sonda else [])+[c for _,_,c in s.scripts]
+    x,y,z,w=qe(s.rx,s.ry)
     o=f"""--- !u!1 &{s.go}
 GameObject:
   m_ObjectHideFlags: 0
@@ -59,9 +69,9 @@ Transform:
   m_ConstrainProportionsScale: 0
 """
     o+=("  m_Children:\n"+''.join(f"  - {{fileID: {c.tr}}}\n" for c in s.children)) if s.children else "  m_Children: []\n"
-    o+=f"  m_Father: {{fileID: {fatherTr}}}\n  m_LocalEulerAnglesHint: {{x: 0, y: {s.ry}, z: 0}}\n"
+    o+=f"  m_Father: {{fileID: {fatherTr}}}\n  m_LocalEulerAnglesHint: {{x: {s.rx}, y: {s.ry}, z: 0}}\n"
     if s.light:
-        c,inten,rng=s.light
+        L=s.light; c,inten,rng=L['col'],L['i'],L['r']; foco=L.get('tipo')=='foco'; ang=L.get('ang',30)
         o+=f"""--- !u!108 &{s.lt}
 Light:
   m_ObjectHideFlags: 0
@@ -71,15 +81,15 @@ Light:
   m_GameObject: {{fileID: {s.go}}}
   m_Enabled: 1
   serializedVersion: 11
-  m_Type: 2
+  m_Type: {0 if foco else 2}
   m_Color: {{r: {c[0]:.4f}, g: {c[1]:.4f}, b: {c[2]:.4f}, a: 1}}
   m_Intensity: {inten}
   m_Range: {rng}
-  m_SpotAngle: 30
-  m_InnerSpotAngle: 21.8
+  m_SpotAngle: {ang}
+  m_InnerSpotAngle: {round(ang*0.45,2) if foco else 21.8}
   m_CookieSize: 10
   m_Shadows:
-    m_Type: 0
+    m_Type: {2 if L.get('sombra') else 0}
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
@@ -95,6 +105,42 @@ Light:
   m_CullingMask:
     serializedVersion: 2
     m_Bits: 4294967295
+"""
+    if s.sonda:
+        sx_,sy_,sz_=s.sonda
+        o+=f"""--- !u!215 &{s.sd}
+ReflectionProbe:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {{fileID: 0}}
+  m_PrefabInstance: {{fileID: 0}}
+  m_PrefabAsset: {{fileID: 0}}
+  m_GameObject: {{fileID: {s.go}}}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Type: 0
+  m_Mode: 1
+  m_RefreshMode: 0
+  m_TimeSlicingMode: 0
+  m_Resolution: 128
+  m_UpdateFrequency: 0
+  m_BoxSize: {{x: {sx_}, y: {sy_}, z: {sz_}}}
+  m_BoxOffset: {{x: 0, y: 0, z: 0}}
+  m_NearClip: 0.3
+  m_FarClip: 60
+  m_ShadowDistance: 0
+  m_ClearFlags: 2
+  m_BackGroundColor: {{r: 0, g: 0, b: 0, a: 0}}
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IntensityMultiplier: 1
+  m_BlendDistance: 1
+  m_HDR: 1
+  m_BoxProjection: 1
+  m_RenderDynamicObjects: 0
+  m_UseOcclusionCulling: 1
+  m_Importance: 1
+  m_CustomBakedTexture: {{fileID: 0}}
 """
     for g,campos,c in s.scripts:
         o+=f"""--- !u!114 &{c}
@@ -186,14 +232,15 @@ BoxCollider:
     return o
 def emitPI(s,fatherTr):
     g=s.src.guid; rt=s.src.root.tr; rg=s.src.root.go
-    x,y,z,w=q(s.ry); ex=0
+    x,y,z,w=qe(s.rx,s.ry); ex=s.rx
     if isinstance(s.src,FBX) and s.src.zup:  # Tripo FBX es Z-up -> -90 X; s.ry = giro extra por modelo (antorcha -90 para pegar la placa al muro)
         a=math.radians(s.ry)/2; c,sn=math.cos(a),math.sin(a); r=math.sqrt(.5)
         x,y,z,w=round(-r*c,6),round(r*sn,6),round(r*sn,6),round(r*c,6); ex=-90
     mods=[(rt,'m_LocalPosition.x',s.pos[0]),(rt,'m_LocalPosition.y',s.pos[1]),(rt,'m_LocalPosition.z',s.pos[2]),
           (rt,'m_LocalRotation.w',w),(rt,'m_LocalRotation.x',x),(rt,'m_LocalRotation.y',y),(rt,'m_LocalRotation.z',z),
           (rt,'m_LocalEulerAnglesHint.x',ex),(rt,'m_LocalEulerAnglesHint.y',s.ry),(rt,'m_LocalEulerAnglesHint.z',0),(rg,'m_Name',s.name)]
-    if s.scale!=1: mods+=[(rt,'m_LocalScale.x',s.scale),(rt,'m_LocalScale.y',s.scale),(rt,'m_LocalScale.z',s.scale)]
+    if isinstance(s.scale,tuple): mods+=[(rt,'m_LocalScale.x',s.scale[0]),(rt,'m_LocalScale.y',s.scale[1]),(rt,'m_LocalScale.z',s.scale[2])]
+    elif s.scale!=1: mods+=[(rt,'m_LocalScale.x',s.scale),(rt,'m_LocalScale.y',s.scale),(rt,'m_LocalScale.z',s.scale)]
     o=f"""--- !u!1001 &{s.pi}
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -242,19 +289,25 @@ class FBX:
         import fbxbounds; b=fbxbounds.read(p+f); v=[x for a in b['verts'] for x in a]
         mn=[min(v[k::3]) for k in range(3)]; mx=[max(v[k::3]) for k in range(3)]
         e=[mx[k]-mn[k] for k in range(3)]
-        s.zup=e[2]>0 and abs(mn[2])<1e-3 and abs(mn[1])>1e-3   # Tripo HD: base en z=0 ; P1: base en y=0
+        s.zup=abs(mn[2])<abs(mn[1])   # la base del modelo esta en z=0 (Tripo HD / Smart Mesh) o en y=0 (P1); tolerante a mallas reducidas en Blender
         s.ext=(e[0],e[1],e[2]) if s.zup else (e[0],e[2],e[1])   # (ancho x, fondo, alto) en el marco del modelo
+import materiales, geo; materiales.crear()   # texturas/materiales nuevos y mapa nombre->material para los .meta de los OBJ
 sys_path=os.path.dirname(os.path.abspath(__file__))
 import sys; sys.path.insert(0,sys_path)
 F={n:FBX(n) for n in os.listdir(BASE+'/Modelos/Tripo') if os.path.isdir(BASE+'/Modelos/Tripo/'+n)}
-SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','VelaFlotante','AmbienteMagico','TintePorCasa')}
+SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','AmbienteMagico','TintePorCasa','ZonaNiebla','NieblaPorZonas','FuegoParticulas','SonidoAmbiente','HazPolvo')}
+# sonidos sintetizados (Herramientas/sonidos.py): referencia a un AudioClip y lista de clips para los campos de los scripts
+AU={os.path.basename(f)[:-9]:re.search(r'guid: (\w+)',open(f).read()).group(1) for f in glob.glob(BASE+'/Audio/*.wav.meta')}
+CLIP=lambda n: f'{{fileID: 8300000, guid: {AU[n]}, type: 3}}'
+CLIPS=lambda pre: '\n'+'\n'.join(f'  - {CLIP(n)}' for n in sorted(AU) if n.startswith(pre))
+SI={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Interaccion/{n}.cs.meta').read()).group(1) for n in ('InteraccionJugador','Retrato','Reja','Atril','Cofre','BolaCristal')}
 FLAMA=lambda v=0.35,vel=3: (SC['ParpadeoLuz'],{'variacion':v,'velocidad':vel})
 TORCH=(1.0,0.71,0.38)
 # ---------- KIT (pivote: centro de celda en el suelo para suelos/techos; centro del borde para muros, +Z hacia fuera)
 class OBJ:
     R=FBX.R
-    def __init__(s,name):
-        p=BASE+f'/Modelos/Kit/{name}.obj'
+    def __init__(s,name,carpeta='Modelos/Kit'):
+        p=BASE+f'/{carpeta}/{name}.obj'
         s.guid=re.search(r'guid: (\w+)',open(p+'.meta').read()).group(1); s.root=FBX.R
 O={n:OBJ(n) for n in ('SM_Suelo_4x4','SM_Techo_4x4','SM_Muro_4m','SM_Muro_Arco_4m','SM_Zocalo_4m','SM_Cornisa_4m','SM_Pilastra','SM_Esquina','SM_Columna','SM_Velo')}
 suelo=Prefab(KIT,'KIT_Suelo_4x4'); PI(O['SM_Suelo_4x4'],'Malla',suelo.root); suelo.save()
@@ -264,12 +317,17 @@ puerta=Prefab(KIT,'KIT_Muro_Puerta_4m'); PI(O['SM_Muro_Arco_4m'],'Malla',puerta.
 pil=Prefab(KIT,'KIT_Pilastra'); PI(O['SM_Pilastra'],'Malla',pil.root); pil.save()
 esq=Prefab(KIT,'KIT_Esquina'); PI(O['SM_Esquina'],'Malla',esq.root); esq.save()
 ant=Prefab(KIT,'KIT_Antorcha')
-PI(F['antorcha_pared'],'Modelo',ant.root,(0,-0.3,0),-90,0.6)
+import piezas as _pz; geo.guardar_obj(_pz.antorcha(),f'{BASE}/Modelos/Kit/Piezas/SM_Antorcha.obj')
+PI(OBJ('SM_Antorcha','Modelos/Kit/Piezas'),'Modelo',ant.root)   # antorcha propia, sin llama de malla
 GO('Luz',ant.root,(0,0.35,-0.3),static=False,light=(TORCH,2.5,6),scripts=[FLAMA()])
+GO('Fuego',ant.root,(0,0.24,-0.3),static=False,scripts=[(SC['FuegoParticulas'],{'tamano':0.6,'frio':0,'chispas':1,'humo':1,'sonido':CLIP('Fuego_Bucle')})])
 ant.save()
-marco=Prefab(KIT,'KIT_Marco_Retrato')
+marco=Prefab(KIT,'KIT_Marco_Retrato'); marco.root.static=False
+marco.root.scripts.append((SI['Retrato'],{},next(ids)))   # E - Ver retrato
 PI(F['marco_retrato'],'Marco',marco.root,(0,-0.7,-0.1),0,1.4)
 GO('Punto_Retrato',marco.root,(0,0,-0.05),static=False)
+geo.guardar_obj(_pz.lienzo(),f'{BASE}/Modelos/Kit/Piezas/SM_Lienzo.obj')
+PI(OBJ('SM_Lienzo','Modelos/Kit/Piezas'),'Lienzo',marco.root,(0,0,-0.07))   # oleo de relleno; la foto real va en Retrato.imagen
 PI(O['SM_Velo'],'Velo',marco.root)
 marco.save()
 nicho=Prefab(KIT,'KIT_Muro_Nicho_4m')
@@ -278,58 +336,119 @@ PI(marco,'Marco_Retrato',nicho.root,(0,1.6,0))
 PI(ant,'Antorcha_A',nicho.root,(-1.2,2.2,0)); PI(ant,'Antorcha_B',nicho.root,(1.2,2.2,0))
 nicho.save()
 col=Prefab(KIT,'KIT_Columna'); PI(O['SM_Columna'],'Malla',col.root); col.save()
-reja=Prefab(KIT,'KIT_Reja_3m')
+reja=Prefab(KIT,'KIT_Reja_3m'); reja.root.static=False
+reja.root.scripts.append((SI['Reja'],{'sonidoSubir':CLIP('Reja_Subir'),'sonidoGolpe':CLIP('Reja_Golpe')},next(ids)))   # E - Abrir reja
 _w,_d,_h=F['reja_ala'].ext; _s=3.05/_w
 PI(F['reja_ala'],'Modelo',reja.root,(0,0,0),0,round(_s,4)); cube(reja.root,'Colision',(0,1.75,0),(3,3.5,0.15),'Reja'); reja.save()
-atril=Prefab(KIT,'KIT_Atril'); PI(F['atril'],'Modelo',atril.root,(0,0,0),-90,1.2); cube(atril.root,'Colision',(0,0.6,0),(0.6,1.2,0.6),'Madera'); GO('Punto_Retrato_Final',atril.root,(0,1.6,0),static=False); atril.save()
-# ---------- MODULOS (uno por zona, generados desde Herramientas/plano.py)
-import sys; sys.path.insert(0,os.path.expanduser('~/mnt/Reto3-Protocol-Coffi/unity/Herramientas'))
-import importlib, plano; importlib.reload(plano)
+atril=Prefab(KIT,'KIT_Atril'); PI(F['atril'],'Modelo',atril.root,(0,0,0),-90,1.2); cube(atril.root,'Colision',(0,0.6,0),(0.6,1.2,0.6),'Madera'); GO('Punto_Retrato_Final',atril.root,(0,1.6,0),static=False)
+atril.root.static=False; atril.root.scripts.append((SI['Atril'],{'indice':'{fileID: 11400000, guid: '+re.search(r'guid: (\w+)',open(BASE+'/Datos/IndiceAnuario.asset.meta').read()).group(1)+', type: 2}'},next(ids))); atril.save()   # E - Leer el anuario
+# ---------- PIEZAS GENERADAS (brasero, sarcofagos, trono, estatua, velas...) -> KIT_Pieza_*
+import importlib, types, props, piezas, salas
+for _m in (props, piezas, salas): importlib.reload(_m)
 colq=Prefab(KIT,'KIT_Columna_Esquina'); PI(O['SM_Columna'],'Malla',colq.root,scale=0.8); colq.save()
-PIEZA={'suelo':suelo,'techo':techo,'muro':muro,'nicho':nicho,'arco':puerta,'pilastra':pil,'esquina':esq,'columna_esq':colq,'columna':col,'reja':reja}
-GRUPO={'suelo':'Suelo','techo':'Techo','muro':'Muros','nicho':'Muros','arco':'Muros','pilastra':'Muros','esquina':'Muros','columna_esq':'Muros','columna':'Decorado','reja':'Rejas'}
-import types, props; importlib.reload(props)
-ctx=types.SimpleNamespace(F=F,Prefab=Prefab,KIT=KIT,PI=PI,GO=GO,cube=cube,FLAMA=FLAMA,SC=SC,ids=ids)
+def FBX_PARTE(nombre,zup):
+    """FBX hecho en Blender a partir de uno de Tripo (Modelos/Kit/Cofre): misma orientacion que su original."""
+    o=FBX.__new__(FBX); p=BASE+f'/Modelos/Kit/Cofre/{nombre}.fbx'
+    o.guid=re.search(r'guid: (\w+)',open(p+'.meta').read()).group(1); o.root=FBX.R; o.zup=zup; return o
+TEXG=lambda n: re.search(r'guid: (\w+)',open(BASE+'/Texturas/'+n+'.meta').read()).group(1)
+ctx=types.SimpleNamespace(F=F,Prefab=Prefab,KIT=KIT,PI=PI,GO=GO,cube=cube,FLAMA=FLAMA,SC=SC,ids=ids,SI=SI,CLIP=CLIP,FBX_PARTE=FBX_PARTE,TEXG=TEXG)
 P=props.crear(ctx)
+for _f in ('KIT_Vela_Flotante','KIT_Prop_VelaFlotante'):   # las velas flotantes ya no se usan
+    for _e in ('.prefab','.prefab.meta'):
+        if os.path.exists(f'{KIT}/{_f}{_e}'): os.remove(f'{KIT}/{_f}{_e}')
+PZ={}
+import piezas_casas; importlib.reload(piezas_casas)
+for nombre,fn in list(piezas.PIEZAS.items())+list(piezas.RAYOS.items())+list(piezas_casas.PIEZAS_CASAS.items()):
+    geo.guardar_obj(fn(),f'{BASE}/Modelos/Kit/Piezas/{nombre}.obj',colisiones=not nombre.startswith(('SM_Llamas','SM_Fuego','SM_Velas','SM_Hongos')))
+    o=OBJ(nombre,'Modelos/Kit/Piezas'); pf=Prefab(KIT,'KIT_Pieza_'+nombre[3:]); PI(o,'Malla',pf.root); pf.save()
+    PZ[nombre[3:].lower()]=pf
+# braseros: modelo de Tripo + llamas generadas encima del cuenco
+for _k,_frio in (('brasero',0),('brasero_frio',1)):
+    _pf,_w,_d,_h=P['brasero']; _b=Prefab(KIT,'KIT_'+_k.title().replace('_',''))
+    PI(_pf,'Modelo',_b.root); GO('Fuego',_b.root,(0,round(_h*0.86,3),0),static=False,scripts=[(SC['FuegoParticulas'],{'tamano':1.35,'frio':_frio,'chispas':1,'humo':1-_frio,'sonido':CLIP('Fuego_Bucle')})]); _b.save(); PZ[_k]=_b
+_fh=Prefab(KIT,'KIT_Fuego_Hogar'); GO('Fuego',_fh.root,(0,0.05,0),static=False,scripts=[(SC['FuegoParticulas'],{'tamano':1.7,'frio':0,'chispas':1,'humo':1,'sonido':CLIP('Fuego_Bucle')})]); _fh.save(); PZ['fuego_hogar']=_fh
+# clave de decorado (salas.py) -> prefab
+PREF={'antorcha':ant,'marco':marco,'reja':reja,'atril':atril}
+FONDO_KIT={'antorcha':0.5}   # fondo de los prefabs del kit que se apoyan en el muro
+PREF.update({k:v for k,v in PZ.items()})
+FONDO={}
+for n,v in P.items():
+    if isinstance(v,tuple): PREF[n]=v[0]; FONDO[n]=v[2]
+    else: PREF[n]=v; FONDO[n]=P[n.rsplit('_',1)[0]][2]    # estandarte_casa_<Casa> -> fondo del modelo base
+PREF['brasero']=PZ['brasero']   # el brasero de Tripo con sus llamas, no el modelo suelto
+# ---------- MODULOS: una malla por sala + decorado + luces (Herramientas/salas.py)
+Z=salas.construir()
 modulos={}
-for zona,items in plano.colocar().items():
+# reverberacion por sala (AudioReverbPreset): 7 Auditorium, 8 Concerthall, 6 Stoneroom, 9 Cave
+REVERB={'Vestibulo':7,'Gryffindor':8,'Hufflepuff':6,'Ravenclaw':8,'Slytherin':9}
+GOTEO={'Slytherin':(-4.0,4.5,0.4),'Hufflepuff':(5.0,-4.5,0.22)}   # desplazamiento x, z y volumen del goteo
+for zona,z in Z.items():
+    mallas=[(f'SM_Sala_{zona}',z.m,True)]+z.extra+([(f'SM_Suciedad_{zona}',z.sucio,False)] if z.sucio.ntris() else [])
     m=Prefab(MOD,f'MOD_{zona}')
-    g={k:GO(k,m.root) for k in ('Suelo','Techo','Muros','Decorado','Rejas')}
-    nmuro=0; antorchas=set()
-    for k,n,pos,ry in sorted(items,key=lambda it:it[1]):
-        PI(PIEZA[k],n,g[GRUPO[k]],pos,ry)
-        if k=='muro':
-            nmuro+=1
-            if zona=='Vestibulo' or nmuro%2==0:
-                PI(ant,'Antorcha_'+n[5:],g['Decorado'],(pos[0],2.2,pos[2]),ry); antorchas.add(n)
-    props.decorar(ctx,P,zona,items,g,antorchas,plano.ZONAS[zona])
-    if zona=='Vestibulo':
-        for x,z in ((4,4),(-4,4),(4,-4),(-4,-4)): PI(col,f'Columna_{x}_{z}',g['Decorado'],(x,0,z))
-        PI(atril,'Atril',g['Decorado'],(0,0,0))
-        _,_,_,hc=P['candelabro']; PI(P['candelabro'][0],'Candelabro_Central',g['Decorado'],(0,round(3.75-hc,3),0))
+    g={k:GO(k,m.root,static=k in ('Arquitectura','Decorado')) for k in ('Arquitectura','Decorado','Luces','Rejas','Niebla','Sonido')}
+    for nombre,malla,col in mallas:
+        geo.guardar_obj(malla,f'{BASE}/Modelos/Kit/Salas/{nombre}.obj',colisiones=col)
+        PI(OBJ(nombre,'Modelos/Kit/Salas'),nombre[3:],g['Arquitectura'])
+    for d in z.deco:
+        x,y,zz=d['pos']
+        if d['pared']:   # se separa del muro la mitad del fondo del modelo (su frente es -Z local)
+            sep=FONDO.get(d['p'],FONDO_KIT.get(d['p'],0))*d['s']/2+(0.17 if d['p'].split('_')[0] in ('estanteria','estante') else 0.03); a=math.radians(d['ry'])   # los muebles de pie quedan por delante del zocalo
+            x,zz=x-math.sin(a)*sep,zz-math.cos(a)*sep
+        esc=d['s']   # solo escala uniforme: los modelos no se estiran
+        if d['p'] not in PREF: continue   # pieza de Tripo aun no importada
+        PI(PREF[d['p']],d['n'],g['Rejas' if d['p']=='reja' else 'Decorado'],(x,y,zz),d['ry'],esc,rx=d['rx'])
+    for L in z.luces:
+        scr=[(SC['ParpadeoLuz'],{'variacion':L['parpadeo'][0],'velocidad':L['parpadeo'][1]})] if L['parpadeo'] else []
+        GO(L['n'],g['Luces'],L['pos'],static=False,rx=L['rx'],ry=L['ry'],
+           light=dict(col=L['col'],i=L['i'],r=L['r'],tipo=L['tipo'],ang=L['ang'],sombra=L['sombra']),scripts=scr)
+    for k,(cen_,tam_) in enumerate(z.sondas):
+        GO(f'Sonda_Reflejos_{k}',g['Luces'],cen_,static=False,sonda=tam_)
+        # fondo de la sala: corriente de aire y reverberacion propia (catedral, bodega de piedra, cueva...)
+        GO(f'Sonido_Sala_{k}',g['Sonido'],cen_,static=False,scripts=[(SC['SonidoAmbiente'],{'clip':CLIP('Viento_Cripta' if zona=='Slytherin' else 'Viento_Galeria'),
+           'volumen':0.22,'radioLleno':round(0.5*min(tam_[0],tam_[2]),2),'radioMaximo':round(0.5*max(tam_[0],tam_[2])+3,2),'reverb':REVERB.get(zona,6)})])
+        if zona in GOTEO: GO(f'Sonido_Goteo_{k}',g['Sonido'],(cen_[0]+GOTEO[zona][0],cen_[1],cen_[2]+GOTEO[zona][1]),static=False,scripts=[(SC['SonidoAmbiente'],{'clip':CLIP('Goteo_Bucle'),
+           'volumen':GOTEO[zona][2],'radioLleno':2.5,'radioMaximo':12,'reverb':0})])
+    for k,hz in enumerate(z.haces):
+        GO(f'Haz_Grieta_{k}',g['Luces'],hz['pos'],ry=hz['ry'],rx=14,static=False,scripts=[(SC['HazPolvo'],{'largo':4.5,'ancho':hz['ancho'],'alto':hz['alto']})])
+    for k,nb in enumerate(z.niebla):
+        c=nb['color']
+        GO(f'Zona_Niebla_{k}',g['Niebla'],nb['centro'],static=False,scripts=[(SC['ZonaNiebla'],{
+            'tamano':'{x: %s, y: %s, z: %s}'%nb['tam'],'densidad':nb['densidad'],'color':'{r: %s, g: %s, b: %s, a: 1}'%c})])
     m.save(); modulos[zona]=m
+    print(zona,'tris',z.m.ntris(),'deco',len(z.deco),'luces',len(z.luces))
 # ---------- ESCENA
 SCENE=BASE+'/Escenas/Sala.unity'
-s=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'Sala_base.unity.txt')).read()
+s=open(os.path.join(HERR,'Sala_base.unity.txt')).read()
 head,_,_=s.partition('--- !u!1660057539')
 head=head.replace('m_LocalPosition: {x: 0, y: 1, z: -10}','m_LocalPosition: {x: 0, y: 1.7, z: -4}',1)
-# iluminacion de escena: niebla azul noche, ambiente plano oscuro, luz direccional como luna tenue
+# iluminacion de escena: oscuridad fria tipo catacumba; la luz sale del fuego y de la luna por las ventanas
 head=re.sub(r'  m_Fog: \d','  m_Fog: 1',head,1)
-head=re.sub(r'  m_FogColor: \{[^}]*\}','  m_FogColor: {r: 0.05, g: 0.075, b: 0.11, a: 1}',head,1)
+head=re.sub(r'  m_FogColor: \{[^}]*\}','  m_FogColor: {r: 0.015, g: 0.018, b: 0.026, a: 1}',head,1)
 head=re.sub(r'  m_FogMode: \d','  m_FogMode: 3',head,1)
-head=re.sub(r'  m_FogDensity: [\d.]+','  m_FogDensity: 0.045',head,1)
+head=re.sub(r'  m_FogDensity: [\d.]+','  m_FogDensity: 0.035',head,1)
 head=re.sub(r'  m_AmbientMode: \d','  m_AmbientMode: 3',head,1)
-head=re.sub(r'  m_AmbientSkyColor: \{[^}]*\}','  m_AmbientSkyColor: {r: 0.075, g: 0.085, b: 0.13, a: 1}',head,1)
+head=re.sub(r'  m_AmbientSkyColor: \{[^}]*\}','  m_AmbientSkyColor: {r: 0.016, g: 0.018, b: 0.028, a: 1}',head,1)
+head=re.sub(r'  m_SkyboxMaterial: \{[^}]*\}','  m_SkyboxMaterial: {fileID: 0}',head,1)
+# camara: fondo de noche (por las ventanas rotas y la boveda hundida) y plano cercano corto para primera persona
+ci=head.index('--- !u!20 &330585545'); cj=head.index('--- !u!',ci+10); cam=head[ci:cj]
+cam=re.sub(r'  m_ClearFlags: \d','  m_ClearFlags: 2',cam,1)
+cam=re.sub(r'  m_BackGroundColor: \{[^}]*\}','  m_BackGroundColor: {r: 0.012, g: 0.016, b: 0.028, a: 1}',cam,1)
+cam=cam.replace('near clip plane: 0.3','near clip plane: 0.05').replace('far clip plane: 1000','far clip plane: 150')
+head=head[:ci]+cam+head[cj:]
 li=head.index('m_Name: Directional Light'); seg=head[li:li+4000]
-seg2=re.sub(r'  m_Intensity: [\d.]+','  m_Intensity: 0.15',seg,1)
+seg2=re.sub(r'  m_Intensity: [\d.]+','  m_Intensity: 0',seg,1)   # sin sol/luna global: la luz de luna entra solo por ventanas y huecos (focos)
+seg2=re.sub(r'  m_Shadows:\r?\n    m_Type: \d','  m_Shadows:\n    m_Type: 0',seg2,1)
 seg2=re.sub(r'  m_Color: \{[^}]*\}','  m_Color: {r: 0.55, g: 0.62, b: 0.85, a: 1}',seg2,1)
 head=head[:li]+seg2+head[li+4000:]
-amb=GO('Ambiente',static=False,scripts=[(SC['AmbienteMagico'],{'seguir':'{fileID: 330585546}','maxParticulas':350,'volumen':'{x: 14, y: 4, z: 14}','colorPolvo':'{r: 1, g: 0.86, b: 0.55, a: 0.55}','exposicion':0.8,'bloom':1.0,'vineta':0.3,'filtroColor':'{r: 0.9, g: 0.93, b: 1, a: 1}'})])
+amb=GO('Ambiente',static=False,scripts=[(SC['AmbienteMagico'],{'seguir':'{fileID: 330585546}','maxParticulas':300,'volumen':'{x: 14, y: 5, z: 14}','colorPolvo':'{r: 0.85, g: 0.88, b: 1, a: 0.4}','exposicion':0.75,'bloom':1.2,'vineta':0.45,'filtroColor':'{r: 0.88, g: 0.92, b: 1, a: 1}'}),
+                                        (SC['NieblaPorZonas'],{'seguir':'{fileID: 330585546}','velocidad':1.5})])
 ent=GO('Entorno',static=False)
 for zona,m in modulos.items(): PI(m,zona,ent)
 # ---------- JUGADOR (primera persona): capsula + script, con la camara como hija
 SCRIPT_GUID=re.search(r'guid: (\w+)',open(BASE+'/Scripts/Jugador/ControladorPrimeraPersona.cs.meta').read()).group(1)
-PG,PT,PC,PS=2100000001,2100000002,2100000003,2100000004
+PG,PT,PC,PS,PI_,PP_,PM_=2100000001,2100000002,2100000003,2100000004,2100000005,2100000006,2100000007
+MENU_GUID=re.search(r'guid: (\w+)',open(BASE+'/Scripts/Jugador/MenuPausa.cs.meta').read()).group(1)
+PASOS_GUID=re.search(r'guid: (\w+)',open(BASE+'/Scripts/Jugador/PasosJugador.cs.meta').read()).group(1)
 head=head.replace('m_LocalPosition: {x: 0, y: 1.7, z: -4}','m_LocalPosition: {x: 0, y: 1.65, z: 0}',1)
 ci=head.index('--- !u!4 &330585546'); cj=head.index('--- !u!',ci+10)
 head=head[:ci]+head[ci:cj].replace('m_Father: {fileID: 0}',f'm_Father: {{fileID: {PT}}}')+head[cj:]
@@ -344,6 +463,9 @@ GameObject:
   - component: {{fileID: {PT}}}
   - component: {{fileID: {PC}}}
   - component: {{fileID: {PS}}}
+  - component: {{fileID: {PI_}}}
+  - component: {{fileID: {PP_}}}
+  - component: {{fileID: {PM_}}}
   m_Layer: 0
   m_Name: Jugador
   m_TagString: Player
@@ -360,7 +482,7 @@ Transform:
   m_GameObject: {{fileID: {PG}}}
   serializedVersion: 2
   m_LocalRotation: {{x: 0, y: 0, z: 0, w: 1}}
-  m_LocalPosition: {{x: 0, y: 0.05, z: -4}}
+  m_LocalPosition: {{x: 0, y: 0.05, z: -7.5}}
   m_LocalScale: {{x: 1, y: 1, z: 1}}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -402,14 +524,56 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {{fileID: 11500000, guid: {SCRIPT_GUID}, type: 3}}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   camara: {{fileID: 330585546}}
   velocidadAndar: 2.5
   velocidadCorrer: 4.5
   gravedad: -15
   sensibilidadRaton: 0.12
   limiteVertical: 80
+--- !u!114 &{PI_}
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {{fileID: 0}}
+  m_PrefabInstance: {{fileID: 0}}
+  m_PrefabAsset: {{fileID: 0}}
+  m_GameObject: {{fileID: {PG}}}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {{fileID: 11500000, guid: {SI['InteraccionJugador']}, type: 3}}
+  m_Name:
+  m_EditorClassIdentifier:
+  alcance: 2.6
+--- !u!114 &{PP_}
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {{fileID: 0}}
+  m_PrefabInstance: {{fileID: 0}}
+  m_PrefabAsset: {{fileID: 0}}
+  m_GameObject: {{fileID: {PG}}}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {{fileID: 11500000, guid: {PASOS_GUID}, type: 3}}
+  m_Name:
+  m_EditorClassIdentifier:
+  piedra: {CLIPS('Paso_Piedra')}
+  madera: {CLIPS('Paso_Madera')}
+  agua: {CLIPS('Paso_Agua')}
+  zancada: 0.75
+  volumen: 0.45
+--- !u!114 &{PM_}
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {{fileID: 0}}
+  m_PrefabInstance: {{fileID: 0}}
+  m_PrefabAsset: {{fileID: 0}}
+  m_GameObject: {{fileID: {PG}}}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {{fileID: 11500000, guid: {MENU_GUID}, type: 3}}
+  m_Name:
+  m_EditorClassIdentifier:
 """
 body=emit_tree(ent)+emit_tree(amb)+jug
 roots=['410087041','832575519',str(ent.tr),str(amb.tr),str(PT)]

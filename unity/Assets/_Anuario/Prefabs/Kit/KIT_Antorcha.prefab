@@ -31,6 +31,7 @@ Transform:
   m_Children:
   - {fileID: 2000000364}
   - {fileID: 2000000408}
+  - {fileID: 2000000441}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &2000000353
@@ -41,70 +42,58 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2000000342}
     m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.3
+      value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
       propertyPath: m_LocalPosition.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.5
+      value: 1.0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0.5
+      value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0.5
+      value: 0.0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0.5
+      value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
-      value: -90
+      value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: -90
+      value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+    - target: {fileID: 919132149155446097, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
       propertyPath: m_Name
       value: Modelo
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.6
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.6
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.6
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+  m_SourcePrefab: {fileID: 100100000, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
 --- !u!4 &2000000364 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 7f1dba4914667e9458c6eb089b0ef3d1, type: 3}
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 308ee773113d4362b1d41c354bbcc348, type: 3}
   m_PrefabInstance: {fileID: 2000000353}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &2000000397
@@ -187,3 +176,52 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   variacion: 0.35
   velocidad: 3
+--- !u!1 &2000000430
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2000000441}
+  - component: {fileID: 2000000419}
+  m_Layer: 0
+  m_Name: Fuego
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2000000441
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000430}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0.0, z: 0, w: 1.0}
+  m_LocalPosition: {x: 0, y: 0.24, z: -0.3}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2000000342}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2000000419
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000430}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b18b90f7a854a6ead0d7bbee6d28035, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  tamano: 0.6
+  frio: 0
+  chispas: 1
+  humo: 1
+  sonido: {fileID: 8300000, guid: 865ee67002644387a32a18ca3c73a5d7, type: 3}
