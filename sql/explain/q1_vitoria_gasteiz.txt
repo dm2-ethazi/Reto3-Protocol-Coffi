@@ -1,0 +1,16 @@
+Q1 · personajes de Vitoria-Gasteiz · PostgreSQL 16.15
+SET enable_seqscan = off;
+                                                                   QUERY PLAN
+-------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=8.17..8.18 rows=1 width=282) (actual time=0.035..0.035 rows=2 loops=1)
+   Sort Key: nombre
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=5
+   ->  Index Scan using personaje_ubicacion_lugar_idx on personaje  (cost=0.14..8.16 rows=1 width=282) (actual time=0.013..0.014 rows=2 loops=1)
+         Index Cond: (((ubicacion).nombre_lugar)::text = 'Vitoria-Gasteiz'::text)
+         Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=175
+ Planning Time: 0.686 ms
+ Execution Time: 0.061 ms
+(11 rows)
