@@ -12,6 +12,7 @@ e índices viven en SQL explícito y se aplican con migraciones numeradas.
 | `003_importacion.sql` | `importacion` (informe de cada pasada de PotterDB) |
 | `004_personaje.sql` | `personaje`, CHECK del compuesto y del slug, índices |
 | `005_medio.sql` | `medio` (metadatos de ANR1) |
+| `006_potterdb_identidad.sql` | `personaje.potterdb_id` UNIQUE, `especie`, `genero`, `patronus`; `estado`, `ruta`, `poster`, `codec` y `bitrate` en `medio` (§4.2.1, §5.1) |
 
 El issue pide «`001_tipos` … `004_casas`», pero `personaje.import_id` tiene FK a `importacion` y
 `medio.slug` a `personaje.slug`: el orden lo manda la dependencia, no la numeración del enunciado.
@@ -89,12 +90,13 @@ valor del contrato fijo para que se puedan lanzar sin parámetros.
 
 ## Decisiones
 
-**19 columnas, no 18.** §5.1 y el issue hablan de 18 columnas, pero §4.2.2 exige
-`campos_editados` para registrar qué campos tocó cada cliente. Contando la tabla real: `id`, `slug`,
+**23 columnas.** §5.1 y el issue de #2 hablan de 18 columnas, pero §4.2.2 exige
+`campos_editados` para registrar qué campos tocó cada cliente. La `004` implementó 19 —`id`, `slug`,
 `nombre`, `nombre_original`, `casa`, `rol`, `descripcion`, `vivo`, `alias`, `varita`, `ubicacion`,
 `retrato_ref`, `video_ref`, `video_duracion_s`, `import_id`, `actualizado_en`, `row_hash`,
-`borrado_en` y `campos_editados` son **19**. Se implementa la marca y no se omite: sin ella se
-perdería la trazabilidad que pide el contrato. La discrepancia queda anotada aquí y en la PR.
+`borrado_en` y `campos_editados`— y la v3.5 fija **23**: la `006` añade `potterdb_id` (UNIQUE, la
+identidad de la fuente y lo que sobrevive a un cambio de slug), `especie`, `genero` y `patronus`.
+Son 23 y no 18 porque el contrato creció, no porque el esquema se haya inventado columnas.
 
 **«Sin casa» es `casa NULL`.** No hay fila comodín en `casa`: el filtro por casa excluye a los
 personajes sin casa, como pide §4.2. La FK es `ON UPDATE CASCADE ON DELETE RESTRICT` para que no se
@@ -155,3 +157,8 @@ Execution Time: 0.055 ms
 
 Este apartado entrega solo esquema, migraciones y consultas. El repositorio Python (#6) y las rutas
 de la API (#1) consumen este esquema, pero no se implementan aquí.
+
+Las consultas de `queries/` reciben variables de `psql`; el repositorio (#6) repite su SQL con
+parámetros de `psycopg` (`%s`) en `backend/app/repositories/postgres.py`, que es la versión que usa
+la API. Las dos copias existen a propósito: `queries/` es la evidencia de §5.2 que se lanza a mano y
+con su EXPLAIN, y el repositorio es el código que corre en producción.

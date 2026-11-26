@@ -1,0 +1,691 @@
+import json
+import os
+from collections.abc import Iterator, Mapping, Sequence
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import psycopg
+import pytest
+from psycopg.rows import dict_row
+
+from app.core.errors import CharacterNotFoundError, DBIntegrityError
+from app.models.personaje import FichaFuente, PersonajePatch, Ubicacion, Varita
+from app.repositories.postgres import RepositorioPostgres, a_personaje
+
+RAIZ = Path(__file__).resolve().parents[2]
+SQL_DIR = RAIZ / "sql"
+
+
+class CursorFalso:
+    """Cursor con respuestas preparadas que recuerda lo que se le pidió."""
+
+    def __init__(
+        self,
+        filas: Sequence[Mapping[str, Any]] | None = None,
+        error: Exception | None = None,
+    ) -> None:
+        self.filas = list(filas or [])
+        self.error = error
+        self.consultas: list[tuple[str, Any]] = []
+        self.cerrado = False
+
+    def execute(self, consulta: str, parametros: Any = None) -> None:
+        self.consultas.append((consulta, parametros))
+        if self.error is not None:
+            raise self.error
+
+    def fetchone(self) -> Any:
+        return self.filas[0] if self.filas else None
+
+    def fetchall(self) -> Any:
+        return list(self.filas)
+
+    def close(self) -> None:
+        self.cerrado = True
+
+
+class ConexionFalsa:
+    """Conexión que entrega un cursor por llamada, en el orden preparado."""
+
+    def __init__(self, *respuestas: tuple[Sequence[Mapping[str, Any]], Exception | None]) -> None:
+        self._respuestas = list(respuestas)
+        self.cursores: list[CursorFalso] = []
+
+    def cursor(self) -> CursorFalso:
+        filas, error = self._respuestas.pop(0) if self._respuestas else ([], None)
+        cursor = CursorFalso(filas, error)
+        self.cursores.append(cursor)
+        return cursor
+
+    def commit(self) -> None:
+        return None
+
+    def rollback(self) -> None:
+        return None
+
+
+def fila(**cambios: Any) -> dict[str, Any]:
+    """Fila completa de `personaje` tal y como la devuelve el repositorio."""
+
+    base: dict[str, Any] = {
+        "id": 1,
+        "slug": "harry-potter",
+        "potterdb_id": "3f1c0f9e-0000-4000-8000-000000000001",
+        "nombre": "Harry Potter",
+        "nombre_original": "Harry Potter",
+        "especie": "human",
+        "genero": "male",
+        "casa": "Gryffindor",
+        "rol": "Estudiante",
+        "descripcion": "El niño que vivió",
+        "patronus": "ciervo",
+        "vivo": True,
+        "alias": ["The Boy Who Lived"],
+        "varita_madera": "Holly",
+        "varita_nucleo": "Phoenix feather",
+        "varita_longitud_cm": Decimal("27.9"),
+        "latitud": Decimal("42.846718"),
+        "longitud": Decimal("-2.671635"),
+        "nombre_lugar": "Vitoria-Gasteiz",
+        "retrato_ref": "media/retratos/harry-potter.jpg",
+        "video_ref": None,
+        "video_duracion_s": None,
+        "import_id": UUID("00000000-0000-4000-8000-000000000001"),
+        "actualizado_en": datetime(2026, 11, 26, 9, 0, tzinfo=UTC),
+        "row_hash": "a" * 64,
+        "borrado_en": None,
+        "campos_editados": [{"campo": "rol", "autor": "desktop"}],
+    }
+    base.update(cambios)
+    return base
+
+
+def ficha(**cambios: Any) -> FichaFuente:
+    base: dict[str, Any] = {
+        "potterdb_id": "3f1c0f9e-0000-4000-8000-000000000001",
+        "slug": "harry-potter",
+        "nombre": "Harry Potter",
+        "row_hash": "b" * 64,
+        "especie": "human",
+        "genero": "male",
+        "casa": "Gryffindor",
+        "alias": ["The Boy Who Lived"],
+        "varita": Varita(madera="Holly", nucleo="Phoenix feather", longitud_cm=27.9),
+        "ubicacion": Ubicacion(
+            latitud=42.846718, longitud=-2.671635, nombre_lugar="Vitoria-Gasteiz"
+        ),
+        "patronus": "ciervo",
+    }
+    base.update(cambios)
+    return FichaFuente(**base)
+
+
+# --------------------------------------------------------------------------- #
+# Modelo
+# --------------------------------------------------------------------------- #
+
+
+def test_a_personaje_descompone_compuestos_y_marcas() -> None:
+    personaje = a_personaje(fila())
+
+    assert personaje.slug == "harry-potter"
+    assert personaje.varita == Varita(
+        madera="Holly",
+        nucleo="Phoenix feather",
+        longitud_cm=27.9,
+    )
+    assert personaje.ubicacion == Ubicacion(
+        latitud=42.846718,
+        longitud=-2.671635,
+        nombre_lugar="Vitoria-Gasteiz",
+    )
+    assert [marca.campo for marca in personaje.campos_editados] == ["rol"]
+    assert personaje.campos_editados[0].autor == "desktop"
+    assert personaje.alias == ["The Boy Who Lived"]
+
+
+def test_a_personaje_sin_compuestos_ni_marcas() -> None:
+    personaje = a_personaje(
+        fila(
+            varita_madera=None,
+            varita_nucleo=None,
+            varita_longitud_cm=None,
+            latitud=None,
+            longitud=None,
+            nombre_lugar=None,
+            alias=None,
+            campos_editados=["nombre", {"campo": "casa"}],
+        )
+    )
+
+    assert personaje.varita is None
+    assert personaje.ubicacion is None
+    assert personaje.alias == []
+    assert [marca.campo for marca in personaje.campos_editados] == ["nombre", "casa"]
+
+
+def test_a_personaje_ignora_campos_editados_que_no_son_lista() -> None:
+    personaje = a_personaje(fila(campos_editados={"campo": "nombre"}))
+
+    assert personaje.campos_editados == []
+
+
+# --------------------------------------------------------------------------- #
+# Lectura
+# --------------------------------------------------------------------------- #
+
+
+def test_listar_sin_filtros_pagina() -> None:
+    conexion = ConexionFalsa(([fila()], None))
+
+    resultado = RepositorioPostgres(conexion).listar()
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "p.borrado_en IS NULL" in consulta
+    assert "LIMIT %s OFFSET %s" in consulta
+    assert parametros == [20, 0]
+    assert [personaje.slug for personaje in resultado] == ["harry-potter"]
+    assert conexion.cursores[0].cerrado
+
+
+def test_listar_con_casa_rol_y_busqueda() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    RepositorioPostgres(conexion).listar(casa="Gryffindor", rol="Estudiante", q="harr", desde=40)
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "p.casa = %s" in consulta
+    assert "p.rol = %s" in consulta
+    assert "p.nombre ILIKE %s OR p.slug ILIKE %s" in consulta
+    assert parametros == ["Gryffindor", "Estudiante", "%harr%", "%harr%", 20, 40]
+
+
+def test_detalle_no_encontrado() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    with pytest.raises(CharacterNotFoundError) as error:
+        RepositorioPostgres(conexion).detalle("nadie")
+
+    assert "nadie" in str(error.value)
+
+
+def test_casas_cuenta_personajes_vivos() -> None:
+    conexion = ConexionFalsa(([{"nombre": "Gryffindor", "personajes": 3}], None))
+
+    casas = RepositorioPostgres(conexion).casas()
+
+    assert casas[0].nombre == "Gryffindor"
+    assert casas[0].personajes == 3
+
+
+def test_medios_exige_personaje_existente() -> None:
+    conexion = ConexionFalsa(
+        ([fila()], None),
+        ([{"id": 1, "slug": "harry-potter", "tipo": "retrato"}], None),
+    )
+
+    medios = RepositorioPostgres(conexion).medios("harry-potter")
+
+    assert medios == [{"id": 1, "slug": "harry-potter", "tipo": "retrato"}]
+    assert "FROM medio m" in conexion.cursores[1].consultas[0][0]
+
+
+def test_por_lugar_q1() -> None:
+    conexion = ConexionFalsa(
+        (
+            [
+                {
+                    "nombre": "Harry Potter",
+                    "lugar": "Vitoria-Gasteiz",
+                    "latitud_redondeada": Decimal("42.8467"),
+                }
+            ],
+            None,
+        )
+    )
+
+    filas = RepositorioPostgres(conexion).por_lugar("Vitoria-Gasteiz")
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "(p.ubicacion).nombre_lugar = %s" in consulta
+    assert parametros == ["Vitoria-Gasteiz"]
+    assert filas[0].latitud_redondeada == 42.8467
+
+
+def test_por_alias_q2() -> None:
+    conexion = ConexionFalsa(([fila()], None))
+
+    resultado = RepositorioPostgres(conexion).por_alias("The Boy Who Lived")
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "p.alias @> ARRAY[%s]::text[]" in consulta
+    assert parametros == ["The Boy Who Lived"]
+    assert resultado[0].nombre == "Harry Potter"
+
+
+def test_por_ubicacion_q3() -> None:
+    conexion = ConexionFalsa(([fila()], None))
+
+    RepositorioPostgres(conexion).por_ubicacion(
+        Ubicacion(latitud=42.846718, longitud=-2.671635, nombre_lugar="Vitoria-Gasteiz")
+    )
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "ROW(%s::numeric, %s::numeric, %s::varchar)::tipo_ubicacion" in consulta
+    assert parametros == [42.846718, -2.671635, "Vitoria-Gasteiz"]
+
+
+# --------------------------------------------------------------------------- #
+# Escritura: ubicación (Q4 y Q5)
+# --------------------------------------------------------------------------- #
+
+
+def test_actualizar_ubicacion_q4() -> None:
+    conexion = ConexionFalsa(([fila(nombre_lugar="Madrid")], None))
+
+    personaje = RepositorioPostgres(conexion).actualizar_ubicacion(
+        "harry-potter",
+        Ubicacion(latitud=40.416775, longitud=-3.70379, nombre_lugar="Madrid"),
+    )
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "(p.ubicacion).nombre_lugar" not in consulta.split("WHERE")[0]
+    assert parametros == {
+        "slug": "harry-potter",
+        "latitud": 40.416775,
+        "longitud": -3.70379,
+        "nombre_lugar": "Madrid",
+    }
+    assert personaje.ubicacion is not None
+    assert personaje.ubicacion.nombre_lugar == "Madrid"
+
+
+def test_actualizar_ubicacion_sin_personaje() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    with pytest.raises(CharacterNotFoundError):
+        RepositorioPostgres(conexion).actualizar_ubicacion(
+            "nadie",
+            Ubicacion(latitud=0, longitud=0, nombre_lugar="X"),
+        )
+
+
+def test_renombrar_lugar_q5() -> None:
+    conexion = ConexionFalsa(([fila(nombre_lugar="Bilbao")], None))
+
+    RepositorioPostgres(conexion).renombrar_lugar("harry-potter", "Bilbao")
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "(p.ubicacion).latitud" in consulta
+    assert "AND p.ubicacion IS NOT NULL" in consulta
+    assert parametros == {"slug": "harry-potter", "nombre_lugar": "Bilbao"}
+
+
+def test_renombrar_lugar_sin_ubicacion() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    with pytest.raises(CharacterNotFoundError) as error:
+        RepositorioPostgres(conexion).renombrar_lugar("luna-lovegood", "Bilbao")
+
+    assert "luna-lovegood" in str(error.value)
+
+
+# --------------------------------------------------------------------------- #
+# Escritura: PATCH con marca por campo (§4.2.2)
+# --------------------------------------------------------------------------- #
+
+
+def test_parchear_marca_el_campo_y_conserva_las_marcas_anteriores() -> None:
+    conexion = ConexionFalsa(
+        ([fila()], None),
+        (
+            [
+                fila(nombre="Harry J. Potter"),
+            ],
+            None,
+        ),
+    )
+
+    RepositorioPostgres(conexion).parchear(
+        "harry-potter",
+        PersonajePatch(nombre="Harry J. Potter"),
+        autor="desktop",
+    )
+
+    consulta, parametros = conexion.cursores[1].consultas[0]
+    assert "SET nombre = %(nombre)s" in consulta
+    assert "campos_editados = %(campos_editados)s::jsonb" in consulta
+    assert parametros["nombre"] == "Harry J. Potter"
+    assert json.loads(parametros["campos_editados"]) == [
+        {"campo": "rol", "autor": "desktop"},
+        {"campo": "nombre", "autor": "desktop"},
+    ]
+
+
+def test_parchear_no_duplica_la_marca_del_mismo_campo() -> None:
+    conexion = ConexionFalsa(
+        ([fila(campos_editados=[{"campo": "nombre", "autor": "android"}])], None),
+        ([fila()], None),
+    )
+
+    RepositorioPostgres(conexion).parchear(
+        "harry-potter",
+        PersonajePatch(nombre="Harry Potter"),
+        autor="desktop",
+    )
+
+    _, parametros = conexion.cursores[1].consultas[0]
+    assert json.loads(parametros["campos_editados"]) == [
+        {"campo": "nombre", "autor": "desktop"},
+    ]
+
+
+def test_parchear_varita_alias_y_nulos() -> None:
+    conexion = ConexionFalsa(([fila()], None), ([fila()], None))
+
+    RepositorioPostgres(conexion).parchear(
+        "harry-potter",
+        PersonajePatch(
+            varita=Varita(madera="Vine", nucleo="Dragon heartstring", longitud_cm=27.3),
+            alias=["Harry", "The Boy Who Lived"],
+        ),
+    )
+
+    consulta, parametros = conexion.cursores[1].consultas[0]
+    assert "ROW(%(varita_madera)s::varchar" in consulta
+    assert "alias = %(alias)s::text[]" in consulta
+    assert parametros["varita_madera"] == "Vine"
+    assert parametros["varita_longitud"] == 27.3
+    assert parametros["alias"] == ["Harry", "The Boy Who Lived"]
+    assert json.loads(parametros["campos_editados"]) == [
+        {"campo": "rol", "autor": "desktop"},
+        {"campo": "varita"},
+        {"campo": "alias"},
+    ]
+
+
+def test_parchear_varita_nula() -> None:
+    conexion = ConexionFalsa(([fila()], None), ([fila(varita_madera=None)], None))
+
+    RepositorioPostgres(conexion).parchear("harry-potter", PersonajePatch(varita=None))
+
+    _, parametros = conexion.cursores[1].consultas[0]
+    assert parametros["varita_madera"] is None
+    assert parametros["varita_nucleo"] is None
+    assert parametros["varita_longitud"] is None
+
+
+def test_parchear_sin_campos_no_escribe() -> None:
+    conexion = ConexionFalsa(([fila()], None))
+
+    personaje = RepositorioPostgres(conexion).parchear("harry-potter", PersonajePatch())
+
+    assert personaje.nombre == "Harry Potter"
+    assert len(conexion.cursores) == 1
+
+
+def test_parchear_personaje_borrado() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    with pytest.raises(CharacterNotFoundError):
+        RepositorioPostgres(conexion).parchear("harry-potter", PersonajePatch(nombre="X"))
+
+
+# --------------------------------------------------------------------------- #
+# Escritura: importación idempotente (§4.2)
+# --------------------------------------------------------------------------- #
+
+
+def test_upsert_alta() -> None:
+    conexion = ConexionFalsa(([], None), ([fila()], None))
+
+    resultado = RepositorioPostgres(conexion).upsert(
+        ficha(),
+        import_id=UUID("00000000-0000-4000-8000-000000000001"),
+    )
+
+    consulta, parametros = conexion.cursores[1].consultas[0]
+    assert "ON CONFLICT (potterdb_id) DO UPDATE" in consulta
+    assert "'nombre' = ANY(%(editados)s::text[])" in consulta
+    assert parametros["editados"] == []
+    assert resultado.accion == "alta"
+    assert resultado.slug == "harry-potter"
+    assert resultado.slug_cambia is False
+
+
+def test_upsert_sin_cambios_no_escribe() -> None:
+    conexion = ConexionFalsa(([fila(row_hash="b" * 64)], None))
+
+    resultado = RepositorioPostgres(conexion).upsert(ficha())
+
+    assert resultado.accion == "sin_cambios"
+    assert len(conexion.cursores) == 1
+
+
+def test_upsert_actualiza_y_conserva_los_campos_marcados() -> None:
+    conexion = ConexionFalsa(
+        (
+            [
+                fila(
+                    row_hash="c" * 64,
+                    campos_editados=[{"campo": "nombre", "autor": "desktop"}],
+                )
+            ],
+            None,
+        ),
+        ([fila()], None),
+    )
+
+    resultado = RepositorioPostgres(conexion).upsert(ficha())
+
+    _, parametros = conexion.cursores[1].consultas[0]
+    assert parametros["editados"] == ["nombre"]
+    assert resultado.accion == "actualizacion"
+    assert resultado.campos_conservados == ["nombre"]
+
+
+def test_upsert_adopta_la_fila_heredada_por_slug() -> None:
+    conexion = ConexionFalsa(
+        ([fila(potterdb_id=None, row_hash="c" * 64)], None),
+        ([{"id": 1}], None),
+        ([fila()], None),
+    )
+
+    resultado = RepositorioPostgres(conexion).upsert(ficha())
+
+    consulta_adopcion, parametros_adopcion = conexion.cursores[1].consultas[0]
+    assert "SET potterdb_id = %(potterdb_id)s" in consulta_adopcion
+    assert "p.potterdb_id IS NULL" in consulta_adopcion
+    assert parametros_adopcion == {
+        "id": 1,
+        "potterdb_id": "3f1c0f9e-0000-4000-8000-000000000001",
+    }
+    assert resultado.accion == "actualizacion"
+
+
+def test_upsert_informa_del_slug_distinto_y_conserva_el_local() -> None:
+    conexion = ConexionFalsa(
+        ([fila(slug="harry-potter", row_hash="c" * 64)], None),
+        ([fila(slug="harry-potter")], None),
+    )
+
+    resultado = RepositorioPostgres(conexion).upsert(ficha(slug="harry-james-potter"))
+
+    consulta, _ = conexion.cursores[1].consultas[0]
+    assert "slug =" not in consulta.split("ON CONFLICT")[1]
+    assert resultado.slug == "harry-potter"
+    assert resultado.slug_fuente == "harry-james-potter"
+    assert resultado.slug_cambia is True
+
+
+def test_upsert_no_resucita_un_personaje_borrado() -> None:
+    conexion = ConexionFalsa(([fila(borrado_en=datetime(2026, 11, 20, tzinfo=UTC))], None))
+
+    resultado = RepositorioPostgres(conexion).upsert(ficha())
+
+    assert resultado.accion == "descartado"
+    assert len(conexion.cursores) == 1
+
+
+def test_upsert_sin_fila_devuelta() -> None:
+    conexion = ConexionFalsa(([], None), ([], None))
+
+    with pytest.raises(DBIntegrityError):
+        RepositorioPostgres(conexion).upsert(ficha())
+
+
+def test_integridad_se_traduce_a_db_integrity_error() -> None:
+    conexion = ConexionFalsa(([], psycopg.errors.IntegrityError("check")))
+
+    with pytest.raises(DBIntegrityError) as error:
+        RepositorioPostgres(conexion).listar()
+
+    assert error.value.code.value == "DB_INTEGRITY_ERROR"
+    assert conexion.cursores[0].cerrado
+
+
+# --------------------------------------------------------------------------- #
+# Integración con PostgreSQL real (se salta sin POSTGRES_TEST_URL)
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture(scope="session")
+def dsn() -> str:
+    valor = os.environ.get("POSTGRES_TEST_URL")
+    if not valor:
+        pytest.skip("Define POSTGRES_TEST_URL=postgresql://… para probar contra PostgreSQL")
+    return valor
+
+
+@pytest.fixture(scope="session")
+def esquema(dsn: str) -> None:
+    """Aplica 001–006 una vez; el DDL es idempotente."""
+
+    with psycopg.connect(dsn, autocommit=True) as conexion:
+        for ruta in sorted(SQL_DIR.glob("[0-9][0-9][0-9]_*.sql")):
+            conexion.execute(ruta.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def conexion(dsn: str, esquema: None) -> Iterator[psycopg.Connection[dict[str, Any]]]:
+    conexion_real = psycopg.connect(dsn, row_factory=dict_row)
+    try:
+        yield conexion_real
+    finally:
+        conexion_real.rollback()
+        conexion_real.close()
+
+
+@pytest.fixture
+def repo(conexion: psycopg.Connection[dict[str, Any]]) -> RepositorioPostgres:
+    return RepositorioPostgres(conexion)
+
+
+def test_integracion_alta_detalle_y_listado(repo: RepositorioPostgres) -> None:
+    resultado = repo.upsert(ficha())
+
+    assert resultado.accion == "alta"
+    detalle = repo.detalle("harry-potter")
+    assert detalle.potterdb_id == "3f1c0f9e-0000-4000-8000-000000000001"
+    assert detalle.varita is not None
+    assert detalle.varita.madera == "Holly"
+    assert detalle.ubicacion is not None
+    assert detalle.ubicacion.nombre_lugar == "Vitoria-Gasteiz"
+    assert [p.slug for p in repo.listar(casa="Gryffindor")] == ["harry-potter"]
+    gryffindor = repo.casas()[0]
+    assert gryffindor.nombre == "Gryffindor"
+    assert gryffindor.personajes == 1
+
+
+def test_integracion_segunda_pasada_no_actualiza(repo: RepositorioPostgres) -> None:
+    repo.upsert(ficha())
+
+    assert repo.upsert(ficha()).accion == "sin_cambios"
+
+
+def test_integracion_patch_marca_y_la_importacion_respeta(
+    repo: RepositorioPostgres,
+) -> None:
+    repo.upsert(ficha())
+    repo.parchear("harry-potter", PersonajePatch(nombre="Harry J. Potter"), autor="desktop")
+
+    cambiado = repo.upsert(ficha(nombre="Harry Potter", row_hash="d" * 64))
+
+    assert cambiado.campos_conservados == ["nombre"]
+    assert repo.detalle("harry-potter").nombre == "Harry J. Potter"
+
+
+def test_integracion_adopcion_por_slug(
+    repo: RepositorioPostgres,
+    conexion: psycopg.Connection[dict[str, Any]],
+) -> None:
+    conexion.execute(
+        "INSERT INTO personaje (slug, nombre, row_hash) VALUES (%s, %s, %s)",
+        ["ronald-weasley", "Ronald Weasley", "e" * 64],
+    )
+
+    resultado = repo.upsert(
+        ficha(
+            potterdb_id="3f1c0f9e-0000-4000-8000-000000000002",
+            slug="ronald-weasley",
+            nombre="Ronald Weasley",
+            row_hash="f" * 64,
+        )
+    )
+
+    assert resultado.accion == "actualizacion"
+    assert repo.detalle("ronald-weasley").potterdb_id == "3f1c0f9e-0000-4000-8000-000000000002"
+
+
+def test_integracion_slug_de_la_fuente_distinto(
+    repo: RepositorioPostgres,
+    conexion: psycopg.Connection[dict[str, Any]],
+) -> None:
+    repo.upsert(ficha())
+    conexion.execute("UPDATE personaje SET row_hash = %s", ["0" * 64])
+
+    resultado = repo.upsert(ficha(slug="harry-james-potter", row_hash="1" * 64))
+
+    assert resultado.slug_cambia is True
+    assert resultado.slug == "harry-potter"
+    assert repo.detalle("harry-potter").slug == "harry-potter"
+
+
+def test_integracion_borrado_no_vuelve(
+    repo: RepositorioPostgres,
+    conexion: psycopg.Connection[dict[str, Any]],
+) -> None:
+    repo.upsert(ficha())
+    conexion.execute("UPDATE personaje SET borrado_en = now() WHERE slug = %s", ["harry-potter"])
+
+    assert repo.upsert(ficha(row_hash="2" * 64)).accion == "descartado"
+    with pytest.raises(CharacterNotFoundError):
+        repo.detalle("harry-potter")
+
+
+def test_integracion_q1_a_q5(repo: RepositorioPostgres) -> None:
+    repo.upsert(ficha())
+
+    assert [f.nombre for f in repo.por_lugar("Vitoria-Gasteiz")] == ["Harry Potter"]
+    assert [p.slug for p in repo.por_alias("The Boy Who Lived")] == ["harry-potter"]
+    assert [
+        p.slug
+        for p in repo.por_ubicacion(
+            Ubicacion(latitud=42.846718, longitud=-2.671635, nombre_lugar="Vitoria-Gasteiz")
+        )
+    ] == ["harry-potter"]
+
+    movido = repo.actualizar_ubicacion(
+        "harry-potter",
+        Ubicacion(latitud=40.416775, longitud=-3.70379, nombre_lugar="Madrid"),
+    )
+    assert movido.ubicacion is not None
+    assert movido.ubicacion.nombre_lugar == "Madrid"
+
+    renombrado = repo.renombrar_lugar("harry-potter", "Bilbao")
+    assert renombrado.ubicacion is not None
+    assert renombrado.ubicacion.nombre_lugar == "Bilbao"
+    assert renombrado.ubicacion.latitud == 40.416775
