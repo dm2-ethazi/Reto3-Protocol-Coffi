@@ -1,0 +1,96 @@
+package com.dm2.anuario.desktop.ui;
+
+import javafx.scene.Group;
+import javafx.scene.Node;
+import javafx.scene.shape.SVGPath;
+
+import java.util.Map;
+
+/**
+ * Iconos vectoriales embebidos (Material Icons, Apache 2.0).
+ *
+ * <p>Son decorativos: el texto del botón sigue siendo el portador de la información, como exige
+ * el contrato §7.1. Se escalan a un tamaño de 16 px y heredan el color desde el CSS.</p>
+ */
+public final class Icons {
+
+    private static final Map<String, String> PATHS = Map.ofEntries(
+            Map.entry("search",
+                    "M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 "
+                            + "3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 "
+                            + "11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"),
+            Map.entry("add", "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"),
+            Map.entry("edit",
+                    "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 "
+                            + "0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"),
+            Map.entry("delete",
+                    "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"),
+            Map.entry("refresh",
+                    "M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 "
+                            + "0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 "
+                            + "6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"),
+            Map.entry("back",
+                    "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"),
+            Map.entry("settings",
+                    "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 "
+                            + ".12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94"
+                            + "l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59"
+                            + ".24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47"
+                            + ".12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 "
+                            + "0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54"
+                            + "c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 "
+                            + "1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01"
+                            + "-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6"
+                            + "-1.62 3.6-3.6 3.6z"),
+            Map.entry("book",
+                    "M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 "
+                            + "4h5v8l-2.5-1.5L6 12V4z"),
+            Map.entry("layers",
+                    "M11.99 18.54l-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 "
+                            + "9l-9-7-9 7 1.63 1.27L12 16z"),
+            Map.entry("save",
+                    "M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 "
+                            + "0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"),
+            Map.entry("close",
+                    "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 "
+                            + "19 19 17.59 13.41 12z"),
+            Map.entry("download", "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"),
+            Map.entry("play", "M8 5v14l11-7z"),
+            Map.entry("check", "M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"),
+            Map.entry("comment",
+                    "M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18z"),
+            Map.entry("list",
+                    "M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"),
+            Map.entry("help",
+                    "M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 "
+                            + "12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 "
+                            + "0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 "
+                            + "0-2.21-1.79-4-4-4z"),
+            Map.entry("chevronLeft", "M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"),
+            Map.entry("chevronRight", "M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z")
+    );
+
+    private Icons() {
+    }
+
+    /** Icono decorativo de 16 px listo para usarse como gráfico de un botón. */
+    public static Node of(String name) {
+        return of(name, 16);
+    }
+
+    public static Node of(String name, double size) {
+        SVGPath path = new SVGPath();
+        path.setContent(PATHS.getOrDefault(name, ""));
+        path.getStyleClass().add("icon");
+        path.setMouseTransparent(true);
+        path.setFocusTraversable(false);
+
+        Group group = new Group(path);
+        double scale = size / 24.0;
+        group.setScaleX(scale);
+        group.setScaleY(scale);
+        group.setMouseTransparent(true);
+        group.setFocusTraversable(false);
+        return group;
+    }
+}

@@ -32,30 +32,39 @@
                 <ColumnConstraints hgrow="ALWAYS" prefWidth="260"/>
             </columnConstraints>
 
-            <Label text="%editor.slug" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+            <Label fx:id="slugLabel" text="%editor.slug" styleClass="field-label" labelFor="$slugField"
+                   GridPane.columnIndex="0" GridPane.rowIndex="0"/>
             <TextField fx:id="slugField" promptText="%editor.slugPrompt" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
-            <Label text="%editor.name" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="0"/>
+            <Label fx:id="nameLabel" text="%editor.name" styleClass="field-label" labelFor="$nameField"
+                   GridPane.columnIndex="2" GridPane.rowIndex="0"/>
             <TextField fx:id="nameField" GridPane.columnIndex="3" GridPane.rowIndex="0"/>
 
-            <Label text="%editor.house" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+            <Label fx:id="houseLabel" text="%editor.house" styleClass="field-label" labelFor="$houseBox"
+                   GridPane.columnIndex="0" GridPane.rowIndex="1"/>
             <ComboBox fx:id="houseBox" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
-            <Label text="%editor.role" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="1"/>
+            <Label fx:id="roleLabel" text="%editor.role" styleClass="field-label" labelFor="$roleBox"
+                   GridPane.columnIndex="2" GridPane.rowIndex="1"/>
             <ComboBox fx:id="roleBox" maxWidth="Infinity" GridPane.columnIndex="3" GridPane.rowIndex="1"/>
 
-            <Label text="%ficha.species" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+            <Label fx:id="speciesLabel" text="%ficha.species" styleClass="field-label" labelFor="$speciesField"
+                   GridPane.columnIndex="0" GridPane.rowIndex="2"/>
             <TextField fx:id="speciesField" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
-            <Label text="%ficha.gender" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="2"/>
+            <Label fx:id="genderLabel" text="%ficha.gender" styleClass="field-label" labelFor="$genderField"
+                   GridPane.columnIndex="2" GridPane.rowIndex="2"/>
             <TextField fx:id="genderField" GridPane.columnIndex="3" GridPane.rowIndex="2"/>
 
-            <Label text="%ficha.patronus" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+            <Label fx:id="patronusLabel" text="%ficha.patronus" styleClass="field-label" labelFor="$patronusField"
+                   GridPane.columnIndex="0" GridPane.rowIndex="3"/>
             <TextField fx:id="patronusField" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
 
-            <Label text="%editor.description" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="4"
+            <Label fx:id="descriptionLabel" text="%editor.description" styleClass="field-label"
+                   labelFor="$descriptionArea" GridPane.columnIndex="0" GridPane.rowIndex="4"
                    GridPane.valignment="TOP"/>
             <TextArea fx:id="descriptionArea" prefRowCount="3" wrapText="true"
                       GridPane.columnIndex="1" GridPane.rowIndex="4" GridPane.columnSpan="3"/>
 
-            <Label text="%ficha.alias" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="5"/>
+            <Label fx:id="aliasLabel" text="%ficha.alias" styleClass="field-label" labelFor="$aliasField"
+                   GridPane.columnIndex="0" GridPane.rowIndex="5"/>
             <TextField fx:id="aliasField" promptText="%editor.aliasPrompt"
                        GridPane.columnIndex="1" GridPane.rowIndex="5" GridPane.columnSpan="3"/>
         </GridPane>
@@ -68,11 +77,14 @@
                 <ColumnConstraints minWidth="104" prefWidth="118"/>
                 <ColumnConstraints hgrow="ALWAYS" prefWidth="260"/>
             </columnConstraints>
-            <Label text="%editor.wandWood" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+            <Label fx:id="wandWoodLabel" text="%editor.wandWood" styleClass="field-label" labelFor="$wandWoodField"
+                   GridPane.columnIndex="0" GridPane.rowIndex="0"/>
             <TextField fx:id="wandWoodField" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
-            <Label text="%editor.wandCore" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="0"/>
+            <Label fx:id="wandCoreLabel" text="%editor.wandCore" styleClass="field-label" labelFor="$wandCoreField"
+                   GridPane.columnIndex="2" GridPane.rowIndex="0"/>
             <TextField fx:id="wandCoreField" GridPane.columnIndex="3" GridPane.rowIndex="0"/>
-            <Label text="%editor.wandCm" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+            <Label fx:id="wandCmLabel" text="%editor.wandCm" styleClass="field-label" labelFor="$wandCmField"
+                   GridPane.columnIndex="0" GridPane.rowIndex="1"/>
             <TextField fx:id="wandCmField" promptText="28,5" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
         </GridPane>
 
@@ -84,13 +96,17 @@
                 <ColumnConstraints minWidth="104" prefWidth="118"/>
                 <ColumnConstraints hgrow="ALWAYS" prefWidth="260"/>
             </columnConstraints>
-            <Label text="%editor.lat" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+            <Label fx:id="latLabel" text="%editor.lat" styleClass="field-label" labelFor="$latField"
+                   GridPane.columnIndex="0" GridPane.rowIndex="0"/>
             <TextField fx:id="latField" promptText="40,4167" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
-            <Label text="%editor.lon" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="0"/>
+            <Label fx:id="lonLabel" text="%editor.lon" styleClass="field-label" labelFor="$lonField"
+                   GridPane.columnIndex="2" GridPane.rowIndex="0"/>
             <TextField fx:id="lonField" promptText="-3,7038" GridPane.columnIndex="3" GridPane.rowIndex="0"/>
-            <Label text="%editor.place" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+            <Label fx:id="placeLabel" text="%editor.place" styleClass="field-label" labelFor="$placeField"
+                   GridPane.columnIndex="0" GridPane.rowIndex="1"/>
             <TextField fx:id="placeField" promptText="%editor.placePrompt" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
-            <Label text="%editor.muggle" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="1"/>
+            <Label fx:id="muggleLabel" text="%editor.muggle" styleClass="field-label" labelFor="$muggleBox"
+                   GridPane.columnIndex="2" GridPane.rowIndex="1"/>
             <CheckBox fx:id="muggleBox" GridPane.columnIndex="3" GridPane.rowIndex="1"/>
         </GridPane>
 

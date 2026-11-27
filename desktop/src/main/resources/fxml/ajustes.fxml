@@ -28,17 +28,21 @@
             <ColumnConstraints prefWidth="220"/>
         </columnConstraints>
 
-        <Label fx:id="urlLabel" text="%ajustes.url" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+        <Label fx:id="urlLabel" text="%ajustes.url" styleClass="field-label" labelFor="$urlField"
+               GridPane.columnIndex="0" GridPane.rowIndex="0"/>
         <TextField fx:id="urlField" promptText="http://localhost:8000/api/v1"
                    GridPane.columnIndex="1" GridPane.rowIndex="0" GridPane.columnSpan="3"/>
 
-        <Label fx:id="tokenLabel" text="%ajustes.token" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+        <Label fx:id="tokenLabel" text="%ajustes.token" styleClass="field-label" labelFor="$tokenField"
+               GridPane.columnIndex="0" GridPane.rowIndex="1"/>
         <PasswordField fx:id="tokenField" GridPane.columnIndex="1" GridPane.rowIndex="1" GridPane.columnSpan="3"/>
 
-        <Label fx:id="languageLabel" text="%ajustes.language" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+        <Label fx:id="languageLabel" text="%ajustes.language" styleClass="field-label" labelFor="$languageBox"
+               GridPane.columnIndex="0" GridPane.rowIndex="2"/>
         <ComboBox fx:id="languageBox" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
 
-        <Label fx:id="themeLabel" text="%ajustes.theme" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="2"/>
+        <Label fx:id="themeLabel" text="%ajustes.theme" styleClass="field-label" labelFor="$themeBox"
+               GridPane.columnIndex="2" GridPane.rowIndex="2"/>
         <ComboBox fx:id="themeBox" maxWidth="Infinity" GridPane.columnIndex="3" GridPane.rowIndex="2"/>
     </GridPane>
 

@@ -16,9 +16,6 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyCodeCombination;
-import javafx.scene.input.KeyCombination;
 import javafx.util.StringConverter;
 
 import java.util.ArrayList;
@@ -69,6 +66,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
     @FXML
     private void initialize() {
         columns.addAll(List.of(colNombre, colCasa, colRol, colEspecie, colLugar, colActualizado));
+        prepareAccessibility();
 
         bindColumn(colNombre, c -> c.nombre);
         bindColumn(colCasa, c -> i18n.house(c.casa));
@@ -111,13 +109,6 @@ public final class AnuarioController extends BaseController implements RoutedScr
         roleFilter.getSelectionModel().selectFirst();
 
         searchField.setOnAction(event -> search());
-        searchField.sceneProperty().addListener((observable, oldScene, scene) -> {
-            if (scene != null) {
-                scene.getAccelerators().put(
-                        new KeyCodeCombination(KeyCode.B, KeyCombination.CONTROL_DOWN),
-                        searchField::requestFocus);
-            }
-        });
 
         pageLabel.setText(i18n.t("anuario.page", 1, 1));
         totalLabel.setText(i18n.t("anuario.total", 0L));
@@ -126,6 +117,42 @@ public final class AnuarioController extends BaseController implements RoutedScr
         loadHouses();
         ready = true;
         load();
+    }
+
+    private void prepareAccessibility() {
+        Ui.icon(searchButton, "search");
+        Ui.icon(clearButton, "close");
+        Ui.icon(newButton, "add");
+        Ui.icon(viewButton, "book");
+        Ui.icon(editButton, "edit");
+        Ui.icon(deleteButton, "delete");
+        Ui.icon(refreshButton, "refresh");
+        Ui.icon(prevButton, "chevronLeft");
+        Ui.icon(nextButton, "chevronRight");
+
+        Ui.tooltip(searchButton, i18n, "tip.search");
+        Ui.tooltip(clearButton, i18n, "tip.clear");
+        Ui.tooltip(newButton, i18n, "tip.new");
+        Ui.tooltip(viewButton, i18n, "tip.view");
+        Ui.tooltip(editButton, i18n, "tip.edit");
+        Ui.tooltip(deleteButton, i18n, "tip.delete");
+        Ui.tooltip(refreshButton, i18n, "tip.refresh");
+        Ui.tooltip(prevButton, i18n, "tip.prev");
+        Ui.tooltip(nextButton, i18n, "tip.next");
+        Ui.tooltip(houseFilter, i18n, "tip.house");
+        Ui.tooltip(roleFilter, i18n, "tip.role");
+        Ui.tooltip(sizeBox, i18n, "tip.pageSize");
+        Ui.tooltip(searchField, i18n, "tip.searchField");
+
+        searchField.setAccessibleText(i18n.t("tip.searchField"));
+        Ui.accessible(houseFilter, i18n.t("tip.house"));
+        Ui.accessible(roleFilter, i18n.t("tip.role"));
+        Ui.accessible(sizeBox, i18n.t("tip.pageSize"));
+        Ui.accessible(prevButton, i18n.t("tip.prev"));
+        Ui.accessible(nextButton, i18n.t("tip.next"));
+        table.setAccessibleText(i18n.t("a11y.table"));
+        table.setAccessibleHelp(i18n.t("a11y.tableHelp"));
+        spinner.setAccessibleText(i18n.t("a11y.spinner"));
     }
 
     private void bindColumn(TableColumn<Character, String> column, Function<Character, String> value) {
@@ -192,12 +219,19 @@ public final class AnuarioController extends BaseController implements RoutedScr
         }
     }
 
+    /** Editar el seleccionado; también se invoca con Ctrl+E desde el shell. */
     @FXML
-    private void editSelected() {
+    public void editSelected() {
         Character selected = table.getSelectionModel().getSelectedItem();
         if (selected != null) {
             nav.showEditor(selected.copy());
         }
+    }
+
+    /** Ctrl+B o el atajo de la barra de estado llevan el foco al buscador. */
+    public void focusSearch() {
+        searchField.requestFocus();
+        searchField.selectAll();
     }
 
     @FXML

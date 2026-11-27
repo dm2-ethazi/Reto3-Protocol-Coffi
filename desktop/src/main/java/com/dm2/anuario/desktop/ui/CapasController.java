@@ -48,6 +48,23 @@ public final class CapasController extends BaseController implements RoutedScree
         traceArea.setEditable(false);
         traceArea.setWrapText(false);
         varsArea.setPromptText(i18n.t("capas.varsHint"));
+
+        Ui.icon(readButton, "search");
+        Ui.icon(downloadButton, "download");
+        Ui.icon(traceButton, "list");
+        Ui.icon(queryButton, "play");
+        Ui.tooltip(readButton, i18n, "tip.read");
+        Ui.tooltip(downloadButton, i18n, "tip.download");
+        Ui.tooltip(traceButton, i18n, "tip.trace");
+        Ui.tooltip(queryButton, i18n, "tip.runQuery");
+        Ui.tooltip(layerBox, i18n, "tip.layer");
+        Ui.tooltip(queryBox, i18n, "tip.query");
+        Ui.tooltip(slugField, i18n, "tip.slug");
+        Ui.accessible(resultArea, i18n.t("a11y.results"));
+        Ui.accessible(traceArea, i18n.t("a11y.trace"));
+        Ui.accessible(varsArea, i18n.t("a11y.vars"));
+        Ui.accessible(queryButton, i18n.t("tip.runQuery"));
+
         downloadButton.setDisable(true);
         layerChanged(layerBox.getValue());
         readButton.requestFocus();
@@ -116,8 +133,9 @@ public final class CapasController extends BaseController implements RoutedScree
         });
     }
 
+    /** Ejecutar Q1–Q6; también se invoca con Ctrl+Enter desde el shell. */
     @FXML
-    private void runQuery() {
+    public void runQuery() {
         String query = queryBox.getValue();
         Map<String, String> variables = variables();
         queryButton.setDisable(true);

@@ -2,8 +2,12 @@ package com.dm2.anuario.desktop.ui;
 
 import com.dm2.anuario.desktop.model.Character;
 import javafx.fxml.FXML;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
@@ -30,15 +34,21 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML private Button navAnuario;
     @FXML private Button navCapas;
     @FXML private Button navAjustes;
+    @FXML private Button helpButton;
 
     private final Deque<Route> history = new ArrayDeque<>();
     private ViewLoader loader;
     private Route current = Route.anuario();
     private Object currentController;
+    private boolean shortcutsInstalled;
 
     @FXML
     private void initialize() {
         loader = new ViewLoader(api, i18n, config, this);
+        Ui.icon(navAnuario, "book");
+        Ui.icon(navCapas, "layers");
+        Ui.icon(navAjustes, "settings");
+        Ui.icon(helpButton, "help");
         applyTexts();
         root.sceneProperty().addListener((observable, oldScene, scene) -> {
             if (scene != null) {
@@ -129,6 +139,7 @@ public final class ShellController extends BaseController implements Navigator {
             routed.onShown(route);
         }
         content.getChildren().setAll(loaded.root());
+        content.setAccessibleText(i18n.t("a11y.content"));
         current = route;
         screenTitle.setText(i18n.t(route.destination().titleKey()));
         highlight(route.destination());
@@ -136,6 +147,10 @@ public final class ShellController extends BaseController implements Navigator {
     }
 
     private void installShortcuts(Scene scene) {
+        if (shortcutsInstalled) {
+            return;
+        }
+        shortcutsInstalled = true;
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F5), () -> {
             if (currentController instanceof Refreshable refreshable) {
                 refreshable.refresh();
@@ -150,6 +165,62 @@ public final class ShellController extends BaseController implements Navigator {
                 this::openCapas);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.DIGIT3, KeyCombination.CONTROL_DOWN),
                 this::openAjustes);
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.COMMA, KeyCombination.CONTROL_DOWN),
+                this::openAjustes);
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.B, KeyCombination.CONTROL_DOWN),
+                this::focusSearch);
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.E, KeyCombination.CONTROL_DOWN),
+                this::editCurrent);
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.S, KeyCombination.CONTROL_DOWN),
+                this::saveCurrent);
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.ENTER, KeyCombination.CONTROL_DOWN),
+                this::runCurrentQuery);
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F1), this::showShortcuts);
+    }
+
+    private void focusSearch() {
+        if (currentController instanceof AnuarioController anuario) {
+            anuario.focusSearch();
+        }
+    }
+
+    private void editCurrent() {
+        if (currentController instanceof FichaController ficha) {
+            ficha.editCharacter();
+        } else if (currentController instanceof AnuarioController anuario) {
+            anuario.editSelected();
+        }
+    }
+
+    private void saveCurrent() {
+        if (currentController instanceof EditorController editor) {
+            editor.save();
+        }
+    }
+
+    private void runCurrentQuery() {
+        if (currentController instanceof CapasController capas) {
+            capas.runQuery();
+        }
+    }
+
+    @FXML
+    private void showShortcuts() {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.initOwner(stage());
+        alert.setTitle(i18n.t("shortcuts.title"));
+        alert.setHeaderText(i18n.t("shortcuts.header"));
+        alert.setResizable(true);
+
+        Label body = new Label(i18n.t("shortcuts.list"));
+        body.setWrapText(true);
+        body.setMaxWidth(520);
+        body.setAccessibleRole(AccessibleRole.TEXT);
+        alert.getDialogPane().setContent(body);
+        alert.getDialogPane().setMinWidth(560);
+        alert.getDialogPane().getButtonTypes().setAll(
+                new ButtonType(i18n.t("action.close"), ButtonBar.ButtonData.OK_DONE));
+        alert.showAndWait();
     }
 
     private void applyTexts() {
@@ -164,6 +235,20 @@ public final class ShellController extends BaseController implements Navigator {
         apiLabel.setAccessibleText(i18n.t("status.api") + ": " + config.normalizedBaseUrl());
         screenTitle.setText(i18n.t(current.destination().titleKey()));
         statusLabel.setText(i18n.t("status.ready"));
+
+        navAnuario.setAccessibleText(i18n.t("nav.anuario") + " (Ctrl+1)");
+        navCapas.setAccessibleText(i18n.t("nav.capas") + " (Ctrl+2)");
+        navAjustes.setAccessibleText(i18n.t("nav.ajustes") + " (Ctrl+3)");
+        Ui.tooltip(navAnuario, i18n, "tip.navAnuario");
+        Ui.tooltip(navCapas, i18n, "tip.navCapas");
+        Ui.tooltip(navAjustes, i18n, "tip.navAjustes");
+        Ui.accessible(helpButton, i18n.t("a11y.help"));
+        Ui.tooltip(helpButton, i18n, "tip.help");
+        shortcutHint.setAccessibleRole(AccessibleRole.TEXT);
+        statusLabel.setAccessibleRole(AccessibleRole.TEXT);
+        root.setAccessibleText(i18n.t("app.title"));
+        content.setAccessibleText(i18n.t("a11y.content"));
+        shortcutHint.setAccessibleText(i18n.t("status.shortcuts"));
     }
 
     private void highlight(Destination destination) {
@@ -176,6 +261,7 @@ public final class ShellController extends BaseController implements Navigator {
         button.getStyleClass().remove("selected");
         if (selected) {
             button.getStyleClass().add("selected");
+            button.setAccessibleHelp(button.getAccessibleText());
         }
     }
 

@@ -46,6 +46,7 @@ public final class ViewLoader {
         });
         try {
             Parent root = loader.load();
+            Ui.protectButtons(root);
             return new Loaded(root, loader.getController());
         } catch (IOException exception) {
             throw new IllegalStateException("No se puede cargar /fxml/" + fxmlName, exception);

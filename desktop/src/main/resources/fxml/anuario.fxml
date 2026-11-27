@@ -9,6 +9,7 @@
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
@@ -24,26 +25,28 @@
             <padding>
                 <Insets top="18" right="0" bottom="12" left="0"/>
             </padding>
-            <HBox spacing="8" alignment="CENTER_LEFT">
-                <Label text="%anuario.search" styleClass="field-label" minWidth="-Infinity"/>
+            <FlowPane hgap="8" vgap="8" alignment="CENTER_LEFT" styleClass="filter-flow">
+                <Label fx:id="searchLabel" text="%anuario.search" styleClass="field-label"
+                       minWidth="-Infinity" labelFor="$searchField"/>
                 <TextField fx:id="searchField" promptText="%anuario.searchPrompt"
-                           HBox.hgrow="ALWAYS" minWidth="150" maxWidth="560"/>
-                <Label text="%anuario.house" styleClass="field-label" minWidth="-Infinity"/>
+                           prefWidth="240" minWidth="170" maxWidth="560"/>
+                <Label fx:id="houseFilterLabel" text="%anuario.house" styleClass="field-label"
+                       minWidth="-Infinity" labelFor="$houseFilter"/>
                 <ComboBox fx:id="houseFilter" prefWidth="150" minWidth="120"/>
-                <Label text="%anuario.role" styleClass="field-label" minWidth="-Infinity"/>
+                <Label fx:id="roleFilterLabel" text="%anuario.role" styleClass="field-label"
+                       minWidth="-Infinity" labelFor="$roleFilter"/>
                 <ComboBox fx:id="roleFilter" prefWidth="140" minWidth="120"/>
                 <Button fx:id="searchButton" text="%action.search" onAction="#search" styleClass="primary"/>
                 <Button fx:id="clearButton" text="%action.clear" onAction="#clearFilters"/>
-            </HBox>
-            <HBox spacing="8" alignment="CENTER_LEFT">
+            </FlowPane>
+            <FlowPane hgap="8" vgap="8" alignment="CENTER_LEFT" styleClass="actions-flow">
                 <Button fx:id="newButton" text="%action.new" onAction="#newCharacter" styleClass="primary"/>
                 <Button fx:id="viewButton" text="%action.view" onAction="#openSelected"/>
                 <Button fx:id="editButton" text="%action.edit" onAction="#editSelected"/>
                 <Button fx:id="deleteButton" text="%action.delete" onAction="#deleteSelected" styleClass="danger"/>
-                <Region HBox.hgrow="ALWAYS"/>
-                <ProgressIndicator fx:id="spinner" prefWidth="20" prefHeight="20"/>
                 <Button fx:id="refreshButton" text="%action.refresh" onAction="#refresh"/>
-            </HBox>
+                <ProgressIndicator fx:id="spinner" prefWidth="20" prefHeight="20"/>
+            </FlowPane>
         </VBox>
     </top>
     <center>
@@ -68,7 +71,8 @@
             <Button fx:id="nextButton" text="›" onAction="#nextPage" styleClass="pager"/>
             <Label fx:id="totalLabel" styleClass="muted"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Label text="%anuario.pageSize" styleClass="field-label" minWidth="-Infinity"/>
+            <Label fx:id="pageSizeLabel" text="%anuario.pageSize" styleClass="field-label"
+                   minWidth="-Infinity" labelFor="$sizeBox"/>
             <ComboBox fx:id="sizeBox" prefWidth="86"/>
         </HBox>
     </bottom>

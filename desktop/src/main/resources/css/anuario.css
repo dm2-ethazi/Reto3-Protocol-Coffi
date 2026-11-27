@@ -187,6 +187,54 @@
     -fx-text-fill: #1B1B1B;
 }
 
+/* --- Iconos, ayudas y foco ---------------------------------------------------- */
+
+.icon {
+    -fx-fill: #1B1B1B;
+}
+
+.nav-button .icon {
+    -fx-fill: #D9CEB4;
+}
+
+.nav-button.selected .icon {
+    -fx-fill: #FFFFFF;
+}
+
+.button.primary .icon {
+    -fx-fill: #F5EFE1;
+}
+
+.button.danger .icon {
+    -fx-fill: #7F0909;
+}
+
+.icon-button {
+    -fx-padding: 6 9 6 9;
+    -fx-background-radius: 18;
+}
+
+.icon-button .icon {
+    -fx-fill: #1E3B2F;
+}
+
+.tooltip.app-tooltip {
+    -fx-background-color: #1E3B2F;
+    -fx-text-fill: #F5EFE1;
+    -fx-font-size: 12px;
+    -fx-background-radius: 6;
+    -fx-padding: 7 10 7 10;
+}
+
+.tooltip.app-tooltip .label {
+    -fx-text-fill: #F5EFE1;
+}
+
+.table-view:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
 /* --- Tabla del anuario -------------------------------------------------------- */
 
 .anuario-table {

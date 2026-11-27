@@ -22,9 +22,9 @@
     <top>
         <VBox spacing="8">
             <HBox spacing="8" alignment="CENTER_LEFT">
-                <Label text="%capas.layer" styleClass="field-label"/>
+                <Label fx:id="layerLabel" text="%capas.layer" styleClass="field-label" labelFor="$layerBox"/>
                 <ComboBox fx:id="layerBox" prefWidth="150"/>
-                <Label text="%capas.slug" styleClass="field-label"/>
+                <Label fx:id="slugLabel" text="%capas.slug" styleClass="field-label" labelFor="$slugField"/>
                 <TextField fx:id="slugField" promptText="harry-potter" prefWidth="220"/>
                 <Button fx:id="readButton" text="%capas.read" onAction="#read" styleClass="primary"/>
                 <Button fx:id="downloadButton" text="%capas.download" onAction="#download"/>
@@ -56,7 +56,7 @@
                 <Insets top="12"/>
             </padding>
             <HBox spacing="8" alignment="CENTER_LEFT">
-                <Label fx:id="queryTitle" text="%capas.query" styleClass="field-label"/>
+                <Label fx:id="queryTitle" text="%capas.query" styleClass="field-label" labelFor="$queryBox"/>
                 <ComboBox fx:id="queryBox" prefWidth="90"/>
                 <Button fx:id="queryButton" text="%capas.run" onAction="#runQuery" styleClass="primary"/>
                 <Region HBox.hgrow="ALWAYS"/>

@@ -156,3 +156,43 @@
 .error-text {
     -fx-text-fill: #F0B4B4;
 }
+
+/* Iconos y ayudas en el tema oscuro. */
+.icon {
+    -fx-fill: #F2EDE3;
+}
+
+.nav-button .icon {
+    -fx-fill: #D9CEB4;
+}
+
+.button.primary .icon {
+    -fx-fill: #161A24;
+}
+
+.button.danger .icon {
+    -fx-fill: #F0B4B4;
+}
+
+.icon-button {
+    -fx-background-color: #232C44;
+    -fx-border-color: #3A4460;
+}
+
+.icon-button .icon {
+    -fx-fill: #E9E1CF;
+}
+
+.tooltip.app-tooltip {
+    -fx-background-color: #2C3550;
+    -fx-text-fill: #F2EDE3;
+}
+
+.tooltip.app-tooltip .label {
+    -fx-text-fill: #F2EDE3;
+}
+
+.table-view:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}

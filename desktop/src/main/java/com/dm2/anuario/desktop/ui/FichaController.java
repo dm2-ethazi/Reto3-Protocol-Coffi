@@ -42,6 +42,22 @@ public final class FichaController extends BaseController implements RoutedScree
 
     private Character character;
 
+    @FXML
+    private void initialize() {
+        Ui.icon(editButton, "edit");
+        Ui.icon(reviewButton, "comment");
+        Ui.icon(refreshButton, "refresh");
+        Ui.icon(backButton, "back");
+        Ui.tooltip(editButton, i18n, "tip.edit");
+        Ui.tooltip(reviewButton, i18n, "tip.review");
+        Ui.tooltip(refreshButton, i18n, "tip.refresh");
+        Ui.tooltip(backButton, i18n, "tip.back");
+        Ui.accessible(editButton, i18n.t("action.edit") + " (Ctrl+E)");
+        Ui.accessible(reviewButton, i18n.t("ficha.editReview"));
+        reviewArea.setAccessibleText(i18n.t("ficha.review"));
+        portrait.setAccessibleText(i18n.t("ficha.portraitA11y"));
+    }
+
     @Override
     public void onShown(Route route) {
         if (route.slug() == null || route.slug().isBlank()) {
@@ -148,8 +164,9 @@ public final class FichaController extends BaseController implements RoutedScree
         }
     }
 
+    /** Abrir el editor; también se invoca con Ctrl+E desde el shell. */
     @FXML
-    private void editCharacter() {
+    public void editCharacter() {
         if (character != null) {
             nav.showEditor(character.copy());
         }

@@ -29,8 +29,21 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML private Button testButton;
     @FXML private Button saveButton;
 
+    private boolean ready;
+
     @FXML
     private void initialize() {
+        Ui.icon(testButton, "check");
+        Ui.icon(saveButton, "save");
+        Ui.tooltip(testButton, i18n, "tip.test");
+        Ui.tooltip(saveButton, i18n, "tip.settingsSave");
+        Ui.tooltip(languageBox, i18n, "tip.language");
+        Ui.tooltip(themeBox, i18n, "tip.theme");
+        Ui.tooltip(urlField, i18n, "tip.url");
+        Ui.tooltip(tokenField, i18n, "tip.token");
+        Ui.accessible(languageBox, i18n.t("ajustes.language"));
+        Ui.accessible(themeBox, i18n.t("ajustes.theme"));
+        Ui.accessible(urlField, i18n.t("ajustes.url"));
         urlField.setText(config.normalizedBaseUrl());
         tokenField.setText(config.token());
         languageBox.setItems(FXCollections.observableArrayList(i18n.t("lang.es"), i18n.t("lang.en")));
@@ -39,6 +52,25 @@ public final class AjustesController extends BaseController implements RoutedScr
         themeBox.getSelectionModel().select("dark".equals(config.theme()) ? 1 : 0);
         statusLabel.setText("");
         tokenField.setAccessibleText(i18n.t("ajustes.token"));
+        statusLabel.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
+
+        // El idioma y el tema se aplican al elegirlos, sin esperar a Guardar.
+        languageBox.valueProperty().addListener((observable, old, value) -> {
+            if (ready && value != null) {
+                config.language(languageBox.getSelectionModel().getSelectedIndex() == 1 ? "en" : "es");
+                persistPreferences();
+                i18n.setLanguage(config.language());
+                nav.reloadI18n();
+            }
+        });
+        themeBox.valueProperty().addListener((observable, old, value) -> {
+            if (ready && value != null) {
+                config.theme(themeBox.getSelectionModel().getSelectedIndex() == 1 ? "dark" : "light");
+                persistPreferences();
+                nav.themeChanged();
+            }
+        });
+        ready = true;
     }
 
     @Override
@@ -79,6 +111,15 @@ public final class AjustesController extends BaseController implements RoutedScr
         nav.reloadI18n();
         nav.themeChanged();
         Ui.info(i18n, window(), i18n.t("ajustes.savedHeader"), i18n.t("ajustes.savedBody"));
+    }
+
+    private void persistPreferences() {
+        try {
+            config.save();
+        } catch (IOException exception) {
+            // La preferencia ya está aplicada en memoria; se avisa sin bloquear el cambio.
+            Ui.error(i18n, window(), exception);
+        }
     }
 
     private void applyFields() {

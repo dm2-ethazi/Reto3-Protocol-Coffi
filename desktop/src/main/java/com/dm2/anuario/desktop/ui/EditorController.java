@@ -47,6 +47,28 @@ public final class EditorController extends BaseController implements RoutedScre
 
     @FXML
     private void initialize() {
+        Ui.icon(saveButton, "save");
+        Ui.icon(cancelButton, "close");
+        Ui.tooltip(saveButton, i18n, "tip.save");
+        Ui.tooltip(cancelButton, i18n, "tip.cancel");
+        Ui.accessible(saveButton, i18n.t("action.save") + " (Ctrl+S)");
+        Ui.accessible(slugField, i18n.t("editor.slug"));
+        Ui.accessible(nameField, i18n.t("editor.name"));
+        Ui.accessible(houseBox, i18n.t("editor.house"));
+        Ui.accessible(roleBox, i18n.t("editor.role"));
+        Ui.accessible(speciesField, i18n.t("ficha.species"));
+        Ui.accessible(genderField, i18n.t("ficha.gender"));
+        Ui.accessible(patronusField, i18n.t("ficha.patronus"));
+        Ui.accessible(descriptionArea, i18n.t("editor.description"));
+        Ui.accessible(aliasField, i18n.t("ficha.alias"));
+        Ui.accessible(wandWoodField, i18n.t("editor.wandWood"));
+        Ui.accessible(wandCoreField, i18n.t("editor.wandCore"));
+        Ui.accessible(wandCmField, i18n.t("editor.wandCm"));
+        Ui.accessible(latField, i18n.t("editor.lat"));
+        Ui.accessible(lonField, i18n.t("editor.lon"));
+        Ui.accessible(placeField, i18n.t("editor.place"));
+        Ui.accessible(muggleBox, i18n.t("editor.muggle"));
+        errorLabel.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
         houseBox.setConverter(new StringConverter<>() {
             @Override
             public String toString(String value) {
@@ -151,8 +173,9 @@ public final class EditorController extends BaseController implements RoutedScre
         muggleBox.setSelected(Boolean.TRUE.equals(value.muggle));
     }
 
+    /** Guardar; también se invoca con Ctrl+S desde el shell. */
     @FXML
-    private void save() {
+    public void save() {
         String problem = validate();
         if (problem != null) {
             errorLabel.setText(problem);

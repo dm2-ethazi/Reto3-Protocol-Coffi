@@ -15,6 +15,10 @@ import javafx.stage.Stage;
 /** Arranque del cliente de escritorio: configuración local, idioma, API y shell. */
 public final class App extends Application {
 
+    /** Tamaño mínimo del pliego/contrato: 1024 × 700 (§6.2). La ventana no se aplasta por debajo. */
+    private static final double MIN_WIDTH = 1024;
+    private static final double MIN_HEIGHT = 700;
+
     private AppConfig config;
     private I18n i18n;
     private ApiClient api;
@@ -36,8 +40,9 @@ public final class App extends Application {
         Theme.apply(scene, config.theme());
 
         stage.setScene(scene);
-        stage.setMinWidth(1024);
-        stage.setMinHeight(700);
+        stage.setMinWidth(MIN_WIDTH);
+        stage.setMinHeight(MIN_HEIGHT);
+        stage.setResizable(true);
         stage.setTitle(i18n.t("app.title"));
         stage.show();
         shell.focusInitial();

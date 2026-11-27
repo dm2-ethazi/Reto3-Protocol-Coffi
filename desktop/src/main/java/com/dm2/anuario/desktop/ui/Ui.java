@@ -2,11 +2,18 @@ package com.dm2.anuario.desktop.ui;
 
 import com.dm2.anuario.desktop.api.ApiException;
 import com.dm2.anuario.desktop.i18n.I18n;
+import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Control;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
@@ -54,6 +61,8 @@ public final class Ui {
         alert.setHeaderText(header);
         alert.setContentText(detail.toString());
         alert.getDialogPane().setMinWidth(520);
+        alert.getDialogPane().setPrefWidth(600);
+        alert.setResizable(true);
         alert.showAndWait();
     }
 
@@ -102,6 +111,63 @@ public final class Ui {
             Files.write(file.toPath(), content);
         } catch (Exception exception) {
             error(i18n, owner, exception);
+        }
+    }
+
+    /** Añade un icono decorativo a un botón sin ocultar su texto ni su etiqueta accesible. */
+    public static void icon(ButtonBase button, String name) {
+        if (button == null) {
+            return;
+        }
+        Node graphic = Icons.of(name);
+        button.setGraphic(graphic);
+        button.setContentDisplay(ContentDisplay.LEFT);
+        button.setGraphicTextGap(7);
+    }
+
+    /**
+     * Tooltip localizado. Además se reutiliza como ayuda accesible, que es el equivalente nativo
+     * de {@code aria-describedby} en JavaFX (contrato §7.2).
+     */
+    public static void tooltip(Control control, I18n i18n, String key) {
+        if (control == null) {
+            return;
+        }
+        String text = i18n.t(key);
+        if (text == null || text.isBlank() || key.equals(text)) {
+            return;
+        }
+        Tooltip tooltip = new Tooltip(text);
+        tooltip.setWrapText(true);
+        tooltip.setMaxWidth(360);
+        tooltip.getStyleClass().add("app-tooltip");
+        control.setTooltip(tooltip);
+        control.setAccessibleHelp(text);
+    }
+
+    /** Texto que anuncia el lector de pantalla; nunca sustituye al texto visible. */
+    public static void accessible(Control control, String text) {
+        if (control != null && text != null && !text.isBlank()) {
+            control.setAccessibleText(text);
+        }
+    }
+
+    /**
+     * Evita que el texto de los botones se recorte: cada botón conserva su ancho preferido y las
+     * filas de filtros se reparten con {@code FlowPane}. Se aplica al cargar cada FXML.
+     */
+    public static void protectButtons(Parent root) {
+        if (root == null) {
+            return;
+        }
+        for (Node node : root.getChildrenUnmodifiable()) {
+            if (node instanceof ButtonBase button) {
+                button.setMinWidth(Region.USE_PREF_SIZE);
+                button.setWrapText(false);
+            }
+            if (node instanceof Parent parent) {
+                protectButtons(parent);
+            }
         }
     }
 
