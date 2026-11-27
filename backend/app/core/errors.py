@@ -86,6 +86,8 @@ DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.DB_INTEGRITY_ERROR: "La operación rompe una restricción de la base de datos",
     ErrorCode.SOURCE_NOT_IMPORTED: "No hay una importación previa",
     ErrorCode.BINARY_CORRUPTED: "El snapshot ANR1 está dañado",
+    ErrorCode.BASEX_UNAVAILABLE: "BaseX no está disponible",
+    ErrorCode.XML_UPDATE_FAILED: "La modificación XML no se ha aplicado",
     ErrorCode.SNAPSHOT_NOT_FOUND: "El snapshot no existe",
     ErrorCode.SNAPSHOT_IN_PROGRESS: "Ya hay un snapshot en curso",
     ErrorCode.INTERNAL_ERROR: "Error interno",
@@ -135,6 +137,30 @@ class ValidationFailedError(AnuarioError):
 
     code = ErrorCode.VALIDATION_ERROR
     status_code = 400
+
+
+class HouseNotFoundError(AnuarioError):
+    code = ErrorCode.HOUSE_NOT_FOUND
+    status_code = 404
+
+
+class XmlValidationFailedError(AnuarioError):
+    """El documento no cumple anuario.xsd; el mensaje lleva el nodo y la regla."""
+
+    code = ErrorCode.XML_VALIDATION_FAILED
+    status_code = 422
+
+
+class XmlUpdateFailedError(AnuarioError):
+    code = ErrorCode.XML_UPDATE_FAILED
+    status_code = 500
+
+
+class BaseXUnavailableError(AnuarioError):
+    """BaseX no responde o rechaza las credenciales; la operación no se aplica."""
+
+    code = ErrorCode.BASEX_UNAVAILABLE
+    status_code = 503
 
 
 class BinaryCorruptedError(AnuarioError):
