@@ -37,6 +37,9 @@ class ErrorCode(StrEnum):
     POTTERDB_UNAVAILABLE = "POTTERDB_UNAVAILABLE"
     XML_UPDATE_FAILED = "XML_UPDATE_FAILED"
     XML_FIELD_READ_ONLY = "XML_FIELD_READ_ONLY"
+    BASEX_UNAVAILABLE = "BASEX_UNAVAILABLE"
+    SNAPSHOT_NOT_FOUND = "SNAPSHOT_NOT_FOUND"
+    SNAPSHOT_IN_PROGRESS = "SNAPSHOT_IN_PROGRESS"
     SOURCE_NOT_IMPORTED = "SOURCE_NOT_IMPORTED"
     NOT_FOUND = "NOT_FOUND"
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
@@ -66,6 +69,9 @@ ERROR_STATUS: dict[ErrorCode, int] = {
     ErrorCode.POTTERDB_UNAVAILABLE: 502,
     ErrorCode.XML_UPDATE_FAILED: 500,
     ErrorCode.XML_FIELD_READ_ONLY: 409,
+    ErrorCode.BASEX_UNAVAILABLE: 503,
+    ErrorCode.SNAPSHOT_NOT_FOUND: 404,
+    ErrorCode.SNAPSHOT_IN_PROGRESS: 409,
     ErrorCode.SOURCE_NOT_IMPORTED: 409,
     ErrorCode.NOT_FOUND: 404,
     ErrorCode.METHOD_NOT_ALLOWED: 405,
@@ -79,6 +85,9 @@ DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.CHARACTER_NOT_FOUND: "El personaje no existe",
     ErrorCode.DB_INTEGRITY_ERROR: "La operación rompe una restricción de la base de datos",
     ErrorCode.SOURCE_NOT_IMPORTED: "No hay una importación previa",
+    ErrorCode.BINARY_CORRUPTED: "El snapshot ANR1 está dañado",
+    ErrorCode.SNAPSHOT_NOT_FOUND: "El snapshot no existe",
+    ErrorCode.SNAPSHOT_IN_PROGRESS: "Ya hay un snapshot en curso",
     ErrorCode.INTERNAL_ERROR: "Error interno",
 }
 
@@ -118,6 +127,32 @@ class SourceNotImportedError(AnuarioError):
 
 class LayerReadOnlyError(AnuarioError):
     code = ErrorCode.LAYER_READ_ONLY
+    status_code = 409
+
+
+class ValidationFailedError(AnuarioError):
+    """Regla de negocio que la validación de Pydantic no puede expresar sola."""
+
+    code = ErrorCode.VALIDATION_ERROR
+    status_code = 400
+
+
+class BinaryCorruptedError(AnuarioError):
+    """Cabecera, índice o entrada de ANR1 que no cuadra con su CRC32 o sha256."""
+
+    code = ErrorCode.BINARY_CORRUPTED
+    status_code = 422
+
+
+class SnapshotNotFoundError(AnuarioError):
+    code = ErrorCode.SNAPSHOT_NOT_FOUND
+    status_code = 404
+
+
+class SnapshotInProgressError(AnuarioError):
+    """Escritor único: un segundo snapshot simultáneo se rechaza, no se encola."""
+
+    code = ErrorCode.SNAPSHOT_IN_PROGRESS
     status_code = 409
 
 
