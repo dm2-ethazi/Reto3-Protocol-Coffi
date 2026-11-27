@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_dir: Path = Path("data/logs")
     data_dir: Path = Path("data")
+    basex_url: str = "http://127.0.0.1:8984"
+    basex_user: str = "admin"
+    basex_password: SecretStr | None = None
+    basex_timeout_s: float = 10.0
 
     @property
     def anr1_dir(self) -> Path:

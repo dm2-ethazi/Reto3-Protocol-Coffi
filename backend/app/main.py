@@ -11,8 +11,10 @@ from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
-from app.services.snapshots import crear_servicio_anr1
+from app.repositories.basex import crear_repositorio_basex
+from app.services.snapshots import FuenteSnapshot, crear_servicio_anr1
 from app.services.trace import default_trace_service
+from app.services.xml import FuenteBaseX, ServicioXml
 
 logger = logging.getLogger("anuario.startup")
 
@@ -49,8 +51,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = resolved
-    app.state.snapshot_service = crear_servicio_anr1(resolved)
-    app.state.trace_service = default_trace_service(app.state.snapshot_service)
+    basex = crear_repositorio_basex(resolved)
+    xml_service = ServicioXml(basex) if basex is not None else None
+    otras: list[FuenteSnapshot] = [FuenteBaseX(basex)] if basex is not None else []
+    app.state.xml_service = xml_service
+    app.state.snapshot_service = crear_servicio_anr1(resolved, otras)
+    app.state.trace_service = default_trace_service(app.state.snapshot_service, xml_service)
 
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)

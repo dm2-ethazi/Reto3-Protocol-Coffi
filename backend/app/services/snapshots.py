@@ -442,15 +442,14 @@ def _es_del_personaje(ruta: str, slug: str) -> bool:
     return False
 
 
-def crear_servicio_anr1(settings: Settings) -> ServicioAnr1:
-    """Fuentes reales según la configuración: PostgreSQL si hay DSN y data/media.
-
-    BaseX se añade como fuente en #12; mientras tanto el snapshot no lleva XML.
-    """
+def crear_servicio_anr1(settings: Settings, otras: Sequence[FuenteSnapshot] = ()) -> ServicioAnr1:
+    """Fuentes reales según la configuración: PostgreSQL si hay DSN, las que se pasen
+    (BaseX, #12) y data/media al final."""
 
     fuentes: list[FuenteSnapshot] = []
     if settings.database_url:
         fuentes.append(FuentePostgres(CopiaPsycopg(settings.database_url)))
+    fuentes.extend(otras)
     fuentes.append(FuenteMedios(settings.media_dir))
     return ServicioAnr1(
         settings.anr1_dir, settings.restored_dir, fuentes, version_app=settings.app_version
