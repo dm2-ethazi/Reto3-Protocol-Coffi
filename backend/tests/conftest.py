@@ -14,6 +14,7 @@ def settings(tmp_path: Path) -> Settings:
     return Settings(
         api_tokens={"desktop": "test-token"},
         log_dir=tmp_path / "logs",
+        data_dir=tmp_path / "data",
         app_version="test",
         environment="test",
     )

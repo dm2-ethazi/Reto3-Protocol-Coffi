@@ -22,6 +22,23 @@ class Settings(BaseSettings):
     api_tokens: dict[str, str] = Field(default_factory=dict)
     log_level: str = "INFO"
     log_dir: Path = Path("data/logs")
+    data_dir: Path = Path("data")
+
+    @property
+    def anr1_dir(self) -> Path:
+        """Snapshots ANR1 v2 (contrato §4.5); nunca se sirven por la API pública."""
+
+        return self.data_dir / "anr1"
+
+    @property
+    def media_dir(self) -> Path:
+        return self.data_dir / "media"
+
+    @property
+    def restored_dir(self) -> Path:
+        """Único destino de una restauración; cada ruta se confina aquí."""
+
+        return self.data_dir / "restored"
 
 
 @lru_cache

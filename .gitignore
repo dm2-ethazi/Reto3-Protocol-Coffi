@@ -17,6 +17,8 @@ htmlcov/
 data/logs/
 data/raw/
 data/anr1/
+data/media/
+data/restored/
 *.log
 
 # Sistema

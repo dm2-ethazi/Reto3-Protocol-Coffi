@@ -3,7 +3,8 @@ from typing import Protocol
 
 from app.core.errors import CharacterNotFoundError
 from app.models.trace import LayerTrace
-from app.repositories.probes import UnavailableProbe
+from app.repositories.probes import FuncionProbe, UnavailableProbe
+from app.services.snapshots import ServicioAnr1
 
 
 class LayerProbe(Protocol):
@@ -31,13 +32,16 @@ class TraceService:
         return traces
 
 
-def default_trace_service() -> TraceService:
-    """Hasta #2/#6/#12/#14 las tres capas están sin configurar."""
+def default_trace_service(anr1: ServicioAnr1 | None = None) -> TraceService:
+    """PostgreSQL y BaseX siguen sin sonda; ANR1 mira el último snapshot (#14)."""
 
+    sonda_anr1: LayerProbe = (
+        FuncionProbe("anr1", anr1.traza) if anr1 is not None else UnavailableProbe("anr1")
+    )
     return TraceService(
         [
             UnavailableProbe("postgresql"),
             UnavailableProbe("basex"),
-            UnavailableProbe("anr1"),
+            sonda_anr1,
         ]
     )
