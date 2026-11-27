@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.services.snapshots import crear_servicio_anr1
 from app.services.trace import default_trace_service
 
 logger = logging.getLogger("anuario.startup")
@@ -48,7 +49,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = resolved
-    app.state.trace_service = default_trace_service()
+    app.state.snapshot_service = crear_servicio_anr1(resolved)
+    app.state.trace_service = default_trace_service(app.state.snapshot_service)
 
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)

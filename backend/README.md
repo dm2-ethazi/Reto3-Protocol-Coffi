@@ -20,6 +20,7 @@ lee `.env` desde `backend/` o desde la raíz; `.env` está ignorado por Git.
 |---|---|---|---|
 | GET | `/health` | No | `{estado, version, capas}` |
 | GET | `/api/v1/characters/{slug}/trace` | Sí | Presencia y checksum por capa |
+| POST | `/api/v1/snapshots` | Sí | `202 {snapshot_id, modo}`: exporta o restaura ANR1 v2 ([formato](../docs/anr1.md)) |
 | GET | `/openapi.json` | No | Esquema OpenAPI |
 | GET | `/docs` | No | Documentación interactiva |
 
