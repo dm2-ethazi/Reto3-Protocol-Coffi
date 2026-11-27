@@ -68,7 +68,7 @@ def test_documento_minimo_valido() -> None:
     [
         {"alias": ["Harry", "Harry"]},  # alias duplicado
         {"slug": "Harry_Potter"},  # slug con mayúsculas
-        {"potterdb_id": "no-es-uuid"},
+        {"potterdb_id": "con espacios"},
         {"nombre": " con espacios "},
         {"familia": [""]},
         {"resena": "x" * 4001},
