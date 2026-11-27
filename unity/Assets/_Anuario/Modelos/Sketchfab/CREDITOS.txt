@@ -1,0 +1,6 @@
+Modelos descargados de Sketchfab (https://sketchfab.com). Licencias Creative Commons:
+CC-BY obliga a citar al autor; CC-BY-NC ademas prohibe el uso comercial.
+
+sarcofago: "sarcophagus" de persnetto - https://sketchfab.com/3d-models/72e6ec7290f24ceaa034f4bb79a0bf90 - CC-BY 4.0 - texturas reducidas a 2048 px.
+atril: "lectern" de distant_voices - https://sketchfab.com/3d-models/17562d27f70b4b4a834cd778cd5e6c06 - CC-BY 4.0 - texturas reducidas a 2048 px.
+cofre: "Medieval Chest" de aiv - https://sketchfab.com/3d-models/037b03a3e0274279be4b93b7c7cedf01 - CC-BY 4.0 - texturas reducidas a 2048 px; partido en cuerpo y tapa para abrirlo.
