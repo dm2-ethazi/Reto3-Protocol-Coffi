@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Anuario.Ambiente
+{
+    /// <summary>
+    /// Rocas, sillares y raíces de los derrumbes de una sala, dibujados con GPU instancing
+    /// (Graphics.RenderMeshInstanced) en vez de ir horneados en la malla de la sala.
+    /// Las piedras se agrupan en montones: cada montón se descarta si no está en el campo de visión,
+    /// usa la malla LOD1 (~1/3 de caras) a partir de cierta distancia y desaparece de lejos
+    /// (antes los montones pequeños). En el nivel de calidad "Clase" las distancias se acortan.
+    /// Al jugar crea una sola colisión con las mallas LOD1 (las raíces no chocan).
+    /// Los datos los escribe Herramientas/modular.py.
+    /// </summary>
+    [ExecuteAlways]
+    public class Escombros : MonoBehaviour
+    {
+        [Serializable]
+        public struct Piedra
+        {
+            public int malla;
+            public int mat;
+            public int monton;
+            public Vector3 pos;
+            public Quaternion rot;
+            public float esc;
+        }
+
+        [Serializable]
+        public struct Monton
+        {
+            public Vector3 centro;
+            public float radio;
+        }
+
+        [Tooltip("Modelos (OBJ importados) con la malla de cada roca/sillar/raíz, a detalle completo.")]
+        [SerializeField] private GameObject[] lod0;
+        [Tooltip("Los mismos modelos simplificados (Herramientas/lod.py), mismo orden.")]
+        [SerializeField] private GameObject[] lod1;
+        [Tooltip("Las mallas desde este índice son raíces: sin colisión.")]
+        [SerializeField] private int primeraRaiz = 16;
+        [SerializeField] private Material[] materiales;
+        [SerializeField] private Piedra[] piedras;
+        [SerializeField] private Monton[] montones;
+
+        [Header("Distancias (m, hasta el borde del montón)")]
+        [SerializeField] private float distanciaLod1 = 9f;
+        [SerializeField] private float distanciaFin = 34f;
+        [Tooltip("Los montones con radio menor que este desaparecen antes.")]
+        [SerializeField] private float radioPequeno = 1.2f;
+        [SerializeField] private float distanciaFinPequeno = 20f;
+        [Tooltip("Factor de las distancias en el nivel de calidad Clase (equipos del aula).")]
+        [SerializeField] private float factorClase = 0.6f;
+
+        // por montón: lista de (índice de lote, matriz) ya en coordenadas de mundo
+        private List<int>[] lotesMonton;
+        private List<Matrix4x4>[] matricesMonton;
+        private Bounds[] cajas;
+        private Mesh[] mallas0, mallas1;
+        private List<Matrix4x4>[] lotes;           // [lod][malla][mat] aplanado
+        private Bounds[] cajasLote;                // caja de los montones visibles de cada lote (para descartar sombras de luces lejanas)
+        private readonly Plane[] planos = new Plane[6];
+        private int nMallas, nMats;
+        private bool listo;
+        private float factor = 1f;
+        private bool clase;
+
+        private void OnEnable()
+        {
+            Preparar();
+            RenderPipelineManager.beginCameraRendering += Dibujar;
+            AlCambiarCalidad(0, QualitySettings.GetQualityLevel());
+            QualitySettings.activeQualityLevelChanged += AlCambiarCalidad;
+        }
+
+        private void OnDisable()
+        {
+            RenderPipelineManager.beginCameraRendering -= Dibujar;
+            QualitySettings.activeQualityLevelChanged -= AlCambiarCalidad;
+        }
+
+        private void OnValidate() { if (isActiveAndEnabled) Preparar(); }
+
+        private void Start()
+        {
+            if (Application.isPlaying) CrearColision();
+        }
+
+        private void AlCambiarCalidad(int anterior, int nivel)
+        {
+            clase = QualitySettings.names[nivel] == "Clase";
+            factor = clase ? factorClase : 1f;
+        }
+
+        private static Mesh MallaDe(GameObject modelo)
+        {
+            if (modelo == null) return null;
+            var mf = modelo.GetComponentInChildren<MeshFilter>(true);
+            return mf != null ? mf.sharedMesh : null;
+        }
+
+        /// <summary>Calcula una vez las matrices de mundo y las cajas de los montones.</summary>
+        private void Preparar()
+        {
+            listo = false;
+            if (lod0 == null || lod1 == null || materiales == null || piedras == null || montones == null) return;
+            if (lod0.Length != lod1.Length)
+            {
+                Debug.LogError($"Escombros en '{name}': lod0 y lod1 deben tener el mismo número de modelos.", this);
+                return;
+            }
+            nMallas = lod0.Length; nMats = materiales.Length;
+            mallas0 = new Mesh[nMallas]; mallas1 = new Mesh[nMallas];
+            for (int i = 0; i < nMallas; i++)
+            {
+                mallas0[i] = MallaDe(lod0[i]); mallas1[i] = MallaDe(lod1[i]);
+                if (mallas0[i] == null || mallas1[i] == null)
+                {
+                    Debug.LogError($"Escombros en '{name}': falta el modelo {i} (lod0 o lod1). Regenera con Herramientas/modular.py.", this);
+                    return;
+                }
+            }
+            foreach (var m in materiales)
+            {
+                if (m == null) { Debug.LogError($"Escombros en '{name}': hay un material sin asignar.", this); return; }
+                if (!m.enableInstancing) Debug.LogWarning($"Escombros: el material '{m.name}' no tiene activado Enable GPU Instancing.", m);
+            }
+
+            int nm = montones.Length;
+            lotesMonton = new List<int>[nm]; matricesMonton = new List<Matrix4x4>[nm]; cajas = new Bounds[nm];
+            var mundo = transform.localToWorldMatrix;
+            float esc = transform.lossyScale.x;
+            for (int k = 0; k < nm; k++)
+            {
+                lotesMonton[k] = new List<int>(); matricesMonton[k] = new List<Matrix4x4>();
+                float r = montones[k].radio * esc;
+                cajas[k] = new Bounds(mundo.MultiplyPoint3x4(montones[k].centro), Vector3.one * (2f * r));
+            }
+            foreach (var p in piedras)
+            {
+                if (p.monton < 0 || p.monton >= nm || p.malla < 0 || p.malla >= nMallas || p.mat < 0 || p.mat >= nMats) continue;
+                lotesMonton[p.monton].Add(p.malla * nMats + p.mat);
+                matricesMonton[p.monton].Add(mundo * Matrix4x4.TRS(p.pos, p.rot, Vector3.one * p.esc));
+            }
+            lotes = new List<Matrix4x4>[2 * nMallas * nMats];
+            for (int i = 0; i < lotes.Length; i++) lotes[i] = new List<Matrix4x4>(64);
+            cajasLote = new Bounds[lotes.Length];
+            listo = true;
+        }
+
+        private void Dibujar(ScriptableRenderContext ctx, Camera cam)
+        {
+            if (!listo || cam == null || cam.cameraType == CameraType.Preview) return;
+            GeometryUtility.CalculateFrustumPlanes(cam, planos);
+            Vector3 ojo = cam.transform.position;
+            float d1 = distanciaLod1 * factor, dFin = distanciaFin * factor, dPeq = distanciaFinPequeno * factor;
+            int mitad = nMallas * nMats;
+            foreach (var l in lotes) l.Clear();
+            for (int k = 0; k < cajas.Length; k++)
+            {
+                float d = Mathf.Sqrt(cajas[k].SqrDistance(ojo));
+                if (d > (montones[k].radio < radioPequeno ? dPeq : dFin)) continue;
+                if (!GeometryUtility.TestPlanesAABB(planos, cajas[k])) continue;
+                int base_ = d > d1 ? mitad : 0;
+                var ids = lotesMonton[k]; var mats = matricesMonton[k];
+                for (int i = 0; i < ids.Count; i++)
+                {
+                    int l = base_ + ids[i];
+                    if (lotes[l].Count == 0) cajasLote[l] = cajas[k]; else cajasLote[l].Encapsulate(cajas[k]);
+                    lotes[l].Add(mats[i]);
+                }
+            }
+            for (int i = 0; i < lotes.Length; i++)
+            {
+                var lista = lotes[i];
+                if (lista.Count == 0) continue;
+                bool cerca = i < mitad; int j = cerca ? i : i - mitad;
+                var rp = new RenderParams(materiales[j % nMats])
+                {
+                    camera = cam,
+                    layer = gameObject.layer,
+                    // sombras solo de cerca y no en Clase: cada luz con sombra vuelve a dibujar todo lo que cae en su alcance
+                    shadowCastingMode = cerca && !clase ? ShadowCastingMode.On : ShadowCastingMode.Off,
+                    receiveShadows = true,
+                    worldBounds = cajasLote[i],
+                };
+                Graphics.RenderMeshInstanced(rp, cerca ? mallas0[j / nMats] : mallas1[j / nMats], 0, lista);
+            }
+        }
+
+        /// <summary>Una sola MeshCollider con todas las piedras en LOD1 (las mallas LOD1 se importan legibles).</summary>
+        private void CrearColision()
+        {
+            if (!listo) return;
+            var partes = new List<CombineInstance>();
+            foreach (var p in piedras)
+            {
+                if (p.malla < 0 || p.malla >= primeraRaiz || p.malla >= nMallas) continue;
+                partes.Add(new CombineInstance { mesh = mallas1[p.malla], transform = Matrix4x4.TRS(p.pos, p.rot, Vector3.one * p.esc) });
+            }
+            if (partes.Count == 0) return;
+            var malla = new Mesh { name = "Colision_Escombros", indexFormat = IndexFormat.UInt32 };
+            malla.CombineMeshes(partes.ToArray(), true, true);
+            var go = new GameObject("Colision_Escombros");
+            go.transform.SetParent(transform, false);
+            go.layer = gameObject.layer;
+            go.AddComponent<MeshCollider>().sharedMesh = malla;
+        }
+    }
+}

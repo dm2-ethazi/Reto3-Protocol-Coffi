@@ -30,11 +30,14 @@ class Zona:
     def __init__(s, nombre):
         s.nombre = nombre; s.m = M(); s.extra = []; s.deco = []; s.luces = []; s.niebla = []; s.sondas = []; s.haces = []
         s.sucio = M(); _geo.SUCIEDAD = s.sucio      # los muros de esta zona dejan aqui su mugre; aqui va tambien el hollin
-    def d(s, p, n, pos, ry=0, esc=1.0, rx=0, pared=None, tam=None, arco=None):
+        # rocas, sillares y raices: no se hornean en la malla de la sala, se apuntan como instancias (Escombros.cs)
+        s.esc = []; s.fantasma = []
+        global _ZONA; _ZONA = s
+    def d(s, p, n, pos, ry=0, esc=1.0, rx=0, pared=None, tam=None, arco=None, hollin=True):
         """pared: si el prefab se apoya en un muro, modular.py lo separa medio fondo del modelo (por defecto para estandartes, emblemas y estanterias)."""
         if pared is None: pared = p.split('_')[0] in ('estandarte', 'emblema', 'estanteria', 'estante', 'antorcha')
         s.deco.append(dict(p=p, n=n, pos=r3(pos), ry=round(ry, 2) % 360, s=esc, rx=rx, pared=pared, tam=tam, arco=arco))
-        if p == 'antorcha': s.hollin(pos, ry)
+        if p == 'antorcha' and hollin: s.hollin(pos, ry)   # en una columnilla la mancha plana quedaria al aire
     def hollin(s, pos, ry, ancho=1.0, alto=1.9):
         """Mancha de humo en el muro sobre una antorcha (el pivote de la antorcha esta en la cara del muro)."""
         a = math.radians(ry); f = np.array([-math.sin(a), 0, -math.cos(a)]); lado = np.array([math.cos(a), 0, -math.sin(a)])
@@ -46,6 +49,15 @@ class Zona:
     def en_muro(s, mu, u, y, sep=0.0):
         """Posicion en la cara de un muro (y absoluta) y giro para mirar hacia la sala."""
         return mu.p(u, y, -sep), ry_hacia(mu.din[0], mu.din[2])
+
+def colocar(m, pieza, pos, ry):
+    """Mete en la malla de la sala una pieza hecha en su marco local (pivote en el suelo, frente -Z) girada ry y movida."""
+    R = rot(0, ry, 0); off = np.asarray(pos, float)
+    pieza.v = [R @ np.asarray(p) + off for p in pieza.v]; pieza.vn = [R @ np.asarray(n_) for n_ in pieza.vn]
+    m.unir(pieza)
+
+def piezas_libreria(ancho, semilla=0):
+    import piezas; return piezas.libreria(ancho, semilla=semilla)
 
 def muros_rect(x0, x1, z0, z1, y0, y1):
     return {'S': Muro((x0, z0), (x1, z0), (0, 1), y0, y1, T), 'N': Muro((x1, z1), (x0, z1), (0, -1), y0, y1, T),
@@ -74,6 +86,17 @@ _DIR_ROCAS = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'rocas'
 ROCAS = [cargar_obj(f) for f in sorted(_glob.glob(_os.path.join(_DIR_ROCAS, 'roca_*.obj')))]
 SILLARES = [cargar_obj(f) for f in sorted(_glob.glob(_os.path.join(_DIR_ROCAS, 'sillar_*.obj')))]
 RAICES = [cargar_obj(f) for f in sorted(_glob.glob(_os.path.join(_DIR_ROCAS, 'raiz_*.obj')))]
+CATALOGO = ROCAS + SILLARES + RAICES          # indice de malla en Escombros.cs (modular.py crea un OBJ LOD0/LOD1 de cada una)
+_IDX = {id(mm): k for k, mm in enumerate(CATALOGO)}
+_ZONA = None
+
+def poner(malla, pos, ry=0.0, esc=1.0, mat='Roca', rx=0.0, rz=0.0):
+    """Coloca una roca, sillar o raiz de la coleccion. Antes se copiaba dentro de la malla de la sala (110.000 caras
+    por sala); ahora se apunta como instancia y Escombros.cs la dibuja con GPU instancing, LOD y descarte por distancia.
+    Sus vertices se guardan aparte para que sitio_libre() siga esquivandola."""
+    z = _ZONA; p = np.asarray(pos, float)
+    z.esc.append(dict(k=_IDX[id(malla)], mat=mat, pos=r3(p), rot=(round(float(rx), 2), round(float(ry), 2) % 360, round(float(rz), 2)), esc=round(float(esc), 4)))
+    z.fantasma.append(malla['v'] * esc @ rot(rx, ry, rz).T + p)
 
 def charcos(rng, y, sitios):
     """Charcos poco profundos sobre la losa (1 cm): agua negra que refleja y suena al pisarla.
@@ -103,7 +126,7 @@ def sitio_libre(z, x, zz, mx, mz, y, alto=1.8, ry=0.0, max_r=1.6):
     """Busca, en espiral desde (x, zz), un sitio donde una pieza de media planta (mx, mz) girada ry no toque
     la malla de la sala (escombros, raices, zocalos, muros) ni otro decorado. Devuelve (x, zz)."""
     import numpy as _np
-    V = _np.array(z.m.v, float)
+    V = _np.vstack([_np.array(z.m.v, float)] + z.fantasma)   # la sala y las rocas/raices colocadas como instancias
     a = math.radians(ry); ca, sa = math.cos(a), math.sin(a)
     sel = V[(V[:, 1] > y + 0.03) & (V[:, 1] < y + alto)]
     otros = [(d['pos'][0], d['pos'][2]) for d in z.deco]
@@ -122,18 +145,20 @@ def sitio_libre(z, x, zz, mx, mz, y, alto=1.8, ry=0.0, max_r=1.6):
 def raiz(m, rng, mu, u, y_arriba, esc=1.0):
     """Raiz que asoma por arriba y baja pegada a la cara del muro (catacumba)."""
     p = mu.p(u, y_arriba, 0.02)
-    m.insertar(rng.choice(RAICES), p, ry=ry_hacia(mu.din[0], mu.din[2]), esc=esc, mat='Raiz')
+    poner(rng.choice(RAICES), p, ry=ry_hacia(mu.din[0], mu.din[2]), esc=esc, mat='Raiz')
 
 def raices_colgando(m, rng, cx, cz, y, radio, n):
     """Raices que cuelgan del borde de una boveda hundida."""
     for k in range(n):
         a = k * math.tau / n + rng.uniform(-0.3, 0.3)
-        m.insertar(rng.choice(RAICES), (cx + radio * math.cos(a), y, cz + radio * math.sin(a)), ry=math.degrees(-a) + 90, esc=rng.uniform(0.7, 1.0), mat='Raiz')
+        poner(rng.choice(RAICES), (cx + radio * math.cos(a), y, cz + radio * math.sin(a)), ry=math.degrees(-a) + 90, esc=rng.uniform(0.7, 1.0), mat='Raiz')
 
 
 class Apoyo:
     """Altura del suelo mas los escombros ya colocados (rejilla de 10 cm): cada piedra nueva se apoya en lo que tiene debajo."""
-    def __init__(s, y): s.y = y; s.h = {}
+    def __init__(s, y, cono=None):
+        s.y = y; s.h = {}
+        s.cono = cono   # (cx, cz, R, H): perfil de monton; ninguna piedra apoya por encima de y + H * (1 - d / R)
     def _celdas(s, x, z, r):
         k = max(1, int(r / 0.1))
         for i in range(-k, k + 1):
@@ -148,13 +173,22 @@ def piedra(m, rng, apoyo, x, zz, tam, mat='Roca', sillar=False, hundir=0.2):
     malla = rng.choice(SILLARES if sillar else ROCAS)
     esc = tam / max(2 * malla['radio'], 0.1); r = malla['radio'] * esc; h = malla['alto'] * esc
     base = apoyo.alto(x, zz, r * 0.5)
+    if apoyo.cono:   # monton natural (cono tendido), no torres: si se apilaria demasiado alto, rueda hacia fuera
+        cx, cz, R, H = apoyo.cono
+        for _ in range(12):
+            d = math.hypot(x - cx, zz - cz)
+            if base <= apoyo.y + H * max(0.0, 1 - d / R) + 0.05: break
+            k = (d + 0.14) / max(d, 1e-3) if d > 1e-3 else 1.0
+            if d <= 1e-3: x += 0.14
+            else: x, zz = cx + (x - cx) * k, cz + (zz - cz) * k
+            base = apoyo.alto(x, zz, r * 0.5)
     y = base - hundir * h
-    m.insertar(malla, (x, y, zz), ry=rng.uniform(0, 360), esc=esc, mat=mat, rx=rng.uniform(-7, 7), rz=rng.uniform(-7, 7))
+    poner(malla, (x, y, zz), ry=rng.uniform(0, 360), esc=esc, mat=mat, rx=rng.uniform(-7, 7), rz=rng.uniform(-7, 7))
     apoyo.poner(x, zz, r * 0.75, y + h)
 
 def ruina(m, rng, cx, cz, y, radio, n, mat='Piedra', losas=0, apoyo=None):
     """Cascotes alrededor de (cx, cz): sillares partidos y piedras sueltas, todos apoyados."""
-    apoyo = apoyo or Apoyo(y)
+    apoyo = apoyo or Apoyo(y, cono=(cx, cz, radio * 1.4, 0.2 + 0.25 * radio))
     for k in range(n):
         a = rng.random() * math.tau; d = radio * math.sqrt(rng.random())
         piedra(m, rng, apoyo, cx + d * math.cos(a), cz + d * math.sin(a), rng.uniform(0.22, 0.55),
@@ -194,19 +228,19 @@ def rocas(m, rng, cx, cz, y0, y1, rx, rz, n, tam=(0.5, 1.3), mat='Roca', apoyo=N
         if apoyo is not None: piedra(m, rng, apoyo, x, zz, s, mat, sillar=sillar)
         else:
             malla = rng.choice(ROCAS); esc = s / max(2 * malla['radio'], 0.1)
-            m.insertar(malla, (x, rng.uniform(y0, y1), zz), ry=rng.uniform(0, 360), esc=esc, mat=mat, rx=rng.uniform(-40, 40), rz=rng.uniform(-40, 40))
+            poner(malla, (x, rng.uniform(y0, y1), zz), ry=rng.uniform(0, 360), esc=esc, mat=mat, rx=rng.uniform(-40, 40), rz=rng.uniform(-40, 40))
 
 def derrumbe_techo(z, m, rng, cx, cz, rx, rz, y_hueco, y_suelo, nombre):
     """Boveda hundida: el hueco queda taponado por roca (no se ve cielo) y debajo, el monton de lo que cayo."""
     m.caja((cx - rx - 1.2, y_hueco + 2.6, cz - rz - 1.2), (cx + rx + 1.2, y_hueco + 3.4, cz + rz + 1.2), 'Roca')
-    for capa in range(4):                      # tapon encajado en el hueco, de la boveda hacia arriba
-        rocas(m, rng, cx, cz, y_hueco - 0.15 + capa * 0.7, y_hueco + 0.45 + capa * 0.7, rx * 1.1, rz * 1.1, 14, (0.8, 1.5))
-    raices_colgando(m, rng, cx, cz, y_hueco - 0.1, max(rx, rz) * 0.9, 5)
-    ap = Apoyo(y_suelo)                        # monton: primero lo grande, luego lo menudo encima y alrededor
-    rocas(m, rng, cx, cz, 0, 0, rx * 0.8, rz * 0.8, 12, (0.7, 1.2), apoyo=ap)
-    rocas(m, rng, cx, cz, 0, 0, rx * 1.0, rz * 1.0, 16, (0.4, 0.8), apoyo=ap)
-    rocas(m, rng, cx, cz, 0, 0, rx * 1.2, rz * 1.2, 5, (0.35, 0.6), 'Piedra', apoyo=ap, sillar=True)
-    ruina(m, rng, cx, cz, y_suelo, max(rx, rz) * 1.7, 22, losas=5, apoyo=ap)
+    for capa in range(3):                      # tapon encajado en el hueco, de la boveda hacia arriba (pocas rocas grandes)
+        rocas(m, rng, cx, cz, y_hueco - 0.15 + capa * 0.8, y_hueco + 0.45 + capa * 0.8, rx * 1.1, rz * 1.1, 8, (1.0, 1.7))
+    raices_colgando(m, rng, cx, cz, y_hueco - 0.1, max(rx, rz) * 0.9, 3)
+    ap = Apoyo(y_suelo, cono=(cx, cz, max(rx, rz) * 1.9, 0.6 + 0.35 * max(rx, rz)))   # monton tendido, no torre
+    rocas(m, rng, cx, cz, 0, 0, rx * 0.8, rz * 0.8, 9, (0.8, 1.3), apoyo=ap)
+    rocas(m, rng, cx, cz, 0, 0, rx * 1.0, rz * 1.0, 8, (0.45, 0.8), apoyo=ap)
+    rocas(m, rng, cx, cz, 0, 0, rx * 1.2, rz * 1.2, 3, (0.35, 0.6), 'Piedra', apoyo=ap, sillar=True)
+    ruina(m, rng, cx, cz, y_suelo, max(rx, rz) * 1.7, 10, losas=5, apoyo=ap)
 
 def grieta(mu, m, rng, u, y, n=7, mat='Grieta', ancho=0.045, sube=True):
     """Grieta en zigzag sobre la cara de un muro (y absoluta)."""
@@ -225,22 +259,22 @@ def brecha(z, mu, m, rng, u, ancho, alto, nombre, luz=True, y_rel=0.0):
     mu.hueco(u=u, w=ancho, yb=y_rel, ys=y_rel + alto * 0.6, R=ancho * 0.55, tipo='nicho', fondo=0.56, mat_fondo='Roca')
     y0 = mu.y0 + y_rel
     ap = Apoyo(y0)
-    for k in range(5):                         # roca madre que empuja desde detras del muro y asoma con volumen
+    for k in range(4):                         # roca madre que empuja desde detras del muro y asoma con volumen
         uu = u + rng.uniform(-ancho * 0.3, ancho * 0.3); yy = y0 + rng.uniform(0.3, alto * 0.75)
         malla = rng.choice(ROCAS); s = rng.uniform(1.1, 1.7); esc = s / (2 * malla['radio'])
-        m.insertar(malla, mu.p(uu, yy - malla['alto'] * esc * 0.5, rng.uniform(0.35, 0.65)), ry=rng.uniform(0, 360), esc=esc, mat='Roca', rx=rng.uniform(-30, 30), rz=rng.uniform(-30, 30))
+        poner(malla, mu.p(uu, yy - malla['alto'] * esc * 0.5, rng.uniform(0.35, 0.65)), ry=rng.uniform(0, 360), esc=esc, mat='Roca', rx=rng.uniform(-30, 30), rz=rng.uniform(-30, 30))
     for sg in (-1, 1):                         # sillares medio sueltos en los bordes del hueco
-        for k in range(3):
+        for k in range(2):
             yy = y0 + alto * rng.uniform(0.15, 0.8); pu = mu.p(u + sg * (ancho / 2 + rng.uniform(-0.1, 0.15)), yy, rng.uniform(-0.05, 0.25))
             mm = rng.choice(SILLARES); e2 = rng.uniform(0.45, 0.65) / (2 * mm['radio'])
-            m.insertar(mm, pu, ry=ry_hacia(mu.din[0], mu.din[2]) + rng.uniform(-25, 25), esc=e2, mat='Piedra', rx=rng.uniform(-15, 15), rz=rng.uniform(-20, 20))
+            poner(mm, pu, ry=ry_hacia(mu.din[0], mu.din[2]) + rng.uniform(-25, 25), esc=e2, mat='Piedra', rx=rng.uniform(-15, 15), rz=rng.uniform(-20, 20))
     raiz(m, rng, mu, u + rng.uniform(-0.3, 0.3), y0 + alto * 0.95, esc=0.8)
-    for k in range(10):                        # roca suelta dentro del boquete, amontonada desde su fondo
+    for k in range(6):                         # roca suelta dentro del boquete, amontonada desde su fondo
         uu = u + rng.uniform(-ancho / 2 + 0.25, ancho / 2 - 0.25); p = mu.p(uu, y0, rng.uniform(0.05, 0.45))
         piedra(m, rng, ap, p[0], p[2], rng.uniform(0.35, 0.75), 'Roca' if k % 3 else 'PiedraOscura', sillar=k % 3 == 0)
     pf = mu.p(u, y0, -0.8)
-    rocas(m, rng, pf[0], pf[2], 0, 0, 0.7, 0.7, 7, (0.35, 0.7), apoyo=ap)
-    ruina(m, rng, pf[0], pf[2], y0, 1.2, 14, losas=2, apoyo=ap)
+    rocas(m, rng, pf[0], pf[2], 0, 0, 0.7, 0.7, 4, (0.45, 0.75), apoyo=ap)
+    ruina(m, rng, pf[0], pf[2], y0, 1.2, 7, losas=2, apoyo=ap)
     for sg in (-1, 1): grieta(mu, m, rng, u + sg * (ancho / 2 + 0.1), y0 + alto * 0.7, n=6)
     if luz:
         pts = []; uu = u - ancho * 0.3; yy = y0 + 0.4
@@ -268,7 +302,7 @@ def nervio_caido(m, rng, x, zz, y, yaw, R=1.7, ang=75, mat='Piedra'):
     for i in range(9):
         a = a0 + math.radians(ang) * i / 8; pts.append(np.array([x + R * math.cos(a), y + 0.01, zz + R * math.sin(a)]))
     m.barrido(pts, [(0, 1, 0)] * 9, 0.32, 0.27, mat)
-    rocas(m, rng, x, zz, 0, 0, R, R, 5, (0.2, 0.4), 'Piedra', apoyo=Apoyo(y), sillar=True)
+    rocas(m, rng, x, zz, 0, 0, R, R, 3, (0.25, 0.4), 'Piedra', apoyo=Apoyo(y), sillar=True)
 
 def bahias(us):
     return list(zip(us[:-1], us[1:]))
@@ -340,16 +374,18 @@ def pasillo(z, nombre, A, B, ancho, ya, yb, t1, t2, perfil, antorchas=(), reja=N
     def wp(t, u, y_): return (A[0] + d[0] * t + s[0] * u, y_, A[1] + d[1] * t + s[1] * u)
     for t in (max(t1 * 0.6, 1.9), (t2 + L) / 2 if L - t2 > 1.0 else max(t1 * 0.85, 2.0)):          # cascotes al pie de los muros (lejos de la reja)
         sg = rng.choice((-1, 1)); p = wp(t, sg * (a - 0.35), 0)
-        ruina(m, rng, p[0], p[2], ysuelo(t), 0.35, 6)
+        ruina(m, rng, p[0], p[2], ysuelo(t), 0.35, 4)
     for mu in lados:
         tg = rng.uniform(1, L - 1); grieta(mu, m, rng, tg, ysuelo(tg) + 1.0, n=6)
     if bloqueo is not None:   # medio pasillo hundido: queda un paso de ~1.5 m pegado al otro muro
-        tb, sg = bloqueo; bw = ancho - 1.5; yb_ = ysuelo(tb); ap = Apoyo(yb_)
-        for capa, (n_, tam_) in enumerate(((12, (0.7, 1.1)), (14, (0.45, 0.8)), (10, (0.3, 0.55)))):
+        tb, sg = bloqueo; bw = ancho - 1.5; yb_ = ysuelo(tb)
+        pm = wp(tb, sg * (a - 0.1), yb_)                                 # monton apoyado en el muro, bajando hacia el paso
+        ap = Apoyo(yb_, cono=(pm[0], pm[2], bw + 0.9, 1.7))
+        for capa, (n_, tam_) in enumerate(((10, (0.75, 1.15)), (8, (0.45, 0.8)), (4, (0.3, 0.55)))):
             for k in range(n_):
                 prof_ = rng.uniform(0, bw) * (1 - 0.25 * capa)       # mas alto junto al muro, bajando hacia el paso
                 p = wp(tb + rng.uniform(-1.1, 1.1), sg * (a - 0.2) - sg * prof_, yb_)
-                piedra(m, rng, ap, p[0], p[2], rng.uniform(*tam_), 'Roca' if k % 2 else (mat_boveda or mat), sillar=k % 2 == 0)
+                piedra(m, rng, ap, p[0], p[2], rng.uniform(*tam_), 'Roca' if k % 3 else (mat_boveda or mat), sillar=k % 3 == 0)
         pc = wp(tb + 1.6, sg * (a - 0.9), yb_)
         nervio_caido(m, rng, pc[0], pc[2], yb_, math.degrees(math.atan2(d[1], d[0])) + 200, R=1.4, ang=60)
     z.extra.append((f'SM_Pasillo_{z.nombre}', m, True))
@@ -416,7 +452,7 @@ def vestibulo():
     # cadena del candelabro central
     yc = y + ys + alz
     m.caja((-0.03, y + 7.4, -0.03), (0.03, yc - 0.4, 0.03), 'Hierro')
-    z.d('candelabro', 'Candelabro_Central', (0, y + 5.6, 0), 0)
+    z.d('candelabro', 'Candelabro_Central', (0, y + 4.8, 0), 0)     # 2,6 m de alto: arriba llega a la cadena (7,4 m)
     z.d('atril', 'Atril', (0, y + 0.3, 0), 0)
     # braseros en circulo alrededor del atril
     for k, (bx, bz) in enumerate(((-2.0, -2.0), (2.0, -2.0), (2.0, 2.0), (-2.0, 2.0))):
@@ -442,7 +478,7 @@ def vestibulo():
     pc, ryc = z.en_muro(mu['O'], 13.9, y, sep=1.6); z.d('cristales_a', 'Cristales_Boquete', pc, ryc + 30)
     z.luz('Luz_Cristales_Boquete', (pc[0] + 0.3, y + 0.6, pc[2]), FRIA, 1.0, 3.5, parpadeo=(0.1, 0.5))
     # suciedad: cascotes junto a los pilares y al pie de un muro
-    z.d('escombros', 'Escombros_NE', (8.6, y, 7.9), 30, esc=0.9)
+    ruina(m, rng, 8.6, 7.9, y, 0.8, 9, losas=1)               # cascotes del rincon NE (antes el monton de Tripo)
     ruina(m, rng, 8.9, -7.4, y, 0.6, 5)
     z.d('cofre', 'Cofre_SE', (7.4, y, -8.9), ry_hacia(0, 1) + 15)
     return z
@@ -595,7 +631,7 @@ def hufflepuff():
     z.luz('Luz_Velas_Mesa', (27.0, y + 1.3, 5.6), VELA, 1.3, 4)
     z.d('barriles', 'Barriles_Despensa', (21.7, y, -2.25), ry_hacia(0, 1) + 15)
     z.d('cajas', 'Cajas_Despensa', (21.4, y, 4.9), ry_hacia(1, 0) - 8)
-    pos, ry = z.en_muro(mu['N'], 8.75, y); z.d('estante_pociones', 'Alacena', pos, ry)
+    pos, ry = z.en_muro(mu['N'], 8.75, y); z.d('alacena_despensa', 'Alacena', pos, ry, pared=True)
     z.d('cofre', 'Cofre_Grano', (22.7, y, 7.95), ry_hacia(0, -1) + 12)
     z.d('candelabro_pie', 'Candelabro_Bodega', (33.2, y, -1.9), 0)
     z.d('emblema_casa_Hufflepuff', 'Emblema_Chimenea', E.p(9.15, y + 3.9, -0.45), ry_hacia(-1, 0))
@@ -689,22 +725,26 @@ def ravenclaw():
     m.prisma(C[0], C[1], yc - 0.45, yc + 0.05, 0.6, 0.65, 12, 'Piedra')
     m.prisma(C[0], C[1], yc - 0.85, yc - 0.45, 0.15, 0.45, 12, 'Piedra')
     m.caja((C[0] - 0.03, y + 6.3, C[1] - 0.03), (C[0] + 0.03, yc - 0.8, C[1] + 0.03), 'Hierro')
-    z.d('candelabro', 'Candelabro_Torre', (C[0], y + 4.6, C[1]), 15)
-    # estanterias en todos los lados menos la puerta, los dos retratos y el boquete
+    z.d('candelabro', 'Candelabro_Torre', (C[0], y + 3.7, C[1]), 15)
+    # librerias de obra de pared a pared (2,9 m) en todos los tramos menos la puerta y el boquete; en los dos tramos
+    # con retrato, dos librerias a los lados del cuadro. Las antorchas van en las columnillas de las esquinas.
+    libre = L - 2 * 0.42                                  # entre las columnillas de las esquinas
     for k, w_, nk in muros:
-        if k == 0: continue
+        if k in (0, 10): continue
         if k in (4, 8):
             pos, ry = z.en_muro(w_, L / 2, y + 1.75); z.d('marco', f'Retrato_Ravenclaw_{k}', pos, ry)
+            lado = (libre - 1.8) / 2
             for sg in (-1, 1):
-                pa, ra = z.en_muro(w_, L / 2 + sg * 1.45, y + 2.5); z.d('antorcha', f'Antorcha_Retrato_{k}_{sg}', pa, ra)
-            continue
-        if k == 10: continue
-        pos, ry = z.en_muro(w_, L / 2, y)
-        if k == 2:   # estanteria volcada sobre el suelo
-            z.d('estanteria_libros', f'Estanteria_Volcada_{k}', (pos[0], y + 0.26, pos[2]), ry, rx=-84); continue
-        z.d('estanteria_libros', f'Estanteria_{k}', pos, ry)
+                pl, rl = z.en_muro(w_, L / 2 + sg * (0.9 + lado / 2), y)
+                colocar(m, piezas_libreria(lado, semilla=k * 10 + sg), pl, rl)
+        else:
+            pl, rl = z.en_muro(w_, L / 2, y); colocar(m, piezas_libreria(libre, semilla=k), pl, rl)
         if k in (5, 7):
             pos, ry = z.en_muro(w_, L / 2, y + 4.05); z.d('estandarte_casa_Ravenclaw', f'Estandarte_{k}', pos, ry)
+    for i in (4, 5, 8, 9):                                # antorchas en las columnillas de los tramos con retrato
+        p = esq[i]; dd = nrm(np.array([C[0] - p[0], 0, C[1] - p[1]]))
+        pa = np.array([p[0], y + 2.5, p[1]]) + dd * (0.18 + 0.17)
+        z.d('antorcha', f'Antorcha_Columna_{i}', pa, ry_hacia(dd[0], dd[2]), hollin=False)
     _, w10, _ = muros[10]
     pc, ryc = z.en_muro(w10, L / 2 + 0.6, y, sep=2.4); z.d('cristales_b', 'Cristales_Torre', pc, ryc)
     z.luz('Luz_Cristales_Torre', (pc[0], y + 0.6, pc[2]), FRIA, 1.0, 3.5)
@@ -806,7 +846,7 @@ def slytherin():
     z.luz('Luz_Altar_Cripta', (-36.6, y + 1.6, 0), (0.8, 1.0, 0.7), 1.8, 5.5, sombra=True)
     z.d('velas_a', 'Velas_Sarcofago', (-37.3, y, -4.0), 130, esc=0.8)
     z.luz('Luz_Velas_Sarcofago', (-37.3, y + 0.5, -4.0), VELA, 1.1, 3.5)
-    pos, ry = z.en_muro(mu['N'], u_de('N', x0, x1, z0, z1, -32.0), y); z.d('estante_pociones', 'Estante_Venenos', pos, ry)
+    pos, ry = z.en_muro(mu['N'], u_de('N', x0, x1, z0, z1, -32.0), y); z.d('estante_venenos', 'Estante_Venenos', pos, ry, pared=True)
     z.luz('Luz_Venenos', (pos[0], y + 1.2, pos[2] - 0.8), (0.4, 1.0, 0.45), 1.0, 3.5, parpadeo=(0.15, 1.2))
     z.d('emblema_casa_Slytherin', 'Emblema_Altar', mu['O'].p(8, y + 2.0, -0.1), ry_hacia(1, 0))
     for k, u in enumerate((11.5,)):

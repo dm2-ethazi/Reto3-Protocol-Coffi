@@ -68,3 +68,11 @@ newmtl Pergamino
 Kd 0.72 0.64 0.46
 newmtl Tapiz
 Kd 0.42 0.05 0.04
+newmtl Lomos
+Kd 0.2 0.1 0.08
+newmtl Paginas
+Kd 0.3 0.26 0.19
+newmtl PocionTenue
+Kd 0.03 0.12 0.05
+newmtl VidrioBola
+Kd 0.08 0.14 0.22

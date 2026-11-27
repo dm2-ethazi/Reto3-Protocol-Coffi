@@ -247,3 +247,36 @@ PIEZAS = {
     'SM_Huesos_B': lambda: huesos(22, 0.9),
 }
 RAYOS = {}   # sin haces de luz del cielo: todo es subterraneo
+
+def libreria(ancho, alto=2.9, fondo=0.42, semilla=0):
+    """Libreria de obra de pared a pared (torre de Ravenclaw): zocalo, laterales, montantes cada ~1,1 m, baldas,
+    cornisa y filas de libros. Cada tramo de libros es una caja de paginas con el frente texturizado de lomos
+    (M_Lomos): pocos triangulos y se ve llena. Pivote en el suelo y en el muro (z = 0), frente hacia -Z."""
+    m = M(); r = random.Random(f'libreria-{semilla}'); a = ancho / 2; t = 0.05; yb, yt = 0.14, alto - 0.14
+    m.caja((-a, 0, -fondo - 0.03), (a, yb, 0), 'Madera')                                   # zocalo
+    m.caja((-a, yb, -0.025), (a, yt, 0), 'Madera', skip=('+z',))                            # trasera
+    m.caja((-a - 0.05, yt, -fondo - 0.07), (a + 0.05, alto, 0), 'Madera', skip=('+z',))     # cornisa
+    m.caja((-a - 0.02, yt - 0.06, -fondo - 0.03), (a + 0.02, yt, 0), 'Madera', skip=('+z',))
+    nmod = max(1, round(ancho / 1.1)); xs = [-a + ancho * i / nmod for i in range(nmod + 1)]
+    for i, x in enumerate(xs):                                                              # laterales y montantes
+        x0 = x if i == 0 else (x - t if i == nmod else x - t / 2)
+        m.caja((x0, yb, -fondo - (0.02 if i in (0, nmod) else 0)), (x0 + t, yt, -0.02), 'Madera', skip=('+z',))
+    nb = 6; ys = [yb + (yt - yb) * k / nb for k in range(nb + 1)]
+    for k, y in enumerate(ys[:-1]):
+        if k: m.caja((-a + t, y - 0.03, -fondo), (a - t, y, -0.025), 'Madera', skip=('+z',))  # balda
+        hueco = ys[k + 1] - 0.03 - y
+        for i in range(nmod):
+            x, xf = xs[i] + (t if i == 0 else t / 2), xs[i + 1] - (t if i == nmod - 1 else t / 2)
+            while xf - x > 0.12:
+                w = min(r.uniform(0.25, 0.8), xf - x)
+                if r.random() < 0.12:                                                       # hueco con un libro caido
+                    g = min(r.uniform(0.12, 0.28), xf - x); h = hueco * r.uniform(0.6, 0.8)
+                    m.caja_or((x + g / 2, y + 0.03, -fondo + 0.17), (h, 0.05, 0.22), r.uniform(-8, 8), 'Lomos', rz=r.choice((-1, 1)) * r.uniform(2, 6))
+                    x += g; continue
+                h = hueco * r.uniform(0.78, 0.95); d = r.uniform(0.2, 0.3); zf = -fondo + r.uniform(0.02, 0.06)
+                m.caja((x, y, zf), (x + w, y + h, zf + d), 'Paginas', skip=('-z', '-y', '+z'))
+                u0 = r.random()
+                m.cara([(x, y, zf), (x, y + h, zf), (x + w, y + h, zf), (x + w, y, zf)], 'Lomos', n=(0, 0, -1),
+                       uvs=[(u0, 0), (u0, 1), (u0 + w, 1), (u0 + w, 0)])
+                x += w + r.uniform(0, 0.015)
+    return m
