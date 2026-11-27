@@ -1,0 +1,64 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Anuario.Ambiente
+{
+    /// <summary>
+    /// Limita cuántas luces de punto proyectan sombra a la vez. Cada luz de punto con sombra vuelve a dibujar
+    /// seis veces (una por cara del cubo) todo lo que hay en su alcance, y era lo que más triángulos costaba.
+    /// En el nivel de calidad "Clase" solo las <see cref="maxClase"/> luces con sombra más cercanas a la cámara
+    /// la mantienen; en los demás niveles, <see cref="maxOtros"/> (-1 = sin límite, 0 = ninguna).
+    /// </summary>
+    public class SombrasPorCalidad : MonoBehaviour
+    {
+        [SerializeField] private int maxClase = 2;
+        [SerializeField] private int maxOtros = -1;
+        [SerializeField] private float cadaSegundos = 0.4f;
+
+        private readonly List<Light> luces = new List<Light>();
+        private readonly List<LightShadows> tipo = new List<LightShadows>();
+        private int max;
+        private float siguiente;
+
+        private void Start()
+        {
+            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                if (l.type != LightType.Directional && l.shadows != LightShadows.None) { luces.Add(l); tipo.Add(l.shadows); }
+            AlCambiarCalidad(0, QualitySettings.GetQualityLevel());
+            QualitySettings.activeQualityLevelChanged += AlCambiarCalidad;
+        }
+
+        private void OnDestroy() => QualitySettings.activeQualityLevelChanged -= AlCambiarCalidad;
+
+        private void AlCambiarCalidad(int anterior, int nivel)
+        {
+            max = QualitySettings.names[nivel] == "Clase" ? maxClase : maxOtros;
+            siguiente = 0f;
+        }
+
+        private void Update()
+        {
+            if (Time.unscaledTime < siguiente) return;
+            siguiente = Time.unscaledTime + cadaSegundos;
+            var cam = Camera.main;
+            if (cam == null) return;
+            Vector3 ojo = cam.transform.position;
+            if (max < 0 || luces.Count <= max)
+            {
+                for (int i = 0; i < luces.Count; i++) if (luces[i] != null) luces[i].shadows = tipo[i];
+                return;
+            }
+            // las max más cercanas (por distancia al borde de su alcance) conservan la sombra
+            var orden = new List<int>(luces.Count);
+            for (int i = 0; i < luces.Count; i++) if (luces[i] != null) orden.Add(i);
+            orden.Sort((a, b) => Distancia(a, ojo).CompareTo(Distancia(b, ojo)));
+            for (int k = 0; k < orden.Count; k++)
+            {
+                int i = orden[k];
+                luces[i].shadows = k < max && luces[i].isActiveAndEnabled ? tipo[i] : LightShadows.None;
+            }
+        }
+
+        private float Distancia(int i, Vector3 ojo) => Vector3.Distance(luces[i].transform.position, ojo) - luces[i].range;
+    }
+}

@@ -343,7 +343,32 @@ KD = {'Piedra': '0.6 0.6 0.6', 'Losa': '0.5 0.5 0.5', 'Madera': '0.4 0.3 0.2', '
       'Ladrillo': '0.5 0.25 0.15', 'Agua': '0.05 0.08 0.07', 'Llama': '1 0.6 0.2', 'Brasa': '0.6 0.15 0.05',
       'Cera': '0.85 0.8 0.65', 'Hierro': '0.15 0.15 0.15', 'LlamaFria': '0.4 0.7 1', 'Grieta': '0.02 0.02 0.02',
       'GrietaLuz': '0.3 0.5 0.9', 'Cristal': '0.4 0.7 0.9', 'Hongo': '0.3 0.8 0.6',
-      'PiedraOscura': '0.3 0.3 0.3', 'Hueso': '0.8 0.75 0.6', 'Boveda': '0.5 0.45 0.4', 'Roca': '0.3 0.3 0.3', 'Sillar': '0.55 0.55 0.52', 'LlamaVela': '1 0.6 0.2', 'Raiz': '0.3 0.22 0.15', 'Lienzo': '0.1 0.08 0.06', 'AguaCharco': '0.06 0.06 0.06', 'Suciedad': '0.1 0.09 0.07', 'Hollin': '0.02 0.02 0.02', 'Pocion': '0.1 0.5 0.15', 'Terracota': '0.42 0.2 0.11', 'Tierra': '0.09 0.07 0.05', 'Hoja': '0.1 0.24 0.07', 'Miel': '0.5 0.26 0.03', 'Tela': '0.55 0.5 0.4', 'Laton': '0.55 0.41 0.17', 'Pergamino': '0.72 0.64 0.46', 'Tapiz': '0.42 0.05 0.04'}
+      'PiedraOscura': '0.3 0.3 0.3', 'Hueso': '0.8 0.75 0.6', 'Boveda': '0.5 0.45 0.4', 'Roca': '0.3 0.3 0.3', 'Sillar': '0.55 0.55 0.52', 'LlamaVela': '1 0.6 0.2', 'Raiz': '0.3 0.22 0.15', 'Lienzo': '0.1 0.08 0.06', 'AguaCharco': '0.06 0.06 0.06', 'Suciedad': '0.1 0.09 0.07', 'Hollin': '0.02 0.02 0.02', 'Pocion': '0.1 0.5 0.15', 'Terracota': '0.42 0.2 0.11', 'Tierra': '0.09 0.07 0.05', 'Hoja': '0.1 0.24 0.07', 'Miel': '0.5 0.26 0.03', 'Tela': '0.55 0.5 0.4', 'Laton': '0.55 0.41 0.17', 'Pergamino': '0.72 0.64 0.46', 'Tapiz': '0.42 0.05 0.04', 'Lomos': '0.2 0.1 0.08', 'Paginas': '0.3 0.26 0.19', 'PocionTenue': '0.03 0.12 0.05', 'VidrioBola': '0.08 0.14 0.22'}
+
+def lomos_libros():
+    """Lomos de libros viejos en fila (1 m de estante a lo ancho, 1 fila de alto): colores apagados, nervios y
+    rotulos dorados gastados, sombra entre libros. La usan las librerias de la torre de Ravenclaw. Devuelve el guid."""
+    rng = np.random.default_rng(5); W, H = 1024, 256
+    img = np.zeros((H, W, 3), np.float32); x = 0
+    paleta = [(0.28, 0.06, 0.05), (0.07, 0.16, 0.09), (0.06, 0.09, 0.2), (0.24, 0.15, 0.08), (0.05, 0.045, 0.04),
+              (0.36, 0.28, 0.17), (0.17, 0.05, 0.1), (0.12, 0.12, 0.1)]
+    ruido = fnoise(W, 1.2, 81)[:H] * 0.5 + fnoise(W, 0.6, 82)[:H] * 0.3
+    while x < W:
+        w = int(rng.integers(14, 44)); c = np.array(paleta[rng.integers(len(paleta))]) * rng.uniform(0.7, 1.25)
+        alto = int(H * rng.uniform(0.72, 1.0)); y0 = H - alto
+        u = np.linspace(-1, 1, max(w, 2))
+        som = (0.55 + 0.45 * np.sqrt(np.clip(1 - u ** 2, 0, 1)))[None, :, None]          # lomo redondeado
+        bloque = np.ones((alto, w, 3)) * c * som
+        for yb in rng.choice([0.08, 0.14, 0.82, 0.9], size=2, replace=False):            # nervios dorados
+            yy = int(alto * yb); bloque[yy:yy + 3] = np.array([0.55, 0.42, 0.18]) * som[0] * rng.uniform(0.5, 1)
+        if rng.random() < 0.6:                                                            # tejuelo (rotulo)
+            ya = int(alto * rng.uniform(0.25, 0.4)); bloque[ya:ya + int(alto * 0.12), 2:-2] = c * 0.5 + np.array([0.12, 0.1, 0.06])
+        x1 = min(W, x + w); img[y0:, x:x1] = bloque[:, :x1 - x]
+        img[:, x:x + 1] *= 0.25; x = x1 + int(rng.integers(0, 3))                          # sombra entre libros
+    img *= (1 + 0.25 * ruido[..., None]); img[:int(H * 0.02)] *= 0.3
+    p = TEX + '/T_Lomos_Libros.png'
+    Image.fromarray((np.clip(img * 1.15, 0, 1) * 255).astype(np.uint8)).save(p)   # ya en sRGB: tonos apagados
+    return meta_tex(p)
 
 def lienzo_retrato():
     """Oleo oscuro de relleno para los retratos (silueta de busto sin cara): el equipo pone la foto real
@@ -408,7 +433,7 @@ def crear():
     G['Losa'] = mat_pbr('M_Losa', 'monastery_stone_floor', 1.8, tinte=(0.62, 0.6, 0.57), suavidad=0.45, relieve=0.008)
     G['Ladrillo'] = mat_pbr('M_Ladrillo', 'medieval_red_brick', 2.0, tinte=(0.8, 0.72, 0.66))
     G['PiedraOscura'] = mat_pbr('M_PiedraOscura', 'mossy_stone_wall', 2.0, tinte=(0.6, 0.62, 0.6), relieve=0.012)
-    G['Roca'] = mat_pbr('M_Roca', 'dark_rock', 2.0, tinte=(0.75, 0.73, 0.7), relieve=0.0)
+    G['Roca'] = mat_pbr('M_Roca', 'dark_rock', 2.0, tinte=(0.75, 0.73, 0.7), relieve=0.0, suavidad=0.25)   # cascote seco: mate
     G['Raiz'] = mat_pbr('M_Raiz', 'bark_brown_02', 1.0, tinte=(0.55, 0.5, 0.45), relieve=0.0, suavidad=0.3)
     G['Agua'] = mat_lit('M_Agua', (0.012, 0.022, 0.018), metal=0.0, liso=0.9, reflejos=False)
     G['Llama'] = mat_lit('M_Llama', (0, 0, 0), emision=(1.35, 0.36, 0.05), doble=True)
@@ -438,8 +463,12 @@ def crear():
     G['Pergamino'] = mat_lit('M_Pergamino', (0.72, 0.64, 0.46), liso=0.15)
     G['Tapiz'] = mat_lit('M_Tapiz', (0.42, 0.05, 0.04), liso=0.12, doble=True)
     G['Lienzo'] = mat_lit('M_Lienzo', (1, 1, 1), alb=lienzo_retrato(), liso=0.35)
+    G['Paginas'] = mat_lit('M_Paginas', (0.3, 0.26, 0.19), liso=0.12)                                  # cantos de los libros
+    G['PocionTenue'] = mat_lit('M_PocionTenue', (0.03, 0.12, 0.05), emision=(0.015, 0.11, 0.035), liso=0.9)   # frascos de venenos: brillo sutil
+    G['VidrioBola'] = mat_lit('M_VidrioBola', (0.08, 0.14, 0.22), emision=(0.07, 0.16, 0.38), liso=0.95)     # bola de cristal de Ravenclaw
+    G['Lomos'] = mat_lit('M_Lomos', (1, 1, 1), alb=lomos_libros(), liso=0.3)   # librerias de Ravenclaw
     # el importador OBJ busca el .mtl junto al .obj: una copia en cada carpeta de mallas generadas
-    for carpeta in ('', '/Salas', '/Piezas'):
+    for carpeta in ('', '/Salas', '/Piezas', '/Rocas'):
         os.makedirs(BASE + '/Modelos/Kit' + carpeta, exist_ok=True)
         open(BASE + '/Modelos/Kit' + carpeta + '/Kit.mtl', 'w', newline='\n').write(''.join(f'newmtl {n}\nKd {kd}\n' for n, kd in KD.items()))
     geo.MATERIALES_KIT.update(G)

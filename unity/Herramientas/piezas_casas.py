@@ -100,14 +100,14 @@ def tapiz(ancho=1.6, alto=2.7):
     return m
 
 # ---------------- Slytherin
-def frasco(m, r, x, z, y0):
+def frasco(m, r, x, z, y0, pocion='Pocion'):
     h = r.uniform(0.12, 0.3); rb = r.uniform(0.04, 0.08); tipo = r.random()
     if tipo < 0.4:      # redondo de cuello largo
-        m.prisma(x, z, y0, y0 + h * 0.5, rb * 0.7, rb, 10, 'Pocion'); m.prisma(x, z, y0 + h * 0.5, y0 + h * 0.6, rb, rb * 0.3, 10, 'Pocion')
-        m.prisma(x, z, y0 + h * 0.6, y0 + h, rb * 0.25, rb * 0.25, 8, 'Pocion')
+        m.prisma(x, z, y0, y0 + h * 0.5, rb * 0.7, rb, 10, pocion); m.prisma(x, z, y0 + h * 0.5, y0 + h * 0.6, rb, rb * 0.3, 10, pocion)
+        m.prisma(x, z, y0 + h * 0.6, y0 + h, rb * 0.25, rb * 0.25, 8, pocion)
     elif tipo < 0.75:   # botella recta
-        m.prisma(x, z, y0, y0 + h * 0.7, rb, rb, 8, 'Pocion'); m.prisma(x, z, y0 + h * 0.7, y0 + h * 0.85, rb, rb * 0.35, 8, 'Pocion')
-        m.prisma(x, z, y0 + h * 0.85, y0 + h, rb * 0.3, rb * 0.3, 6, 'Pocion')
+        m.prisma(x, z, y0, y0 + h * 0.7, rb, rb, 8, pocion); m.prisma(x, z, y0 + h * 0.7, y0 + h * 0.85, rb, rb * 0.35, 8, pocion)
+        m.prisma(x, z, y0 + h * 0.85, y0 + h, rb * 0.3, rb * 0.3, 6, pocion)
     else:               # tarro de vidrio oscuro
         m.prisma(x, z, y0, y0 + h * 0.8, rb, rb, 10, 'Cristal'); m.prisma(x, z, y0 + h * 0.8, y0 + h * 0.85, rb * 1.05, rb * 1.05, 10, 'Madera')
     m.prisma(x, z, y0 + h, y0 + h + 0.025, rb * 0.3, rb * 0.25, 6, 'Madera')         # tapon
@@ -249,7 +249,97 @@ def utensilios():
         m.prisma(x, -0.18, 0.54, 0.54 + rr * 1.1, rr, rr * 0.9, 12, 'Hierro')
     return m
 
+def esfera(m, c, R, mat, nlat=10, nlon=18):
+    """Esfera de caras (latitud-longitud) con normales suaves hacia fuera."""
+    c = np.asarray(c, float)
+    def p(i, j):
+        t = math.pi * i / nlat; f = math.tau * j / nlon
+        return np.array([math.sin(t) * math.cos(f), math.cos(t), math.sin(t) * math.sin(f)])
+    for i in range(nlat):
+        for j in range(nlon):
+            q = [p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)]
+            m.cara([c + R * v for v in q], mat, n=sum(q), vns=q)
+
+BOLA = dict(centro=1.12, radio=0.2)   # BolaCristal.cs (alturaBola, radioBola) lo lee de aqui (props.py)
+
+def bola_cristal():
+    """Bola de cristal de Ravenclaw: pie de piedra oscura con anillos de laton gastado y una esfera de vidrio
+    que brilla tenue en azul (M_Cristal). Sustituye al modelo de Tripo, demasiado de dibujo animado."""
+    m = M(); cy, R = BOLA['centro'], BOLA['radio']
+    m.prisma(0, 0, 0, 0.12, 0.34, 0.32, 8, 'PiedraOscura', liso=False)
+    m.prisma(0, 0, 0.12, 0.2, 0.26, 0.22, 8, 'PiedraOscura', liso=False)
+    m.prisma(0, 0, 0.2, 0.78, 0.11, 0.09, 8, 'PiedraOscura', liso=False)                  # fuste
+    m.prisma(0, 0, 0.78, 0.86, 0.16, 0.2, 8, 'PiedraOscura', liso=False)
+    for y in (0.2, 0.74): m.prisma(0, 0, y, y + 0.04, 0.13, 0.13, 12, 'Laton')
+    for k in range(4):                                                                     # garras de laton
+        a = k * math.tau / 4 + math.pi / 4; d = np.array([math.cos(a), 0, math.sin(a)])
+        tubo(m, np.array([0, 0.86, 0]) + d * 0.15, np.array([0, cy - 0.05, 0]) + d * (R * 0.75), 0.018, 0.01, 6, 'Laton')
+    m.prisma(0, 0, 0.86, 0.9, 0.12, 0.08, 12, 'Laton')
+    esfera(m, (0, cy, 0), R, 'VidrioBola')
+    return m
+
+def mesa_estudio(semilla=0):
+    """Mesa de estudio de madera oscura (0,78 m) con libros apilados, uno abierto, vela y pergamino.
+    Sustituye a la mesa de libros de Tripo (1,45 m de alto y de otro estilo)."""
+    m = M(); r = random.Random(semilla); W, D, H = 1.6, 0.8, 0.78
+    m.caja((-W / 2, H - 0.06, -D / 2), (W / 2, H, D / 2), 'Madera')
+    m.caja((-W / 2 + 0.05, H - 0.14, -D / 2 + 0.05), (W / 2 - 0.05, H - 0.06, D / 2 - 0.05), 'Madera')
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            m.prisma(sx * (W / 2 - 0.1), sz * (D / 2 - 0.1), 0, H - 0.14, 0.04, 0.045, 8, 'Madera', liso=False)
+    m.caja((-W / 2 + 0.1, 0.12, -0.03), (W / 2 - 0.1, 0.17, 0.03), 'Madera')
+    for x0 in (-0.55, 0.45):                                                               # dos pilas de libros
+        y = H
+        for k in range(r.randint(3, 5)):
+            w, d, h = r.uniform(0.22, 0.3), r.uniform(0.16, 0.22), r.uniform(0.04, 0.07)
+            m.caja_or((x0 + r.uniform(-0.03, 0.03), y + h / 2, r.uniform(0, 0.1)), (w, h, d), r.uniform(-15, 15), r.choice(('Terciopelo', 'Tapiz', 'Madera', 'Tela')))
+            y += h
+    for sg in (-1, 1):                                                                     # libro abierto
+        m.caja_or((sg * 0.13, H + 0.02, -0.1), (0.25, 0.03, 0.34), sg * 3, 'Pergamino', rz=-sg * 4)
+    m.prisma(0.05, 0.25, H, H + 0.03, 0.07, 0.07, 10, 'Laton')                             # palmatoria con vela
+    m.prisma(0.05, 0.25, H + 0.03, H + 0.18, 0.025, 0.025, 8, 'Cera')
+    m.cara([(-0.6, H + 0.004, -0.32), (-0.6, H + 0.004, -0.1), (-0.25, H + 0.004, -0.1), (-0.25, H + 0.004, -0.32)], 'Pergamino', n=(0, 1, 0))
+    return m
+
+def estante_frascos(tipo='venenos', semilla=0, W=1.6, H=2.0, D=0.4):
+    """Estanteria de pared de madera oscura con frascos (Slytherin: venenos que brillan; Hufflepuff: despensa de
+    tarros y miel). Pivote en el suelo y en el muro (z = 0), frente -Z. Abajo deja un rebaje de 0,48 x 0,16 m
+    para el zocalo del muro: asi el mueble toca la pared por encima y apoya en el suelo por delante."""
+    m = M(); r = random.Random(f'{tipo}-{semilla}'); a = W / 2; t = 0.045; zb = -0.16; yz = 0.48
+    for sx in (-1, 1):                                                                   # laterales con el rebaje
+        x0 = -a if sx < 0 else a - t
+        m.caja((x0, yz, -D), (x0 + t, H, 0), 'Madera'); m.caja((x0, 0, -D), (x0 + t, yz, zb), 'Madera')
+    m.caja((-a, yz, -0.02), (a, H, 0), 'Madera', skip=('+z',))                         # trasera
+    m.caja((-a, 0.1, zb - 0.02), (a, yz, zb), 'Madera', skip=('+z',))
+    m.caja((-a + t, 0, -D), (a - t, 0.1, zb), 'Madera')                                 # zocalo del mueble
+    m.caja((-a - 0.04, H, -D - 0.04), (a + 0.04, H + 0.06, 0), 'Madera', skip=('+z',))  # tapa
+    baldas = [0.1, 0.62, 1.08, 1.54]
+    for k, y in enumerate(baldas):
+        z0 = zb if y < yz else -0.02
+        m.caja((-a + t, y, -D), (a - t, y + 0.035, z0), 'Madera', skip=('+z',))
+        top = (baldas[k + 1] if k + 1 < len(baldas) else H) - 0.05; y0 = y + 0.035; x = -a + t + 0.07
+        while x < a - t - 0.07:
+            zz = -D + r.uniform(0.09, 0.14) if y < yz else r.uniform(-D + 0.09, -0.12)
+            if tipo == 'venenos':
+                frasco(m, r, x, zz, y0, 'Pocion' if r.random() < 0.15 else 'PocionTenue')   # pocas brillan de verdad
+                if r.random() < 0.25 and zz + 0.12 < z0 - 0.06: frasco(m, r, x + 0.02, zz + 0.12, y0, 'PocionTenue')
+                x += r.uniform(0.13, 0.22)
+            else:                                                                        # despensa: tarros y orzas
+                h = min(r.uniform(0.16, 0.3), top - y0 - 0.04); rb = r.uniform(0.06, 0.1)
+                mat = r.choice(('Miel', 'Terracota', 'Terracota', 'Cera'))
+                m.prisma(x, zz, y0, y0 + h, rb * 0.85, rb, 10, mat)
+                m.prisma(x, zz, y0 + h, y0 + h + 0.03, rb * 1.02, rb * 0.7, 10, 'Tela' if mat == 'Miel' else mat)
+                x += 2 * rb + r.uniform(0.04, 0.1)
+    if tipo == 'venenos':                                                                # una calavera y un libro
+        m.prisma(a - 0.3, -0.25, 1.115, 1.26, 0.07, 0.085, 8, 'Hueso')
+        m.caja((-a + 0.12, 1.575, -0.3), (-a + 0.42, 1.62, -0.08), 'Terciopelo')
+    return m
+
 PIEZAS_CASAS = {
+    'SM_Bola_Cristal': bola_cristal,
+    'SM_Mesa_Estudio': lambda: mesa_estudio(9),
+    'SM_Estante_Venenos': lambda: estante_frascos('venenos', 1),
+    'SM_Alacena_Despensa': lambda: estante_frascos('despensa', 2),
     'SM_Armero': armero,
     'SM_Armadura': lambda: armadura(1),
     'SM_Tapiz': tapiz,

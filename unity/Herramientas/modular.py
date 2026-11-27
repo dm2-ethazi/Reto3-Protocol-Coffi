@@ -1,4 +1,5 @@
 import os, uuid, itertools, math, re, glob, sys
+import numpy as np
 # rutas relativas a este archivo (Herramientas/..): funciona en cualquier PC
 HERR=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERR)
 BASE=os.path.normpath(os.path.join(HERR,'..','Assets','_Anuario')).replace('\\','/')
@@ -10,6 +11,7 @@ for f in glob.glob(BASE+'/Materiales/Blockout/*.mat.meta'):
     MAT[n]=re.search(r'guid: (\w+)',open(f).read()).group(1)
 H=4.0; T=0.5
 ids=itertools.count(2000000001,11)
+ATRIL_RY=0   # giro del atril de Sketchfab para que su frente mire a -Z
 HDR="%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n"
 def q(ry):
     a=math.radians(ry)/2; return (0,round(math.sin(a),6),0,round(math.cos(a),6))
@@ -283,19 +285,38 @@ class Prefab:
 def cube(parent,name,c,size,mat): return GO(name,parent,c,tuple(round(v,3) for v in size),mat)
 class FBX:
     class R: tr=-8679921383154817045; go=919132149155446097
-    def __init__(s,name):
-        p=BASE+f'/Modelos/Tripo/{name}/'; f=[x for x in os.listdir(p) if x.endswith('.fbx')][0]
-        s.guid=re.search(r'guid: (\w+)',open(p+f+'.meta').read()).group(1); s.root=FBX.R
+    def __init__(s,name,carpeta='Tripo'):
+        p=BASE+f'/Modelos/{carpeta}/{name}/'; f=[x for x in os.listdir(p) if x.endswith('.fbx')][0]
+        s.guid=re.search(r'guid: (\w+)',open(p+f+'.meta',encoding='utf-8').read()).group(1); s.root=FBX.R
         import fbxbounds; b=fbxbounds.read(p+f); v=[x for a in b['verts'] for x in a]
         mn=[min(v[k::3]) for k in range(3)]; mx=[max(v[k::3]) for k in range(3)]
+        s.sf=carpeta=='Sketchfab'; s.centro=(0,0,0)
+        if s.sf:   # FBX original de Sketchfab: Y arriba de verdad, unidades del archivo (Unity aplica UnitScaleFactor/100)
+            k=b.get('UnitScaleFactor',100.0)/100; s.zup=False
+            umn=(-mx[0]*k,mn[1]*k,mn[2]*k); umx=(-mn[0]*k,mx[1]*k,mx[2]*k)   # Unity niega X
+            s.ext=(umx[0]-umn[0],umx[2]-umn[2],umx[1]-umn[1])
+            s.centro=(-(umn[0]+umx[0])/2,-umn[1],-(umn[2]+umx[2])/2)        # para dejar el pivote en el centro de la base
+            return
         e=[mx[k]-mn[k] for k in range(3)]
         s.zup=abs(mn[2])<abs(mn[1])   # la base del modelo esta en z=0 (Tripo HD / Smart Mesh) o en y=0 (P1); tolerante a mallas reducidas en Blender
         s.ext=(e[0],e[1],e[2]) if s.zup else (e[0],e[2],e[1])   # (ancho x, fondo, alto) en el marco del modelo
+    def desplaza(s,ry,sc):
+        """Posicion local del modelo para que su base quede centrada en el pivote del prefab (giro ry, escala sc)."""
+        a=math.radians(ry); x,y,z=(c*sc for c in s.centro)
+        return (round(x*math.cos(a)+z*math.sin(a),4),round(y,4),round(-x*math.sin(a)+z*math.cos(a),4))
 import materiales, geo; materiales.crear()   # texturas/materiales nuevos y mapa nombre->material para los .meta de los OBJ
 sys_path=os.path.dirname(os.path.abspath(__file__))
 import sys; sys.path.insert(0,sys_path)
 F={n:FBX(n) for n in os.listdir(BASE+'/Modelos/Tripo') if os.path.isdir(BASE+'/Modelos/Tripo/'+n)}
-SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','AmbienteMagico','TintePorCasa','ZonaNiebla','NieblaPorZonas','FuegoParticulas','SonidoAmbiente','HazPolvo')}
+# modelos de Sketchfab que sustituyen a los de Tripo (Herramientas/importar_sketchfab.py; creditos en Modelos/Sketchfab/CREDITOS.txt)
+for _n in ('sarcofago','atril'):
+    if os.path.isdir(BASE+f'/Modelos/Sketchfab/{_n}'): F[_n]=FBX(_n,'Sketchfab')
+_cof=BASE+'/Modelos/Sketchfab/cofre/cofre_cuerpo.obj'
+if os.path.exists(_cof):   # cofre de Sketchfab ya partido en cuerpo y tapa (OBJ, pivote en el centro de la base)
+    _V=np.array([list(map(float,l.split()[1:4])) for f_ in (_cof,_cof.replace('cuerpo','tapa')) for l in open(f_) if l.startswith('v ')])
+    F['cofre']=FBX.__new__(FBX); F['cofre'].zup=False; F['cofre'].sf=True; F['cofre'].centro=(0,0,0)
+    _e=_V.max(0)-_V.min(0); F['cofre'].ext=(_e[0],_e[2],_e[1])
+SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','AmbienteMagico','TintePorCasa','ZonaNiebla','NieblaPorZonas','FuegoParticulas','SonidoAmbiente','HazPolvo','Escombros','SombrasPorCalidad')}
 # sonidos sintetizados (Herramientas/sonidos.py): referencia a un AudioClip y lista de clips para los campos de los scripts
 AU={os.path.basename(f)[:-9]:re.search(r'guid: (\w+)',open(f).read()).group(1) for f in glob.glob(BASE+'/Audio/*.wav.meta')}
 CLIP=lambda n: f'{{fileID: 8300000, guid: {AU[n]}, type: 3}}'
@@ -340,18 +361,23 @@ reja=Prefab(KIT,'KIT_Reja_3m'); reja.root.static=False
 reja.root.scripts.append((SI['Reja'],{'sonidoSubir':CLIP('Reja_Subir'),'sonidoGolpe':CLIP('Reja_Golpe')},next(ids)))   # E - Abrir reja
 _w,_d,_h=F['reja_ala'].ext; _s=3.05/_w
 PI(F['reja_ala'],'Modelo',reja.root,(0,0,0),0,round(_s,4)); cube(reja.root,'Colision',(0,1.75,0),(3,3.5,0.15),'Reja'); reja.save()
-atril=Prefab(KIT,'KIT_Atril'); PI(F['atril'],'Modelo',atril.root,(0,0,0),-90,1.2); cube(atril.root,'Colision',(0,0.6,0),(0.6,1.2,0.6),'Madera'); GO('Punto_Retrato_Final',atril.root,(0,1.6,0),static=False)
+atril=Prefab(KIT,'KIT_Atril')
+if F['atril'].sf: _s=round(1.25/F['atril'].ext[2],4); PI(F['atril'],'Modelo',atril.root,F['atril'].desplaza(ATRIL_RY,_s),ATRIL_RY,_s)   # atril de Sketchfab a 1,25 m
+else: PI(F['atril'],'Modelo',atril.root,(0,0,0),-90,1.2)
+atril.root.static=atril.root.static; cube(atril.root,'Colision',(0,0.6,0),(0.6,1.2,0.6),'Madera'); GO('Punto_Retrato_Final',atril.root,(0,1.6,0),static=False)
 atril.root.static=False; atril.root.scripts.append((SI['Atril'],{'indice':'{fileID: 11400000, guid: '+re.search(r'guid: (\w+)',open(BASE+'/Datos/IndiceAnuario.asset.meta').read()).group(1)+', type: 2}'},next(ids))); atril.save()   # E - Leer el anuario
 # ---------- PIEZAS GENERADAS (brasero, sarcofagos, trono, estatua, velas...) -> KIT_Pieza_*
 import importlib, types, props, piezas, salas
 for _m in (props, piezas, salas): importlib.reload(_m)
 colq=Prefab(KIT,'KIT_Columna_Esquina'); PI(O['SM_Columna'],'Malla',colq.root,scale=0.8); colq.save()
 def FBX_PARTE(nombre,zup):
-    """FBX hecho en Blender a partir de uno de Tripo (Modelos/Kit/Cofre): misma orientacion que su original."""
-    o=FBX.__new__(FBX); p=BASE+f'/Modelos/Kit/Cofre/{nombre}.fbx'
+    """Pieza del cofre (cuerpo o tapa): OBJ del de Sketchfab si esta, si no el FBX partido en Blender del de Tripo."""
+    o=FBX.__new__(FBX); p=BASE+f'/Modelos/Sketchfab/cofre/{nombre}.obj'
+    if not os.path.exists(p): p=BASE+f'/Modelos/Kit/Cofre/{nombre}.fbx'
+    else: zup=False
     o.guid=re.search(r'guid: (\w+)',open(p+'.meta').read()).group(1); o.root=FBX.R; o.zup=zup; return o
 TEXG=lambda n: re.search(r'guid: (\w+)',open(BASE+'/Texturas/'+n+'.meta').read()).group(1)
-ctx=types.SimpleNamespace(F=F,Prefab=Prefab,KIT=KIT,PI=PI,GO=GO,cube=cube,FLAMA=FLAMA,SC=SC,ids=ids,SI=SI,CLIP=CLIP,FBX_PARTE=FBX_PARTE,TEXG=TEXG)
+ctx=types.SimpleNamespace(OBJ=OBJ,geo=geo,BASE=BASE,F=F,Prefab=Prefab,KIT=KIT,PI=PI,GO=GO,cube=cube,FLAMA=FLAMA,SC=SC,ids=ids,SI=SI,CLIP=CLIP,FBX_PARTE=FBX_PARTE,TEXG=TEXG)
 P=props.crear(ctx)
 for _f in ('KIT_Vela_Flotante','KIT_Prop_VelaFlotante'):   # las velas flotantes ya no se usan
     for _e in ('.prefab','.prefab.meta'):
@@ -369,31 +395,98 @@ for _k,_frio in (('brasero',0),('brasero_frio',1)):
 _fh=Prefab(KIT,'KIT_Fuego_Hogar'); GO('Fuego',_fh.root,(0,0.05,0),static=False,scripts=[(SC['FuegoParticulas'],{'tamano':1.7,'frio':0,'chispas':1,'humo':1,'sonido':CLIP('Fuego_Bucle')})]); _fh.save(); PZ['fuego_hogar']=_fh
 # clave de decorado (salas.py) -> prefab
 PREF={'antorcha':ant,'marco':marco,'reja':reja,'atril':atril}
-FONDO_KIT={'antorcha':0.5}   # fondo de los prefabs del kit que se apoyan en el muro
+FONDO_KIT={'antorcha':0.0}   # fondo de los prefabs del kit que se apoyan en el muro (la antorcha tiene el pivote en la cara del muro)
 PREF.update({k:v for k,v in PZ.items()})
 FONDO={}
 for n,v in P.items():
     if isinstance(v,tuple): PREF[n]=v[0]; FONDO[n]=v[2]
     else: PREF[n]=v; FONDO[n]=P[n.rsplit('_',1)[0]][2]    # estandarte_casa_<Casa> -> fondo del modelo base
 PREF['brasero']=PZ['brasero']   # el brasero de Tripo con sus llamas, no el modelo suelto
+# ---------- ROCAS, SILLARES Y RAICES para Escombros.cs: un OBJ a detalle completo y otro LOD1 de cada una
+import lod; importlib.reload(lod)
+ROC=BASE+'/Modelos/Kit/Rocas'
+NOMBRES_ESC=[f'SM_Roca_{k:02d}' for k in range(len(salas.ROCAS))]+[f'SM_Sillar_{k:02d}' for k in range(len(salas.SILLARES))]+[f'SM_Raiz_{k:02d}' for k in range(len(salas.RAICES))]
+LOD0,LOD1,RAD3=[],[],[]
+for k,(nombre,malla) in enumerate(zip(NOMBRES_ESC,salas.CATALOGO)):
+    raiz=nombre.startswith('SM_Raiz'); mat='Raiz' if raiz else ('Piedra' if nombre.startswith('SM_Sillar') else 'Roca')
+    for sufijo,mm,lista in (('',malla,LOD0),('_LOD1',lod.simplificar(malla,(4,16,2) if raiz else 5),LOD1)):
+        mg=geo.M(); mg.insertar(mm,(0,0,0),mat=mat)
+        geo.guardar_obj(mg,f'{ROC}/{nombre}{sufijo}.obj',colisiones=False,legible=sufijo=='_LOD1')
+        lista.append(OBJ(nombre+sufijo,'Modelos/Kit/Rocas'))
+    RAD3.append(float(np.max(np.linalg.norm(malla['v'],axis=1))))
+PRIMERA_RAIZ=len(salas.ROCAS)+len(salas.SILLARES)
+MAT_INST={'Piedra','Sillar','Boveda','Losa','Ladrillo','PiedraOscura','Roca','Raiz'}   # materiales mat_pbr (Enable GPU Instancing activado)
+def q_euler(rx,ry,rz):
+    """Cuaternion de Unity para Quaternion.Euler(rx, ry, rz) = qy * qx * qz."""
+    def qa(eje,g):
+        a=math.radians(g)/2; v=[0,0,0]; v[eje]=math.sin(a); return np.array(v+[math.cos(a)])
+    def mul(a,b):
+        x1,y1,z1,w1=a; x2,y2,z2,w2=b
+        return np.array([w1*x2+x1*w2+y1*z2-z1*y2, w1*y2-x1*z2+y1*w2+z1*x2, w1*z2+x1*y2-y1*x2+z1*w2, w1*w2-x1*x2-y1*y2-z1*z2])
+    return mul(mul(qa(1,ry),qa(0,rx)),qa(2,rz))
+def escombros(z):
+    """Campos de Escombros.cs para las rocas de una zona, agrupadas en montones (rejilla de 3 m en planta y 4 m en alto)."""
+    mats=sorted({e['mat'] for e in z.esc}); assert set(mats)<=MAT_INST, f'material sin instancing en escombros: {set(mats)-MAT_INST}'
+    celdas={}
+    for i,e in enumerate(z.esc):
+        x,y,zz=e['pos']; celdas.setdefault((math.floor(x/3),math.floor(zz/3),math.floor(y/4)),[]).append(i)
+    mon=[None]*len(z.esc); montones=[]
+    for c,ids in celdas.items():
+        P=np.array([z.esc[i]['pos'] for i in ids]); R=np.array([RAD3[z.esc[i]['k']]*z.esc[i]['esc'] for i in ids])
+        cen=(np.min(P-R[:,None],0)+np.max(P+R[:,None],0))/2; rad=float(np.max(np.linalg.norm(P-cen,axis=1)+R))
+        for i in ids: mon[i]=len(montones)
+        montones.append((cen,rad))
+    v3=lambda p: '{x: %s, y: %s, z: %s}'%tuple(round(float(a),3) for a in p)
+    def q4(r): return '{x: %s, y: %s, z: %s, w: %s}'%tuple(round(float(a),6) for a in q_euler(*r))
+    NL='\n'
+    pied=''.join(f"{NL}  - malla: {e['k']}{NL}    mat: {mats.index(e['mat'])}{NL}    monton: {mon[i]}{NL}    pos: {v3(e['pos'])}"
+                 f"{NL}    rot: {q4(e['rot'])}{NL}    esc: {e['esc']}" for i,e in enumerate(z.esc))
+    mont=''.join(f"{NL}  - centro: {v3(c)}{NL}    radio: {round(r,3)}" for c,r in montones)
+    ref=lambda o: f'{NL}  - {{fileID: 919132149155446097, guid: {o.guid}, type: 3}}'
+    return {'lod0':''.join(ref(o) for o in LOD0),'lod1':''.join(ref(o) for o in LOD1),'primeraRaiz':PRIMERA_RAIZ,
+            'materiales':''.join(f'{NL}  - {{fileID: 2100000, guid: {geo.MATERIALES_KIT[n]}, type: 2}}' for n in mats),
+            'piedras':pied or ' []','montones':mont or ' []'}, len(montones)
 # ---------- MODULOS: una malla por sala + decorado + luces (Herramientas/salas.py)
 Z=salas.construir()
 modulos={}
 # reverberacion por sala (AudioReverbPreset): 7 Auditorium, 8 Concerthall, 6 Stoneroom, 9 Cave
 REVERB={'Vestibulo':7,'Gryffindor':8,'Hufflepuff':6,'Ravenclaw':8,'Slytherin':9}
 GOTEO={'Slytherin':(-4.0,4.5,0.4),'Hufflepuff':(5.0,-4.5,0.22)}   # desplazamiento x, z y volumen del goteo
+HECHOS=set()   # OBJ de Salas generados en esta pasada (los demas son de antes y se borran al final)
+import json
+_aj=os.path.join(HERR,'ajustes_apoyo.json'); AJUSTES=json.load(open(_aj)) if os.path.exists(_aj) else {}
 for zona,z in Z.items():
     mallas=[(f'SM_Sala_{zona}',z.m,True)]+z.extra+([(f'SM_Suciedad_{zona}',z.sucio,False)] if z.sucio.ntris() else [])
     m=Prefab(MOD,f'MOD_{zona}')
     g={k:GO(k,m.root,static=k in ('Arquitectura','Decorado')) for k in ('Arquitectura','Decorado','Luces','Rejas','Niebla','Sonido')}
+    # bovedas y suelos sin sombra: una luz bajo la boveda no proyecta su sombra sobre nada visible, y era media sala
+    # que cada luz con sombra volvia a dibujar seis veces (Anuario > Abrir Sala apaga Cast Shadows en *_SinSombra)
+    separadas=[]
     for nombre,malla,col in mallas:
-        geo.guardar_obj(malla,f'{BASE}/Modelos/Kit/Salas/{nombre}.obj',colisiones=col)
-        PI(OBJ(nombre,'Modelos/Kit/Salas'),nombre[3:],g['Arquitectura'])
+        if nombre.startswith(('SM_Sala_','SM_Pasillo_')):
+            mats=set(malla.groups); sin={'Boveda','Losa'}&mats
+            separadas+=[(nombre,malla.filtrar(mats-sin),col),(nombre+'_SinSombra',malla.filtrar(sin),col)]
+        else: separadas.append((nombre,malla,col))
+    mallas=[x for x in separadas if x[1].ntris()]
+    for nombre,malla,col in mallas:
+        # las mallas grandes se trocean (rejilla de 6 m): Unity descarta los trozos fuera de camara y de cada sombra de luz
+        trozos=malla.partir(6.0) if malla.ntris()>6000 else [malla]
+        for k,t in enumerate(trozos):
+            nt=f'{nombre}_{k:02d}' if len(trozos)>1 else nombre
+            geo.guardar_obj(t,f'{BASE}/Modelos/Kit/Salas/{nt}.obj',colisiones=col); HECHOS.add(nt)
+            PI(OBJ(nt,'Modelos/Kit/Salas'),nt[3:],g['Arquitectura'])
+    if z.esc:   # derrumbes: rocas, sillares y raices instanciadas (GPU instancing + LOD), ya no van en la malla de la sala
+        campos,nmon=escombros(z); GO('Escombros',m.root,static=False,scripts=[(SC['Escombros'],campos)])
     for d in z.deco:
         x,y,zz=d['pos']
         if d['pared']:   # se separa del muro la mitad del fondo del modelo (su frente es -Z local)
-            sep=FONDO.get(d['p'],FONDO_KIT.get(d['p'],0))*d['s']/2+(0.17 if d['p'].split('_')[0] in ('estanteria','estante') else 0.03); a=math.radians(d['ry'])   # los muebles de pie quedan por delante del zocalo
+            sep=FONDO.get(d['p'],FONDO_KIT.get(d['p'],0))*d['s']/2+(0.17 if d['p'].split('_')[0] in ('estanteria','estante') and d['p'] in FONDO else 0.03); a=math.radians(d['ry'])   # los muebles de pie quedan por delante del zocalo
             x,zz=x-math.sin(a)*sep,zz-math.cos(a)*sep
+        # ajuste medido en Unity (Anuario > Comprobar apoyos + pegar_apoyos.py): hueco real hasta el muro, suelo o techo
+        clave=f"{zona}/{d['n']}"; a=math.radians(d['ry'])
+        if not d['rx']:
+            x,zz=x+math.sin(a)*AJUSTES.get(clave+'#pared',0),zz+math.cos(a)*AJUSTES.get(clave+'#pared',0)
+        y=y-AJUSTES.get(clave+'#suelo',0)+AJUSTES.get(clave+'#techo',0)
         esc=d['s']   # solo escala uniforme: los modelos no se estiran
         if d['p'] not in PREF: continue   # pieza de Tripo aun no importada
         PI(PREF[d['p']],d['n'],g['Rejas' if d['p']=='reja' else 'Decorado'],(x,y,zz),d['ry'],esc,rx=d['rx'])
@@ -415,7 +508,12 @@ for zona,z in Z.items():
         GO(f'Zona_Niebla_{k}',g['Niebla'],nb['centro'],static=False,scripts=[(SC['ZonaNiebla'],{
             'tamano':'{x: %s, y: %s, z: %s}'%nb['tam'],'densidad':nb['densidad'],'color':'{r: %s, g: %s, b: %s, a: 1}'%c})])
     m.save(); modulos[zona]=m
-    print(zona,'tris',z.m.ntris(),'deco',len(z.deco),'luces',len(z.luces))
+    print(zona,'tris',z.m.ntris(),'+pasillo',sum(mm.ntris() for _,mm,_ in z.extra),'escombros',len(z.esc),
+          'tris LOD0',sum(len(salas.CATALOGO[e['k']]['f']) for e in z.esc),'montones',nmon if z.esc else 0,'deco',len(z.deco),'luces',len(z.luces))
+for _f in glob.glob(BASE+'/Modelos/Kit/Salas/SM_*.obj'):   # mallas de salas de una pasada anterior (antes de trocearlas)
+    if os.path.basename(_f)[:-4] not in HECHOS:
+        for _e in ('','.meta'):
+            if os.path.exists(_f+_e): os.remove(_f+_e)
 # ---------- ESCENA
 SCENE=BASE+'/Escenas/Sala.unity'
 s=open(os.path.join(HERR,'Sala_base.unity.txt')).read()
@@ -440,8 +538,10 @@ seg2=re.sub(r'  m_Intensity: [\d.]+','  m_Intensity: 0',seg,1)   # sin sol/luna 
 seg2=re.sub(r'  m_Shadows:\r?\n    m_Type: \d','  m_Shadows:\n    m_Type: 0',seg2,1)
 seg2=re.sub(r'  m_Color: \{[^}]*\}','  m_Color: {r: 0.55, g: 0.62, b: 0.85, a: 1}',seg2,1)
 head=head[:li]+seg2+head[li+4000:]
+MAX_SOMBRAS_CLASE=int(os.environ.get('MAX_SOMBRAS_CLASE','1'))   # luces de punto con sombra a la vez en calidad Clase (las mas cercanas)
 amb=GO('Ambiente',static=False,scripts=[(SC['AmbienteMagico'],{'seguir':'{fileID: 330585546}','maxParticulas':300,'volumen':'{x: 14, y: 5, z: 14}','colorPolvo':'{r: 0.85, g: 0.88, b: 1, a: 0.4}','exposicion':0.75,'bloom':1.2,'vineta':0.45,'filtroColor':'{r: 0.88, g: 0.92, b: 1, a: 1}'}),
-                                        (SC['NieblaPorZonas'],{'seguir':'{fileID: 330585546}','velocidad':1.5})])
+                                        (SC['NieblaPorZonas'],{'seguir':'{fileID: 330585546}','velocidad':1.5}),
+                                        (SC['SombrasPorCalidad'],{'maxClase':MAX_SOMBRAS_CLASE,'maxOtros':-1,'cadaSegundos':0.4})])
 ent=GO('Entorno',static=False)
 for zona,m in modulos.items(): PI(m,zona,ent)
 # ---------- JUGADOR (primera persona): capsula + script, con la camara como hija

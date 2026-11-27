@@ -102,6 +102,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Lomos
+    second: {fileID: 2100000, guid: 00afd3db36b3493282ca2f83b4bd3e7f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Losa
     second: {fileID: 2100000, guid: 179519c4d08042d5986942f4733eaa4a, type: 2}
   - first:
@@ -114,6 +119,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Miel
     second: {fileID: 2100000, guid: 65d4d6b686d84124b84d352787026e57, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Paginas
+    second: {fileID: 2100000, guid: dfc659b4c6af4ba7aacfa38144c6e713, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -134,6 +144,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Pocion
     second: {fileID: 2100000, guid: d28bdae6826842b2b13945e1a90698e1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PocionTenue
+    second: {fileID: 2100000, guid: 4768424f7a0947fd9a1dab8336bb8304, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -179,6 +194,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Tierra
     second: {fileID: 2100000, guid: c9112ba822da4de8b7f521e57c81bc3f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: VidrioBola
+    second: {fileID: 2100000, guid: d32551d1204c47db86915b8b3f379f21, type: 2}
   materials:
     materialImportMode: 1
     materialName: 1
@@ -186,6 +206,7 @@ ModelImporter:
     materialLocation: 1
   animations:
     importAnimation: 0
+    isReadable: 0
   meshes:
     lODScreenPercentages: []
     globalScale: 1

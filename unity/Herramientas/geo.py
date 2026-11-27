@@ -136,6 +136,36 @@ class M:
 
     def ntris(s): return sum(len(f) - 2 for fs in s.groups.values() for f in fs)
 
+    def filtrar(s, mats):
+        """Copia solo con las caras de esos materiales (vertices reindexados)."""
+        o = M(); mapa = {}
+        for mat, fs in s.groups.items():
+            if mat not in mats: continue
+            for f in fs:
+                idx = []
+                for i in f:
+                    if i not in mapa:
+                        o.v.append(s.v[i - 1]); o.vt.append(s.vt[i - 1]); o.vn.append(s.vn[i - 1]); mapa[i] = len(o.v)
+                    idx.append(mapa[i])
+                o.groups.setdefault(mat, []).append(idx)
+        return o
+
+    def partir(s, celda):
+        """Trocea la malla en una rejilla de celda x celda m en planta (por el centro de cada cara).
+        Cada trozo es otro M: Unity descarta los que quedan fuera de la camara y de cada cara de las sombras de las luces."""
+        trozos = {}
+        for mat, fs in s.groups.items():
+            for f in fs:
+                c = sum(np.asarray(s.v[i - 1], float) for i in f) / len(f)
+                t, mapa = trozos.setdefault((math.floor(c[0] / celda), math.floor(c[2] / celda)), (M(), {}))
+                idx = []
+                for i in f:
+                    if i not in mapa:
+                        t.v.append(s.v[i - 1]); t.vt.append(s.vt[i - 1]); t.vn.append(s.vn[i - 1]); mapa[i] = len(t.v)
+                    idx.append(mapa[i])
+                t.groups.setdefault(mat, []).append(idx)
+        return [t for _, (t, _) in sorted(trozos.items())]
+
     def save(s, path):
         name = os.path.basename(path)[:-4]
         with open(path, 'w', newline='\n') as o:
@@ -187,6 +217,9 @@ def arco_der(d, a, R):
 
 # ---------- muro con huecos
 SUCIEDAD = None   # malla donde los muros dejan su franja de suciedad y humedad (la pone salas.Zona)
+# La franja de mugre era un plano transparente de 1,1 m pegado al muro: tapaba el relieve de la sillería, se veía como
+# un panel más oscuro con bordes rectos y doble oscuro donde dos tramos se solapaban. Desactivada (el hollín sigue).
+FRANJA_SUCIEDAD = False
 
 class Muro:
     """Muro recto. A->B es la linea de la cara interior; 'dentro' es la normal hacia la sala.
@@ -222,7 +255,7 @@ class Muro:
                 m.cara([s.p(u0, s.y0, -sep), s.p(u0, s.y0 + alto, -sep), s.p(u1, s.y0 + alto, -sep), s.p(u1, s.y0, -sep)], 'Suciedad', n=s.din,
                        uvs=[(u0 / 2.5, 0), (u0 / 2.5, 1), (u1 / 2.5, 1), (u1 / 2.5, 0)])
     def construir(s, m, mat='Piedra', mat_vidrio='VidrioLuna'):
-        if SUCIEDAD is not None: s.suciedad(SUCIEDAD)
+        if SUCIEDAD is not None and FRANJA_SUCIEDAD: s.suciedad(SUCIEDAD)
         us = {0.0, s.L}
         for h in s.huecos: us.update(s.muestras(h))
         us = sorted(u for u in us if -1e-6 <= u <= s.L + 1e-6)
@@ -463,7 +496,7 @@ def guid_de(path):
 
 MATERIALES_KIT = {}   # nombre en el .mtl -> guid del material (lo rellena materiales.py)
 
-def meta_obj(path, colisiones=True, sombras=True):
+def meta_obj(path, colisiones=True, sombras=True, legible=False):
     g = guid_de(path)
     ext = ''.join(f"""  - first:
       type: UnityEngine:Material
@@ -484,6 +517,7 @@ ModelImporter:
     materialLocation: 1
   animations:
     importAnimation: 0
+    isReadable: {1 if legible else 0}
   meshes:
     lODScreenPercentages: []
     globalScale: 1
@@ -514,6 +548,7 @@ ModelImporter:
 """)
     return g
 
-def guardar_obj(m, path, colisiones=True):
+def guardar_obj(m, path, colisiones=True, legible=False):
+    """legible: la malla se puede leer en tiempo de juego (Escombros.cs combina las LOD1 para su colision)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    m.save(path); return meta_obj(path, colisiones)
+    m.save(path); return meta_obj(path, colisiones, legible=legible)
