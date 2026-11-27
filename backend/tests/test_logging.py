@@ -36,3 +36,17 @@ def test_request_log_has_id_and_no_token(
     assert "http_request" in content
     assert "request_id" in content
     assert "test-token" not in content
+
+
+def test_basex_password_de_env_se_enmascara(tmp_path: Path) -> None:
+    from app.core.logging import configure_logging
+
+    configure_logging(
+        Settings(log_dir=tmp_path / "logs", basex_password="clave-basex-1234", api_tokens={})
+    )
+    logging.getLogger("anuario.prueba").warning("conectando con clave-basex-1234")
+    for handler in logging.getLogger().handlers:
+        handler.flush()
+    contenido = (tmp_path / "logs" / "api.log").read_text(encoding="utf-8")
+    assert "clave-basex-1234" not in contenido
+    assert "conectando con ***" in contenido

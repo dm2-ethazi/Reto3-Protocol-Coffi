@@ -118,6 +118,8 @@ def configure_logging(settings: Settings) -> None:
         *settings.api_tokens.values(),
         os.getenv("POSTGRES_PASSWORD", ""),
         os.getenv("BASEX_PASSWORD", ""),
+        # Leída de .env por pydantic: no siempre está en el entorno del proceso.
+        settings.basex_password.get_secret_value() if settings.basex_password else "",
     ]
     formatter = JsonFormatter()
     redaction = RedactionFilter(secrets)
