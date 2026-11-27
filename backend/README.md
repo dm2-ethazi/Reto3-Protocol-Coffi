@@ -30,6 +30,15 @@ curl -H "Authorization: Bearer <token>" \
   http://127.0.0.1:8000/api/v1/characters/harry-potter/trace
 ```
 
+## BaseX y narrativa (#12)
+
+```bash
+docker compose -f ../docker/basex/compose.yaml --env-file ../.env up -d --build
+uv run python -m app.cli.narrativa ../data/raw/potterdb   # o una página JSON suelta
+```
+
+Detalle del documento, el XSD y la carga en [docs/basex.md](../docs/basex.md).
+
 ## Calidad
 
 ```bash
@@ -37,6 +46,7 @@ uv run ruff check .
 uv run ruff format --check .
 uv run mypy .
 uv run pytest
+BASEX_TEST_URL=http://admin:clave@127.0.0.1:8984 uv run pytest tests/test_basex_integracion.py
 ```
 
 `pytest` exige cobertura ≥ 85 %. Los errores siempre tienen la forma
@@ -54,4 +64,5 @@ DATABASE_URL=postgresql://anuario:clave@127.0.0.1:5432/anuario bash sql/apply.sh
 
 # Pruebas de integración contra PostgreSQL real; sin la variable se saltan.
 POSTGRES_TEST_URL=postgresql://anuario:clave@127.0.0.1:5432/anuario uv run pytest
+BASEX_TEST_URL=http://admin:clave@127.0.0.1:8984 uv run pytest tests/test_basex_integracion.py
 ```
