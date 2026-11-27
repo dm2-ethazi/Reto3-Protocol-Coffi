@@ -37,7 +37,125 @@ docker compose -f ../docker/basex/compose.yaml --env-file ../.env up -d --build
 uv run python -m app.cli.narrativa ../data/raw/potterdb   # o una página JSON suelta
 ```
 
-Detalle del documento, el XSD y la carga en [docs/basex.md](../docs/basex.md).
+Contrato §4.4 y §4.2.2 · issue #12. Código: `schemas/anuario.xsd`,
+`app/repositories/basex.py` (toda la XQuery), `app/repositories/xml_documento.py`
+(modelo ↔ XML), `app/services/xml.py` (regla de marcas) y `app/cli/narrativa.py`.
+
+### Qué guarda BaseX y qué no
+
+Un documento por personaje en la base `anuario`, en la colección de su casa:
+`anuario/<casa>/<slug>.xml`, con `gryffindor`, `hufflepuff`, `ravenclaw`, `slytherin` y
+`sin-casa`. La casa es la ruta, no un elemento: Q1 no duplica el dato.
+
+| Elemento | Dueño | Importación |
+|---|---|---|
+| `@slug`, `@potterdb-id`, `nombre`, `alias` | Claves copiadas de PostgreSQL | Siempre se refrescan |
+| `@import-id`, `@actualizado-en` | Trazabilidad | Solo cambian si cambia el documento |
+| `nacimiento`, `muerte`, `familia/miembro`, `puestos/puesto`, `titulos/titulo` | BaseX (fuente) | Se refrescan salvo marca en `control` |
+| `resena` | BaseX (local) | Nunca |
+| `control/campo` | BaseX | Nunca: es la marca de §4.2.2 |
+
+```xml
+<personaje slug="harry-potter" potterdb-id="9e3f…" import-id="1234…" actualizado-en="2026-11-27T08:00:00Z">
+  <nombre>Harry James Potter</nombre>
+  <alias>The Boy Who Lived</alias>
+  <nacimiento>31 July, 1980</nacimiento>
+  <familia><miembro>James Potter (father)</miembro></familia>
+  <puestos><puesto>Auror</puesto></puestos>
+  <titulos><titulo>The Chosen One</titulo></titulos>
+  <resena>Texto editorial local.</resena>
+  <control>
+    <campo nombre="familia" editado="true" actualizado_en="2026-11-26T09:00:00Z"/>
+  </control>
+</personaje>
+```
+
+### XSD
+
+`schemas/anuario.xsd` exige: slug en minúsculas y guiones; `potterdb-id` e `import-id`
+como UUID; textos de una línea sin espacios en los extremos; reseña de 1 a 4000 caracteres; alias
+sin duplicados (`xs:unique`); `control` obligatorio con como mucho una marca por campo, y la marca
+solo sobre `nacimiento`, `muerte`, `familia`, `puestos` o `titulos`. Un elemento `casa` dentro del
+documento no valida. La colección se comprueba en el repositorio contra la lista cerrada.
+
+La validación se hace **en el servidor**, en la misma consulta que escribe
+(`validate:xsd-report` y `db:put` en una actualización): si no valida, no se guarda nada y la API
+responde `422 XML_VALIDATION_FAILED` con línea, columna y regla.
+
+### Cómo se accede
+
+Por la API REST de BaseX (`POST /rest`). Todas las consultas están en `repositories/basex.py` y
+reciben los valores como variables externas: ningún slug ni documento se concatena en la XQuery.
+
+| Método | Qué hace |
+|---|---|
+| `asegurar_base()` | Crea `anuario` si falta (una vez por proceso) |
+| `buscar(slug)` | Ruta y XML del documento, esté en la colección que esté |
+| `guardar(ruta, xml, anterior)` | Valida y escribe; si `anterior` es otra ruta, la borra en la misma actualización (cambio de casa) |
+| `validar(xml)` | Q5 sin escribir |
+| `borrar(slug)` | Q6 |
+| `claves()` | `(slug, colección, potterdb_id)` de cada documento, para `verify` (#15) |
+| `documentos()` | Todos los documentos, para el snapshot ANR1 |
+
+Errores: sin conexión, credenciales rechazadas o 5xx → `503 BASEX_UNAVAILABLE`; consulta rechazada
+→ `500 XML_UPDATE_FAILED` (el detalle va al log, no al cliente).
+
+### Carga de narrativa
+
+`ServicioXml.cargar_narrativa(ficha)` aplica §4.2.2 en el almacén dueño:
+
+1. Busca el documento del slug en cualquier colección.
+2. Cada campo de fuente se sustituye salvo si `control` lo marca como editado; si el valor de la
+   fuente era distinto, se cuenta en `conservados_por_edicion`.
+3. `resena` y `control` se conservan siempre.
+4. Si nada cambia, no se escribe (`sin_cambios`) y el documento conserva su `import-id`.
+5. Si la casa ha cambiado, el documento se mueve de colección en la misma actualización.
+6. Devuelve `vivo`: `false` si hay muerte y `null` (desconocido) si no, para que la importación
+   lo proyecte en PostgreSQL.
+
+`ficha_desde_potterdb` traduce un recurso `character` de PotterDB (`born`, `died`,
+`family_members`, `jobs`, `titles`, `alias_names`) con la limpieza de §4.2: NFC, trim, vacío a
+NULL y listas sin duplicados. Cuando exista el Normalizador de #8 debería delegar en él.
+
+#### CLI
+
+Carga páginas JSON:API ya guardadas como evidencia, sin llamar a PotterDB:
+
+```bash
+uv run python -m app.cli.narrativa ../data/raw/potterdb
+```
+
+Imprime `{paginas, alta, actualizacion, sin_cambios, descartes, movidos,
+conservados_por_edicion, errores}`. Repetirla sin cambios da todo en `sin_cambios`. La colección
+sale de la casa de PotterDB; dentro de la importación (#8) debe salir de la casa final de
+PostgreSQL, que respeta la marca de `campos_editados`.
+
+### Servicio en Docker
+
+`docker/basex/` parte de la imagen oficial `basex/basexhttp:11.9` y fija usuario y contraseña desde
+`BASEX_USER` y `BASEX_PASSWORD` al arrancar (variables externas de XQuery, nada en el log). Los
+datos van al volumen `basexdata`.
+
+```bash
+docker compose -f ../docker/basex/compose.yaml --env-file ../.env up -d --build
+```
+
+El puerto 8984 se publica solo en `127.0.0.1` para desarrollar con la API fuera de Docker; en el
+Compose de la demo (#18) no se publica y la API usa `BASEX_URL=http://basex:8984`.
+
+### Pruebas
+
+- `tests/test_xml_documento.py`: ida y vuelta del XML y T-06 con el XSD (alias duplicado, slug,
+  UUID, espacios, marca sobre un campo no documental o repetida, `casa` dentro del documento).
+- `tests/test_basex.py`: repositorio con un doble HTTP y regla de marcas (reseña y campo marcado
+  conservados, sin cambios sin escritura, cambio de casa, documento inválido sin guardar, 503).
+- `tests/test_cli_narrativa.py`: CLI con directorio, fichero suelto, descarte y casa desconocida.
+- `tests/test_basex_integracion.py` contra un BaseX real (`BASEX_TEST_URL=http://admin:clave@127.0.0.1:8984`):
+  carga, Q1–Q3 (T-05), validación en el servidor y movimiento de colección. Borra y recrea la base
+  `anuario`: no lo lances contra la de la demo.
+
+Probado contra BaseX 11.9: las dos pruebas de integración pasan y una modificación con
+`replace value of node` sobrevive a reiniciar el servidor (T-24).
 
 ## Calidad
 
