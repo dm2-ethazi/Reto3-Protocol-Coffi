@@ -10,13 +10,14 @@ misma transacción, como exige §4.2.2.
 """
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, Final
 from uuid import UUID
 
 import psycopg
 
 from app.core.errors import CharacterNotFoundError, DBIntegrityError
+from app.models.csv import FichaCsv
 from app.models.personaje import (
     CampoEditado,
     Casa,
@@ -188,6 +189,84 @@ _CASAS: Final[str] = (
 
 _MEDIOS: Final[str] = f"SELECT {_COLUMNAS_MEDIO} FROM medio m WHERE m.slug = %s ORDER BY m.tipo"
 
+# --- CSV de personajes (§4.3, #9) -----------------------------------------
+
+# Recorrido completo, borrados incluidos: el CSV exporta `borrado_en` y la ida y vuelta
+# tiene que reproducir la tabla, incluidas las lápidas.
+_CSV_ORDEN: Final[str] = f"SELECT {_COLUMNAS} FROM personaje p ORDER BY p.id"
+
+# Emparejamiento de una fila del CSV: manda el slug y, si no hay, el potterdb_id.
+_BUSCAR_CSV: Final[str] = (
+    f"SELECT {_COLUMNAS} FROM personaje p"
+    " WHERE p.slug = %(slug)s"
+    " OR (%(potterdb_id)s::text IS NOT NULL AND p.potterdb_id = %(potterdb_id)s)"
+    " ORDER BY (p.slug = %(slug)s) DESC, p.id"
+    " LIMIT 1"
+)
+
+# Escribe las 22 columnas que manda el fichero; el id lo sigue poniendo PostgreSQL.
+# La marca ya viene resuelta por el servicio, así que aquí no hay CASE por campo.
+_GUARDAR_CSV: Final[str] = (
+    "INSERT INTO personaje AS p ("
+    " slug, nombre, nombre_original, casa, rol, descripcion, vivo, alias, varita, ubicacion,"
+    " retrato_ref, video_ref, video_duracion_s, import_id, actualizado_en, row_hash,"
+    " borrado_en, campos_editados, potterdb_id, especie, genero, patronus)"
+    " VALUES ("
+    " %(slug)s, %(nombre)s, %(nombre_original)s, %(casa)s, %(rol)s, %(descripcion)s,"
+    " %(vivo)s::boolean, %(alias)s::text[],"
+    " CASE WHEN %(varita_madera)s::text IS NULL"
+    "           AND %(varita_nucleo)s::text IS NULL"
+    "           AND %(varita_longitud)s::numeric IS NULL"
+    "      THEN NULL"
+    "      ELSE ROW(%(varita_madera)s::varchar, %(varita_nucleo)s::varchar,"
+    "               %(varita_longitud)s::numeric)::tipo_varita"
+    " END,"
+    " CASE WHEN %(latitud)s::numeric IS NULL THEN NULL"
+    "      ELSE ROW(%(latitud)s::numeric, %(longitud)s::numeric,"
+    "               %(nombre_lugar)s::varchar)::tipo_ubicacion"
+    " END,"
+    " %(retrato_ref)s, %(video_ref)s, %(video_duracion_s)s::smallint, %(import_id)s,"
+    " COALESCE(%(actualizado_en)s::timestamptz, now()), %(row_hash)s,"
+    " %(borrado_en)s::timestamptz, %(campos_editados)s::jsonb, %(potterdb_id)s,"
+    " %(especie)s, %(genero)s, %(patronus)s)"
+    " ON CONFLICT (slug) DO UPDATE SET"
+    " potterdb_id = EXCLUDED.potterdb_id,"
+    " nombre = EXCLUDED.nombre,"
+    " nombre_original = EXCLUDED.nombre_original,"
+    " casa = EXCLUDED.casa,"
+    " rol = EXCLUDED.rol,"
+    " descripcion = EXCLUDED.descripcion,"
+    " vivo = EXCLUDED.vivo,"
+    " alias = EXCLUDED.alias,"
+    " varita = EXCLUDED.varita,"
+    " ubicacion = EXCLUDED.ubicacion,"
+    " retrato_ref = EXCLUDED.retrato_ref,"
+    " video_ref = EXCLUDED.video_ref,"
+    " video_duracion_s = EXCLUDED.video_duracion_s,"
+    " import_id = EXCLUDED.import_id,"
+    " actualizado_en = EXCLUDED.actualizado_en,"
+    " row_hash = EXCLUDED.row_hash,"
+    " borrado_en = EXCLUDED.borrado_en,"
+    " campos_editados = EXCLUDED.campos_editados,"
+    " especie = EXCLUDED.especie,"
+    " genero = EXCLUDED.genero,"
+    " patronus = EXCLUDED.patronus"
+    " RETURNING p.id"
+)
+
+_VACIAR_PERSONAJES: Final[str] = "DELETE FROM personaje"
+
+_INICIAR_IMPORTACION: Final[str] = (
+    "INSERT INTO importacion (id, paginas, estado) VALUES (%(id)s, 0, 'en_curso')"
+)
+
+_CERRAR_IMPORTACION: Final[str] = (
+    "UPDATE importacion SET terminada_en = now(), altas = %(altas)s,"
+    " actualizaciones = %(actualizaciones)s, conservados_por_edicion = %(conservados)s,"
+    " descartes = 0, duracion_ms = %(duracion_ms)s, estado = %(estado)s"
+    " WHERE id = %(id)s"
+)
+
 
 def _numero(valor: Any) -> float | None:
     """Convierte numeric/Decimal a float sin arrastrar el tipo del driver."""
@@ -276,6 +355,48 @@ def _campos_editados(fila: Mapping[str, Any] | None) -> tuple[str, ...]:
     if fila is None:
         return ()
     return tuple(marca.campo for marca in _marcas(fila.get("campos_editados")))
+
+
+def _parametros_csv(fila: FichaCsv, import_id: UUID) -> dict[str, Any]:
+    """Fila del CSV → parámetros de la sentencia, con los compuestos descompuestos.
+
+    `import_id` es siempre el de esta importación: la procedencia de la escritura la
+    pone el servidor, no el fichero, para que no dependa de que venga de esta API.
+    """
+
+    varita = fila.varita
+    ubicacion = fila.ubicacion
+    return {
+        "slug": fila.slug,
+        "nombre": fila.nombre,
+        "nombre_original": fila.nombre_original,
+        "casa": fila.casa,
+        "rol": fila.rol,
+        "descripcion": fila.descripcion,
+        "vivo": fila.vivo,
+        "alias": fila.alias,
+        "varita_madera": varita.madera if varita else None,
+        "varita_nucleo": varita.nucleo if varita else None,
+        "varita_longitud": varita.longitud_cm if varita else None,
+        "latitud": ubicacion.latitud if ubicacion else None,
+        "longitud": ubicacion.longitud if ubicacion else None,
+        "nombre_lugar": ubicacion.nombre_lugar if ubicacion else None,
+        "retrato_ref": fila.retrato_ref,
+        "video_ref": fila.video_ref,
+        "video_duracion_s": fila.video_duracion_s,
+        "import_id": import_id,
+        "actualizado_en": fila.actualizado_en,
+        "row_hash": fila.row_hash,
+        "borrado_en": fila.borrado_en,
+        "campos_editados": json.dumps(
+            [marca.model_dump(mode="json", exclude_none=True) for marca in fila.campos_editados],
+            ensure_ascii=False,
+        ),
+        "potterdb_id": fila.potterdb_id,
+        "especie": fila.especie,
+        "genero": fila.genero,
+        "patronus": fila.patronus,
+    }
 
 
 class RepositorioPostgres:
@@ -505,7 +626,86 @@ class RepositorioPostgres:
             campos_conservados=conservados,
         )
 
+    # -- CSV de personajes (§4.3, #9) ---------------------------------------
+
+    def personajes(self, tamano: int = 500) -> Iterator[Personaje]:
+        """Recorre toda la tabla en lotes, borrados incluidos, para el CSV de §4.3."""
+
+        cursor = self._conexion.cursor()
+        try:
+            cursor.execute(_CSV_ORDEN)
+            while True:
+                filas = cursor.fetchmany(tamano)
+                if not filas:
+                    return
+                for fila in filas:
+                    if isinstance(fila, Mapping):
+                        yield a_personaje(fila)
+        finally:
+            cursor.close()
+
+    def buscar_para_csv(self, slug: str, potterdb_id: str | None = None) -> Personaje | None:
+        """Fila con la que empareja una fila del CSV, o None si es un alta."""
+
+        fila = self._fila(_BUSCAR_CSV, {"slug": slug, "potterdb_id": potterdb_id})
+        return None if fila is None else a_personaje(fila)
+
+    def guardar_csv(self, fila: FichaCsv, *, import_id: UUID) -> None:
+        """Escribe la fila del CSV tal cual; la marca la resuelve antes el servicio."""
+
+        if self._fila(_GUARDAR_CSV, _parametros_csv(fila, import_id)) is None:
+            raise DBIntegrityError("La importación del CSV no devolvió la fila escrita")
+
+    def vaciar_personajes(self) -> None:
+        """Modo empty: deja la tabla sin filas antes de cargar el fichero entero."""
+
+        self._ejecutar(_VACIAR_PERSONAJES)
+
+    def iniciar_importacion(self, import_id: UUID) -> None:
+        """Registra la importación; `personaje.import_id` la referencia."""
+
+        self._ejecutar(_INICIAR_IMPORTACION, {"id": import_id})
+
+    def cerrar_importacion(
+        self,
+        import_id: UUID,
+        *,
+        altas: int,
+        actualizaciones: int,
+        conservados_por_edicion: int,
+        duracion_ms: int,
+        estado: str,
+    ) -> None:
+        """Cierra el informe de la importación con sus contadores (§4.2 paso 6)."""
+
+        self._ejecutar(
+            _CERRAR_IMPORTACION,
+            {
+                "id": import_id,
+                "altas": altas,
+                "actualizaciones": actualizaciones,
+                "conservados": conservados_por_edicion,
+                "duracion_ms": duracion_ms,
+                "estado": estado,
+            },
+        )
+
     # -- auxiliares ---------------------------------------------------------
+
+    def _ejecutar(
+        self,
+        consulta: str,
+        parametros: Parametros = None,
+    ) -> None:
+        """Sentencia sin resultado: DELETE, INSERT de traza o UPDATE de contadores."""
+
+        cursor = self._conexion.cursor()
+        try:
+            cursor.execute(consulta, parametros)
+        except psycopg.errors.IntegrityError as exc:
+            raise DBIntegrityError() from exc
+        finally:
+            cursor.close()
 
     def _parametros(
         self,

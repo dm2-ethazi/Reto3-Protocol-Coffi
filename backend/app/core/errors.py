@@ -85,6 +85,7 @@ DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.CHARACTER_NOT_FOUND: "El personaje no existe",
     ErrorCode.DB_INTEGRITY_ERROR: "La operación rompe una restricción de la base de datos",
     ErrorCode.SOURCE_NOT_IMPORTED: "No hay una importación previa",
+    ErrorCode.PERSISTENCE_INCOMPLETE: "La persistencia no está completa",
     ErrorCode.BINARY_CORRUPTED: "El snapshot ANR1 está dañado",
     ErrorCode.BASEX_UNAVAILABLE: "BaseX no está disponible",
     ErrorCode.XML_UPDATE_FAILED: "La modificación XML no se ha aplicado",
@@ -129,6 +130,13 @@ class SourceNotImportedError(AnuarioError):
 
 class LayerReadOnlyError(AnuarioError):
     code = ErrorCode.LAYER_READ_ONLY
+    status_code = 409
+
+
+class PersistenceIncompleteError(AnuarioError):
+    """Falta una pieza de persistencia (por ejemplo, DATABASE_URL sin configurar)."""
+
+    code = ErrorCode.PERSISTENCE_INCOMPLETE
     status_code = 409
 
 

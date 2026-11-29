@@ -1,8 +1,13 @@
-from typing import cast
+from collections.abc import Iterator
+from typing import Annotated, cast
 
-from fastapi import Request
+from fastapi import Depends, Request
 
 from app.core.config import Settings
+from app.core.errors import PersistenceIncompleteError
+from app.repositories.conexion import Conexion, conectar
+from app.repositories.postgres import RepositorioPostgres
+from app.services.csv import ServicioCsv
 from app.services.snapshots import ServicioAnr1
 from app.services.trace import TraceService
 
@@ -23,3 +28,26 @@ def get_snapshot_service(request: Request) -> ServicioAnr1:
     """Servicio del snapshot ANR1 v2; los tests pueden sustituirlo en app.state."""
 
     return cast(ServicioAnr1, request.app.state.snapshot_service)
+
+
+def get_conexion(request: Request) -> Iterator[Conexion]:
+    """Conexión por petición; se cierra siempre, haya error o no.
+
+    Sin `DATABASE_URL` no hay capa relacional y el CSV no puede calcularse: se informa
+    con PERSISTENCE_INCOMPLETE en vez de fallar con un 500 de driver.
+    """
+
+    dsn = get_app_settings(request).database_url
+    if not dsn:
+        raise PersistenceIncompleteError("DATABASE_URL no está configurada")
+    conexion = conectar(dsn)
+    try:
+        yield conexion
+    finally:
+        conexion.close()
+
+
+def get_csv_service(conexion: Annotated[Conexion, Depends(get_conexion)]) -> ServicioCsv:
+    """Servicio CSV sobre la conexión de la petición (FastAPI la cachea por request)."""
+
+    return ServicioCsv(RepositorioPostgres(conexion))
