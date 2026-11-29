@@ -20,6 +20,8 @@ lee `.env` desde `backend/` o desde la raíz; `.env` está ignorado por Git.
 |---|---|---|---|
 | GET | `/health` | No | `{estado, version, capas}` |
 | GET | `/api/v1/characters/{slug}/trace` | Sí | Presencia y checksum por capa |
+| GET | `/api/v1/exports/csv/characters` | Sí | CSV de 23 columnas en streaming ([#9](#csv-de-personajes-9)) |
+| POST | `/api/v1/imports/csv?modo=merge` | Sí | `202 {import_id, altas, actualizaciones, …}`: importa el CSV |
 | POST | `/api/v1/snapshots` | Sí | `202 {snapshot_id, modo}`: exporta o restaura ANR1 v2 ([formato](#snapshot-binario-anr1-v2-14)) |
 | GET | `/openapi.json` | No | Esquema OpenAPI |
 | GET | `/docs` | No | Documentación interactiva |
@@ -29,6 +31,55 @@ curl http://127.0.0.1:8000/health
 curl -H "Authorization: Bearer <token>" \
   http://127.0.0.1:8000/api/v1/characters/harry-potter/trace
 ```
+
+## CSV de personajes (#9)
+
+Contrato §4.3 · issue #9. Código: `app/models/csv.py`, `app/services/csv.py`,
+`app/repositories/postgres.py` (bloque «CSV de personajes») y las rutas
+`app/api/v1/routes/exports.py` y `imports.py`.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/api/v1/exports/csv/characters` | Proyecta `personaje` en streaming: 23 columnas, UTF-8 sin BOM, coma, RFC 4180, `\N` para NULL y JSON para `alias`, `varita`, `ubicacion` y `campos_editados` |
+| POST | `/api/v1/imports/csv?modo=merge` | Valida el fichero entero y lo carga: `empty` vacía antes, `merge` respeta `campos_editados` y `dry-run` revierte al terminar |
+
+```bash
+curl -H "Authorization: Bearer <token>" -OJ \
+  http://127.0.0.1:8000/api/v1/exports/csv/characters
+curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: text/csv" \
+  --data-binary @anuario-2026-11-29.csv \
+  "http://127.0.0.1:8000/api/v1/imports/csv?modo=dry-run"
+```
+
+El CSV no se guarda: se calcula en cada petición y se sirve con
+`Content-Disposition: attachment; filename="anuario-AAAA-MM-DD.csv"`. Orden de columnas:
+`id, slug, nombre, nombre_original, casa, rol, descripcion, vivo, alias, varita, ubicacion,
+retrato_ref, video_ref, video_duracion_s, import_id, actualizado_en, row_hash, borrado_en,
+campos_editados, potterdb_id, especie, genero, patronus`.
+
+Reglas de la importación:
+
+- Se valida **antes** de escribir: si una fila falla, la respuesta es `400 VALIDATION_ERROR`
+  con el número de fila y no se escribe nada.
+- `merge` empareja por `slug` y, si no hay, por `potterdb_id`. Los campos de fuente marcados
+  en `campos_editados` conservan el valor local y su marca, y se cuentan en
+  `conservados_por_edicion`. Una fila con el mismo `row_hash` cuenta como `sin_cambios`.
+- `empty` vacía `personaje` (también las lápidas) antes de cargar el fichero entero.
+- `dry-run` ejecuta la carga y revierte la transacción: el informe dice qué habría pasado.
+- `import_id` lo pone el servidor y la importación se registra en `importacion`; el `id` del
+  fichero se ignora porque lo asigna PostgreSQL. Las fechas del fichero se respetan para que
+  la ida y vuelta sea fiel.
+- `video_duracion_s` debe estar entre 1 y 60 y la ubicación dentro de rango: se valida antes
+  de chocar con los `CHECK` de la tabla.
+
+Errores: `409 PERSISTENCE_INCOMPLETE` si falta `DATABASE_URL`, `409 DB_INTEGRITY_ERROR` si
+la fila rompe una restricción (casa inexistente, `potterdb_id` repetido) y `400
+VALIDATION_ERROR` si el CSV no es UTF-8, no trae las 23 columnas o una celda no cuadra.
+
+Pruebas: `tests/test_csv.py` (columnas, `\N`, JSON con coma, comilla y salto de línea, ida
+nueva con el mismo `row_hash`, marcas, modos y filas inválidas), `tests/test_csv_api.py`
+(401, 409 sin base, adjunto, `merge`, `dry-run` y fichero inválido) y
+`tests/test_csv_repositorio.py` (recorrido en lotes, escritura y registro de la importación).
 
 ## BaseX y narrativa (#12)
 
