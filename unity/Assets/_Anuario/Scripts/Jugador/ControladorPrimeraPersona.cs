@@ -5,7 +5,7 @@ namespace Anuario.Jugador
 {
     /// <summary>
     /// Movimiento en primera persona para recorrer la sala.
-    /// WASD o flechas para andar, ratón para mirar, Shift para ir más rápido.
+    /// WASD o flechas para andar, ratón para mirar, Shift para ir más rápido, Espacio para saltar.
     /// Esc libera el cursor (y MenuPausa abre la pausa); clic izquierdo lo vuelve a capturar.
     /// Usa CharacterController, así que los muros y columnas bloquean el paso.
     /// </summary>
@@ -19,6 +19,10 @@ namespace Anuario.Jugador
         [SerializeField] private float velocidadAndar = 2.5f;
         [SerializeField] private float velocidadCorrer = 4.5f;
         [SerializeField] private float gravedad = -15f;
+        [Tooltip("Altura del salto en metros")]
+        [SerializeField] private float alturaSalto = 1.0f;
+        [Tooltip("Margen tras dejar el suelo en el que aún se puede saltar (bordes de escalones)")]
+        [SerializeField] private float margenSalto = 0.12f;
 
         [Header("Cámara")]
         [SerializeField] private float sensibilidadRaton = 0.12f;
@@ -28,6 +32,7 @@ namespace Anuario.Jugador
         private float pitch;
         private float velocidadVertical;
         private bool cursorBloqueado;
+        private float ultimoEnSuelo = -1f;
 
         /// <summary>
         /// Mientras es verdadero el jugador no se mueve ni mira (p. ej. al contemplar un retrato
@@ -75,10 +80,18 @@ namespace Anuario.Jugador
             float velocidad = teclado.leftShiftKey.isPressed ? velocidadCorrer : velocidadAndar;
             Vector3 horizontal = (transform.right * entrada.x + transform.forward * entrada.y) * velocidad;
 
-            if (controlador.isGrounded && velocidadVertical < 0f) velocidadVertical = -2f;
+            if (controlador.isGrounded) { ultimoEnSuelo = Time.time; if (velocidadVertical < 0f) velocidadVertical = -2f; }
+
+            // salto: v = raíz(2·g·h); vale en el suelo o justo después de dejarlo
+            if (teclado.spaceKey.wasPressedThisFrame && Time.time - ultimoEnSuelo <= margenSalto && velocidadVertical <= 0f)
+            {
+                velocidadVertical = Mathf.Sqrt(2f * -gravedad * alturaSalto);
+                ultimoEnSuelo = -1f;
+            }
             velocidadVertical += gravedad * Time.deltaTime;
 
-            controlador.Move((horizontal + Vector3.up * velocidadVertical) * Time.deltaTime);
+            var choques = controlador.Move((horizontal + Vector3.up * velocidadVertical) * Time.deltaTime);
+            if ((choques & CollisionFlags.Above) != 0 && velocidadVertical > 0f) velocidadVertical = 0f;   // cabeza contra el techo
         }
 
         public void BloquearCursor(bool bloquear)
