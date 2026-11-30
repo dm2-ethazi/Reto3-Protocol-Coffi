@@ -1,4 +1,28 @@
+"""GET /health: PostgreSQL se comprueba de verdad (issue #1)."""
+
+from __future__ import annotations
+
+import psycopg
+import pytest
 from fastapi.testclient import TestClient
+
+from app.core.config import Settings
+
+
+class _Cursor:
+    def fetchone(self) -> tuple[int]:
+        return (1,)
+
+
+class _Conexion:
+    def __enter__(self) -> _Conexion:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        return None
+
+    def execute(self, consulta: str) -> _Cursor:
+        return _Cursor()
 
 
 def test_health_is_public(client: TestClient) -> None:
@@ -10,3 +34,35 @@ def test_health_is_public(client: TestClient) -> None:
     assert body["version"] == "test"
     assert set(body["capas"]) == {"json", "csv", "xml", "binary", "relational"}
     assert all(capa["estado"] == "not_configured" for capa in body["capas"].values())
+
+
+def test_health_comprueba_postgres(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.database_url = "postgresql://postgres:clave@db:5432/anuario"
+    monkeypatch.setattr(psycopg, "connect", lambda *args, **kwargs: _Conexion())
+
+    body = client.get("/health").json()
+
+    assert body["estado"] == "degraded"  # las capas XML/binaria aún no existen
+    assert body["capas"]["relational"]["estado"] == "ok"
+    assert body["capas"]["csv"]["estado"] == "ok"
+    assert body["capas"]["xml"]["estado"] == "not_configured"
+    assert body["capas"]["binary"]["estado"] == "not_configured"
+
+
+def test_health_detecta_postgres_caido(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.database_url = "postgresql://postgres:clave@db:5432/anuario"
+
+    def caido(*args: object, **kwargs: object) -> _Conexion:
+        raise psycopg.OperationalError("sin base")
+
+    monkeypatch.setattr(psycopg, "connect", caido)
+
+    body = client.get("/health").json()
+
+    assert body["estado"] == "degraded"
+    assert body["capas"]["relational"] == {"estado": "down", "detalle": "PostgreSQL no responde"}
+    assert body["capas"]["csv"]["estado"] == "down"
