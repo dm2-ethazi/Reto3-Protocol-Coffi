@@ -1,0 +1,4 @@
+Modelo: huesos_a
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: pile of old human bones and a skull on the floor, dungeon, game asset, isolated on plain grey background, PBR

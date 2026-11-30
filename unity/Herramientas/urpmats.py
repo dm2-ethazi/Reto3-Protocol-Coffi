@@ -1,5 +1,5 @@
 import os,re,glob,sys
-D=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','Assets','_Anuario','Modelos','Tripo').replace('\\','/')
+import rutas   # los de Tripo estan repartidos por uso en Modelos/<Categoria>/<nombre>
 SOLO=sys.argv[1:]   # nombres de carpeta: si se dan, solo se rehacen esas
 def g(p): return re.search(r'guid: (\w+)',open(p+'.meta').read()).group(1) if p and os.path.exists(p+'.meta') else None
 METAL={'brasero':(0.85,0.5),'cadenas':(0.9,0.55),'candelabro':(0.85,0.55),'candelabro_pie':(0.85,0.55),'reja_ala':(0.9,0.5),
@@ -7,7 +7,7 @@ METAL={'brasero':(0.85,0.5),'cadenas':(0.9,0.55),'candelabro':(0.85,0.55),'cande
 PIEDRA={'estatua_caballero','trono','sarcofago','escombros'}   # piedra: mate
 TINTE={'trono':(0.62,0.6,0.57),'sarcofago':(0.6,0.6,0.58),'estatua_caballero':(0.85,0.85,0.85),'escombros':(0.6,0.6,0.58),'atril':(0.8,0.78,0.75)}
 EMIS={'vela_flotante':0.8,'bola_cristal':0.4,'estante_pociones':0.45,'caldero':0.4}
-for mdir in sorted(glob.glob(D+'/*/')):
+for mdir in sorted(rutas.MODELOS+'/'+rutas.MODELO[n][0]+'/'+n+'/' for n in rutas.MODELO if rutas.MODELO[n][1]==rutas.TRIPO):
     if SOLO and os.path.basename(os.path.normpath(mdir)) not in SOLO: continue
     carpeta=os.path.basename(os.path.normpath(mdir)); em=EMIS.get(carpeta,0)
     fbm=glob.glob(mdir+'*.fbm')

@@ -1,0 +1,4 @@
+Modelo: serpiente
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: coiled stone serpent statue on a round pedestal, snake head raised, carved green stone, game asset, isolated on plain grey background, PBR

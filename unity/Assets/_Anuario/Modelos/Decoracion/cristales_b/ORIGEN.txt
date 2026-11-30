@@ -1,0 +1,4 @@
+Modelo: cristales_b
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: small cluster of pointed glowing pale blue crystals on a rock base, game asset, isolated on plain grey background, PBR

@@ -208,6 +208,58 @@ def lienzo():
     m.cara([(-a, -b, 0), (-a, b, 0), (a, b, 0), (a, -b, 0)], 'Lienzo', n=(0, 0, -1), uvs=[(0, 0), (0, 1), (1, 1), (1, 0)])
     return m
 
+def marco():
+    """Marco dorado del retrato (sustituye al de Tripo, que tenia los bordes deformes): molduras escalonadas
+    alrededor del lienzo de 1,0 x 0,98 m, rosetas en las esquinas y una crestería arriba.
+    Centro en el centro del lienzo, muro en z = 0 y frente hacia -Z (10 cm de fondo)."""
+    m = M(); a, b = 0.5, 0.49
+
+    def anillo(ai, bi, ao, bo, z0, z1, mat='Laton'):
+        """Cuatro listones que rodean el hueco (ai, bi) hasta (ao, bo), de z0 (frente) a z1 (fondo)."""
+        m.caja((-ao, bi, z0), (ao, bo, z1), mat)
+        m.caja((-ao, -bo, z0), (ao, -bi, z1), mat)
+        m.caja((-ao, -bi, z0), (-ai, bi, z1), mat)
+        m.caja((ai, -bi, z0), (ao, bi, z1), mat)
+
+    anillo(a - 0.01, b - 0.01, a + 0.15, b + 0.15, -0.05, 0.0)          # tabla de fondo
+    anillo(a + 0.03, b + 0.03, a + 0.115, b + 0.115, -0.085, -0.05)     # moldura alta
+    anillo(a - 0.01, b - 0.01, a + 0.025, b + 0.025, -0.065, -0.05)     # filete junto al lienzo
+    anillo(a + 0.125, b + 0.125, a + 0.15, b + 0.15, -0.07, -0.05)      # junquillo exterior
+    adornos = M()
+    for sx in (-1, 1):
+        for sy in (-1, 1):                                              # rosetas: disco y boton
+            adornos.prisma(sx * (a + 0.072), sy * (b + 0.072), 0.05, 0.1, 0.055, 0.05, 10, 'Laton')
+            adornos.prisma(sx * (a + 0.072), sy * (b + 0.072), 0.1, 0.12, 0.03, 0.012, 8, 'Laton')
+    R = rot(-90, 0, 0)                                                  # los prismas crecen en +Y: girarlos para que salgan hacia -Z
+    adornos.v = [R @ np.asarray(p) for p in adornos.v]; adornos.vn = [R @ np.asarray(n) for n in adornos.vn]
+    m.unir(adornos)
+    m.caja((-0.16, b + 0.15, -0.06), (0.16, b + 0.2, -0.01), 'Laton')     # cresteria
+    m.caja((-0.07, b + 0.2, -0.05), (0.07, b + 0.25, -0.02), 'Laton')
+    m.caja((-0.12, -b - 0.18, -0.06), (0.12, -b - 0.15, -0.01), 'Laton')  # remate inferior
+    return m
+
+def varita(largo=0.45, r0=0.019, r1=0.007):
+    """Varita tallada para el brazo del jugador (en unidades del modelo del brazo, que va a escala 0,5: ~27 cm).
+    Empieza en z = 0 (dentro del puño) y crece hacia +Z: empuñadura con tres anillos y un pomo, vástago que se
+    afila con una ligera curva y nudos de la madera."""
+    m = M()
+    def tramo(y0, y1, ra, rb, mat='Madera', lados=10): m.prisma(0, 0, y0, y1, ra, rb, lados, mat)
+    tramo(-0.06, -0.02, 0.026, 0.028)                     # pomo (queda tras el puño)
+    tramo(-0.08, -0.06, 0.012, 0.026)
+    for k, y in enumerate((0.03, 0.075, 0.12)):          # anillos tallados de la empuñadura
+        tramo(y - 0.012, y + 0.012, r0 * 1.25, r0 * 1.25)
+    tramo(-0.02, 0.15, r0 * 1.05, r0)
+    n = 10; y = 0.15
+    for i in range(n):                                     # vástago: se afila y se curva un poco
+        t0, t1 = i / n, (i + 1) / n
+        ya, yb = 0.15 + (largo - 0.15) * t0, 0.15 + (largo - 0.15) * t1
+        ra, rb = r0 + (r1 - r0) * t0, r0 + (r1 - r0) * t1
+        m.prisma(0.004 * t0 * t0, 0, ya, yb, ra, rb, 8, 'Madera', tapas=(False, i == n - 1))
+        if i in (3, 6): m.prisma(0.004 * t0 * t0, 0, ya, ya + 0.01, ra * 1.35, ra, 8, 'Madera')   # nudos
+    R = rot(90, 0, 0)                                      # el prisma crece en +Y: girarlo para que apunte a +Z
+    m.v = [R @ np.asarray(p) for p in m.v]; m.vn = [R @ np.asarray(n_) for n_ in m.vn]
+    return m
+
 def antorcha():
     """Antorcha de pared sin llama (la pone FuegoParticulas): placa y argolla de hierro, mango de madera y cabeza de brea.
     Pivote en la cara del muro, frente hacia -Z; la boca de la antorcha queda en (0, 0.22, -0.3)."""

@@ -1,0 +1,3 @@
+Modelo: atril
+Categoria: Mobiliario
+Origen: Sketchfab (ver CREDITOS.txt)

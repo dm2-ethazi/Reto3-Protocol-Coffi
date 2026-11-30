@@ -1,0 +1,4 @@
+Modelo: huesos_b
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: a skull resting on a few scattered old human bones and a ribcage fragment, small low pile, dusty, dungeon crypt, game asset, isolated on plain grey background, PBR

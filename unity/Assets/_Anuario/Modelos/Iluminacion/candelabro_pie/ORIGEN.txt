@@ -1,0 +1,3 @@
+Modelo: candelabro_pie
+Categoria: Iluminacion
+Origen: Tripo AI (Smart Mesh P1.0 + Texture), generado por el equipo

@@ -1,0 +1,4 @@
+Modelo: telescopio
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: antique brass telescope on a wooden tripod stand, astronomy tower, game asset, isolated on plain grey background, PBR

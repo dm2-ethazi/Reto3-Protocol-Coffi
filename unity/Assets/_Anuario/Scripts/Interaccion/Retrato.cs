@@ -17,7 +17,7 @@ namespace Anuario.Interaccion
         [Tooltip("Distancia de la cámara al cuadro, en metros")]
         [SerializeField] private float distanciaFoco = 1.25f;
         [Tooltip("Media anchura de la cortina en su espacio local")]
-        [SerializeField] private float medioAncho = 0.84f;
+        [SerializeField] private float medioAncho = 0.72f;
         [Tooltip("Parte de la cortina que queda recogida en el lateral")]
         [SerializeField] private float recogida = 0.13f;
         [SerializeField] private Color colorLuz = new Color(1f, 0.82f, 0.6f);

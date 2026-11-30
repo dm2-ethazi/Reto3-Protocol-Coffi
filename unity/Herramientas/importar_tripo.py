@@ -1,11 +1,11 @@
-"""Mete en Modelos/Tripo/<nombre>/ un modelo exportado de Tripo Studio como .zip (FBX + textura),
+"""Mete en Modelos/<Categoria>/<nombre>/ (categoria en rutas.py) un modelo exportado de Tripo Studio como .zip (FBX + textura),
 con la misma estructura que deja el DCC Bridge: <nombre>.fbx, <nombre>.fbm/<nombre>_basecolor.jpg y
 Materials/<nombre>.mat. Escribe los .meta (FBX con el material remapeado) y luego hay que pasar urpmats.py.
 Uso:  python importar_tripo.py <zip> <nombre> [<zip> <nombre> ...]"""
 import os, re, sys, uuid, zipfile
 AQUI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, AQUI)
 import materiales
-TRIPO = os.path.normpath(os.path.join(AQUI, '..', 'Assets', '_Anuario', 'Modelos', 'Tripo'))
+import rutas   # el modelo va a Modelos/<Categoria>/<nombre>: añade antes su entrada en rutas.MODELO
 
 def meta_fbx(path, mat_nombre, mat_guid):
     g = uuid.uuid4().hex
@@ -60,7 +60,8 @@ def carpeta_meta(path):
     open(path + '.meta', 'w', newline='\n').write(f"fileFormatVersion: 2\nguid: {uuid.uuid4().hex}\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {{}}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n")
 
 def importar(zip_path, nombre):
-    dst = os.path.join(TRIPO, nombre); assert not os.path.exists(dst), f'ya existe {dst}'
+    assert nombre in rutas.MODELO, f'añade {nombre} a rutas.MODELO (categoria y origen) antes de importarlo'
+    dst = os.path.join(rutas.MODELOS, rutas.MODELO[nombre][0], nombre); assert not os.path.exists(dst), f'ya existe {dst}'
     os.makedirs(os.path.join(dst, nombre + '.fbm')); os.makedirs(os.path.join(dst, 'Materials'))
     carpeta_meta(dst); carpeta_meta(os.path.join(dst, nombre + '.fbm')); carpeta_meta(os.path.join(dst, 'Materials'))
     z = zipfile.ZipFile(zip_path)
