@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     app_name: str = "Anuario Digital de Hogwarts API"
     app_version: str = "0.1.0"
     environment: str = "local"
+    database_url: str | None = None
+    db_timeout_s: int = 3
     api_tokens: dict[str, str] = Field(default_factory=dict)
     log_level: str = "INFO"
     log_dir: Path = Path("data/logs")

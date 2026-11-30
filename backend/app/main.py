@@ -11,7 +11,8 @@ from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
-from app.services.trace import default_trace_service
+from app.repositories.probes import PostgresProbe
+from app.services.trace import LayerProbe, default_trace_service
 
 logger = logging.getLogger("anuario.startup")
 
@@ -48,7 +49,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = resolved
-    app.state.trace_service = default_trace_service()
+    sonda_postgres: LayerProbe | None = None
+    if resolved.database_url:
+        sonda_postgres = PostgresProbe(resolved.database_url, timeout_s=resolved.db_timeout_s)
+    app.state.trace_service = default_trace_service(sonda_postgres)
 
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)

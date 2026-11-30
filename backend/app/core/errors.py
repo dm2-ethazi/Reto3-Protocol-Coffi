@@ -78,6 +78,7 @@ DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.VALIDATION_ERROR: "La petición no es válida",
     ErrorCode.CHARACTER_NOT_FOUND: "El personaje no existe",
     ErrorCode.SOURCE_NOT_IMPORTED: "No hay una importación previa",
+    ErrorCode.PERSISTENCE_INCOMPLETE: "La persistencia no está completa",
     ErrorCode.INTERNAL_ERROR: "Error interno",
 }
 
@@ -110,6 +111,13 @@ class SourceNotImportedError(AnuarioError):
 
 class LayerReadOnlyError(AnuarioError):
     code = ErrorCode.LAYER_READ_ONLY
+    status_code = 409
+
+
+class PersistenceIncompleteError(AnuarioError):
+    """Falta una pieza de persistencia (por ejemplo, DATABASE_URL sin configurar)."""
+
+    code = ErrorCode.PERSISTENCE_INCOMPLETE
     status_code = 409
 
 

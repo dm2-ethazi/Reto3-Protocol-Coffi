@@ -31,13 +31,8 @@ class TraceService:
         return traces
 
 
-def default_trace_service() -> TraceService:
-    """Hasta #2/#6/#12/#14 las tres capas están sin configurar."""
+def default_trace_service(postgres: LayerProbe | None = None) -> TraceService:
+    """PostgreSQL mira su fila; BaseX y ANR1 quedan ausentes hasta sus issues."""
 
-    return TraceService(
-        [
-            UnavailableProbe("postgresql"),
-            UnavailableProbe("basex"),
-            UnavailableProbe("anr1"),
-        ]
-    )
+    sonda_postgres: LayerProbe = postgres or UnavailableProbe("postgresql")
+    return TraceService([sonda_postgres, UnavailableProbe("basex"), UnavailableProbe("anr1")])

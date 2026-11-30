@@ -1,18 +1,71 @@
+"""Estado real de las capas construidas en esta rama (contrato §4.1, issue #1).
+
+PostgreSQL es la única capa ya integrada: /health comprueba con una consulta que
+responde y que la tabla `personaje` —de la que se calcula el CSV— es consultable. Las
+capas XML, ANR1 y binaria se informan como `not_configured` hasta que se integren sus
+issues (#12, #14), y el JSON de evidencia llega con el importador (#8). Ninguna capa
+se informa como `ok` sin comprobarla, y un fallo deja la capa en `down` sin tumbar
+/health.
+"""
+
+import logging
+from collections.abc import Callable
+
+import psycopg
+from psycopg.rows import dict_row
+
 from app.core.config import Settings
 from app.models.health import HealthResponse, LayerHealth
 
+logger = logging.getLogger("anuario.health")
+
 LAYERS = ("json", "csv", "xml", "binary", "relational")
+
+_RELACIONAL = "SELECT 1"
+# El CSV se calcula en cada petición desde `personaje`: si la tabla no responde, no hay proyección.
+_CSV = "SELECT 1 FROM personaje LIMIT 1"
+_PENDIENTE = "Pendiente de su issue de capa (#8/#12/#14)"
+
+
+def _seguro(nombre: str, comprobar: Callable[[], LayerHealth]) -> LayerHealth:
+    """Una comprobación nunca tumba /health: si falla, la capa queda en `down`."""
+
+    try:
+        return comprobar()
+    except Exception:
+        logger.exception("health_comprobacion_fallida", extra={"capa": nombre})
+        return LayerHealth(estado="down", detalle="La comprobación ha fallado")
+
+
+def _postgres(settings: Settings, consulta: str, capa: str) -> LayerHealth:
+    """Comprueba PostgreSQL con una consulta real y un tiempo de conexión acotado."""
+
+    if not settings.database_url:
+        return LayerHealth(estado="not_configured", detalle="DATABASE_URL no está configurada")
+    try:
+        with psycopg.connect(
+            settings.database_url,
+            row_factory=dict_row,
+            connect_timeout=settings.db_timeout_s,
+        ) as conexion:
+            conexion.execute(consulta).fetchone()
+    except (psycopg.Error, OSError) as exc:
+        logger.warning("health_postgres", extra={"capa": capa, "error": type(exc).__name__})
+        return LayerHealth(estado="down", detalle="PostgreSQL no responde")
+    return LayerHealth(estado="ok")
 
 
 def build_health(settings: Settings) -> HealthResponse:
-    """Devuelve el estado real: en #1 las capas aún no están configuradas."""
+    """Devuelve el estado comprobado de cada capa, sin inventar `ok`."""
 
-    capas = {
-        name: LayerHealth(estado="not_configured", detalle="Pendiente de su issue de capa")
-        for name in LAYERS
+    pendiente = LayerHealth(estado="not_configured", detalle=_PENDIENTE)
+    comprobaciones: dict[str, Callable[[], LayerHealth]] = {
+        "json": lambda: pendiente,
+        "csv": lambda: _postgres(settings, _CSV, "csv"),
+        "xml": lambda: pendiente,
+        "binary": lambda: pendiente,
+        "relational": lambda: _postgres(settings, _RELACIONAL, "relational"),
     }
-    return HealthResponse(
-        estado="degraded",
-        version=settings.app_version,
-        capas=capas,
-    )
+    capas = {nombre: _seguro(nombre, comprobaciones[nombre]) for nombre in LAYERS}
+    estado = "ok" if all(capa.estado == "ok" for capa in capas.values()) else "degraded"
+    return HealthResponse(estado=estado, version=settings.app_version, capas=capas)
