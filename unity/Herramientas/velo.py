@@ -11,7 +11,8 @@ base=np.array([0.36,0.04,0.06])
 alb=base*(0.75+0.25*np.clip(colnoise*0.5+0.5,0,1)[...,None]+0.06*fine[...,None])
 save('T_Terciopelo',alb,h,2.0,0.25+0*h)
 # ---- malla de la cortina (coordenadas Unity, pivote = raiz de KIT_Marco_Retrato; muro en z=0, sala hacia -Z)
-W=0.84; TOP=0.88; BOT=-0.84; ZF=-0.36; A=0.035; NX=64; NY=10
+# a la medida del marco propio (piezas.marco: 1,29 x 1,27 m y 10 cm de fondo): la tela cae a 16 cm del muro
+W=0.72; TOP=0.76; BOT=-0.72; ZF=-0.16; A=0.03; NX=64; NY=10
 def zf(x,y): 
     k=(y-BOT)/(TOP-BOT)          # pliegues algo mas marcados abajo
     return ZF + A*(1.3-0.5*k)*math.sin(2*math.pi*(x+W)/0.19) + 0.015*math.sin(2*math.pi*(x+W)/0.53+1)
@@ -64,9 +65,9 @@ def write(path,V,UV,NR,groups):
 # barra de madera con soportes, usando la clase M del kit
 src=open('mesh.py').read(); exec(src.split('H=4.0; T=0.5')[0])
 m=M()
-m.box((-0.98,TOP-0.01,-0.44),(0.98,TOP+0.07,-0.36),'Madera')
-for x in (-0.9,0.9): m.box((x-0.03,TOP-0.01,-0.4),(x+0.03,TOP+0.05,0),'Madera',skip=('+z',))
-m.box((-0.86,TOP+0.07,-0.40),(0.86,TOP+0.12,0),'Madera',skip=('+z',))   # tapa superior: cierra por arriba
+m.box((-0.82,TOP-0.01,-0.22),(0.82,TOP+0.06,-0.16),'Madera')
+for x in (-0.76,0.76): m.box((x-0.03,TOP-0.01,-0.2),(x+0.03,TOP+0.05,0),'Madera',skip=('+z',))
+m.box((-0.74,TOP+0.06,-0.2),(0.74,TOP+0.1,0),'Madera',skip=('+z',))   # tapa superior: cierra por arriba
 off=len(V)
 V2=V+m.v; UV2=UV+m.vt; NR2=NR+m.vn
 groups=[('Terciopelo',F)]+[(k,[[i+off for i in f] for f in fs]) for k,fs in m.groups.items()]

@@ -1,0 +1,4 @@
+Modelo: mesa_estudio
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: old wooden study desk with drawers, open ancient book, quill and inkwell, rolled parchments and a small brass candlestick on top, medieval wizard school, game asset, isolated on plain grey background, PBR

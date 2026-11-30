@@ -1,0 +1,4 @@
+Modelo: utensilios
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: freestanding wooden kitchen rack with copper frying pans, ladles, skimmers and small pots hanging from hooks on a top bar, medieval castle kitchen, front view, game asset, isolated on plain grey background, PBR

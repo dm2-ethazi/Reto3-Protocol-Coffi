@@ -1,0 +1,3 @@
+Modelo: varita
+Categoria: Jugador
+Origen: Hecho por codigo en Herramientas (piezas.py: varita), sin recursos de terceros

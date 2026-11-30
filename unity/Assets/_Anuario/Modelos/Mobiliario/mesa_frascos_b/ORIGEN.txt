@@ -1,0 +1,4 @@
+Modelo: mesa_frascos_b
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: old potion brewing table with retorts, round glass flasks with purple and green liquids, herbs and a small cauldron, wooden, game asset, isolated on plain grey background, PBR

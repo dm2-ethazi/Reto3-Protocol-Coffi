@@ -1,0 +1,4 @@
+Modelo: armadura
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: full medieval plate armor suit standing on a wooden stand, polished steel, holding a halberd, front view, game asset, isolated on plain grey background, PBR

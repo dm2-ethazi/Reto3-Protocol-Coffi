@@ -371,22 +371,33 @@ def lomos_libros():
     return meta_tex(p)
 
 def lienzo_retrato():
-    """Oleo oscuro de relleno para los retratos (silueta de busto sin cara): el equipo pone la foto real
-    en el campo 'imagen' del componente Retrato. Devuelve el guid de la textura."""
-    n = 1024; yy, xx = np.mgrid[0:n, 0:n] / n
-    fondo = np.array([0.075, 0.065, 0.05]) + 0.05 * np.array([0.6, 0.5, 0.3]) * np.clip(1.2 - 1.6 * np.hypot(xx - 0.45, yy - 0.3), 0, 1)[..., None]
-    pincel = fnoise(n, 1.6, 71)[..., None]; fino = fnoise(n, 0.7, 72)[..., None]
-    col = fondo * (1 + 0.35 * pincel + 0.1 * fino)
-    cabeza = ((xx - 0.5) / 0.15) ** 2 + ((yy - 0.37) / 0.19) ** 2 < 1
-    hombros = (((xx - 0.5) / 0.36) ** 2 + ((yy - 0.98) / 0.36) ** 2 < 1) | ((np.abs(xx - 0.5) < 0.07) & (yy > 0.5) & (yy < 0.7))
+    """Oleo de relleno para los retratos: busto pintado de un alumno con tunica oscura sobre fondo ocre calido,
+    la cara sin rasgos (el equipo pone la foto real en el campo 'imagen' del componente Retrato).
+    Mas claro que el de antes, que con la cortina descorrida se veia casi negro. Devuelve el guid de la textura."""
     from PIL import ImageFilter
-    silueta = np.asarray(Image.fromarray(((cabeza | hombros) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(9)), np.float32)[..., None] / 255   # bordes de pincel, no recorte
-    col = col * (1 - silueta) + np.array([0.04, 0.035, 0.03]) * (1 + 0.25 * pincel) * silueta
-    craq = (np.abs(fnoise(n, 1.0, 73)) < 0.012)[..., None]          # craquelado del barniz viejo
-    col = col * np.where(craq, 0.6, 1.0)
-    vin = np.clip(1.25 - 1.1 * np.hypot(xx - 0.5, yy - 0.5), 0.35, 1)[..., None]
+    n = 1024; yy, xx = np.mgrid[0:n, 0:n] / n
+    pincel = fnoise(n, 1.6, 71)[..., None]; fino = fnoise(n, 0.7, 72)[..., None]
+    luz = np.clip(1.15 - 1.3 * np.hypot(xx - 0.4, yy - 0.28), 0, 1)[..., None]           # foco de taller arriba a la izquierda
+    col = np.array([0.2, 0.15, 0.09]) + np.array([0.3, 0.22, 0.11]) * luz
+    col = col * (1 + 0.3 * pincel + 0.08 * fino)
+    def mancha(mask, r):
+        return np.asarray(Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r)), np.float32)[..., None] / 255
+    tunica = mancha(((((xx - 0.5) / 0.4) ** 2 + ((yy - 1.02) / 0.4) ** 2) < 1), 8)
+    cuello = mancha((np.abs(xx - 0.5) < 0.075) & (yy > 0.5) & (yy < 0.68), 6)
+    cara = mancha((((xx - 0.5) / 0.135) ** 2 + ((yy - 0.38) / 0.17) ** 2) < 1, 7)
+    pelo = mancha(((((xx - 0.5) / 0.15) ** 2 + ((yy - 0.31) / 0.13) ** 2) < 1) & (yy < 0.33), 6)
+    corbata = mancha((np.abs(xx - 0.5) < 0.03 + 0.02 * (yy - 0.66) / 0.3) & (yy > 0.66) & (yy < 0.98), 3)
+    piel = np.array([0.62, 0.47, 0.36]) * (0.75 + 0.35 * luz) * (1 + 0.1 * pincel)
+    col = col * (1 - tunica) + np.array([0.06, 0.055, 0.06]) * (1 + 0.4 * pincel) * tunica
+    col = col * (1 - cuello) + piel * 0.85 * cuello
+    col = col * (1 - cara) + piel * cara
+    col = col * (1 - pelo) + np.array([0.16, 0.1, 0.06]) * (1 + 0.3 * pincel) * pelo
+    col = col * (1 - corbata) + np.array([0.35, 0.3, 0.22]) * corbata                   # corbata neutra: vale para las cuatro casas
+    craq = (np.abs(fnoise(n, 1.0, 73)) < 0.012)[..., None]                              # craquelado del barniz viejo
+    col = col * np.where(craq, 0.7, 1.0)
+    vin = np.clip(1.3 - 0.9 * np.hypot(xx - 0.5, yy - 0.5), 0.45, 1)[..., None]
     p = TEX + '/T_Lienzo_Retrato.png'
-    Image.fromarray((np.clip(col * vin * 1.5, 0, 1) ** 0.75 * 255).astype(np.uint8)).save(p)
+    Image.fromarray((np.clip(col * vin, 0, 1) ** 0.85 * 255).astype(np.uint8)).save(p)
     return meta_tex(p)
 
 def vision_bola():
@@ -468,9 +479,10 @@ def crear():
     G['VidrioBola'] = mat_lit('M_VidrioBola', (0.08, 0.14, 0.22), emision=(0.07, 0.16, 0.38), liso=0.95)     # bola de cristal de Ravenclaw
     G['Lomos'] = mat_lit('M_Lomos', (1, 1, 1), alb=lomos_libros(), liso=0.3)   # librerias de Ravenclaw
     # el importador OBJ busca el .mtl junto al .obj: una copia en cada carpeta de mallas generadas
-    for carpeta in ('', '/Salas', '/Piezas', '/Rocas'):
-        os.makedirs(BASE + '/Modelos/Kit' + carpeta, exist_ok=True)
-        open(BASE + '/Modelos/Kit' + carpeta + '/Kit.mtl', 'w', newline='\n').write(''.join(f'newmtl {n}\nKd {kd}\n' for n, kd in KD.items()))
+    import rutas
+    for carpeta in ['Modelos/Arquitectura', 'Modelos/Arquitectura/Salas', 'Modelos/Arquitectura/Rocas'] + sorted({rutas.carpeta_pieza(sm) for sm in rutas.PIEZA}):
+        os.makedirs(BASE + '/' + carpeta, exist_ok=True)
+        open(BASE + '/' + carpeta + '/Kit.mtl', 'w', newline='\n').write(''.join(f'newmtl {n}\nKd {kd}\n' for n, kd in KD.items()))
     geo.MATERIALES_KIT.update(G)
     return G
 

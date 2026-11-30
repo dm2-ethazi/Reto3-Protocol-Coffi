@@ -1,0 +1,4 @@
+Modelo: esfera_armilar
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: antique brass armillary sphere on a carved wooden stand, astronomy instrument, game asset, isolated on plain grey background, PBR

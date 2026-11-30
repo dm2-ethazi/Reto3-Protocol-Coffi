@@ -1,0 +1,4 @@
+Modelo: maceta_b
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: tall clay planter with a spiky dark green magical plant with purple flowers, game asset, isolated on plain grey background, PBR

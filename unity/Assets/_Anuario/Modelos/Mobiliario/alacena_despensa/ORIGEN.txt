@@ -1,0 +1,4 @@
+Modelo: alacena_despensa
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: rustic wooden pantry cupboard with open shelves full of clay jars, sacks, cheese wheels and bottles, medieval kitchen, front view, game asset, isolated on plain grey background, PBR

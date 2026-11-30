@@ -1,0 +1,3 @@
+Modelo: sarcofago
+Categoria: Mobiliario
+Origen: Sketchfab (ver CREDITOS.txt)

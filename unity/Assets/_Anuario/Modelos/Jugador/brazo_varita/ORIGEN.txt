@@ -1,0 +1,3 @@
+Modelo: brazo_varita
+Categoria: Jugador
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py); se le quito la varita gorda para poner la tallada

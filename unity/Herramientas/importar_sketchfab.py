@@ -1,4 +1,4 @@
-"""Mete en Assets/_Anuario/Modelos/Sketchfab/<nombre>/ un modelo descargado de Sketchfab (zip ya descomprimido
+"""Mete en Assets/_Anuario/Modelos/<Categoria>/<nombre>/ (rutas.py) un modelo descargado de Sketchfab (zip ya descomprimido
 en unity/_descargas_sketchfab/<carpeta>/), sin añadir paquetes al proyecto (nada de glTFast):
   - FBX: se copia tal cual y su .meta remapea cada material del FBX a un material URP nuestro.
   - DAE (Collada): se convierte a OBJ, una malla por geometria (p. ej. cuerpo y tapa del cofre).
@@ -10,7 +10,8 @@ from PIL import Image
 AQUI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, AQUI)
 import geo
 DESC = os.path.normpath(os.path.join(AQUI, '..', '_descargas_sketchfab'))
-DEST = os.path.normpath(os.path.join(AQUI, '..', 'Assets', '_Anuario', 'Modelos', 'Sketchfab'))
+import rutas   # cada modelo va a Modelos/<Categoria>/<nombre> (rutas.MODELO); los creditos, a Modelos/CREDITOS.txt
+DEST = rutas.MODELOS
 LIT = '933532a4fcc9baf4fa0491de14d08ed7'
 
 # nombre -> datos de la descarga y creditos (CREDITOS.txt)
@@ -272,7 +273,7 @@ def guardar_obj(path, V, N, T, caras, mat):
 # ---------------------------------------------------------------- entrada
 def preparar(nombre):
     """Copia/convierte el modelo y sus texturas y escribe materiales y .meta. Devuelve la lista de archivos de modelo."""
-    d = MODELOS[nombre]; src = os.path.join(DESC, d['carpeta']); dst = os.path.join(DEST, nombre)
+    d = MODELOS[nombre]; src = os.path.join(DESC, d['carpeta']); dst = os.path.join(DEST, rutas.MODELO[nombre][0], nombre)
     os.makedirs(dst + '/Materials', exist_ok=True)
     mats = {}
     for mat, pref in d['texturas'].items():

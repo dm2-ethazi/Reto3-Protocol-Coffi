@@ -1,0 +1,4 @@
+Modelo: hongos_a
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: cluster of glowing bioluminescent cave mushrooms of different sizes growing from mossy ground, teal glow, game asset, isolated on plain grey background, PBR

@@ -1,0 +1,3 @@
+Modelo: antorcha
+Categoria: Iluminacion
+Origen: Hecho por codigo en Herramientas (piezas.py: antorcha), sin recursos de terceros
