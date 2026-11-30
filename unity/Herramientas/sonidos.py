@@ -182,6 +182,50 @@ def cofre_cerrar():
     c = clic_cadena() * 0.4; j = int(0.38 * SR); x[j:j + len(c)] += c[:len(x) - j]
     return eco(x, 0.07, 0.3)
 
+# ---------- hechizos de la varita (Scripts/Magia/Hechizos.cs)
+def barrido(seg, f0, f1, amp=1.0):
+    """Tono que sube o baja de f0 a f1 (en escala logaritmica) con su envolvente."""
+    t = t_(seg); f = f0 * (f1 / f0) ** (t / seg); fase = 2 * np.pi * np.cumsum(f) / SR
+    return amp * np.sin(fase) * env(seg, 0.01, seg * 0.45)
+
+def brillo(seg, n=14, lo=1800, hi=5200):
+    """Campanillas sueltas al azar: el destello magico."""
+    x = np.zeros(int(seg * SR))
+    for _ in range(n):
+        f = rng.uniform(lo, hi); d = modos(0.35, [(f, 1, 0.08), (f * 2.01, 0.3, 0.05)])
+        i = int(rng.uniform(0, seg - 0.35) * SR); x[i:i + len(d)] += d * rng.uniform(0.3, 1)
+    return x
+
+def hechizo_rayo():
+    seg = 0.7; x = ruido(seg, 600, 5000) * env(seg, 0.02, 0.18) * 0.8                  # soplido del lanzamiento
+    x += barrido(seg, 900, 260, 0.6) + 0.35 * brillo(seg, 8)
+    return eco(x, 0.06, 0.25)
+
+def hechizo_impacto():
+    seg = 0.8; x = ruido(seg, 150, 3500) * env(seg, 0.003, 0.09) * 1.2                 # chasquido contra la piedra
+    x += 0.5 * modos(seg, [(180, 0.8, 0.12), (420, 0.4, 0.07)]) + 0.3 * brillo(seg, 10, 2500, 6500)
+    return eco(x, 0.08, 0.35)
+
+def hechizo_lumos():
+    seg = 1.2; x = barrido(seg, 520, 1560, 0.5) + 0.6 * brillo(seg, 16, 1500, 4500)
+    x += 0.3 * modos(seg, [(1046, 0.6, 0.5), (1568, 0.4, 0.4)])
+    return eco(x, 0.07, 0.3)
+
+def hechizo_apagar():
+    seg = 0.6; return eco(barrido(seg, 1200, 400, 0.5) + 0.2 * brillo(seg, 5, 1200, 3000), 0.07, 0.25)
+
+def hechizo_abrir():
+    seg = 1.0; x = 0.5 * brillo(seg, 20, 1200, 3800) + barrido(seg, 300, 700, 0.35)
+    return eco(x, 0.07, 0.3)
+
+def hechizo_cambio():
+    seg = 0.25; return modos(seg, [(1320, 0.6, 0.05), (2640, 0.25, 0.03)]) + ruido(seg, 2000, 8000) * env(seg, 0.002, 0.02) * 0.2
+
+def hechizos(G):
+    for n, f in (('Hechizo_Rayo', hechizo_rayo), ('Hechizo_Impacto', hechizo_impacto), ('Hechizo_Lumos', hechizo_lumos),
+                 ('Hechizo_Apagar', hechizo_apagar), ('Hechizo_Abrir', hechizo_abrir), ('Hechizo_Cambio', hechizo_cambio)):
+        G[n] = guardar(n, f(), 0.75)
+
 if __name__ == '__main__':
     G = {}
     for k in range(5):
@@ -197,6 +241,7 @@ if __name__ == '__main__':
     G['Goteo_Bucle'] = guardar('Goteo_Bucle', goteo(), 0.7)
     G['Viento_Galeria'] = guardar('Viento_Galeria', viento(), 0.6)
     G['Viento_Cripta'] = guardar('Viento_Cripta', viento(30, 40, 260, 0.04), 0.6)    # mas grave y lento bajo tierra
+    hechizos(G)
     open(os.path.join(SAL, 'LEEME.txt'), 'w', encoding='utf-8').write(
         "Sonidos de la Sala: todos sintetizados con Herramientas/sonidos.py (numpy), sin grabaciones de terceros.\n"
         "Se pueden regenerar o cambiar ahi. Pasos: piedra, madera y charco (5 variantes de cada).\n"
