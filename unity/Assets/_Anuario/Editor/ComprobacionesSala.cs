@@ -234,6 +234,9 @@ namespace Anuario.Herramientas
         private static List<Muestra> muestras;
         private static int paso, esperaHasta, framesFps;
         private static float tiempoFps, peorFrame;
+        // tiempo de GPU por frame: no depende de que Unity tenga el foco (el editor sin foco se ralentiza y falsea los FPS)
+        private static double gpuSuma; private static int gpuN; private static float gpuPeor;
+        private static readonly FrameTiming[] tiempos = new FrameTiming[1];
         private static StringBuilder csv;
         private static string carpeta;
         private static ControladorPrimeraPersona jugador;
@@ -241,7 +244,7 @@ namespace Anuario.Herramientas
         private static Transform camara;
         private static int calidadAnterior;
         private static bool fondoAnterior;
-        private static readonly Dictionary<string, (int maxTri, string donde, float peorFps, float sumaFps, int nFps)> resumen = new();
+        private static readonly Dictionary<string, (int maxTri, string donde, float peorFps, float sumaFps, int nFps, float sumaGpu, float peorGpu)> resumen = new();
 
         [MenuItem("Anuario/Medir rendimiento (Play)")]
         public static void MedirRendimiento()
@@ -280,7 +283,7 @@ namespace Anuario.Herramientas
             }
             carpeta = Path.Combine(Capturas, "rendimiento_" + System.DateTime.Now.ToString("yyyyMMdd_HHmm"));
             Directory.CreateDirectory(carpeta);
-            csv = new StringBuilder("sala;x;y;z;yaw;pitch;triangulos;vertices;batches;setpass;fps_medio;fps_peor\n");
+            csv = new StringBuilder("sala;x;y;z;yaw;pitch;triangulos;vertices;batches;setpass;fps_medio;fps_peor;gpu_ms\n");
             resumen.Clear();
             paso = -1; Siguiente();
             EditorApplication.update += Avanzar;
@@ -294,7 +297,7 @@ namespace Anuario.Herramientas
             var s = muestras[paso];
             jugador.transform.SetPositionAndRotation(s.pos - Vector3.up * 1.65f, Quaternion.Euler(0f, s.yaw, 0f));
             camara.localRotation = Quaternion.Euler(s.pitch, 0f, 0f);
-            esperaHasta = Time.frameCount + 3; framesFps = 0; tiempoFps = 0f; peorFrame = 0f;
+            esperaHasta = Time.frameCount + 3; framesFps = 0; tiempoFps = 0f; peorFrame = 0f; gpuSuma = 0; gpuN = 0; gpuPeor = 0f;
         }
 
         private static void Avanzar()
@@ -304,16 +307,22 @@ namespace Anuario.Herramientas
             var s = muestras[paso];
             if (s.fps && framesFps < 60)
             {
-                if (Time.frameCount > esperaHasta + framesFps) { framesFps++; tiempoFps += Time.unscaledDeltaTime; peorFrame = Mathf.Max(peorFrame, Time.unscaledDeltaTime); }
+                if (Time.frameCount > esperaHasta + framesFps) {
+                    framesFps++; tiempoFps += Time.unscaledDeltaTime; peorFrame = Mathf.Max(peorFrame, Time.unscaledDeltaTime);
+                    FrameTimingManager.CaptureFrameTimings();
+                    if (FrameTimingManager.GetLatestTimings(1, tiempos) > 0 && tiempos[0].gpuFrameTime > 0.5)
+                    { gpuSuma += tiempos[0].gpuFrameTime; gpuN++; gpuPeor = Mathf.Max(gpuPeor, (float)tiempos[0].gpuFrameTime); }
+                }
                 return;
             }
             int tri = UnityStats.triangles, ver = UnityStats.vertices, bat = UnityStats.batches, sp = UnityStats.setPassCalls;
             float fpsMedio = framesFps > 0 ? framesFps / tiempoFps : 0f, fpsPeor = peorFrame > 0 ? 1f / peorFrame : 0f;
+            float gpuMedio = gpuN > 0 ? (float)(gpuSuma / gpuN) : 0f;
             csv.Append(string.Join(";", s.sala, s.pos.x.ToString("0.0", Inv), s.pos.y.ToString("0.0", Inv), s.pos.z.ToString("0.0", Inv),
-                s.yaw.ToString(Inv), s.pitch.ToString(Inv), tri, ver, bat, sp, fpsMedio.ToString("0.0", Inv), fpsPeor.ToString("0.0", Inv))).Append('\n');
+                s.yaw.ToString(Inv), s.pitch.ToString(Inv), tri, ver, bat, sp, fpsMedio.ToString("0.0", Inv), fpsPeor.ToString("0.0", Inv), gpuMedio.ToString("0.0", Inv))).Append('\n');
             resumen.TryGetValue(s.sala, out var r);
             if (tri > r.maxTri) { r.maxTri = tri; r.donde = $"({s.pos.x:0.0}, {s.pos.z:0.0}) yaw {s.yaw} pitch {s.pitch}"; }
-            if (s.fps) { r.peorFps = r.nFps == 0 ? fpsMedio : Mathf.Min(r.peorFps, fpsMedio); r.sumaFps += fpsMedio; r.nFps++; }
+            if (s.fps) { r.peorFps = r.nFps == 0 ? fpsMedio : Mathf.Min(r.peorFps, fpsMedio); r.sumaFps += fpsMedio; r.nFps++; r.sumaGpu += gpuMedio; r.peorGpu = Mathf.Max(r.peorGpu, gpuMedio); }
             resumen[s.sala] = r;
             if (s.captura) ScreenCapture.CaptureScreenshot(Path.Combine(carpeta, $"{s.sala}_yaw{s.yaw:0}.png"));
             Siguiente();
@@ -324,7 +333,7 @@ namespace Anuario.Herramientas
             EditorApplication.update -= Avanzar;
             var txt = new StringBuilder($"Calidad: {QualitySettings.names[QualitySettings.GetQualityLevel()]}  ({muestras.Count} vistas)\n");
             foreach (var kv in resumen.OrderBy(k => k.Key))
-                txt.AppendLine($"{kv.Key}: máx {kv.Value.maxTri:N0} triángulos en {kv.Value.donde}; FPS medio {(kv.Value.nFps > 0 ? kv.Value.sumaFps / kv.Value.nFps : 0):0} (peor dirección {kv.Value.peorFps:0})");
+                txt.AppendLine($"{kv.Key}: máx {kv.Value.maxTri:N0} triángulos en {kv.Value.donde}; FPS medio {(kv.Value.nFps > 0 ? kv.Value.sumaFps / kv.Value.nFps : 0):0} (peor dirección {kv.Value.peorFps:0}); GPU medio {(kv.Value.nFps > 0 ? kv.Value.sumaGpu / kv.Value.nFps : 0):0.0} ms (peor {kv.Value.peorGpu:0.0} ms)");
             File.WriteAllText(Path.Combine(carpeta, "rendimiento.csv"), csv.ToString());
             File.WriteAllText(Path.Combine(carpeta, "resumen.txt"), txt.ToString());
             QualitySettings.SetQualityLevel(calidadAnterior, true);
