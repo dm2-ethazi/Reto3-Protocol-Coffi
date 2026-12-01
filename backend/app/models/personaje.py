@@ -112,6 +112,48 @@ class PersonajePatch(BaseModel):
     alias: list[str] | None = None
 
 
+SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+
+OrdenPersonajes = Literal[
+    "nombre",
+    "-nombre",
+    "slug",
+    "-slug",
+    "actualizado_en",
+    "-actualizado_en",
+]
+
+
+class PersonajeNuevo(BaseModel):
+    """Alta manual de §4.3 (POST /characters): identidad y campos de fuente.
+
+    No admite `vivo` (se deriva de la muerte del XML) ni `row_hash`, que calcula el
+    servidor con estos mismos campos. `ubicacion` y los medios tienen su propia ruta.
+    """
+
+    slug: str = Field(min_length=1, max_length=120, pattern=SLUG_PATTERN)
+    nombre: str = Field(min_length=1, max_length=200)
+    potterdb_id: str | None = Field(default=None, max_length=120)
+    nombre_original: str | None = None
+    especie: str | None = None
+    genero: str | None = None
+    casa: str | None = Field(default=None, max_length=20)
+    rol: str | None = Field(default=None, max_length=30)
+    descripcion: str | None = None
+    patronus: str | None = None
+    alias: list[str] = Field(default_factory=list)
+    varita: Varita | None = None
+
+
+class PaginaPersonajes(BaseModel):
+    """Listado paginado de §3: `{items, page, size, total}`."""
+
+    items: list[Personaje]
+    page: int
+    size: int
+    total: int
+
+
 class ResultadoUpsert(BaseModel):
     """Informe de una fila importada (§4.2 paso 2 y 3)."""
 
