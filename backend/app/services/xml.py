@@ -61,6 +61,25 @@ class ServicioXml:
 
         return self._repo.borrar(slug)
 
+    def mover(self, slug: str, casa: str | None) -> bool:
+        """Mueve el documento a la colección de su casa nueva (§4.4, db:rename).
+
+        La casa es la ruta del documento, así que cambiarla desde el CRUD no reescribe la
+        ficha: se traslada tal cual a `anuario/<casa>/<slug>.xml`. Devuelve False si no
+        había documento (el CRUD no crea fichas documentales) o si ya estaba en su sitio.
+        """
+
+        encontrado = self._repo.buscar(slug)
+        if encontrado is None:
+            return False
+        ruta, xml = encontrado
+        destino = ruta_documento(coleccion_de(casa), slug)
+        if destino == ruta:
+            return False
+        self._repo.guardar(destino, xml, ruta)
+        logger.info("xml_movido", extra={"slug": slug, "desde": ruta, "hasta": destino})
+        return True
+
     def cargar_narrativa(
         self, ficha: FichaNarrativa, ahora: datetime | None = None
     ) -> ResultadoNarrativa:
