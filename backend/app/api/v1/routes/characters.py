@@ -1,0 +1,266 @@
+"""CRUD de /characters y /houses (contrato §3, issue #7).
+
+Cada escritura va a la capa dueña del campo: la identidad y los campos operativos viven
+en PostgreSQL, así que aquí no se toca BaseX salvo para retirar el documento del
+personaje borrado, como pide la fila DELETE de §3.
+"""
+
+import logging
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Query, Response, status
+
+from app.api.deps import get_app_settings, get_conexion, get_repositorio, get_xml_service
+from app.core.config import Settings
+from app.core.security import ClientIdentity, get_current_client
+from app.models.errors import ErrorResponse
+from app.models.personaje import (
+    Casa,
+    OrdenPersonajes,
+    PaginaPersonajes,
+    Personaje,
+    PersonajeNuevo,
+    PersonajePatch,
+)
+from app.repositories.conexion import Conexion
+from app.repositories.postgres import RepositorioPostgres
+from app.services.xml import ServicioXml
+
+logger = logging.getLogger("anuario.characters")
+
+SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+
+SlugPath = Annotated[
+    str,
+    Path(
+        min_length=1,
+        max_length=120,
+        pattern=SLUG_PATTERN,
+        description="Slug en minúsculas y guiones, por ejemplo harry-potter",
+    ),
+]
+
+_SIN_TOKEN: dict[str, object] = {
+    "model": ErrorResponse,
+    "description": "Token ausente o inválido",
+}
+_NO_ENCONTRADO: dict[str, object] = {
+    "model": ErrorResponse,
+    "description": "El personaje no existe",
+}
+_SIN_POSTGRES: dict[str, object] = {
+    "model": ErrorResponse,
+    "description": "PostgreSQL sin configurar",
+}
+_INVALIDO: dict[str, object] = {
+    "model": ErrorResponse,
+    "description": "Campo obligatorio ausente, tipo incorrecto o valor fuera de dominio",
+}
+
+router = APIRouter(tags=["personajes"], dependencies=[Depends(get_current_client)])
+
+
+@router.get(
+    "/characters",
+    response_model=PaginaPersonajes,
+    summary="Lista personajes paginados con filtros",
+    description=(
+        "Filtra por texto (nombre o slug), casa y rol. Devuelve {items, page, size, total}; "
+        "page empieza en 1, size va de 1 a 100 y vale 25 por defecto (§3)."
+    ),
+    responses={401: _SIN_TOKEN, 409: _SIN_POSTGRES},
+)
+def listar_personajes(
+    repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
+    q: Annotated[str | None, Query(min_length=1, max_length=120)] = None,
+    house: Annotated[str | None, Query(max_length=20)] = None,
+    role: Annotated[str | None, Query(max_length=30)] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    size: Annotated[int, Query(ge=1, le=100)] = 25,
+    sort: Annotated[OrdenPersonajes, Query()] = "nombre",
+) -> PaginaPersonajes:
+    """Listado desde PostgreSQL con el total que necesita el paginador del cliente."""
+
+    items = repositorio.listar(
+        casa=house,
+        rol=role,
+        q=q,
+        limite=size,
+        desde=(page - 1) * size,
+        orden=sort,
+    )
+    total = repositorio.contar(casa=house, rol=role, q=q)
+    return PaginaPersonajes(items=items, page=page, size=size, total=total)
+
+
+@router.get(
+    "/characters/{slug}",
+    response_model=Personaje,
+    summary="Ficha completa de un personaje",
+    description="Identidad, casa, rol, varita, alias, medios y ubicación de un slug vivo.",
+    responses={401: _SIN_TOKEN, 404: _NO_ENCONTRADO, 409: _SIN_POSTGRES},
+)
+def detalle_personaje(
+    slug: SlugPath,
+    repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
+) -> Personaje:
+    """Devuelve la ficha o CHARACTER_NOT_FOUND si no existe (o está borrada)."""
+
+    return repositorio.detalle(slug)
+
+
+@router.post(
+    "/characters",
+    status_code=status.HTTP_201_CREATED,
+    response_model=Personaje,
+    summary="Da de alta un personaje",
+    description=(
+        "201 con Location; 409 SLUG_ALREADY_EXISTS si el slug existe. Los campos de fuente "
+        "enviados quedan marcados como editados para que una reimportación no los pise."
+    ),
+    responses={
+        201: {
+            "description": "Personaje creado",
+            "headers": {
+                "Location": {
+                    "description": "Ruta de la ficha recién creada",
+                    "schema": {"type": "string"},
+                }
+            },
+        },
+        400: _INVALIDO,
+        401: _SIN_TOKEN,
+        409: {
+            "model": ErrorResponse,
+            "description": "Slug repetido, casa inexistente o PostgreSQL sin configurar",
+        },
+    },
+)
+def crear_personaje(
+    datos: PersonajeNuevo,
+    response: Response,
+    repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
+    conexion: Annotated[Conexion, Depends(get_conexion)],
+    cliente: Annotated[ClientIdentity, Depends(get_current_client)],
+) -> Personaje:
+    """Escribe la ficha y su marca de edición en la misma transacción (§4.2.2)."""
+
+    try:
+        personaje = repositorio.crear(datos, autor=cliente.name)
+    except Exception:
+        conexion.rollback()
+        raise
+    conexion.commit()
+    response.headers["Location"] = f"/api/v1/characters/{personaje.slug}"
+    logger.info("personaje_creado", extra={"slug": personaje.slug, "autor": cliente.name})
+    return personaje
+
+
+@router.patch(
+    "/characters/{slug}",
+    response_model=Personaje,
+    summary="Modifica los campos de fuente de un personaje",
+    description=(
+        "200 con la ficha actualizada; 404 si no existe. Cada columna escrita se añade a "
+        "campos_editados en la misma sentencia (§4.2.2) y, si cambia la casa, el documento "
+        "XML se mueve a su colección en la misma petición (§4.4)."
+    ),
+    responses={
+        400: _INVALIDO,
+        401: _SIN_TOKEN,
+        404: _NO_ENCONTRADO,
+        409: _SIN_POSTGRES,
+        503: {"model": ErrorResponse, "description": "BaseX no está disponible"},
+    },
+)
+def modificar_personaje(
+    slug: SlugPath,
+    cambios: PersonajePatch,
+    repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
+    conexion: Annotated[Conexion, Depends(get_conexion)],
+    cliente: Annotated[ClientIdentity, Depends(get_current_client)],
+    xml: Annotated[ServicioXml | None, Depends(get_xml_service)],
+) -> Personaje:
+    """Aplica el PATCH y deja la marca del campo con el nombre del cliente."""
+
+    try:
+        personaje = repositorio.parchear(slug, cambios, autor=cliente.name)
+        if "casa" in cambios.model_fields_set and xml is not None:
+            # La casa es la colección: si BaseX no responde, la petición no se aplica.
+            xml.mover(slug, personaje.casa)
+    except Exception:
+        conexion.rollback()
+        raise
+    conexion.commit()
+    logger.info(
+        "personaje_modificado",
+        extra={"slug": slug, "autor": cliente.name, "campos": list(cambios.model_fields_set)},
+    )
+    return personaje
+
+
+@router.delete(
+    "/characters/{slug}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Borra un personaje (lápida)",
+    description=(
+        "Escribe borrado_en, retira su documento de BaseX y elimina retrato y vídeo. Una "
+        "reimportación no resucita un personaje borrado (§4.2.1)."
+    ),
+    responses={
+        204: {"description": "Personaje borrado"},
+        401: _SIN_TOKEN,
+        404: _NO_ENCONTRADO,
+        409: _SIN_POSTGRES,
+        503: {"model": ErrorResponse, "description": "BaseX no está disponible"},
+    },
+)
+def borrar_personaje(
+    slug: SlugPath,
+    repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
+    conexion: Annotated[Conexion, Depends(get_conexion)],
+    xml: Annotated[ServicioXml | None, Depends(get_xml_service)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> Response:
+    """Lápida en PostgreSQL y limpieza del documento y de los medios (§3)."""
+
+    personaje = repositorio.detalle(slug)
+    if xml is not None:
+        # Primero el documento: si BaseX no responde, no se ha borrado nada (503).
+        xml.borrar(slug)
+    repositorio.borrar(slug)
+    repositorio.borrar_medios(slug)
+    conexion.commit()
+    _limpiar_ficheros(settings, personaje)
+    logger.info("personaje_borrado", extra={"slug": slug})
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/houses",
+    response_model=list[Casa],
+    tags=["casas"],
+    summary="Casas con su número de personajes",
+    description="Las cuatro casas y cuántos personajes vivos tiene cada una (§4.3).",
+    responses={401: _SIN_TOKEN, 409: _SIN_POSTGRES},
+)
+def listar_casas(
+    repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
+) -> list[Casa]:
+    """Conteo por casa resuelto con el LEFT JOIN del repositorio."""
+
+    return repositorio.casas()
+
+
+def _limpiar_ficheros(settings: Settings, personaje: Personaje) -> None:
+    """Retira retrato y vídeo del personaje borrado sin salir de `data/media`."""
+
+    raiz = settings.media_dir.resolve()
+    for ref in (personaje.retrato_ref, personaje.video_ref):
+        if not ref:
+            continue
+        ruta = (settings.data_dir / ref).resolve()
+        if raiz not in ruta.parents:
+            logger.warning("media_fuera_de_media_dir", extra={"ref": ref})
+            continue
+        ruta.unlink(missing_ok=True)

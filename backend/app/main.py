@@ -1,0 +1,68 @@
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import cast
+
+from fastapi import FastAPI
+
+from app.api.health import router as health_router
+from app.api.v1.router import router as v1_router
+from app.core.config import Settings, get_settings
+from app.core.errors import register_exception_handlers
+from app.core.logging import configure_logging
+from app.core.middleware import RequestContextMiddleware
+from app.repositories.basex import crear_repositorio_basex
+from app.services.snapshots import FuenteSnapshot, crear_servicio_anr1
+from app.services.trace import default_trace_service
+from app.services.xml import FuenteBaseX, ServicioXml
+
+logger = logging.getLogger("anuario.startup")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Registra el arranque con versión, entorno y capas disponibles."""
+
+    settings = cast(Settings, app.state.settings)
+    logger.info(
+        "api_startup",
+        extra={
+            "version": settings.app_version,
+            "environment": settings.environment,
+            "capas": ["json", "csv", "xml", "binary", "relational"],
+        },
+    )
+    yield
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Fábrica de la aplicación; permite inyectar configuración en tests."""
+
+    resolved = settings or get_settings()
+    configure_logging(resolved)
+
+    app = FastAPI(
+        title=resolved.app_name,
+        version=resolved.app_version,
+        description="API del Anuario Digital de Hogwarts",
+        openapi_url="/openapi.json",
+        docs_url="/docs",
+        redoc_url=None,
+        lifespan=lifespan,
+    )
+    app.state.settings = resolved
+    basex = crear_repositorio_basex(resolved)
+    xml_service = ServicioXml(basex) if basex is not None else None
+    otras: list[FuenteSnapshot] = [FuenteBaseX(basex)] if basex is not None else []
+    app.state.xml_service = xml_service
+    app.state.snapshot_service = crear_servicio_anr1(resolved, otras)
+    app.state.trace_service = default_trace_service(app.state.snapshot_service, xml_service)
+
+    app.add_middleware(RequestContextMiddleware)
+    register_exception_handlers(app)
+    app.include_router(health_router)
+    app.include_router(v1_router, prefix="/api/v1")
+    return app
+
+
+app = create_app()

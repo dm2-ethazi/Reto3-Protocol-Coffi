@@ -1,0 +1,966 @@
+"""Repositorio de PostgreSQL con SQL explícito (issue #6).
+
+Cubre el contrato §4.2 (emparejamiento por `potterdb_id` e importación idempotente),
+§4.2.2 (marca por campo en `campos_editados`) y §5.2 (consultas objeto-relacionales
+Q1–Q5). No hay ORM: cada sentencia está escrita a mano y parametrizada.
+
+Transacciones: el repositorio no confirma ni revierte. Quien lo usa abre la conexión y
+decide cuándo hacer `commit`, de forma que el valor editado y su marca entran en la
+misma transacción, como exige §4.2.2.
+"""
+
+import hashlib
+import json
+from collections.abc import Iterator, Mapping, Sequence
+from typing import Any, Final
+from uuid import UUID
+
+import psycopg
+
+from app.core.errors import CharacterNotFoundError, DBIntegrityError, SlugAlreadyExistsError
+from app.models.csv import FichaCsv
+from app.models.importacion import InformeImportacion
+from app.models.personaje import (
+    CampoEditado,
+    Casa,
+    FichaFuente,
+    LugarPersonaje,
+    Personaje,
+    PersonajeNuevo,
+    PersonajePatch,
+    ResultadoUpsert,
+    Ubicacion,
+    Varita,
+)
+from app.repositories.conexion import Conexion, Parametros
+
+# Campos que la fuente puede refrescar y que, por tanto, se protegen con la marca (§4.2.2).
+CAMPOS_FUENTE: Final[tuple[str, ...]] = (
+    "nombre",
+    "nombre_original",
+    "especie",
+    "genero",
+    "casa",
+    "patronus",
+    "varita",
+    "alias",
+)
+
+_COLUMNAS: Final[str] = (
+    "p.id, p.slug, p.potterdb_id, p.nombre, p.nombre_original, p.especie, p.genero,"
+    " p.casa, p.rol, p.descripcion, p.patronus, p.vivo, p.alias,"
+    " (p.varita).madera AS varita_madera,"
+    " (p.varita).nucleo AS varita_nucleo,"
+    " (p.varita).longitud_cm AS varita_longitud_cm,"
+    " (p.ubicacion).latitud AS latitud,"
+    " (p.ubicacion).longitud AS longitud,"
+    " (p.ubicacion).nombre_lugar AS nombre_lugar,"
+    " p.retrato_ref, p.video_ref, p.video_duracion_s, p.import_id,"
+    " p.actualizado_en, p.row_hash, p.borrado_en, p.campos_editados"
+)
+
+_COLUMNAS_MEDIO: Final[str] = (
+    "m.id, m.slug, m.tipo, m.mime, m.bytes, m.sha256, m.ancho, m.alto, m.duracion_s,"
+    " m.origen, m.estado, m.ruta, m.poster, m.codec, m.bitrate, m.actualizado_en"
+)
+
+# Un solo viaje para las dos claves de §4.2.1: gana el emparejamiento por potterdb_id y,
+# solo si no hay ninguno, se usa el slug (fila heredada que se adopta).
+_BUSCAR = (
+    "SELECT p.id, p.slug, p.potterdb_id, p.row_hash, p.borrado_en, p.campos_editados"
+    " FROM personaje p"
+    " WHERE p.potterdb_id = %(potterdb_id)s OR p.slug = %(slug)s"
+    " ORDER BY (p.potterdb_id = %(potterdb_id)s) DESC NULLS LAST, p.id"
+    " LIMIT 1"
+)
+
+_ADOPTAR = (
+    "UPDATE personaje AS p"
+    " SET potterdb_id = %(potterdb_id)s"
+    " WHERE p.id = %(id)s AND p.potterdb_id IS NULL"
+    " RETURNING p.id"
+)
+
+_UPSERT = (
+    "INSERT INTO personaje AS p ("
+    " potterdb_id, slug, nombre, nombre_original, especie, genero, casa, rol, descripcion,"
+    " patronus, vivo, alias, varita, ubicacion, retrato_ref, video_ref, video_duracion_s,"
+    " import_id, row_hash)"
+    " VALUES ("
+    " %(potterdb_id)s, %(slug)s, %(nombre)s, %(nombre_original)s, %(especie)s,"
+    " %(genero)s, %(casa)s, %(rol)s, %(descripcion)s, %(patronus)s, %(vivo)s,"
+    " %(alias)s::text[],"
+    " CASE WHEN %(varita_madera)s::text IS NULL"
+    "           AND %(varita_nucleo)s::text IS NULL"
+    "           AND %(varita_longitud)s::numeric IS NULL"
+    "      THEN NULL"
+    "      ELSE ROW(%(varita_madera)s::varchar, %(varita_nucleo)s::varchar,"
+    "               %(varita_longitud)s::numeric)::tipo_varita"
+    " END,"
+    " CASE WHEN %(latitud)s::numeric IS NULL THEN NULL"
+    "      ELSE ROW(%(latitud)s::numeric, %(longitud)s::numeric,"
+    "               %(nombre_lugar)s::varchar)::tipo_ubicacion"
+    " END,"
+    " %(retrato_ref)s, %(video_ref)s, %(video_duracion_s)s, %(import_id)s, %(row_hash)s)"
+    " ON CONFLICT (potterdb_id) DO UPDATE SET"
+    " nombre = CASE WHEN 'nombre' = ANY(%(editados)s::text[])"
+    "               THEN p.nombre ELSE EXCLUDED.nombre END,"
+    " nombre_original = CASE WHEN 'nombre_original' = ANY(%(editados)s::text[])"
+    "                        THEN p.nombre_original ELSE EXCLUDED.nombre_original END,"
+    " especie = CASE WHEN 'especie' = ANY(%(editados)s::text[])"
+    "                THEN p.especie ELSE EXCLUDED.especie END,"
+    " genero = CASE WHEN 'genero' = ANY(%(editados)s::text[])"
+    "               THEN p.genero ELSE EXCLUDED.genero END,"
+    " casa = CASE WHEN 'casa' = ANY(%(editados)s::text[])"
+    "             THEN p.casa ELSE EXCLUDED.casa END,"
+    " patronus = CASE WHEN 'patronus' = ANY(%(editados)s::text[])"
+    "                 THEN p.patronus ELSE EXCLUDED.patronus END,"
+    " varita = CASE WHEN 'varita' = ANY(%(editados)s::text[])"
+    "               THEN p.varita ELSE EXCLUDED.varita END,"
+    " alias = CASE WHEN 'alias' = ANY(%(editados)s::text[])"
+    "              THEN p.alias ELSE EXCLUDED.alias END,"
+    " vivo = COALESCE(EXCLUDED.vivo, p.vivo),"
+    " rol = COALESCE(EXCLUDED.rol, p.rol),"
+    " descripcion = COALESCE(EXCLUDED.descripcion, p.descripcion),"
+    " retrato_ref = COALESCE(EXCLUDED.retrato_ref, p.retrato_ref),"
+    " video_ref = COALESCE(EXCLUDED.video_ref, p.video_ref),"
+    " video_duracion_s = COALESCE(EXCLUDED.video_duracion_s, p.video_duracion_s),"
+    " actualizado_en = now(),"
+    " row_hash = EXCLUDED.row_hash,"
+    " import_id = EXCLUDED.import_id"
+    " RETURNING " + _COLUMNAS
+)
+
+# Q1: proyecta y filtra el atributo del compuesto sin JOIN (índice de expresión).
+_Q1 = (
+    "SELECT p.nombre, (p.ubicacion).nombre_lugar AS lugar,"
+    " round((p.ubicacion).latitud, 4) AS latitud_redondeada"
+    " FROM personaje p"
+    " WHERE (p.ubicacion).nombre_lugar = %s AND p.borrado_en IS NULL"
+    " ORDER BY p.nombre"
+)
+
+# Q2: contención del array resuelta por el GIN de alias.
+_Q2 = (
+    f"SELECT {_COLUMNAS} FROM personaje p"
+    " WHERE p.alias @> ARRAY[%s]::text[] AND p.borrado_en IS NULL"
+    " ORDER BY p.slug"
+)
+
+# Q3: igualdad del compuesto como una sola unidad.
+_Q3 = (
+    f"SELECT {_COLUMNAS} FROM personaje p"
+    " WHERE p.ubicacion ="
+    " ROW(%s::numeric, %s::numeric, %s::varchar)::tipo_ubicacion"
+    " AND p.borrado_en IS NULL"
+    " ORDER BY p.slug"
+)
+
+# Q4: sustituye la ubicación completa y devuelve el lugar escrito (ruta de Android).
+_Q4 = (
+    "UPDATE personaje AS p"
+    " SET ubicacion = ROW(%(latitud)s::numeric, %(longitud)s::numeric,"
+    "                      %(nombre_lugar)s::varchar)::tipo_ubicacion,"
+    "     actualizado_en = now()"
+    " WHERE p.slug = %(slug)s AND p.borrado_en IS NULL"
+    " RETURNING " + _COLUMNAS
+)
+
+# Q5: cambia solo nombre_lugar recomponiendo el compuesto con lo almacenado.
+_Q5 = (
+    "UPDATE personaje AS p"
+    " SET ubicacion = ROW((p.ubicacion).latitud, (p.ubicacion).longitud,"
+    "                      %(nombre_lugar)s::varchar)::tipo_ubicacion,"
+    "     actualizado_en = now()"
+    " WHERE p.slug = %(slug)s AND p.borrado_en IS NULL AND p.ubicacion IS NOT NULL"
+    " RETURNING " + _COLUMNAS
+)
+
+_LISTAR_BASE: Final[str] = f"SELECT {_COLUMNAS} FROM personaje p WHERE p.borrado_en IS NULL"
+
+_DETALLE: Final[str] = (
+    f"SELECT {_COLUMNAS} FROM personaje p WHERE p.slug = %s AND p.borrado_en IS NULL"
+)
+
+_CASAS: Final[str] = (
+    "SELECT c.nombre, count(p.id) AS personajes"
+    " FROM casa c"
+    " LEFT JOIN personaje p ON p.casa = c.nombre AND p.borrado_en IS NULL"
+    " GROUP BY c.nombre"
+    " ORDER BY c.nombre"
+)
+
+_MEDIOS: Final[str] = f"SELECT {_COLUMNAS_MEDIO} FROM medio m WHERE m.slug = %s ORDER BY m.tipo"
+
+# Alta manual de §4.3: el slug repetido no es un error del driver sino un 409 (§3.2).
+_INSERTAR: Final[str] = (
+    "INSERT INTO personaje AS p ("
+    " slug, potterdb_id, nombre, nombre_original, especie, genero, casa, rol, descripcion,"
+    " patronus, alias, varita, row_hash, campos_editados)"
+    " VALUES ("
+    " %(slug)s, %(potterdb_id)s, %(nombre)s, %(nombre_original)s, %(especie)s,"
+    " %(genero)s, %(casa)s, %(rol)s, %(descripcion)s, %(patronus)s, %(alias)s::text[],"
+    " CASE WHEN %(varita_madera)s::text IS NULL"
+    "           AND %(varita_nucleo)s::text IS NULL"
+    "           AND %(varita_longitud)s::numeric IS NULL"
+    "      THEN NULL"
+    "      ELSE ROW(%(varita_madera)s::varchar, %(varita_nucleo)s::varchar,"
+    "               %(varita_longitud)s::numeric)::tipo_varita"
+    " END,"
+    " %(row_hash)s, %(campos_editados)s::jsonb)"
+    " ON CONFLICT (slug) DO NOTHING"
+    " RETURNING " + _COLUMNAS
+)
+
+_CONTAR: Final[str] = "SELECT count(*) AS total FROM personaje p WHERE p.borrado_en IS NULL"
+
+# Lápida de §4.3: la fila sigue para que una reimportación no la resucite (§4.2.1).
+_LAPIDA: Final[str] = (
+    "UPDATE personaje AS p"
+    " SET borrado_en = now(), actualizado_en = now()"
+    " WHERE p.slug = %s AND p.borrado_en IS NULL"
+    " RETURNING " + _COLUMNAS
+)
+
+_BORRAR_MEDIOS: Final[str] = "DELETE FROM medio WHERE slug = %s"
+
+# Solo columnas conocidas: el parámetro `sort` nunca llega al SQL (§3).
+_ORDEN: Final[dict[str, str]] = {
+    "nombre": "p.nombre",
+    "-nombre": "p.nombre DESC",
+    "slug": "p.slug",
+    "-slug": "p.slug DESC",
+    "actualizado_en": "p.actualizado_en",
+    "-actualizado_en": "p.actualizado_en DESC",
+}
+
+# --- CSV de personajes (§4.3, #9) -----------------------------------------
+
+# Recorrido completo, borrados incluidos: el CSV exporta `borrado_en` y la ida y vuelta
+# tiene que reproducir la tabla, incluidas las lápidas.
+_CSV_ORDEN: Final[str] = f"SELECT {_COLUMNAS} FROM personaje p ORDER BY p.id"
+
+# Emparejamiento de una fila del CSV: manda el slug y, si no hay, el potterdb_id.
+_BUSCAR_CSV: Final[str] = (
+    f"SELECT {_COLUMNAS} FROM personaje p"
+    " WHERE p.slug = %(slug)s"
+    " OR (%(potterdb_id)s::text IS NOT NULL AND p.potterdb_id = %(potterdb_id)s)"
+    " ORDER BY (p.slug = %(slug)s) DESC, p.id"
+    " LIMIT 1"
+)
+
+# Escribe las 22 columnas que manda el fichero; el id lo sigue poniendo PostgreSQL.
+# La marca ya viene resuelta por el servicio, así que aquí no hay CASE por campo.
+_GUARDAR_CSV: Final[str] = (
+    "INSERT INTO personaje AS p ("
+    " slug, nombre, nombre_original, casa, rol, descripcion, vivo, alias, varita, ubicacion,"
+    " retrato_ref, video_ref, video_duracion_s, import_id, actualizado_en, row_hash,"
+    " borrado_en, campos_editados, potterdb_id, especie, genero, patronus)"
+    " VALUES ("
+    " %(slug)s, %(nombre)s, %(nombre_original)s, %(casa)s, %(rol)s, %(descripcion)s,"
+    " %(vivo)s::boolean, %(alias)s::text[],"
+    " CASE WHEN %(varita_madera)s::text IS NULL"
+    "           AND %(varita_nucleo)s::text IS NULL"
+    "           AND %(varita_longitud)s::numeric IS NULL"
+    "      THEN NULL"
+    "      ELSE ROW(%(varita_madera)s::varchar, %(varita_nucleo)s::varchar,"
+    "               %(varita_longitud)s::numeric)::tipo_varita"
+    " END,"
+    " CASE WHEN %(latitud)s::numeric IS NULL THEN NULL"
+    "      ELSE ROW(%(latitud)s::numeric, %(longitud)s::numeric,"
+    "               %(nombre_lugar)s::varchar)::tipo_ubicacion"
+    " END,"
+    " %(retrato_ref)s, %(video_ref)s, %(video_duracion_s)s::smallint, %(import_id)s,"
+    " COALESCE(%(actualizado_en)s::timestamptz, now()), %(row_hash)s,"
+    " %(borrado_en)s::timestamptz, %(campos_editados)s::jsonb, %(potterdb_id)s,"
+    " %(especie)s, %(genero)s, %(patronus)s)"
+    " ON CONFLICT (slug) DO UPDATE SET"
+    " potterdb_id = EXCLUDED.potterdb_id,"
+    " nombre = EXCLUDED.nombre,"
+    " nombre_original = EXCLUDED.nombre_original,"
+    " casa = EXCLUDED.casa,"
+    " rol = EXCLUDED.rol,"
+    " descripcion = EXCLUDED.descripcion,"
+    " vivo = EXCLUDED.vivo,"
+    " alias = EXCLUDED.alias,"
+    " varita = EXCLUDED.varita,"
+    " ubicacion = EXCLUDED.ubicacion,"
+    " retrato_ref = EXCLUDED.retrato_ref,"
+    " video_ref = EXCLUDED.video_ref,"
+    " video_duracion_s = EXCLUDED.video_duracion_s,"
+    " import_id = EXCLUDED.import_id,"
+    " actualizado_en = EXCLUDED.actualizado_en,"
+    " row_hash = EXCLUDED.row_hash,"
+    " borrado_en = EXCLUDED.borrado_en,"
+    " campos_editados = EXCLUDED.campos_editados,"
+    " especie = EXCLUDED.especie,"
+    " genero = EXCLUDED.genero,"
+    " patronus = EXCLUDED.patronus"
+    " RETURNING p.id"
+)
+
+_VACIAR_PERSONAJES: Final[str] = "DELETE FROM personaje"
+
+_INICIAR_IMPORTACION: Final[str] = (
+    "INSERT INTO importacion (id, paginas, estado) VALUES (%(id)s, 0, 'en_curso')"
+)
+
+_CERRAR_IMPORTACION: Final[str] = (
+    "UPDATE importacion SET terminada_en = now(), paginas = %(paginas)s,"
+    " altas = %(altas)s, actualizaciones = %(actualizaciones)s,"
+    " conservados_por_edicion = %(conservados)s, descartes = %(descartes)s,"
+    " lapsus = %(lapidas)s, duracion_ms = %(duracion_ms)s, estado = %(estado)s"
+    " WHERE id = %(id)s"
+)
+
+# Informe de GET /imports/{id} (§3): los contadores que dejó la última pasada.
+_IMPORTACION: Final[str] = (
+    "SELECT id, iniciada_en, terminada_en, paginas, altas, actualizaciones,"
+    " conservados_por_edicion, descartes, lapsus, duracion_ms, estado"
+    " FROM importacion WHERE id = %s"
+)
+
+# Solo se cierra la que estaba en curso: no se pisa un informe ya terminado.
+_MARCAR_ERROR: Final[str] = (
+    "UPDATE importacion SET terminada_en = now(), estado = 'error'"
+    " WHERE id = %(id)s AND estado = 'en_curso'"
+)
+
+
+def _numero(valor: Any) -> float | None:
+    """Convierte numeric/Decimal a float sin arrastrar el tipo del driver."""
+
+    return None if valor is None else float(valor)
+
+
+def _marcas(valor: Any) -> list[CampoEditado]:
+    """Normaliza `campos_editados`, que admite objetos y cadenas sueltas."""
+
+    if not isinstance(valor, list):
+        return []
+    marcas: list[CampoEditado] = []
+    for elemento in valor:
+        if isinstance(elemento, str):
+            marcas.append(CampoEditado(campo=elemento))
+        elif isinstance(elemento, Mapping):
+            marcas.append(CampoEditado.model_validate(dict(elemento)))
+    return marcas
+
+
+def _varita(fila: Mapping[str, Any]) -> Varita | None:
+    madera = fila.get("varita_madera")
+    nucleo = fila.get("varita_nucleo")
+    longitud = _numero(fila.get("varita_longitud_cm"))
+    if madera is None and nucleo is None and longitud is None:
+        return None
+    return Varita(madera=madera, nucleo=nucleo, longitud_cm=longitud)
+
+
+def _ubicacion(fila: Mapping[str, Any]) -> Ubicacion | None:
+    latitud = _numero(fila.get("latitud"))
+    longitud = _numero(fila.get("longitud"))
+    nombre_lugar = fila.get("nombre_lugar")
+    if latitud is None or longitud is None or nombre_lugar is None:
+        return None
+    return Ubicacion(latitud=latitud, longitud=longitud, nombre_lugar=str(nombre_lugar))
+
+
+def a_personaje(fila: Mapping[str, Any]) -> Personaje:
+    """Traduce una fila de `personaje` al modelo, descomponiendo los compuestos."""
+
+    return Personaje(
+        id=int(fila["id"]),
+        slug=str(fila["slug"]),
+        potterdb_id=fila.get("potterdb_id"),
+        nombre=str(fila["nombre"]),
+        nombre_original=fila.get("nombre_original"),
+        especie=fila.get("especie"),
+        genero=fila.get("genero"),
+        casa=fila.get("casa"),
+        rol=fila.get("rol"),
+        descripcion=fila.get("descripcion"),
+        patronus=fila.get("patronus"),
+        vivo=fila.get("vivo"),
+        alias=list(fila.get("alias") or []),
+        varita=_varita(fila),
+        ubicacion=_ubicacion(fila),
+        retrato_ref=fila.get("retrato_ref"),
+        video_ref=fila.get("video_ref"),
+        video_duracion_s=fila.get("video_duracion_s"),
+        import_id=fila.get("import_id"),
+        actualizado_en=fila["actualizado_en"],
+        row_hash=str(fila["row_hash"]),
+        borrado_en=fila.get("borrado_en"),
+        campos_editados=_marcas(fila.get("campos_editados")),
+    )
+
+
+def _marcas_json(
+    actuales: Sequence[CampoEditado],
+    nuevos: Sequence[str],
+    autor: str | None,
+) -> str:
+    """Fusiona las marcas sin duplicar el campo y sin perder las anteriores."""
+
+    marcas = [marca for marca in actuales if marca.campo not in nuevos]
+    marcas.extend(CampoEditado(campo=campo, autor=autor) for campo in nuevos)
+    return json.dumps(
+        [marca.model_dump(mode="json", exclude_none=True) for marca in marcas],
+        ensure_ascii=False,
+    )
+
+
+def _campos_editados(fila: Mapping[str, Any] | None) -> tuple[str, ...]:
+    if fila is None:
+        return ()
+    return tuple(marca.campo for marca in _marcas(fila.get("campos_editados")))
+
+
+def _parametros_csv(fila: FichaCsv, import_id: UUID) -> dict[str, Any]:
+    """Fila del CSV → parámetros de la sentencia, con los compuestos descompuestos.
+
+    `import_id` es siempre el de esta importación: la procedencia de la escritura la
+    pone el servidor, no el fichero, para que no dependa de que venga de esta API.
+    """
+
+    varita = fila.varita
+    ubicacion = fila.ubicacion
+    return {
+        "slug": fila.slug,
+        "nombre": fila.nombre,
+        "nombre_original": fila.nombre_original,
+        "casa": fila.casa,
+        "rol": fila.rol,
+        "descripcion": fila.descripcion,
+        "vivo": fila.vivo,
+        "alias": fila.alias,
+        "varita_madera": varita.madera if varita else None,
+        "varita_nucleo": varita.nucleo if varita else None,
+        "varita_longitud": varita.longitud_cm if varita else None,
+        "latitud": ubicacion.latitud if ubicacion else None,
+        "longitud": ubicacion.longitud if ubicacion else None,
+        "nombre_lugar": ubicacion.nombre_lugar if ubicacion else None,
+        "retrato_ref": fila.retrato_ref,
+        "video_ref": fila.video_ref,
+        "video_duracion_s": fila.video_duracion_s,
+        "import_id": import_id,
+        "actualizado_en": fila.actualizado_en,
+        "row_hash": fila.row_hash,
+        "borrado_en": fila.borrado_en,
+        "campos_editados": json.dumps(
+            [marca.model_dump(mode="json", exclude_none=True) for marca in fila.campos_editados],
+            ensure_ascii=False,
+        ),
+        "potterdb_id": fila.potterdb_id,
+        "especie": fila.especie,
+        "genero": fila.genero,
+        "patronus": fila.patronus,
+    }
+
+
+def _filtros(
+    casa: str | None,
+    rol: str | None,
+    q: str | None,
+) -> tuple[list[str], list[Any]]:
+    """Condiciones de §4.3 compartidas por el listado paginado y su total."""
+
+    condiciones: list[str] = []
+    parametros: list[Any] = []
+    if casa is not None:
+        condiciones.append("p.casa = %s")
+        parametros.append(casa)
+    if rol is not None:
+        condiciones.append("p.rol = %s")
+        parametros.append(rol)
+    if q is not None:
+        condiciones.append("(p.nombre ILIKE %s OR p.slug ILIKE %s)")
+        patron = f"%{q}%"
+        parametros.extend((patron, patron))
+    return condiciones, parametros
+
+
+def a_informe(fila: Mapping[str, Any]) -> InformeImportacion:
+    """Fila de `importacion` → informe de §4.2 (`lapsus` es la columna de las lápidas)."""
+
+    return InformeImportacion(
+        import_id=fila["id"],
+        estado=str(fila.get("estado") or "en_curso"),
+        iniciada_en=fila["iniciada_en"],
+        terminada_en=fila.get("terminada_en"),
+        paginas=int(fila.get("paginas") or 0),
+        altas=int(fila.get("altas") or 0),
+        actualizaciones=int(fila.get("actualizaciones") or 0),
+        conservados_por_edicion=int(fila.get("conservados_por_edicion") or 0),
+        descartes=int(fila.get("descartes") or 0),
+        lapidas=int(fila.get("lapsus") or 0),
+        duracion_ms=fila.get("duracion_ms"),
+    )
+
+
+def _huella(datos: PersonajeNuevo) -> str:
+    """row_hash de §4.2: solo los campos de fuente, en orden canónico."""
+
+    contenido = datos.model_dump(mode="json", include=set(CAMPOS_FUENTE))
+    serializado = json.dumps(contenido, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(serializado.encode("utf-8")).hexdigest()
+
+
+def _parametros_alta(
+    datos: PersonajeNuevo,
+    *,
+    row_hash: str,
+    editados: Sequence[str],
+    autor: str | None,
+) -> dict[str, Any]:
+    """Alta manual → parámetros del INSERT, con el compuesto ya descompuesto."""
+
+    varita = datos.varita
+    return {
+        "slug": datos.slug,
+        "potterdb_id": datos.potterdb_id,
+        "nombre": datos.nombre,
+        "nombre_original": datos.nombre_original,
+        "especie": datos.especie,
+        "genero": datos.genero,
+        "casa": datos.casa,
+        "rol": datos.rol,
+        "descripcion": datos.descripcion,
+        "patronus": datos.patronus,
+        "alias": datos.alias,
+        "varita_madera": varita.madera if varita else None,
+        "varita_nucleo": varita.nucleo if varita else None,
+        "varita_longitud": varita.longitud_cm if varita else None,
+        "row_hash": row_hash,
+        "campos_editados": _marcas_json([], editados, autor),
+    }
+
+
+class RepositorioPostgres:
+    """Acceso a PostgreSQL 16 con SQL explícito y tipos compuestos."""
+
+    def __init__(self, conexion: Conexion) -> None:
+        self._conexion = conexion
+
+    # -- lectura ------------------------------------------------------------
+
+    def listar(
+        self,
+        *,
+        casa: str | None = None,
+        rol: str | None = None,
+        q: str | None = None,
+        limite: int = 20,
+        desde: int = 0,
+        orden: str = "nombre",
+    ) -> list[Personaje]:
+        """Listado con los filtros de §4.3; nunca devuelve filas con borrado_en."""
+
+        condiciones, parametros = _filtros(casa, rol, q)
+        consulta = _LISTAR_BASE
+        if condiciones:
+            consulta = f"{consulta} AND {' AND '.join(condiciones)}"
+        columna = _ORDEN.get(orden, "p.nombre")
+        consulta = f"{consulta} ORDER BY {columna}, p.id LIMIT %s OFFSET %s"
+        parametros.extend((limite, desde))
+        return [a_personaje(fila) for fila in self._filas(consulta, parametros)]
+
+    def contar(
+        self,
+        *,
+        casa: str | None = None,
+        rol: str | None = None,
+        q: str | None = None,
+    ) -> int:
+        """Total de filas vivas con los mismos filtros que el listado (§3)."""
+
+        condiciones, parametros = _filtros(casa, rol, q)
+        consulta = _CONTAR
+        if condiciones:
+            consulta = f"{consulta} AND {' AND '.join(condiciones)}"
+        fila = self._fila(consulta, parametros)
+        return 0 if fila is None else int(fila["total"])
+
+    def detalle(self, slug: str) -> Personaje:
+        """Ficha de un personaje vivo; los borrados no existen para la API."""
+
+        fila = self._fila(_DETALLE, [slug])
+        if fila is None:
+            raise CharacterNotFoundError(f"No hay personaje con slug «{slug}»")
+        return a_personaje(fila)
+
+    def casas(self) -> list[Casa]:
+        """Las cuatro casas con su número de personajes vivos."""
+
+        return [
+            Casa(nombre=str(fila["nombre"]), personajes=int(fila["personajes"]))
+            for fila in self._filas(_CASAS)
+        ]
+
+    def medios(self, slug: str) -> list[dict[str, Any]]:
+        """Metadatos de los medios del personaje (§4.7)."""
+
+        self.detalle(slug)
+        return [dict(fila) for fila in self._filas(_MEDIOS, [slug])]
+
+    def por_lugar(self, lugar: str) -> list[LugarPersonaje]:
+        """Q1: personajes de un lugar, sin JOIN."""
+
+        return [
+            LugarPersonaje(
+                nombre=str(fila["nombre"]),
+                lugar=str(fila["lugar"]),
+                latitud_redondeada=_numero(fila["latitud_redondeada"]),
+            )
+            for fila in self._filas(_Q1, [lugar])
+        ]
+
+    def por_alias(self, alias: str) -> list[Personaje]:
+        """Q2: alias tratado como conjunto, resuelto por el GIN."""
+
+        return [a_personaje(fila) for fila in self._filas(_Q2, [alias])]
+
+    def por_ubicacion(self, ubicacion: Ubicacion) -> list[Personaje]:
+        """Q3: igualdad del compuesto completo como una sola unidad."""
+
+        parametros = [ubicacion.latitud, ubicacion.longitud, ubicacion.nombre_lugar]
+        return [a_personaje(fila) for fila in self._filas(_Q3, parametros)]
+
+    # -- escritura ----------------------------------------------------------
+
+    def actualizar_ubicacion(self, slug: str, ubicacion: Ubicacion) -> Personaje:
+        """Q4: sustituye el compuesto entero y devuelve el lugar escrito."""
+
+        fila = self._fila(
+            _Q4,
+            {
+                "slug": slug,
+                "latitud": ubicacion.latitud,
+                "longitud": ubicacion.longitud,
+                "nombre_lugar": ubicacion.nombre_lugar,
+            },
+        )
+        if fila is None:
+            raise CharacterNotFoundError(f"No hay personaje con slug «{slug}»")
+        return a_personaje(fila)
+
+    def renombrar_lugar(self, slug: str, nombre_lugar: str) -> Personaje:
+        """Q5: cambia solo el nombre del lugar conservando latitud y longitud."""
+
+        fila = self._fila(_Q5, {"slug": slug, "nombre_lugar": nombre_lugar})
+        if fila is None:
+            raise CharacterNotFoundError(
+                f"No hay personaje con slug «{slug}» y ubicación que renombrar",
+            )
+        return a_personaje(fila)
+
+    def parchear(
+        self,
+        slug: str,
+        cambios: PersonajePatch,
+        *,
+        autor: str | None = None,
+    ) -> Personaje:
+        """Escribe los campos de fuente y los marca en la misma sentencia (§4.2.2)."""
+
+        actual = self.detalle(slug)
+        enviados = cambios.model_dump(exclude_unset=True)
+        if not enviados:
+            return actual
+
+        asignaciones: list[str] = []
+        parametros: dict[str, Any] = {"slug": slug}
+        nuevos: list[str] = []
+        for campo in CAMPOS_FUENTE:
+            if campo not in enviados:
+                continue
+            valor = enviados[campo]
+            if campo == "varita":
+                asignaciones.append(
+                    "varita = CASE WHEN %(varita_madera)s::text IS NULL"
+                    " AND %(varita_nucleo)s::text IS NULL"
+                    " AND %(varita_longitud)s::numeric IS NULL THEN NULL"
+                    " ELSE ROW(%(varita_madera)s::varchar, %(varita_nucleo)s::varchar,"
+                    " %(varita_longitud)s::numeric)::tipo_varita END"
+                )
+                varita = None if valor is None else Varita.model_validate(valor)
+                parametros["varita_madera"] = varita.madera if varita else None
+                parametros["varita_nucleo"] = varita.nucleo if varita else None
+                parametros["varita_longitud"] = varita.longitud_cm if varita else None
+            elif campo == "alias":
+                asignaciones.append("alias = %(alias)s::text[]")
+                parametros["alias"] = valor
+            else:
+                asignaciones.append(f"{campo} = %({campo})s")
+                parametros[campo] = valor
+            nuevos.append(campo)
+
+        parametros["campos_editados"] = _marcas_json(actual.campos_editados, nuevos, autor)
+        asignaciones.append("campos_editados = %(campos_editados)s::jsonb")
+
+        consulta = (
+            "UPDATE personaje AS p SET " + ", ".join(asignaciones) + ", actualizado_en = now()"
+            " WHERE p.slug = %(slug)s AND p.borrado_en IS NULL"
+            " RETURNING " + _COLUMNAS
+        )
+        fila = self._fila(consulta, parametros)
+        if fila is None:
+            raise CharacterNotFoundError(f"No hay personaje con slug «{slug}»")
+        return a_personaje(fila)
+
+    def crear(self, datos: PersonajeNuevo, *, autor: str | None = None) -> Personaje:
+        """Alta de §4.3: devuelve la ficha creada o SLUG_ALREADY_EXISTS.
+
+        Los campos de fuente que llegan en el alta quedan marcados en `campos_editados`
+        (§4.2.2): los escribió una persona, así que la importación no debe pisarlos.
+        """
+
+        enviados = datos.model_dump(exclude_unset=True)
+        editados = [campo for campo in CAMPOS_FUENTE if campo in enviados]
+        fila = self._fila(
+            _INSERTAR,
+            _parametros_alta(datos, row_hash=_huella(datos), editados=editados, autor=autor),
+        )
+        if fila is None:
+            raise SlugAlreadyExistsError(f"Ya existe un personaje con slug «{datos.slug}»")
+        return a_personaje(fila)
+
+    def borrar(self, slug: str) -> Personaje:
+        """Lápida de §4.3: escribe `borrado_en` y devuelve la ficha ya borrada."""
+
+        fila = self._fila(_LAPIDA, [slug])
+        if fila is None:
+            raise CharacterNotFoundError(f"No hay personaje vivo con slug «{slug}»")
+        return a_personaje(fila)
+
+    def upsert(
+        self,
+        ficha: FichaFuente,
+        *,
+        import_id: UUID | None = None,
+    ) -> ResultadoUpsert:
+        """Importa una ficha: empareja por potterdb_id, adopta por slug y no resucita."""
+
+        actual = self._fila(
+            _BUSCAR,
+            {"potterdb_id": ficha.potterdb_id, "slug": ficha.slug},
+        )
+
+        if actual is not None and actual["borrado_en"] is not None:
+            return ResultadoUpsert(
+                accion="descartado",
+                id=int(actual["id"]),
+                slug=str(actual["slug"]),
+                potterdb_id=actual.get("potterdb_id"),
+                slug_fuente=ficha.slug,
+                slug_cambia=str(actual["slug"]) != ficha.slug,
+            )
+
+        editados = _campos_editados(actual)
+        conservados = [campo for campo in CAMPOS_FUENTE if campo in editados]
+
+        if actual is not None and actual["potterdb_id"] is None:
+            self._fila(
+                _ADOPTAR,
+                {"id": actual["id"], "potterdb_id": ficha.potterdb_id},
+            )
+
+        if actual is not None and actual["row_hash"] == ficha.row_hash:
+            return ResultadoUpsert(
+                accion="sin_cambios",
+                id=int(actual["id"]),
+                slug=str(actual["slug"]),
+                potterdb_id=ficha.potterdb_id,
+                slug_fuente=ficha.slug,
+                slug_cambia=str(actual["slug"]) != ficha.slug,
+                campos_conservados=conservados,
+            )
+
+        fila = self._fila(
+            _UPSERT,
+            self._parametros(ficha, editados=editados, import_id=import_id),
+        )
+        if fila is None:
+            raise DBIntegrityError("La importación no devolvió la fila escrita")
+
+        personaje = a_personaje(fila)
+        return ResultadoUpsert(
+            accion="alta" if actual is None else "actualizacion",
+            id=personaje.id,
+            slug=personaje.slug,
+            potterdb_id=personaje.potterdb_id,
+            slug_fuente=ficha.slug,
+            slug_cambia=personaje.slug != ficha.slug,
+            campos_conservados=conservados,
+        )
+
+    # -- CSV de personajes (§4.3, #9) ---------------------------------------
+
+    def personajes(self, tamano: int = 500) -> Iterator[Personaje]:
+        """Recorre toda la tabla en lotes, borrados incluidos, para el CSV de §4.3."""
+
+        cursor = self._conexion.cursor()
+        try:
+            cursor.execute(_CSV_ORDEN)
+            while True:
+                filas = cursor.fetchmany(tamano)
+                if not filas:
+                    return
+                for fila in filas:
+                    if isinstance(fila, Mapping):
+                        yield a_personaje(fila)
+        finally:
+            cursor.close()
+
+    def buscar_para_csv(self, slug: str, potterdb_id: str | None = None) -> Personaje | None:
+        """Fila con la que empareja una fila del CSV, o None si es un alta."""
+
+        fila = self._fila(_BUSCAR_CSV, {"slug": slug, "potterdb_id": potterdb_id})
+        return None if fila is None else a_personaje(fila)
+
+    def guardar_csv(self, fila: FichaCsv, *, import_id: UUID) -> None:
+        """Escribe la fila del CSV tal cual; la marca la resuelve antes el servicio."""
+
+        if self._fila(_GUARDAR_CSV, _parametros_csv(fila, import_id)) is None:
+            raise DBIntegrityError("La importación del CSV no devolvió la fila escrita")
+
+    def vaciar_personajes(self) -> None:
+        """Modo empty: deja la tabla sin filas antes de cargar el fichero entero."""
+
+        self._ejecutar(_VACIAR_PERSONAJES)
+
+    def borrar_medios(self, slug: str) -> None:
+        """Retira los metadatos de los medios del personaje borrado (§4.3)."""
+
+        self._ejecutar(_BORRAR_MEDIOS, [slug])
+
+    def iniciar_importacion(self, import_id: UUID) -> None:
+        """Registra la importación; `personaje.import_id` la referencia."""
+
+        self._ejecutar(_INICIAR_IMPORTACION, {"id": import_id})
+
+    def cerrar_importacion(
+        self,
+        import_id: UUID,
+        *,
+        altas: int,
+        actualizaciones: int,
+        conservados_por_edicion: int,
+        duracion_ms: int,
+        estado: str,
+        paginas: int = 0,
+        descartes: int = 0,
+        lapidas: int = 0,
+    ) -> None:
+        """Cierra el informe de la importación con sus contadores (§4.2 paso 6)."""
+
+        self._ejecutar(
+            _CERRAR_IMPORTACION,
+            {
+                "id": import_id,
+                "paginas": paginas,
+                "altas": altas,
+                "actualizaciones": actualizaciones,
+                "conservados": conservados_por_edicion,
+                "descartes": descartes,
+                "lapidas": lapidas,
+                "duracion_ms": duracion_ms,
+                "estado": estado,
+            },
+        )
+
+    def marcar_error(self, import_id: UUID) -> None:
+        """Deja en `error` una importación que no llegó a cerrarse (§3)."""
+
+        self._ejecutar(_MARCAR_ERROR, {"id": import_id})
+
+    def importacion(self, import_id: UUID) -> InformeImportacion | None:
+        """Informe de la importación, o None si el id no existe."""
+
+        fila = self._fila(_IMPORTACION, [import_id])
+        return None if fila is None else a_informe(fila)
+
+    # -- auxiliares ---------------------------------------------------------
+
+    def _ejecutar(
+        self,
+        consulta: str,
+        parametros: Parametros = None,
+    ) -> None:
+        """Sentencia sin resultado: DELETE, INSERT de traza o UPDATE de contadores."""
+
+        cursor = self._conexion.cursor()
+        try:
+            cursor.execute(consulta, parametros)
+        except psycopg.errors.IntegrityError as exc:
+            raise DBIntegrityError() from exc
+        finally:
+            cursor.close()
+
+    def _parametros(
+        self,
+        ficha: FichaFuente,
+        *,
+        editados: Sequence[str],
+        import_id: UUID | None,
+    ) -> dict[str, Any]:
+        varita = ficha.varita
+        ubicacion = ficha.ubicacion
+        return {
+            "potterdb_id": ficha.potterdb_id,
+            "slug": ficha.slug,
+            "nombre": ficha.nombre,
+            "nombre_original": ficha.nombre_original,
+            "especie": ficha.especie,
+            "genero": ficha.genero,
+            "casa": ficha.casa,
+            "rol": ficha.rol,
+            "descripcion": ficha.descripcion,
+            "patronus": ficha.patronus,
+            "vivo": ficha.vivo,
+            "alias": ficha.alias,
+            "varita_madera": varita.madera if varita else None,
+            "varita_nucleo": varita.nucleo if varita else None,
+            "varita_longitud": varita.longitud_cm if varita else None,
+            "latitud": ubicacion.latitud if ubicacion else None,
+            "longitud": ubicacion.longitud if ubicacion else None,
+            "nombre_lugar": ubicacion.nombre_lugar if ubicacion else None,
+            "retrato_ref": ficha.retrato_ref,
+            "video_ref": ficha.video_ref,
+            "video_duracion_s": ficha.video_duracion_s,
+            "import_id": import_id,
+            "row_hash": ficha.row_hash,
+            "editados": list(editados),
+        }
+
+    def _filas(
+        self,
+        consulta: str,
+        parametros: Parametros = None,
+    ) -> list[Mapping[str, Any]]:
+        cursor = self._conexion.cursor()
+        try:
+            cursor.execute(consulta, parametros)
+            resultado = cursor.fetchall()
+        except psycopg.errors.IntegrityError as exc:
+            raise DBIntegrityError() from exc
+        finally:
+            cursor.close()
+        if not isinstance(resultado, list):
+            return []
+        return [fila for fila in resultado if isinstance(fila, Mapping)]
+
+    def _fila(
+        self,
+        consulta: str,
+        parametros: Parametros = None,
+    ) -> Mapping[str, Any] | None:
+        cursor = self._conexion.cursor()
+        try:
+            cursor.execute(consulta, parametros)
+            resultado = cursor.fetchone()
+        except psycopg.errors.IntegrityError as exc:
+            raise DBIntegrityError() from exc
+        finally:
+            cursor.close()
+        return resultado if isinstance(resultado, Mapping) else None
