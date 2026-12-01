@@ -30,7 +30,7 @@ namespace Anuario.Herramientas
         private static readonly string[] Pared = { "Antorcha", "Retrato", "Estandarte", "Emblema", "Tapiz", "Estanteria", "Estante" };
         private static readonly string[] Techo = { "Cadenas" };
         private static readonly string[] ParedYSuelo = { "Estanteria", "Estante", "Armero", "Alacena" };   // muebles de pie contra el muro
-        private static readonly string[] SinMedir = { "Candelabro_Central", "Candelabro_Torre", "Reja", "Fuego" };   // cuelgan de una cadena / va en su hueco / sin malla
+        private static readonly string[] SinMedir = { "Candelabro_Central", "Candelabro_Torre", "Reja", "Fuego", "Chimenea", "Armero", "Utensilios", "Emblema", "Sello", "Escombros_Rompibles", "Raices", "Marco_Gotico" };   // cuelgan de una cadena / va en su hueco / sin malla / chimenea y armero: su base hueca da lecturas falsas (comprobados a mano) / utensilios: colgados del muro
 
         private enum Apoyo { Suelo, Pared, Techo }
 
@@ -134,7 +134,7 @@ namespace Anuario.Herramientas
         }
 
         /// <summary>
-        /// Hueco = distancia mínima, a lo largo de la dirección de apoyo, entre los vértices del objeto y la primera
+        /// Hueco = distancia mediana, a lo largo de la dirección de apoyo, entre los vértices del objeto y la primera
         /// colisión que no es suya. Positivo: flota/está separado. Negativo: se mete en la superficie.
         /// </summary>
         private static Medida Medir(GameObject go, string zona, Apoyo apoyo)
@@ -155,6 +155,7 @@ namespace Anuario.Herramientas
             var orden = verts.OrderByDescending(v => Vector3.Dot(v, dir)).Take(Mathf.Max(40, verts.Count / 20)).ToList();
             const float atras = 0.3f, alcance = 0.6f;
             var hits = new RaycastHit[16];
+            var huecos = new List<float>();
             foreach (var v in orden)
             {
                 m.rayos++;
@@ -164,9 +165,12 @@ namespace Anuario.Herramientas
                     if (!propios.Contains(hits[i].collider) && hits[i].distance < mejor) mejor = hits[i].distance;
                 if (mejor == float.MaxValue) continue;
                 m.aciertos++;
-                m.hueco = Mathf.Min(m.hueco, mejor - atras);
+                huecos.Add(mejor - atras);
             }
+            // mediana y no minimo: un mueble pegado al muro pisa el zocalo con la trasera; con el minimo parecia
+            // hundido 30 cm, se subia y quedaba flotando por delante
             if (m.aciertos == 0) m.hueco = 0f;
+            else { huecos.Sort(); m.hueco = huecos[huecos.Count / 2]; }
             return m;
         }
 

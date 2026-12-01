@@ -25,69 +25,56 @@ Material:
     RenderType: Opaque
   disabledShaderPasses:
   - MOTIONVECTORS
-  m_LockedProperties: 
+  m_LockedProperties:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
         m_Texture: {fileID: 2800000, guid: a700bdba26dd4b569ee0bf9fd6cd112f, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: 04c35b5f9552420a9f48e46ee7da1da5, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _EmissionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
+        m_Scale: {x: 1.0, y: 1.0}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: a700bdba26dd4b569ee0bf9fd6cd112f, type: 3}
-        m_Scale: {x: 1, y: 1}
+        m_Scale: {x: 1.0, y: 1.0}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: 04c35b5f9552420a9f48e46ee7da1da5, type: 3}
+        m_Scale: {x: 1.0, y: 1.0}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
         m_Texture: {fileID: 2800000, guid: 6f555f981aaa42989dcbbf6720147db0, type: 3}
-        m_Scale: {x: 1, y: 1}
+        m_Scale: {x: 1.0, y: 1.0}
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
         m_Texture: {fileID: 2800000, guid: c4a29e2f309c48ba85022621cf36f5f9, type: 3}
-        m_Scale: {x: 1, y: 1}
+        m_Scale: {x: 1.0, y: 1.0}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:
         m_Texture: {fileID: 2800000, guid: a2ce8b5dbe6d4a559b31ae8439005e48, type: 3}
-        m_Scale: {x: 1, y: 1}
+        m_Scale: {x: 1.0, y: 1.0}
+        m_Offset: {x: 0, y: 0}
+    - _EmissionMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1.0, y: 1.0}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _BumpScale: 1.35
     - _Cull: 2
-    - _EnvironmentReflections: 1
-    - _GlossMapScale: 0.55
     - _Metallic: 0
+    - _Smoothness: 0.55
+    - _GlossMapScale: 0.55
+    - _SmoothnessTextureChannel: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.008
-    - _ReceiveShadows: 1
-    - _Smoothness: 0.55
-    - _SmoothnessTextureChannel: 0
-    - _SpecularHighlights: 1
-    - _Surface: 0
     - _WorkflowMode: 1
+    - _Surface: 0
+    - _ReceiveShadows: 1
+    - _EnvironmentReflections: 1
+    - _SpecularHighlights: 1
     m_Colors:
     - _BaseColor: {r: 0.8, g: 0.78, b: 0.74, a: 1}
     - _Color: {r: 0.8, g: 0.78, b: 0.74, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!114 &6992443981213495167
-MonoBehaviour:
-  m_ObjectHideFlags: 11
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
-  version: 10

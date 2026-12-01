@@ -1,0 +1,4 @@
+Modelo: raices_colgantes
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: a curtain of thin dangling tree roots coming through a gap, long and tangled, dark brown, realistic medieval style, aged and weathered, muted natural colors, front view, single object, game asset, isolated on plain grey background, PBR

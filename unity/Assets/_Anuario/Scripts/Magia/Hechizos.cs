@@ -44,6 +44,10 @@ namespace Anuario.Magia
         private Transform camara;
         private AudioSource fuente;
         private Light luzLumos;
+        private static Hechizos instancia;
+        /// <summary>Lumos encendido: la tinta invisible y la runa del sarcófago solo se ven con él.</summary>
+        public static bool LumosActivo => instancia != null && instancia.luzLumos != null && instancia.luzLumos.enabled;
+        public static Vector3 PosicionVarita => instancia != null ? instancia.camara.position : Vector3.zero;
         private ParticleSystem brilloLumos;
         private ResaltadoAbrir resaltado;
         private Interactuable apuntado;
@@ -67,6 +71,7 @@ namespace Anuario.Magia
 
         private void Start()
         {
+            instancia = this;
             camara = Camera.main != null ? Camera.main.transform : GetComponentInChildren<Camera>()?.transform;
             if (camara == null || brazo.Punta == null) { Debug.LogError($"Hechizos en '{name}': falta la cámara o la punta de la varita (BrazoVarita)."); enabled = false; return; }
 
@@ -143,7 +148,17 @@ namespace Anuario.Magia
         {
             Sonar(sonidoRayo);
             Vector3 destino = Objetivo(60f, out _, out _);
-            Proyectil.Crear(brazo.Punta.position, destino, velocidadRayo, ColorRayo, transform, p => Estallido(p, ColorRayo, true));
+            Proyectil.Crear(brazo.Punta.position, destino, velocidadRayo, ColorRayo, transform, p => { Estallido(p, ColorRayo, true); Golpear(p); });
+        }
+
+        /// <summary>El rayo rompe lo que es rompible (escombros que tapan un paso) y el sello del sarcófago.</summary>
+        private static void Golpear(Vector3 p)
+        {
+            foreach (var c in Physics.OverlapSphere(p, 0.9f, ~0, QueryTriggerInteraction.Collide))
+            {
+                var r = c.GetComponentInParent<Rompible>(); if (r != null) r.Romper();
+                var s = c.GetComponentInParent<Sello>(); if (s != null) s.Rayo();
+            }
         }
 
         // ---------- Lumos
@@ -161,7 +176,7 @@ namespace Anuario.Magia
             punto = Objetivo(alcanceAbrir, out var golpe, out bool hay);
             if (!hay) return null;
             var it = golpe.collider.GetComponentInParent<Interactuable>();
-            return (it is Reja || it is Cofre) && it.Disponible ? it : null;
+            return (it is Reja || it is Cofre || it is Sello) && it.Disponible ? it : null;
         }
 
         private void LanzarAbrir()
@@ -179,7 +194,10 @@ namespace Anuario.Magia
             RayoAbrir.Crear(brazo.Punta, punto, -camara.forward, ColorAbrir, () =>
             {
                 Estallido(punto, ColorAbrir, false);
-                if (blanco != null && blanco.Disponible && interaccion != null) blanco.Interactuar(interaccion);
+                if (blanco == null || !blanco.Disponible || interaccion == null) return;
+                if (blanco is Cofre c) c.AbrirConMagia(interaccion);
+                else if (blanco is Sello s) s.Abrir();
+                else blanco.Interactuar(interaccion);
             });
         }
 

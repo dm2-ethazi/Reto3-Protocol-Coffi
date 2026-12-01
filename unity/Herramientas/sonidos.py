@@ -97,6 +97,15 @@ def charco():
         f0 = rng.uniform(700, 1600); x[i:i + n] += 0.35 * np.sin(2 * np.pi * (f0 * tt + f0 * 6 * tt ** 2)) * np.exp(-tt / 0.012)
     return x
 
+def chapoteo():
+    """Al meterse en el agua del estanque: golpe sordo, salpicadura y gotas que vuelven a caer."""
+    seg = 1.1; x = ruido(seg, 200, 6000) * env(seg, 0.006, 0.12)
+    x += golpe_pie(seg, 60, 0.06, (200, 1500), 0) * 0.8
+    for _ in range(rng.integers(10, 18)):
+        i = rng.integers(int(0.05 * SR), int(0.8 * SR)); n = int(rng.uniform(0.02, 0.06) * SR); tt = np.arange(n) / SR
+        f0 = rng.uniform(600, 1900); x[i:i + n] += 0.3 * np.sin(2 * np.pi * (f0 * tt + f0 * 5 * tt ** 2)) * np.exp(-tt / 0.015)
+    return x
+
 def clic_cadena():
     return modos(0.25, [(rng.uniform(1100, 1400), 0.6, 0.05), (rng.uniform(2700, 3100), 0.4, 0.035),
                         (rng.uniform(4500, 5000), 0.3, 0.02), (rng.uniform(6800, 7600), 0.2, 0.012)]) \
@@ -233,6 +242,7 @@ if __name__ == '__main__':
         G[f'Paso_Madera_{k}'] = guardar(f'Paso_Madera_{k}', golpe_pie(0.35, 160, 0.06, (300, 2500), 0.05)
                                          + 0.4 * modos(0.35, [(rng.uniform(380, 460), 0.5, 0.07), (rng.uniform(740, 820), 0.3, 0.04)]), 0.8)
         G[f'Paso_Agua_{k}'] = guardar(f'Paso_Agua_{k}', charco(), 0.8)
+    G['Chapoteo'] = guardar('Chapoteo', chapoteo(), 0.85)
     G['Reja_Subir'] = guardar('Reja_Subir', reja_subir())
     G['Reja_Golpe'] = guardar('Reja_Golpe', reja_golpe())
     G['Cofre_Abrir'] = guardar('Cofre_Abrir', cofre_abrir(), 0.8)

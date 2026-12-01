@@ -21,7 +21,6 @@ namespace Anuario.Interaccion
         private GUIStyle titulo, cuerpo, pie;
         private Texture2D papel;
 
-        public override string Aviso => "E - Leer el anuario";
 
         private Vector3 Libro => transform.position + Vector3.up * alturaLibro * Escala;
         protected override Vector3 PuntoFoco => Libro;
@@ -30,7 +29,16 @@ namespace Anuario.Interaccion
 
         private void Awake() => CrearVolumen(new Vector3(0f, 0.7f, 0f), new Vector3(1f, 1.4f, 1f));
 
-        protected override void AlEmpezar() => pagina = 0;
+        protected override void AlEmpezar() { pagina = 0; Anuario.Juego.Progreso.ColocarEnAtril(); }
+        public override string Aviso
+        {
+            get
+            {
+                foreach (var c in Anuario.Juego.Progreso.Orden)
+                    if (Anuario.Juego.Progreso.EnMano(c)) return "E - Colocar el emblema en el anuario";
+                return "E - Leer el anuario";
+            }
+        }
         protected override void AlAvanzar(float k) => aparicion = k;
 
         protected override void Update()
@@ -103,6 +111,16 @@ namespace Anuario.Interaccion
             else
             {
                 var c = indice.casas[pagina - 1];
+                if (Anuario.Juego.Progreso.TryCasa(c.nombre, out var casa) && !Anuario.Juego.Progreso.Colocado(casa))
+                {
+                    GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.3f, ai.width, ai.height * 0.4f), c.nombre, titulo);
+                    GUI.Label(ad, $"<i>La página está en blanco.</i>\n\nFalta el emblema de {c.nombre}: búscalo en su ala y tráelo al atril.", cuerpo);
+                    GUI.color = new Color(1, 1, 1, aparicion);
+                    GUI.Label(new Rect(izq.x, izq.yMax - h * 0.05f, pw * 2, h * 0.04f),
+                        $"Página {pagina + 1} de {indice.casas.Count + 1}   ·   A / D pasar página   ·   E / Esc cerrar", pie);
+                    GUI.color = col;
+                    return;
+                }
                 var tc = titulo.normal.textColor;
                 titulo.normal.textColor = Color.Lerp(c.color, new Color(0.2f, 0.1f, 0.05f), 0.45f);
                 GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.25f), c.nombre, titulo);

@@ -1,0 +1,194 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Anuario.Juego
+{
+    public enum Casa { Gryffindor, Hufflepuff, Ravenclaw, Slytherin }
+
+    /// <summary>
+    /// Progreso de la partida (de momento sin la API): qué emblemas se han encontrado y cuáles están ya en el atril.
+    /// Cada emblema colocado abre la reja de la casa siguiente: Gryffindor → Hufflepuff → Ravenclaw → Slytherin, y con
+    /// los cuatro se abre la cámara de las criptas donde está el anuario perdido. Se guarda en PlayerPrefs al colocar
+    /// un emblema y al cerrar el juego.
+    /// </summary>
+    public static class Progreso
+    {
+        private const string Clave = "Anuario.Progreso.v1";
+        private static int encontrados, colocados;
+        private static bool introVista, notaLeida, anuarioEncontrado, cargado;
+
+        /// <summary>Se lanza cada vez que cambia algo (para el HUD, las rejas, etc.).</summary>
+        public static event Action Cambio;
+        /// <summary>Avisos cortos en pantalla ("La reja de Hufflepuff se ha abierto").</summary>
+        public static event Action<string> Aviso;
+
+        public static readonly Casa[] Orden = { Casa.Gryffindor, Casa.Hufflepuff, Casa.Ravenclaw, Casa.Slytherin };
+
+        private static void Cargar()
+        {
+            if (cargado) return;
+            cargado = true;
+            var s = PlayerPrefs.GetString(Clave, "");
+            var p = s.Split(';');
+            if (p.Length >= 5)
+            {
+                int.TryParse(p[0], out encontrados); int.TryParse(p[1], out colocados);
+                introVista = p[2] == "1"; notaLeida = p[3] == "1"; anuarioEncontrado = p[4] == "1";
+            }
+        }
+
+        public static void Guardar()
+        {
+            Cargar();
+            PlayerPrefs.SetString(Clave, $"{encontrados};{colocados};{(introVista ? 1 : 0)};{(notaLeida ? 1 : 0)};{(anuarioEncontrado ? 1 : 0)}");
+            PlayerPrefs.Save();
+        }
+
+        public static void Borrar()
+        {
+            PlayerPrefs.DeleteKey(Clave);
+            encontrados = colocados = 0; introVista = notaLeida = anuarioEncontrado = false; cargado = true;
+            Cambio?.Invoke();
+        }
+
+        private static int Bit(Casa c) => 1 << (int)c;
+        public static bool Encontrado(Casa c) { Cargar(); return (encontrados & Bit(c)) != 0; }
+        public static bool Colocado(Casa c) { Cargar(); return (colocados & Bit(c)) != 0; }
+        public static bool EnMano(Casa c) => Encontrado(c) && !Colocado(c);
+        public static int NumColocados { get { Cargar(); int n = 0; foreach (var c in Orden) if (Colocado(c)) n++; return n; } }
+        public static bool Completo => NumColocados == 4;
+        public static bool IntroVista { get { Cargar(); return introVista; } set { Cargar(); introVista = value; Guardar(); } }
+        public static bool NotaLeida { get { Cargar(); return notaLeida; } set { Cargar(); notaLeida = value; Cambio?.Invoke(); } }
+        public static bool AnuarioEncontrado { get { Cargar(); return anuarioEncontrado; } }
+
+        public static void Avisar(string texto) => Aviso?.Invoke(texto);
+
+        public static void Encontrar(Casa c)
+        {
+            Cargar();
+            if (Encontrado(c)) return;
+            encontrados |= Bit(c);
+            Avisar($"Emblema de {c}. Llévalo al atril del vestíbulo.");
+            Cambio?.Invoke();
+        }
+
+        /// <summary>Coloca en el atril los emblemas que se llevan encima. Devuelve cuántos se han colocado.</summary>
+        public static int ColocarEnAtril()
+        {
+            Cargar();
+            int n = 0;
+            foreach (var c in Orden)
+            {
+                if (!EnMano(c)) continue;
+                colocados |= Bit(c); n++;
+                var abre = Siguiente(c);
+                Avisar(abre.HasValue ? $"El emblema de {c} brilla en el atril: la reja de {abre} se ha abierto"
+                                     : $"El emblema de {c} brilla en el atril");
+            }
+            if (n > 0)
+            {
+                if (Completo) Avisar("Los cuatro emblemas brillan. Abajo, en las criptas, se oye un portón");
+                Guardar();
+                Cambio?.Invoke();
+            }
+            return n;
+        }
+
+        public static void EncontrarAnuario()
+        {
+            Cargar();
+            if (anuarioEncontrado) return;
+            anuarioEncontrado = true; Guardar();
+            Avisar("¡Has encontrado el anuario perdido!");
+            Cambio?.Invoke();
+        }
+
+        private static Casa? Siguiente(Casa c) => (int)c < 3 ? Orden[(int)c + 1] : (Casa?)null;
+
+        /// <summary>
+        /// ¿Se puede abrir la reja? El nombre es el del objeto sin "Reja_": Hufflepuff y Hufflepuff_Claustro necesitan
+        /// el emblema de Gryffindor; Ravenclaw el de Hufflepuff; Slytherin y Slytherin_Galeria el de Ravenclaw;
+        /// Final los cuatro. Las demás no tienen candado.
+        /// </summary>
+        public static bool RejaAbierta(string nombre)
+        {
+            if (nombre.StartsWith("Final")) return Completo;
+            if (nombre.StartsWith("Hufflepuff")) return Colocado(Casa.Gryffindor);
+            if (nombre.StartsWith("Ravenclaw")) return Colocado(Casa.Hufflepuff);
+            if (nombre.StartsWith("Slytherin")) return Colocado(Casa.Ravenclaw);
+            return true;
+        }
+
+        public static bool TryCasa(string texto, out Casa casa)
+        {
+            foreach (var c in Orden)
+                if (texto.Contains(c.ToString())) { casa = c; return true; }
+            casa = Casa.Gryffindor; return false;
+        }
+    }
+
+    /// <summary>Indicador de los cuatro emblemas (arriba a la derecha) y avisos cortos. Se crea solo al arrancar.</summary>
+    public class HudProgreso : MonoBehaviour
+    {
+        private static readonly Color[] Colores = {
+            new Color(0.62f, 0.12f, 0.1f), new Color(0.85f, 0.68f, 0.2f), new Color(0.15f, 0.28f, 0.6f), new Color(0.12f, 0.45f, 0.25f) };
+        private readonly Queue<string> cola = new Queue<string>();
+        private string actual; private float hasta;
+        private GUIStyle estilo, letra;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Crear()
+        {
+            if (FindAnyObjectByType<Anuario.Interaccion.Atril>() == null) return;   // solo en la sala
+            var go = new GameObject("HudProgreso");
+            go.AddComponent<HudProgreso>();
+        }
+
+        private void OnEnable() => Progreso.Aviso += Encolar;
+        private void OnDisable() => Progreso.Aviso -= Encolar;
+        private void OnApplicationQuit() => Progreso.Guardar();
+        private void Encolar(string t) => cola.Enqueue(t);
+
+        private void Update()
+        {
+            if (Time.time > hasta && cola.Count > 0) { actual = cola.Dequeue(); hasta = Time.time + 4f; }
+            else if (Time.time > hasta) actual = null;
+        }
+
+        private void OnGUI()
+        {
+            if (!Progreso.NotaLeida && !Progreso.IntroVista) return;
+            int h = Screen.height;
+            if (estilo == null)
+            {
+                estilo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.026f), wordWrap = true };
+                estilo.normal.textColor = new Color(1f, 0.9f, 0.7f);
+                letra = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.022f), fontStyle = FontStyle.Bold };
+                letra.normal.textColor = new Color(1f, 0.95f, 0.85f);
+            }
+            float s = h * 0.045f, x0 = Screen.width - 4 * (s + 6) - 16, y0 = 16;
+            var col = GUI.color;
+            for (int i = 0; i < 4; i++)
+            {
+                var c = Progreso.Orden[i];
+                var r = new Rect(x0 + i * (s + 6), y0, s, s);
+                GUI.color = new Color(0, 0, 0, 0.45f); GUI.DrawTexture(r, Texture2D.whiteTexture);
+                if (Progreso.Encontrado(c))
+                {
+                    GUI.color = Progreso.Colocado(c) ? Colores[i] : Colores[i] * new Color(1, 1, 1, 0.55f);
+                    GUI.DrawTexture(new Rect(r.x + 3, r.y + 3, r.width - 6, r.height - 6), Texture2D.whiteTexture);
+                }
+                GUI.color = Color.white;
+                GUI.Label(r, c.ToString().Substring(0, 1), letra);
+            }
+            if (!string.IsNullOrEmpty(actual))
+            {
+                var r = new Rect(Screen.width * 0.2f, h * 0.12f, Screen.width * 0.6f, h * 0.07f);
+                GUI.color = new Color(0, 0, 0, 0.5f); GUI.DrawTexture(r, Texture2D.whiteTexture);
+                GUI.color = Color.white; GUI.Label(r, actual, estilo);
+            }
+            GUI.color = col;
+        }
+    }
+}

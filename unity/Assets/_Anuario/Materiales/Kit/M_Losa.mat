@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-3736540639843818649
+--- !u!114 &-5974554084153854142
 MonoBehaviour:
   m_ObjectHideFlags: 11
   m_CorrespondingSourceObject: {fileID: 0}
@@ -44,43 +44,43 @@ Material:
     m_TexEnvs:
     - _BaseMap:
         m_Texture: {fileID: 2800000, guid: 6090988c81a2473aae687256a4372acc, type: 3}
-        m_Scale: {x: 1.1111, y: 1.1111}
+        m_Scale: {x: 1.5385, y: 1.5385}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
         m_Texture: {fileID: 2800000, guid: 0f2ce868d40e4daab5a7e7c30889391f, type: 3}
-        m_Scale: {x: 1.1111, y: 1.1111}
+        m_Scale: {x: 1.5385, y: 1.5385}
         m_Offset: {x: 0, y: 0}
     - _EmissionMap:
         m_Texture: {fileID: 0}
-        m_Scale: {x: 1.1111, y: 1.1111}
+        m_Scale: {x: 1.5385, y: 1.5385}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: 6090988c81a2473aae687256a4372acc, type: 3}
-        m_Scale: {x: 1.1111, y: 1.1111}
+        m_Scale: {x: 1.5385, y: 1.5385}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
         m_Texture: {fileID: 2800000, guid: 83d6459ae965487095196a83fb5dc3b6, type: 3}
-        m_Scale: {x: 1.1111, y: 1.1111}
+        m_Scale: {x: 1.5385, y: 1.5385}
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
         m_Texture: {fileID: 2800000, guid: 0a42bcc2d7f04241b3ea8e88e68e7ad0, type: 3}
-        m_Scale: {x: 1.1111, y: 1.1111}
+        m_Scale: {x: 1.5385, y: 1.5385}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:
         m_Texture: {fileID: 2800000, guid: 0f8e380dccf94522879a7d163b75f87d, type: 3}
-        m_Scale: {x: 1.1111, y: 1.1111}
+        m_Scale: {x: 1.5385, y: 1.5385}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _BumpScale: 1.35
     - _Cull: 2
     - _EnvironmentReflections: 1
-    - _GlossMapScale: 0.45
+    - _GlossMapScale: 0.35
     - _Metallic: 0
     - _OcclusionStrength: 1
-    - _Parallax: 0.008
+    - _Parallax: 0.002
     - _ReceiveShadows: 1
-    - _Smoothness: 0.45
+    - _Smoothness: 0.35
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _Surface: 0

@@ -7,7 +7,7 @@ namespace Anuario.Ambiente
     /// <summary>
     /// Ambiente lúgubre y mágico de la mazmorra: polvo con destellos que flota
     /// alrededor del jugador y un postprocesado propio (bloom para las llamas,
-    /// viñeta y tono frío). Todo se crea al arrancar, sin assets extra.
+    /// viñeta y tono neutro oscuro). Todo se crea al arrancar, sin assets extra.
     /// </summary>
     public class AmbienteMagico : MonoBehaviour
     {
@@ -18,10 +18,10 @@ namespace Anuario.Ambiente
         [SerializeField] private Color colorPolvo = new Color(1f, 0.86f, 0.55f, 0.55f);
 
         [Header("Postprocesado")]
-        [SerializeField] private float exposicion = 0.8f;
+        [SerializeField] private float exposicion = 0.15f;
         [SerializeField] private float bloom = 1.2f;
         [SerializeField] private float vineta = 0.42f;
-        [SerializeField] private Color filtroColor = new Color(0.82f, 0.86f, 1f);
+        [SerializeField] private Color filtroColor = Color.white;
 
         private Transform polvo;
 
@@ -134,12 +134,12 @@ namespace Anuario.Ambiente
             var v = perfil.Add<Vignette>(true);
             v.intensity.value = vineta;
             v.smoothness.value = 0.45f;
-            v.color.value = new Color(0.02f, 0.02f, 0.05f);
+            v.color.value = Color.black;
 
             var c = perfil.Add<ColorAdjustments>(true);
             c.postExposure.value = exposicion;
             c.contrast.value = 12f;
-            c.saturation.value = -10f;
+            c.saturation.value = -5f;
             c.colorFilter.value = filtroColor;
 
             var t = perfil.Add<Tonemapping>(true);

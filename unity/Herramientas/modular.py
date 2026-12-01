@@ -304,7 +304,7 @@ class FBX:
         """Posicion local del modelo para que su base quede centrada en el pivote del prefab (giro ry, escala sc)."""
         a=math.radians(ry); x,y,z=(c*sc for c in s.centro)
         return (round(x*math.cos(a)+z*math.sin(a),4),round(y,4),round(-x*math.sin(a)+z*math.cos(a),4))
-import importlib, rutas; import materiales, geo; materiales.crear()   # texturas/materiales nuevos y mapa nombre->material para los .meta de los OBJ
+import importlib, rutas, modelos_trellis; import materiales, geo; materiales.crear()   # texturas/materiales nuevos y mapa nombre->material para los .meta de los OBJ
 sys_path=os.path.dirname(os.path.abspath(__file__))
 import sys; sys.path.insert(0,sys_path)
 import rutas; importlib.reload(rutas)
@@ -327,12 +327,12 @@ def FBX_IA(n):
     o.ext=(e[0],e[2],e[1]); return o
 for _n in IA_USAR:
     if os.path.exists(BASE+f'/{rutas.carpeta(_n)}/{_n}.obj.meta'): F[_n]=FBX_IA(_n)
-SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','AmbienteMagico','TintePorCasa','ZonaNiebla','NieblaPorZonas','FuegoParticulas','SonidoAmbiente','HazPolvo','Escombros','SombrasPorCalidad')}
+SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','AmbienteMagico','TintePorCasa','ZonaNiebla','NieblaPorZonas','FuegoParticulas','SonidoAmbiente','HazPolvo','Escombros','SombrasPorCalidad','AguasVivas')}
 # sonidos sintetizados (Herramientas/sonidos.py): referencia a un AudioClip y lista de clips para los campos de los scripts
 AU={os.path.basename(f)[:-9]:re.search(r'guid: (\w+)',open(f).read()).group(1) for f in glob.glob(BASE+'/Audio/*.wav.meta')}
 CLIP=lambda n: f'{{fileID: 8300000, guid: {AU[n]}, type: 3}}'
 CLIPS=lambda pre: '\n'+'\n'.join(f'  - {CLIP(n)}' for n in sorted(AU) if n.startswith(pre))
-SI={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Interaccion/{n}.cs.meta').read()).group(1) for n in ('InteraccionJugador','Retrato','Reja','Atril','Cofre','BolaCristal')}
+SI={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Interaccion/{n}.cs.meta').read()).group(1) for n in ('InteraccionJugador','Retrato','Reja','Atril','Cofre','BolaCristal','Emblema','Nota','Sello','Rompible')}
 FLAMA=lambda v=0.35,vel=3: (SC['ParpadeoLuz'],{'variacion':v,'velocidad':vel})
 TORCH=(1.0,0.71,0.38)
 # ---------- KIT (pivote: centro de celda en el suelo para suelos/techos; centro del borde para muros, +Z hacia fuera)
@@ -349,18 +349,35 @@ puerta=Prefab(KIT,'KIT_Muro_Puerta_4m'); PI(O['SM_Muro_Arco_4m'],'Malla',puerta.
 pil=Prefab(KIT,'KIT_Pilastra'); PI(O['SM_Pilastra'],'Malla',pil.root); pil.save()
 esq=Prefab(KIT,'KIT_Esquina'); PI(O['SM_Esquina'],'Malla',esq.root); esq.save()
 ant=Prefab(KIT,'KIT_Antorcha')
-import piezas as _pz; geo.guardar_obj(_pz.antorcha(),f'{BASE}/{rutas.carpeta_pieza("SM_Antorcha")}/SM_Antorcha.obj')
-PI(OBJ('SM_Antorcha',rutas.carpeta_pieza('SM_Antorcha')),'Modelo',ant.root)   # antorcha propia, sin llama de malla
-GO('Luz',ant.root,(0,0.35,-0.3),static=False,light=(TORCH,2.5,6),scripts=[FLAMA()])
-GO('Fuego',ant.root,(0,0.24,-0.3),static=False,scripts=[(SC['FuegoParticulas'],{'tamano':0.6,'frio':0,'chispas':1,'humo':1,'sonido':CLIP('Fuego_Bucle')})])
+import piezas as _pz
+_ta=f'{BASE}/{rutas.carpeta("antorcha")}/antorcha.obj'
+if os.path.exists(_ta+'.meta'):   # antorcha de TRELLIS: la placa contra el muro (z = 0) y la cabeza donde arde el fuego
+    _V=modelos_trellis.vertices(_ta); _s=round(0.6/float(_V[:,1].max()),4)
+    _pl=_V[:,2]<_V[:,2].min()+0.04; _giro=180 if np.ptp(_V[_pl,1])>np.ptp(_V[_V[:,2]>_V[:,2].max()-0.04,1]) else 0   # la placa es el lado alto y plano
+    _sg=-1 if _giro==180 else 1; _cab=_V[_V[:,1]>_V[:,1].max()-0.08].mean(0)
+    _zt=-(_V[:,2].max() if _giro==0 else -_V[:,2].min())*_s                        # lleva la placa a z = 0
+    _yt=0.24-float(_cab[1])*_s                                                        # cabeza a la altura de siempre
+    PI(OBJ('antorcha',rutas.carpeta('antorcha')),'Modelo',ant.root,(0,round(_yt,4),round(_zt,4)),_giro,_s)
+    _fz=round(_sg*float(_cab[2])*_s+_zt,3); _fy=0.24+0.03
+    for _e in ('.obj','.obj.meta'):
+        if os.path.exists(f'{BASE}/{rutas.carpeta("antorcha")}/SM_Antorcha{_e}'): os.remove(f'{BASE}/{rutas.carpeta("antorcha")}/SM_Antorcha{_e}')
+else:
+    geo.guardar_obj(_pz.antorcha(),f'{BASE}/{rutas.carpeta_pieza("SM_Antorcha")}/SM_Antorcha.obj')
+    PI(OBJ('SM_Antorcha',rutas.carpeta_pieza('SM_Antorcha')),'Modelo',ant.root)   # antorcha propia, sin llama de malla
+    _fz,_fy=-0.3,0.24
+GO('Luz',ant.root,(0,_fy+0.11,_fz),static=False,light=(TORCH,2.5,6),scripts=[FLAMA()])
+GO('Fuego',ant.root,(0,_fy,_fz),static=False,scripts=[(SC['FuegoParticulas'],{'tamano':0.6,'frio':0,'chispas':1,'humo':1,'sonido':CLIP('Fuego_Bucle')})])
 ant.save()
 marco=Prefab(KIT,'KIT_Marco_Retrato'); marco.root.static=False
 marco.root.scripts.append((SI['Retrato'],{},next(ids)))   # E - Ver retrato
-geo.guardar_obj(_pz.marco(),f'{BASE}/{rutas.carpeta_pieza("SM_Marco")}/SM_Marco.obj')   # marco propio (el de Tripo tenia los bordes deformes)
-PI(OBJ('SM_Marco',rutas.carpeta_pieza('SM_Marco')),'Marco',marco.root)
-GO('Punto_Retrato',marco.root,(0,0,-0.05),static=False)
-geo.guardar_obj(_pz.lienzo(),f'{BASE}/{rutas.carpeta_pieza("SM_Lienzo")}/SM_Lienzo.obj')
-PI(OBJ('SM_Lienzo',rutas.carpeta_pieza('SM_Lienzo')),'Lienzo',marco.root,(0,0,-0.045))   # oleo de relleno; la foto real va en Retrato.imagen
+# marco tallado de nogal de TRELLIS (variante D, elegida por Ivan): hueco pasante de 0,53 x 0,56 de su tamano con el centro
+# a 0,446 de alto; a escala 2,3 el hueco mide 0,86 x 1,29 m y queda centrado en el origen del prefab. El lienzo va dentro
+# del marco, a media profundidad, y la cortina (velo.py) a 27 cm del muro.
+_MS=2.3
+PI(OBJ('marco_tallado','Modelos/Decoracion/marco_tallado'),'Marco',marco.root,(0,round(-0.446*_MS,3),round(-0.047*_MS,3)),180,_MS)
+GO('Punto_Retrato',marco.root,(0,0,-0.15),static=False)
+geo.guardar_obj(_pz.lienzo(0.9,1.33),f'{BASE}/{rutas.carpeta_pieza("SM_Lienzo")}/SM_Lienzo.obj')
+PI(OBJ('SM_Lienzo',rutas.carpeta_pieza('SM_Lienzo')),'Lienzo',marco.root,(0,0,-0.09))   # oleo de relleno; la foto real va en Retrato.imagen
 PI(O['SM_Velo'],'Velo',marco.root)
 marco.save()
 nicho=Prefab(KIT,'KIT_Muro_Nicho_4m')
@@ -369,10 +386,13 @@ PI(marco,'Marco_Retrato',nicho.root,(0,1.6,0))
 PI(ant,'Antorcha_A',nicho.root,(-1.2,2.2,0)); PI(ant,'Antorcha_B',nicho.root,(1.2,2.2,0))
 nicho.save()
 col=Prefab(KIT,'KIT_Columna'); PI(O['SM_Columna'],'Malla',col.root); col.save()
+import salas
 reja=Prefab(KIT,'KIT_Reja_3m'); reja.root.static=False
-reja.root.scripts.append((SI['Reja'],{'sonidoSubir':CLIP('Reja_Subir'),'sonidoGolpe':CLIP('Reja_Golpe')},next(ids)))   # E - Abrir reja
-_w,_d,_h=F['reja_ala'].ext; _s=3.05/_w
-PI(F['reja_ala'],'Modelo',reja.root,(0,0,0),0,round(_s,4)); cube(reja.root,'Colision',(0,1.75,0),(3,3.5,0.15),'Reja'); reja.save()
+reja.root.scripts.append((SI['Reja'],{'sonidoSubir':CLIP('Reja_Subir'),'sonidoGolpe':CLIP('Reja_Golpe'),'altura':round(3.1*salas.ESCALA,2)},next(ids)))   # E - Abrir reja
+# rastrillo de madera con refuerzos de hierro (TRELLIS): mide REJA_W x REJA_H (salas.py) y el pivote en el centro de la base
+import salas; _tr=f'{BASE}/{rutas.carpeta("rastrillo")}/rastrillo.obj'; _V=modelos_trellis.vertices(_tr); _s=round(salas.REJA_W/float(np.ptp(_V[:,0])),4)
+PI(OBJ('rastrillo',rutas.carpeta('rastrillo')),'Modelo',reja.root,(0,0,0),180,_s)
+cube(reja.root,'Colision',(0,salas.REJA_H/2,0),(salas.REJA_W,salas.REJA_H,0.15),'Reja'); reja.save()
 atril=Prefab(KIT,'KIT_Atril')
 if F['atril'].sf: _s=round(1.25/F['atril'].ext[2],4); PI(F['atril'],'Modelo',atril.root,F['atril'].desplaza(ATRIL_RY,_s),ATRIL_RY,_s)   # atril de Sketchfab a 1,25 m
 else: PI(F['atril'],'Modelo',atril.root,(0,0,0),-90,1.2)
@@ -422,6 +442,18 @@ for n,v in P.items():
     if isinstance(v,tuple): PREF[n]=v[0]; FONDO[n]=v[2]
     else: PREF[n]=v; FONDO[n]=P[n.rsplit('_',1)[0]][2]    # estandarte_casa_<Casa> -> fondo del modelo base
 PREF['brasero']=PZ['brasero']   # el brasero de Tripo con sus llamas, no el modelo suelto
+# ---------- PROGRESO (Scripts/Juego/Progreso.cs): emblemas, nota del inicio, sello del sarcofago y escombros que rompe el Rayo
+for _c in ('Gryffindor','Hufflepuff','Ravenclaw','Slytherin'):
+    _e=Prefab(KIT,f'KIT_EmblemaProgreso_{_c}'); _e.root.static=False   # ojo: KIT_Emblema_<Casa> ya es el escudo de pared de props.py
+    _e.root.scripts.append((SI['Emblema'],{},next(ids)))            # la casa la saca del nombre del objeto (Emblema_<Casa>)
+    PI(PZ['emblema'],'Modelo',_e.root); cube(_e.root,'Colision',(0,0.15,0),(0.3,0.32,0.12),'Madera'); _e.save()   # emblema de TRELLIS (escudo con gema)
+    PREF[f'emblema_{_c}']=_e
+_n=Prefab(KIT,'KIT_Nota'); _n.root.static=False; _n.root.scripts.append((SI['Nota'],{},next(ids)))
+PI(PZ['nota'],'Modelo',_n.root); _n.save(); PREF['nota']=_n
+_s=Prefab(KIT,'KIT_Sello'); _s.root.static=False; _s.root.scripts.append((SI['Sello'],{},next(ids)))
+cube(_s.root,'Colision',(0,0.03,0),(0.75,0.06,0.75),'Piedra'); _s.save(); PREF['sello']=_s
+_r=Prefab(KIT,'KIT_Escombros_Rompibles'); _r.root.static=False; _r.root.scripts.append((SI['Rompible'],{},next(ids)))
+PI(PZ['cascotes_b'],'Modelo',_r.root,scale=0.75); cube(_r.root,'Colision',(0,0.45,0),(1.7,0.9,1.6),'Piedra'); _r.save(); PREF['escombros_rompibles']=_r
 # ---------- ROCAS, SILLARES Y RAICES para Escombros.cs: un OBJ a detalle completo y otro LOD1 de cada una
 import lod; importlib.reload(lod)
 ROC=BASE+'/Modelos/Arquitectura/Rocas'
@@ -539,29 +571,32 @@ SCENE=BASE+'/Escenas/Sala.unity'
 s=open(os.path.join(HERR,'Sala_base.unity.txt')).read()
 head,_,_=s.partition('--- !u!1660057539')
 head=head.replace('m_LocalPosition: {x: 0, y: 1, z: -10}','m_LocalPosition: {x: 0, y: 1.7, z: -4}',1)
-# iluminacion de escena: oscuridad fria tipo catacumba; la luz sale del fuego y de la luna por las ventanas
+# iluminacion de escena: oscuridad neutra casi negra; solo se ve donde hay fuego
 head=re.sub(r'  m_Fog: \d','  m_Fog: 1',head,1)
-head=re.sub(r'  m_FogColor: \{[^}]*\}','  m_FogColor: {r: 0.015, g: 0.018, b: 0.026, a: 1}',head,1)
+head=re.sub(r'  m_FogColor: \{[^}]*\}','  m_FogColor: {r: 0.004, g: 0.004, b: 0.004, a: 1}',head,1)
 head=re.sub(r'  m_FogMode: \d','  m_FogMode: 3',head,1)
-head=re.sub(r'  m_FogDensity: [\d.]+','  m_FogDensity: 0.035',head,1)
+head=re.sub(r'  m_FogDensity: [\d.]+','  m_FogDensity: 0.045',head,1)
 head=re.sub(r'  m_AmbientMode: \d','  m_AmbientMode: 3',head,1)
-head=re.sub(r'  m_AmbientSkyColor: \{[^}]*\}','  m_AmbientSkyColor: {r: 0.016, g: 0.018, b: 0.028, a: 1}',head,1)
+head=re.sub(r'  m_AmbientSkyColor: \{[^}]*\}','  m_AmbientSkyColor: {r: 0.005, g: 0.005, b: 0.005, a: 1}',head,1)
 head=re.sub(r'  m_SkyboxMaterial: \{[^}]*\}','  m_SkyboxMaterial: {fileID: 0}',head,1)
+# sin reflejo de entorno por defecto: el cubemap horneado de un cielo viejo teñia todo de azul (los reflejos salen de las sondas)
+head=re.sub(r'  m_ReflectionIntensity: [\d.]+','  m_ReflectionIntensity: 0',head,1)
 # camara: fondo de noche (por las ventanas rotas y la boveda hundida) y plano cercano corto para primera persona
 ci=head.index('--- !u!20 &330585545'); cj=head.index('--- !u!',ci+10); cam=head[ci:cj]
 cam=re.sub(r'  m_ClearFlags: \d','  m_ClearFlags: 2',cam,1)
-cam=re.sub(r'  m_BackGroundColor: \{[^}]*\}','  m_BackGroundColor: {r: 0.012, g: 0.016, b: 0.028, a: 1}',cam,1)
+cam=re.sub(r'  m_BackGroundColor: \{[^}]*\}','  m_BackGroundColor: {r: 0.003, g: 0.003, b: 0.003, a: 1}',cam,1)
 cam=cam.replace('near clip plane: 0.3','near clip plane: 0.05').replace('far clip plane: 1000','far clip plane: 150')
 head=head[:ci]+cam+head[cj:]
 li=head.index('m_Name: Directional Light'); seg=head[li:li+4000]
 seg2=re.sub(r'  m_Intensity: [\d.]+','  m_Intensity: 0',seg,1)   # sin sol/luna global: la luz de luna entra solo por ventanas y huecos (focos)
 seg2=re.sub(r'  m_Shadows:\r?\n    m_Type: \d','  m_Shadows:\n    m_Type: 0',seg2,1)
-seg2=re.sub(r'  m_Color: \{[^}]*\}','  m_Color: {r: 0.55, g: 0.62, b: 0.85, a: 1}',seg2,1)
+seg2=re.sub(r'  m_Color: \{[^}]*\}','  m_Color: {r: 1, g: 1, b: 1, a: 1}',seg2,1)
 head=head[:li]+seg2+head[li+4000:]
 MAX_SOMBRAS_CLASE=int(os.environ.get('MAX_SOMBRAS_CLASE','1'))   # luces de punto con sombra a la vez en calidad Clase (las mas cercanas)
-amb=GO('Ambiente',static=False,scripts=[(SC['AmbienteMagico'],{'seguir':'{fileID: 330585546}','maxParticulas':300,'volumen':'{x: 14, y: 5, z: 14}','colorPolvo':'{r: 0.85, g: 0.88, b: 1, a: 0.4}','exposicion':0.75,'bloom':1.2,'vineta':0.45,'filtroColor':'{r: 0.88, g: 0.92, b: 1, a: 1}'}),
+amb=GO('Ambiente',static=False,scripts=[(SC['AmbienteMagico'],{'seguir':'{fileID: 330585546}','maxParticulas':300,'volumen':'{x: 14, y: 5, z: 14}','colorPolvo':'{r: 1, g: 0.82, b: 0.55, a: 0.3}','exposicion':0.15,'bloom':1.2,'vineta':0.5,'filtroColor':'{r: 1, g: 1, b: 1, a: 1}'}),
                                         (SC['NieblaPorZonas'],{'seguir':'{fileID: 330585546}','velocidad':1.5}),
-                                        (SC['SombrasPorCalidad'],{'maxClase':MAX_SOMBRAS_CLASE,'maxOtros':-1,'cadaSegundos':0.4})])
+                                        (SC['SombrasPorCalidad'],{'maxClase':MAX_SOMBRAS_CLASE,'maxOtros':-1,'cadaSegundos':0.4}),
+                                        (SC['AguasVivas'],{'chapoteo':CLIP('Chapoteo')})])
 ent=GO('Entorno',static=False)
 for zona,m in modulos.items(): PI(m,zona,ent)
 # ---------- JUGADOR (primera persona): capsula + script, con la camara como hija
@@ -573,8 +608,6 @@ PASOS_GUID=re.search(r'guid: (\w+)',open(BASE+'/Scripts/Jugador/PasosJugador.cs.
 BRAZO_GUID=re.search(r'guid: (\w+)',open(BASE+'/Scripts/Magia/BrazoVarita.cs.meta').read()).group(1)
 HECH_GUID=re.search(r'guid: (\w+)',open(BASE+'/Scripts/Magia/Hechizos.cs.meta').read()).group(1)
 BRAZO_OBJ=re.search(r'guid: (\w+)',open(BASE+'/'+rutas.carpeta('brazo_varita')+'/brazo_varita.obj.meta').read()).group(1)
-geo.guardar_obj(_pz.varita(),f'{BASE}/{rutas.carpeta_pieza("SM_Varita")}/SM_Varita.obj',colisiones=False)   # varita tallada del brazo
-VARITA_OBJ=OBJ('SM_Varita',rutas.carpeta_pieza('SM_Varita')).guid
 PB_,PH_=2100000008,2100000009
 head=head.replace('m_LocalPosition: {x: 0, y: 1.7, z: -4}','m_LocalPosition: {x: 0, y: 1.65, z: 0}',1)
 ci=head.index('--- !u!4 &330585546'); cj=head.index('--- !u!',ci+10)
@@ -611,7 +644,7 @@ Transform:
   m_GameObject: {{fileID: {PG}}}
   serializedVersion: 2
   m_LocalRotation: {{x: 0, y: 0, z: 0, w: 1}}
-  m_LocalPosition: {{x: 0, y: 0.05, z: -7.5}}
+  m_LocalPosition: {{x: 0, y: 0.05, z: {round(-7.5*salas.ESCALA,3)}}}
   m_LocalScale: {{x: 1, y: 1, z: 1}}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -718,7 +751,6 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   modelo: {{fileID: {FBX.R.go}, guid: {BRAZO_OBJ}, type: 3}}
-  varita: {{fileID: {FBX.R.go}, guid: {VARITA_OBJ}, type: 3}}
 --- !u!114 &{PH_}
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -20,7 +20,7 @@ PROPIO = 'Hecho por codigo en Herramientas ({}), sin recursos de terceros'
 MODELO = {
     # mobiliario
     'estanteria_libros': ('Mobiliario', TRIPO), 'estante_pociones': ('Mobiliario', TRIPO), 'puerta_madera': ('Mobiliario', TRIPO),
-    'reja_ala': ('Mobiliario', TRIPO),
+    'reja_ala': ('Mobiliario', TRIPO), 'rastrillo': ('Mobiliario', TRELLIS),
     'cofre': ('Mobiliario', 'Sketchfab (ver CREDITOS.txt)'), 'atril': ('Mobiliario', 'Sketchfab (ver CREDITOS.txt)'),
     'sarcofago': ('Mobiliario', 'Sketchfab (ver CREDITOS.txt)'),
     'cajas': ('Mobiliario', TRELLIS), 'barriles': ('Mobiliario', TRELLIS), 'trono': ('Mobiliario', TRELLIS),
@@ -31,16 +31,16 @@ MODELO = {
     'retrato': ('Decoracion', PROPIO.format('piezas.py: marco y lienzo; velo.py: cortina')),
     # iluminacion
     'brasero': ('Iluminacion', TRIPO), 'candelabro': ('Iluminacion', TRIPO), 'candelabro_pie': ('Iluminacion', TRIPO),
-    'antorcha': ('Iluminacion', PROPIO.format('piezas.py: antorcha')),
+    'antorcha': ('Iluminacion', TRELLIS),
+    'columna_caida': ('Decoracion', TRELLIS),
     'fuego': ('Iluminacion', PROPIO.format('piezas.py: llamas (las anima el shader Anuario/LlamaVela y FuegoParticulas)')),
     # jugador
-    'brazo_varita': ('Jugador', TRELLIS + '; se le quito la varita gorda para poner la tallada'),
-    'varita': ('Jugador', PROPIO.format('piezas.py: varita')),
+    'brazo_varita': ('Jugador', TRELLIS + '; mano con guante negro y varita (texto en modelos_trellis.MANO)'),
 }
 
 # piezas hechas por codigo (SM_*) que aun se usan -> carpeta donde se guardan
 PIEZA = {
-    'SM_Antorcha': 'antorcha', 'SM_Marco': 'retrato', 'SM_Lienzo': 'retrato', 'SM_Velo': 'retrato', 'SM_Varita': 'varita',
+    'SM_Antorcha': 'antorcha', 'SM_Marco': 'retrato', 'SM_Lienzo': 'retrato', 'SM_Velo': 'retrato',
     'SM_Llamas': 'fuego', 'SM_Llamas_Frias': 'fuego', 'SM_Fuego_Hogar': 'fuego',
 }
 

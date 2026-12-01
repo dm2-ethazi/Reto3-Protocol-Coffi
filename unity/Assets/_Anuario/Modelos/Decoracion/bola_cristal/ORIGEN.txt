@@ -1,4 +1,4 @@
 Modelo: bola_cristal
 Categoria: Decoracion
 Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
-Texto usado para generarlo: crystal ball on an ornate brass claw stand on top of a small round wooden pedestal table, fortune telling, game asset, isolated on plain grey background, PBR
+Texto usado para generarlo: a fortune teller crystal ball of clear glass with a faint blue mist inside, held by three bronze dragon claws on a short round dark wooden pedestal, realistic medieval style, aged and weathered, muted natural colors, front view, single object, game asset, isolated on plain grey background, PBR

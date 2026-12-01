@@ -17,19 +17,21 @@ namespace Anuario.Magia
         [Header("Modelo")]
         [Tooltip("Malla del brazo: la varita apunta a +Z y la manga queda en -Z")]
         [SerializeField] private GameObject modelo;
-        [SerializeField] private float escala = 0.5f;
-        [Tooltip("Varita tallada (SM_Varita): se coloca en el puño del brazo, apuntando a +Z")]
+        [SerializeField] private float escala = 0.373f;
+        [Tooltip("Varita aparte (SM_Varita) que se pone en el puño. Vacío: la varita ya viene en el modelo del brazo")]
         [SerializeField] private GameObject varita;
+        [Tooltip("Punta de la varita en coordenadas del modelo (sin escalar), cuando la varita viene en el modelo")]
+        [SerializeField] private Vector3 puntaModelo = new Vector3(0.046f, 0.997f, 0.489f);
         [Tooltip("Dónde empieza la varita, en coordenadas del modelo del brazo (sin escalar)")]
         [SerializeField] private Vector3 varitaModelo = new Vector3(-0.078f, -0.105f, 0.33f);
         [SerializeField] private float largoVarita = 0.45f;
 
         [Header("Postura respecto a la cámara")]
-        // medidas para que la manga entre por la esquina inferior derecha y la punta quede a la derecha de la mira
-        [SerializeField] private Vector3 posicion = new Vector3(0.232f, -0.265f, 0.433f);
-        [SerializeField] private Vector3 giro = new Vector3(-21.7f, -38.2f, 187.6f);
+        // medidas para que el guante entre por la esquina inferior derecha y la punta quede junto a la mira
+        [SerializeField] private Vector3 posicion = new Vector3(0.221f, -0.262f, 0.328f);
+        [SerializeField] private Vector3 giro = new Vector3(23.7f, 347.1f, 12.4f);
         [Tooltip("Luz suave pegada a la cámara para que el brazo no quede negro en las zonas oscuras")]
-        [SerializeField] private float luzRelleno = 0.35f;
+        [SerializeField] private float luzRelleno = 0.2f;
 
         [Header("Movimiento")]
         [SerializeField] private float balanceoRaton = 0.0009f;
@@ -98,11 +100,10 @@ namespace Anuario.Magia
                 foreach (var r in v.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = ShadowCastingMode.Off; r.lightProbeUsage = LightProbeUsage.Off; }
                 palo = v.transform;
             }
-            else Debug.LogError($"BrazoVarita en '{name}': falta asignar la varita.");
 
             Punta = new GameObject("Punta_Varita").transform;
             Punta.SetParent(palo, false);
-            Punta.localPosition = varita != null ? new Vector3(0f, 0f, largoVarita) : varitaModelo + Vector3.forward * largoVarita;
+            Punta.localPosition = varita != null ? new Vector3(0f, 0f, largoVarita) : puntaModelo;
         }
 
         /// <summary>Tirón hacia atrás y arriba al lanzar.</summary>

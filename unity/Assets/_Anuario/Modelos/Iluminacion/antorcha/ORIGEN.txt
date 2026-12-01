@@ -1,3 +1,3 @@
 Modelo: antorcha
 Categoria: Iluminacion
-Origen: Hecho por codigo en Herramientas (piezas.py: antorcha), sin recursos de terceros
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)

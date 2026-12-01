@@ -1,3 +1,4 @@
+import os
 """Plano de la mazmorra (rediseno): un gran salon central y cuatro alas con identidad propia,
 unidas por pasillos con escaleras. Todo es SUBTERRANEO: no hay ventanas ni luz de fuera; la luz es fuego, velas y el brillo frio
 de grietas, cristales y llamas espectrales. Cada sala se genera como una malla completa (OBJ) con sus
@@ -55,6 +56,17 @@ def colocar(m, pieza, pos, ry):
     R = rot(0, ry, 0); off = np.asarray(pos, float)
     pieza.v = [R @ np.asarray(p) + off for p in pieza.v]; pieza.vn = [R @ np.asarray(n_) for n_ in pieza.vn]
     m.unir(pieza)
+
+ZOCALO = 0.16       # los muebles de pie contra un muro se separan lo que sobresale el zocalo (si no, la trasera lo pisa y flotan por delante)
+LIBRERIA_W = 1.54   # ancho de un mueble de libreria (KIT_Pieza_Libreria_Obra, de TRELLIS, variante E) a escala 1
+
+def librerias(z, mu, uc, ancho, y, nombre):
+    """Muebles de libreria seguidos pegados al muro, centrados en uc y ocupando 'ancho' (escala uniforme, nunca mas de 1)."""
+    real = ancho * ESCALA                                   # ancho que tendra el tramo cuando se agrande el mapa
+    n = max(1, round(real / LIBRERIA_W)); esc = round(min(1.0, real / (n * LIBRERIA_W)), 3)
+    for i in range(n):
+        p, r = z.en_muro(mu, uc - ancho / 2 + (i + 0.5) * ancho / n, y, sep=ZOCALO)
+        z.d('libreria_obra', f'Libreria_{nombre}_{i}', p, r, esc=esc, pared=False)
 
 def piezas_libreria(ancho, semilla=0):
     import piezas; return piezas.libreria(ancho, semilla=semilla)
@@ -142,16 +154,25 @@ def sitio_libre(z, x, zz, mx, mz, y, alto=1.8, ry=0.0, max_r=1.6):
             if ok(px, pz): return round(px, 2), round(pz, 2)
     print('AVISO sin sitio libre para pieza en', x, zz); return x, zz
 
+RAICES_ALTO = 1.8   # alto del modelo de raices de TRELLIS (SM_Raices_Colgantes) a escala 1
+
+def _nombre(z, base):
+    z.cuenta = getattr(z, 'cuenta', {}); z.cuenta[base] = z.cuenta.get(base, 0) + 1
+    return f'{base}_{z.cuenta[base]}'
+
 def raiz(m, rng, mu, u, y_arriba, esc=1.0):
-    """Raiz que asoma por arriba y baja pegada a la cara del muro (catacumba)."""
-    p = mu.p(u, y_arriba, 0.02)
-    poner(rng.choice(RAICES), p, ry=ry_hacia(mu.din[0], mu.din[2]), esc=esc, mat='Raiz')
+    """Raices de TRELLIS que asoman por arriba y cuelgan pegadas a la cara del muro (antes, mallas hechas por codigo)."""
+    z = _ZONA; e = round(0.75 * esc, 3)
+    p = mu.p(u, y_arriba - RAICES_ALTO * e, 0.0)
+    z.d('raices_colgantes', _nombre(z, 'Raices'), p, ry_hacia(mu.din[0], mu.din[2]), esc=e, pared=False)
 
 def raices_colgando(m, rng, cx, cz, y, radio, n):
-    """Raices que cuelgan del borde de una boveda hundida."""
-    for k in range(n):
-        a = k * math.tau / n + rng.uniform(-0.3, 0.3)
-        poner(rng.choice(RAICES), (cx + radio * math.cos(a), y, cz + radio * math.sin(a)), ry=math.degrees(-a) + 90, esc=rng.uniform(0.7, 1.0), mat='Raiz')
+    """Raices que cuelgan del borde de una boveda hundida (una o dos, segun el tamano del hueco)."""
+    z = _ZONA
+    for k in range(min(n, 2)):
+        a = k * math.pi + rng.uniform(-0.4, 0.4); e = round(rng.uniform(0.6, 0.8), 3)
+        z.d('raices_colgantes', _nombre(z, 'Raices'), (cx + radio * 0.8 * math.cos(a), y - RAICES_ALTO * e, cz + radio * 0.8 * math.sin(a)),
+            math.degrees(-a) + 90, esc=e, pared=False)
 
 
 class Apoyo:
@@ -186,8 +207,17 @@ def piedra(m, rng, apoyo, x, zz, tam, mat='Roca', sillar=False, hundir=0.2):
     poner(malla, (x, y, zz), ry=rng.uniform(0, 360), esc=esc, mat=mat, rx=rng.uniform(-7, 7), rz=rng.uniform(-7, 7))
     apoyo.poner(x, zz, r * 0.75, y + h)
 
+CASCOTES_TRELLIS = True   # cascotes de TRELLIS en lugar de piedras sueltas (Ivan, dic. 2026: los escombros por codigo se veian mal)
+
 def ruina(m, rng, cx, cz, y, radio, n, mat='Piedra', losas=0, apoyo=None):
-    """Cascotes alrededor de (cx, cz): sillares partidos y piedras sueltas, todos apoyados."""
+    """Cascotes alrededor de (cx, cz): un monton de TRELLIS (SM_Cascotes_A) a la medida y, si se piden, una losa partida.
+    Con apoyo (dentro de un derrumbe) no pone nada: el monton grande ya lo pone derrumbe_techo."""
+    if CASCOTES_TRELLIS:
+        if apoyo is not None: return
+        z = _ZONA
+        z.d('cascotes_a', _nombre(z, 'Cascotes'), (cx, y, cz), rng.uniform(0, 360), esc=round(max(0.35, radio * 2 / 1.6), 3))
+        if losas: z.d('losa_partida', _nombre(z, 'Losa_Partida'), (cx + radio * 1.2, y, cz + radio * 0.4), rng.uniform(0, 360), esc=0.9)
+        return
     apoyo = apoyo or Apoyo(y, cono=(cx, cz, radio * 1.4, 0.2 + 0.25 * radio))
     for k in range(n):
         a = rng.random() * math.tau; d = radio * math.sqrt(rng.random())
@@ -198,8 +228,12 @@ def ruina(m, rng, cx, cz, y, radio, n, mat='Piedra', losas=0, apoyo=None):
         m.caja_or((cx + d * math.cos(a), y + 0.03, cz + d * math.sin(a)), (rng.uniform(0.5, 0.9), 0.08, rng.uniform(0.4, 0.7)),
                   rng.uniform(0, 90), 'Losa', rx=rng.uniform(-5, 5), rz=rng.uniform(-5, 5))
 
+LOSAS_SUELTAS = False
+
 def losas_rotas(m, rng, x0, x1, z0, z1, y, n, evita=()):
-    """Losas levantadas o hundidas sueltas por el suelo (relieve de 2-5 cm, no molesta al andar)."""
+    """Losas levantadas o hundidas sueltas por el suelo (relieve de 2-5 cm, no molesta al andar).
+    Desactivado: se veian como parches con relieve encima del suelo (Ivan, dic. 2026)."""
+    if not LOSAS_SUELTAS: return
     k = 0
     while k < n:
         x, z = rng.uniform(x0, x1), rng.uniform(z0, z1)
@@ -218,7 +252,7 @@ def arcadas_ciegas(mu, m, ua, ub, y_base, alto, n=2, mat='Piedra'):
 
 
 # ---------------------------------------------------------------- ruina: derrumbes, brechas, grietas
-FRIA = (0.42, 0.62, 1.0)    # brillo frio (grietas, cristales, llamas espectrales): no hay luz de fuera, es subterraneo
+FRIA = (0.42, 0.62, 1.0)    # brillo frio (grietas, cristales): muy tenue, la luz de verdad es la del fuego
 
 def rocas(m, rng, cx, cz, y0, y1, rx, rz, n, tam=(0.5, 1.3), mat='Roca', apoyo=None, sillar=False):
     """Piedras en una elipse. Con apoyo: amontonadas sobre el suelo/escombros. Sin apoyo: encajadas entre y0 e y1 (tapon de un hueco)."""
@@ -236,11 +270,14 @@ def derrumbe_techo(z, m, rng, cx, cz, rx, rz, y_hueco, y_suelo, nombre):
     for capa in range(3):                      # tapon encajado en el hueco, de la boveda hacia arriba (pocas rocas grandes)
         rocas(m, rng, cx, cz, y_hueco - 0.15 + capa * 0.8, y_hueco + 0.45 + capa * 0.8, rx * 1.1, rz * 1.1, 8, (1.0, 1.7))
     raices_colgando(m, rng, cx, cz, y_hueco - 0.1, max(rx, rz) * 0.9, 3)
-    ap = Apoyo(y_suelo, cono=(cx, cz, max(rx, rz) * 1.9, 0.6 + 0.35 * max(rx, rz)))   # monton tendido, no torre
-    rocas(m, rng, cx, cz, 0, 0, rx * 0.8, rz * 0.8, 9, (0.8, 1.3), apoyo=ap)
-    rocas(m, rng, cx, cz, 0, 0, rx * 1.0, rz * 1.0, 8, (0.45, 0.8), apoyo=ap)
-    rocas(m, rng, cx, cz, 0, 0, rx * 1.2, rz * 1.2, 3, (0.35, 0.6), 'Piedra', apoyo=ap, sillar=True)
-    ruina(m, rng, cx, cz, y_suelo, max(rx, rz) * 1.7, 10, losas=5, apoyo=ap)
+    # lo que cayo: un monton grande de TRELLIS, dos pequenos alrededor y una losa partida
+    r = max(rx, rz)
+    z.d('cascotes_b', f'Cascotes_{nombre}', (cx, y_suelo, cz), rng.uniform(0, 360), esc=round(min(r * 2.2 / 2.4, 1.5), 3))   # mas grande se ve la textura estirada
+    for k in range(2):
+        a = rng.uniform(0, math.tau)
+        z.d('cascotes_a', f'Cascotes_{nombre}_{k}', (cx + r * 1.25 * math.cos(a), y_suelo, cz + r * 1.25 * math.sin(a)), rng.uniform(0, 360), esc=round(r * 0.55, 3))
+    a = rng.uniform(0, math.tau)
+    z.d('losa_partida', f'Losa_Partida_{nombre}', (cx + r * 1.6 * math.cos(a), y_suelo, cz + r * 1.6 * math.sin(a)), rng.uniform(0, 360))
 
 def grieta(mu, m, rng, u, y, n=7, mat='Grieta', ancho=0.045, sube=True):
     """Grieta en zigzag sobre la cara de un muro (y absoluta)."""
@@ -282,12 +319,22 @@ def brecha(z, mu, m, rng, u, ancho, alto, nombre, luz=True, y_rel=0.0):
             pts.append(mu.p(uu, yy, 0.52)); uu += ancho * 0.6 / 7 + rng.uniform(-0.1, 0.1); yy += rng.uniform(0.05, 0.3)
         m.barrido(pts, [mu.din] * 8, 0.09, 0.05, 'GrietaLuz', off=0.0)
         p = mu.p(u, y0 + 1.0, -0.35)
-        z.luz(f'Luz_Grieta_{nombre}', p, FRIA, 1.3, 4.5, parpadeo=(0.12, 0.6))
-        # haz de luz fria con polvo que sale de la grieta hacia la sala, cayendo un poco
-        z.haces.append(dict(pos=r3(mu.p(u, y0 + alto * 0.5, 0.45)), ry=round(math.degrees(math.atan2(mu.din[0], mu.din[2])), 1), ancho=round(ancho * 0.7, 2), alto=round(alto * 0.6, 2)))
+        z.luz(f'Luz_Grieta_{nombre}', p, FRIA, 0.4, 3, parpadeo=(0.12, 0.6))
+        # (sin haz de luz fria: la sala solo se ilumina con fuego)
+        if False: z.haces.append(dict(pos=r3(mu.p(u, y0 + alto * 0.5, 0.45)), ry=round(math.degrees(math.atan2(mu.din[0], mu.din[2])), 1), ancho=round(ancho * 0.7, 2), alto=round(alto * 0.6, 2)))
 
-def columna_caida(m, rng, x, zz, y, largo, r, yaw, trozos=3, mat='Piedra'):
-    """Fuste caido y partido en tambores."""
+COLUMNAS_CAIDAS = False
+
+def columna_caida(m, rng, x, zz, y, largo, r, yaw, trozos=3, mat='Piedra', z=None):
+    """Fuste caido y partido en tambores. Con z, se pone el modelo (KIT_Pieza_Columna_Caida, de TRELLIS) escalado al
+    largo pedido; sin z, se mete en la malla de la sala hecho con prismas.
+    Desactivada: a Ivan no le convencia el modelo (dic. 2026)."""
+    if not COLUMNAS_CAIDAS: return
+    if z is not None:
+        z.n_col = getattr(z, 'n_col', 0) + 1
+        z.d('columna_caida', f'Columna_Caida_{z.n_col}', (x + math.sin(math.radians(yaw)) * largo / 2, y, zz + math.cos(math.radians(yaw)) * largo / 2),
+            yaw - 90, esc=round(largo / 3.4, 3))
+        return
     t = 0.0; seg = largo / trozos
     for i in range(trozos):
         c = M(); c.prisma(0, 0, 0, seg * 0.95, r, r * 0.97, 10, mat)
@@ -311,6 +358,8 @@ def caja_eje(m, A, d, s, t0, t1, u0, u1, y0, y1, mat):
     def p(t, u, y): return (A[0] + d[0] * t + s[0] * u, y, A[1] + d[1] * t + s[1] * u)
     m.caja8([p(t1 if i & 1 else t0, u1 if i & 4 else u0, y1 if i & 2 else y0) for i in range(8)], mat)
 
+REJA_W, REJA_H = 3.05, 3.28   # rastrillo de TRELLIS (Modelos/Mobiliario/rastrillo) a escala 1
+
 def pasillo(z, nombre, A, B, ancho, ya, yb, t1, t2, perfil, antorchas=(), reja=None, mat='Piedra', mat_boveda=None, bloqueo=None, semilla=0):
     """Pasillo de A a B (puntos xz en las caras exteriores de los muros de las salas que une).
     El suelo pasa de ya a yb con escalones entre t1 y t2 (huella ~0.4, tabica <= 0.18)."""
@@ -318,12 +367,13 @@ def pasillo(z, nombre, A, B, ancho, ya, yb, t1, t2, perfil, antorchas=(), reja=N
     s = np.array([d[1], -d[0]]); a = ancho / 2; ys, R = perfil['ys'], perfil['R']
     dy = yb - ya; n = max(1, math.ceil(abs(dy) / 0.18 - 1e-6)) if abs(dy) > 1e-6 else 0
     ybajo = min(ya, yb) - 0.35
-    caja_eje(m, A, d, s, -T - 0.05, t1, -a - 0.05, a + 0.05, ybajo, ya, 'Losa')
+    # el suelo del pasillo empieza y acaba en la cara exterior de los muros: el de cada sala ya llega hasta ahi
+    # (antes se metia por el hueco y se solapaba con el de la sala a la misma altura: parpadeo y junta fea)
+    caja_eje(m, A, d, s, 0.0, t1, -a - 0.05, a + 0.05, ybajo, ya, 'Losa')
     for i in range(n):
         ta, tb = t1 + (t2 - t1) * i / n, t1 + (t2 - t1) * (i + 1) / n
         caja_eje(m, A, d, s, ta, tb, -a - 0.05, a + 0.05, ybajo, ya + dy * (i + 1) / n, 'Losa')
-        caja_eje(m, A, d, s, ta, ta + 0.05, -a, a, ya + dy * (i + 1) / n - 0.04, ya + dy * (i + 1) / n + 0.02, 'Piedra')   # mamperlan
-    caja_eje(m, A, d, s, t2 if n else t1, L + T + 0.05, -a - 0.05, a + 0.05, ybajo, yb, 'Losa')
+    caja_eje(m, A, d, s, t2 if n else t1, L, -a - 0.05, a + 0.05, ybajo, yb, 'Losa')
     def ysuelo(t):
         if t <= t1: return ya
         if t >= t2: return yb
@@ -334,8 +384,7 @@ def pasillo(z, nombre, A, B, ancho, ya, yb, t1, t2, perfil, antorchas=(), reja=N
         P0 = A + s * sg * a; P1 = B + s * sg * a
         mu = Muro((P0[0], P0[1]), (P1[0], P1[1]), (-sg * s[0], -sg * s[1]), ybajo, top, T)
         mu.construir(m, mat)
-        mu.caja(m, 0, t1, ya, ya + 0.3, -0.1, 0.02, mat)                 # zocalo en los tramos llanos
-        mu.caja(m, t2 if n else t1, L, yb, yb + 0.3, -0.1, 0.02, mat)
+        # sin zocalo ni mamperlanes: parecian bordillos de acera a lo largo del pasillo (Ivan, dic. 2026)
         lados.append(mu)
     nf = max(1, int(L // 2.6)); fajones = [L * i / (nf + 1) for i in range(1, nf + 1)]
     boveda_canon(m, A, B, ancho, ysuelo, ys, R, nt=max(8, int(L * 2)), ns=14, mat=mat_boveda or ('Boveda' if mat == 'Piedra' else mat), fajones=fajones)
@@ -344,7 +393,7 @@ def pasillo(z, nombre, A, B, ancho, ya, yb, t1, t2, perfil, antorchas=(), reja=N
             yf = ysuelo(tf)
             mu.caja(m, tf - 0.2, tf + 0.2, ybajo, yf + ys - 0.12, -0.12, 0.02, mat)
             mu.caja(m, tf - 0.26, tf + 0.26, yf + ys - 0.14, yf + ys + 0.02, -0.18, 0.02, mat)
-            mu.caja(m, tf - 0.25, tf + 0.25, ybajo, yf + 0.3, -0.17, 0.02, mat)
+            mu.caja(m, tf - 0.24, tf + 0.24, ybajo, yf + 0.12, -0.14, 0.02, mat)   # basa baja de la pilastra
     # impostas a la altura del arranque, siguiendo el suelo por tramos
     for mu in lados:
         for t0_, t1_ in ((0, t1), (t2 if n else t1, L)):
@@ -358,14 +407,14 @@ def pasillo(z, nombre, A, B, ancho, ya, yb, t1, t2, perfil, antorchas=(), reja=N
         z.d('antorcha', f'Antorcha_{nombre}_{k}', pos, ry)
     if reja is not None:
         tr, casa = reja; yr = ysuelo(tr)
-        # la reja mide 3.05 x 4.17 m: el mayor tamano (escala uniforme) que entra bajo el arco apuntado
-        prop = 4.17 / 3.05; x = a
+        # el rastrillo mide REJA_W x REJA_H: el mayor tamano (escala uniforme) que entra bajo el arco
+        prop = REJA_H / REJA_W; x = a
         while x > 0.3 and prop * 2 * x > ys + arco(x, a, R) - 0.1: x -= 0.02
-        esc_r = round(2 * x / 3.05, 3); w_r, h_r = 3.05 * esc_r, 4.17 * esc_r
+        esc_r = round(2 * x / REJA_W, 3); w_r, h_r = REJA_W * esc_r, REJA_H * esc_r
         # muro de cierre de 30 cm con un hueco rectangular justo a la medida de la reja
         P0 = A + d * tr + s * (-a - 0.05); P1 = A + d * tr + s * (a + 0.05)
         cierre = Muro((P0[0], P0[1]), (P1[0], P1[1]), (-d[0], -d[1]), yr - 0.05, yr + ys + arco(0, a, R) + 0.4, 0.3)
-        cierre.hueco(u=a + 0.05, w=w_r + 0.06, ys=h_r + 0.09, R=None, tipo='paso')
+        cierre.hueco(u=a + 0.05, w=w_r + 0.06, ys=h_r + 0.09, R=None, tipo='paso', marco=False)
         cierre.construir(m, mat)
         cierre.caja(m, a + 0.05 - w_r / 2 - 0.25, a + 0.05 + w_r / 2 + 0.25, yr + h_r + 0.04, yr + h_r + 0.24, -0.08, 0.38, mat)   # dintel
         c = A + d * (tr + 0.15)
@@ -388,7 +437,7 @@ def pasillo(z, nombre, A, B, ancho, ya, yb, t1, t2, perfil, antorchas=(), reja=N
                 piedra(m, rng, ap, p[0], p[2], rng.uniform(*tam_), 'Roca' if k % 3 else (mat_boveda or mat), sillar=k % 3 == 0)
         pc = wp(tb + 1.6, sg * (a - 0.9), yb_)
         nervio_caido(m, rng, pc[0], pc[2], yb_, math.degrees(math.atan2(d[1], d[0])) + 200, R=1.4, ang=60)
-    z.extra.append((f'SM_Pasillo_{z.nombre}', m, True))
+    z.extra.append((f'SM_Pasillo_{nombre}', m, True))   # una zona puede tener varios pasillos
     return lados, ysuelo
 
 # ---------------------------------------------------------------- vestibulo
@@ -412,20 +461,9 @@ def vestibulo():
         w_.moldura(m, y, 0.35, 0.14); w_.moldura(m, y + 0.35, 0.08, 0.08)
         w_.moldura(m, y + 4.45, 0.2, 0.16)                       # imposta del triforio
         w_.moldura(m, y + ys - 0.12, 0.22, 0.2)                  # cornisa
-        for k in range(3):                                       # lancetas ciegas (muro macizo: estamos bajo tierra)
-            w_.arco_ciego(m, 20 / 6 * (2 * k + 1), 1.3, 6.4, 7.9, R=1.0, ancho=0.14, vuelo=0.1)
-        for ua, ub in w_.tramos_libres(y + 4.7, y + 5.85):       # triforio: arquillos ciegos
-            nn = int((ub - ua) // 0.95)
-            for k in range(nn):
-                uc = ua + (ub - ua) * (k + 0.5) / nn
-                if min(abs(uc - g) for g in (0, 20 / 3, 40 / 3, 20)) < 0.5: continue
-                w_.arco_ciego(m, uc, 0.62, 4.68, 5.35, R=0.5, ancho=0.1, vuelo=0.08)
+        # sin lancetas ni arquillos ciegos: bajo tierra parecian ventanas tapiadas sin sentido (Ivan, dic. 2026)
         for k, g in enumerate((20 / 3, 40 / 3)):
             media_columna(w_, m, g, y, y + ys, r=0.24)
-        # arcadas ciegas en los tramos laterales sin hornacina
-        if lado in 'EO':
-            arcadas_ciegas(w_, m, 0.5, 20 / 3 - 0.5, 0.5, 2.9)
-            if lado == 'E': arcadas_ciegas(w_, m, 40 / 3 + 0.5, 19.5, 0.5, 2.9)
     esquinas(m, x0, x1, z0, z1, y, y + ys)
     for px in (-10 / 3, 10 / 3):
         for pz in (-10 / 3, 10 / 3): columna_haz(m, px, pz, y, y + ys, r=0.55)
@@ -433,9 +471,10 @@ def vestibulo():
     boveda_cruceria(m, xs, zs, y + ys, alz, Rn=1.5, n=10, huecos=(hundido,))
     derrumbe_techo(z, m, rng, -6.7, 5.6, 1.5, 1.5, altura_boveda(xs, zs, y + ys, alz, -6.7, 5.6) - 0.3, y, 'Boveda_NO')
     nervio_caido(m, rng, -8.3, 2.6, y, 20)
+    z.d('nota', 'Nota_Inicio', (-3.6, y, 2.4), 200)      # progreso: el pergamino que explica que hay que buscar
     for lado, u_, yy in (('N', 4.6, 5.3), ('E', 7.9, 6.3), ('S', 14.8, 4.9), ('N', 16.2, 6.4)):
         grieta(mu[lado], m, rng, u_, y + yy, n=8)
-    columna_caida(m, rng, 5.5, -7.8, y, 3.3, 0.24, 270)
+    columna_caida(m, rng, 5.5, -7.8, y, 3.3, 0.24, 270, z=z)
     for lado, u_ in (('E', 2.2), ('E', 18.3), ('O', 4.0), ('N', 9.0)):
         raiz(m, rng, mu[lado], u_, y + ys - 0.05, esc=1.1)
     for k, (cx, cz) in enumerate(((6.67, 6.67), (-6.67, -6.67))):
@@ -476,7 +515,7 @@ def vestibulo():
             z.d(f'estandarte_casa_{casa}', f'Estandarte_{casa}_{"ID"[sg > 0]}', pos, ry)
     # brillo frio: cristales que asoman junto al boquete
     pc, ryc = z.en_muro(mu['O'], 13.9, y, sep=1.6); z.d('cristales_a', 'Cristales_Boquete', pc, ryc + 30)
-    z.luz('Luz_Cristales_Boquete', (pc[0] + 0.3, y + 0.6, pc[2]), FRIA, 1.0, 3.5, parpadeo=(0.1, 0.5))
+    z.luz('Luz_Cristales_Boquete', (pc[0] + 0.3, y + 0.6, pc[2]), FRIA, 0.35, 2.5, parpadeo=(0.1, 0.5))
     # suciedad: cascotes junto a los pilares y al pie de un muro
     ruina(m, rng, 8.6, 7.9, y, 0.8, 9, losas=1)               # cascotes del rincon NE (antes el monton de Tripo)
     ruina(m, rng, 8.9, -7.4, y, 0.6, 5)
@@ -493,14 +532,14 @@ def gryffindor():
     suelo_rect(m, x0 - T, x1 + T, z0 - T, z1 + T, y)
     mu = muros_rect(x0, x1, z0, z1, y, y + ys + alz + 0.8)
     mu['S'].hueco(u=7, tipo='paso', **PUERTA)
+    mu['E'].hueco(u=u_de('E', x0, x1, z0, z1, 34.5), tipo='paso', **PUERTA)       # al claustro
+    mu['O'].hueco(u=u_de('O', x0, x1, z0, z1, 24.5), tipo='paso', **PUERTA)       # a la sala comun
     brecha(z, mu['E'], m, rng, u_de('E', x0, x1, z0, z1, 29.5), 2.6, 3.3, 'Capilla_E')
     for lado, w_ in mu.items():
         techo = lambda u, w_=w_: altura_boveda(xs, zs, y + ys, alz, *(lambda p: (p[0], p[2]))(w_.p(u, 0, 0)))
         for h in w_.huecos: comprobar_hueco(w_, h, techo, f'Gryffindor {lado}')
         w_.construir(m)
         w_.moldura(m, y, 0.4, 0.14); w_.moldura(m, y + ys - 0.12, 0.22, 0.2); w_.moldura(m, y + 5.0, 0.12, 0.1)
-        if lado in 'EO':   # lancetas ciegas altas en cada tramo (antes ventanas)
-            for k in range(4): w_.arco_ciego(m, u_de(lado, x0, x1, z0, z1, 24.5 + 5 * k), 1.2, 6.3, 7.9, R=0.9, ancho=0.14, vuelo=0.1)
     mu['N'].arco_ciego(m, 7, 3.0, 3.4, 7.4, R=2.3, ancho=0.24, vuelo=0.16)   # gran arco ciego tras el trono
     mu['N'].arco_ciego(m, 7, 2.2, 3.7, 7.2, R=1.7, ancho=0.12, vuelo=0.1)
     for lado in 'EO':
@@ -512,7 +551,7 @@ def gryffindor():
         for pz in (27, 32, 37): columna_haz(m, px, pz, y, y + ys, r=0.5)
     boveda_cruceria(m, xs, zs, y + ys, alz, Rn=1.5, n=10, huecos=(agujero,))
     derrumbe_techo(z, m, rng, 5.4, 29.6, 1.9, 2.3, altura_boveda(xs, zs, y + ys, alz, 5.4, 29.6) - 0.3, y, 'Boveda_Capilla')
-    columna_caida(m, rng, -5.3, 24.2, y, 3.6, 0.42, 8)
+    columna_caida(m, rng, -5.3, 24.2, y, 3.6, 0.42, 8, z=z)
     for lado, u_ in (('E', 5.6), ('E', 9.4), ('O', 2.4), ('S', 2.3)):
         raiz(m, rng, mu[lado], u_, y + ys - 0.05, esc=1.2)
     for k, (cx, cz) in enumerate(((0.0, 34.5), (-5.25, 29.5))):
@@ -520,7 +559,7 @@ def gryffindor():
     nervio_caido(m, rng, 2.4, 33.6, y, 140)
     for lado, zc, yy in (('O', 24.5, 4.2), ('N', None, 2.2), ('E', 36.0, 3.0), ('O', 39.0, 5.6)):
         u_ = 3.2 if zc is None else u_de(lado, x0, x1, z0, z1, zc); grieta(mu[lado], m, rng, u_, y + yy, n=9)
-    # muro del lado oeste: arcadas ciegas altas (los retratos van en los tramos 2 y 3)
+    # muro del lado oeste: los retratos van en los tramos 2 y 3
     for k, zc in enumerate((24.5, 29.5, 34.5, 39.5)):
         u = u_de('O', x0, x1, z0, z1, zc)
         if k in (1, 2):
@@ -528,10 +567,6 @@ def gryffindor():
             z.d('marco', f'Retrato_Gryffindor_{k}', pos, ry)
             for sg in (-1, 1):
                 pa, ra = z.en_muro(mu['O'], u + sg * 1.45, y + 2.5); z.d('antorcha', f'Antorcha_Retrato_{k}_{sg}', pa, ra)
-        else:
-            arcadas_ciegas(mu['O'], m, u - 2.3, u + 2.3, 0.5, 3.4, n=2)
-    for zc in (34.5, 39.5):
-        u = u_de('E', x0, x1, z0, z1, zc); arcadas_ciegas(mu['E'], m, u - 2.3, u + 2.3, 0.5, 3.4, n=2)
     z.sondas.append(((0, y + 3.0, 32), (14.5, 11, 20.5)))
     # tarima del trono (tres escalones) y trono bajo el gran arco ciego
     for i in range(3):
@@ -552,18 +587,21 @@ def gryffindor():
             z.d('estandarte_casa_Gryffindor', f'Estandarte_Nave_{k}_{sg}', (sg * 3.5 - sg * 0.8, y + 2.7, pz), ry_hacia(-sg, 0))
     z.d('emblema_casa_Gryffindor', 'Emblema_Trono', (0, y + 5.3, 41.72), 0)   # dentro del gran arco ciego, por encima del trono
     # derrumbe bajo la boveda rota: cascotes, losas y escombros
-    # llama espectral junto al derrumbe: el contrapunto frio del fuego del trono
-    z.d('brasero_frio', 'Brasero_Espectral', (0.3, y, 31.6), 10)
-    z.luz('Luz_Brasero_Espectral', (0.3, y + 1.5, 31.6), FRIA, 2.2, 8, sombra=True, parpadeo=(0.25, 1.5))
+    # brasero junto al derrumbe: alumbra la mitad de la nave que no llega el fuego del trono
+    z.d('brasero', 'Brasero_Derrumbe', (0.3, y, 31.6), 10)
+    z.luz('Luz_Brasero_Derrumbe', (0.3, y + 1.6, 31.6), FUEGO, 2.4, 8, sombra=True, parpadeo=(0.35, 3))
     z.d('cristales_b', 'Cristales_Derrumbe', (5.9, y, 24.6), 200)
-    z.luz('Luz_Cristales_Derrumbe', (5.7, y + 0.6, 24.8), FRIA, 0.9, 3)
+    z.luz('Luz_Cristales_Derrumbe', (5.7, y + 0.6, 24.8), FRIA, 0.3, 2.5)
     losas_rotas(m, rng, -6.5, 6.5, 22.5, 37.5, y, 16, evita=(agujero,))
-    ruina(m, rng, -6.3, 23.0, y, 0.6, 6)
+    ruina(m, rng, 6.0, 22.9, y, 0.6, 6)          # junto a los cristales (el muro oeste tiene la puerta de la sala comun)
     z.d('cofre', 'Cofre_Ofrendas', (-6.1, y, 36.0), ry_hacia(1, 0) + 10)
+    # progreso: reto del Rayo (romper los escombros que tapan el cofre) y emblema dentro
+    z.d('escombros_rompibles', 'Escombros_Rompibles_Gryffindor', (-5.9, y, 36.0), 30, esc=1.15)
+    z.d('emblema_Gryffindor', 'Emblema_Gryffindor', (-6.1, y + 0.3, 36.0), ry_hacia(1, 0))
     z.d('candelabro_pie', 'Candelabro_Retratos', (-5.9, y, 32.0), 0)
     # objetos propios de Gryffindor: armas, armaduras y tapices rojos
-    pa, ra = z.en_muro(mu['E'], u_de('E', x0, x1, z0, z1, 35.6), y, sep=0.2); z.d('armero', 'Armero_Capilla', pa, ra, pared=False)
-    sx, sz = sitio_libre(z, -5.2, 24.4, 0.4, 0.35, y); z.d('armadura', 'Armadura_0', (sx, y, sz), ry_hacia(1, 0))
+    pa, ra = z.en_muro(mu['E'], u_de('E', x0, x1, z0, z1, 26.3), y, sep=0.2); z.d('armero', 'Armero_Capilla', pa, ra, pared=False)   # la puerta del claustro ocupa el tramo 32-37
+    z.d('armadura', 'Armadura_0', (-6.35, y, 27.6), ry_hacia(1, 0))   # contra el muro oeste, junto a la puerta de la sala comun
     sx, sz = sitio_libre(z, 5.3, 37.2, 0.4, 0.35, y); z.d('armadura', 'Armadura_1', (sx, y, sz), ry_hacia(-1, -0.3))
     pt, rt = z.en_muro(mu['E'], u_de('E', x0, x1, z0, z1, 24.6), y + 5.3, sep=0.03); z.d('tapiz', 'Estandarte_Tapiz_E', pt, rt, pared=False)
     pt, rt = z.en_muro(mu['O'], u_de('O', x0, x1, z0, z1, 38.6), y + 5.3, sep=0.03); z.d('tapiz', 'Estandarte_Tapiz_O', pt, rt, pared=False)
@@ -580,7 +618,6 @@ def hufflepuff():
     ysv = 3.2; top = y + ysv + 2.85 + 0.6
     mu = muros_rect(x0, x1, z0, z1, y, top)
     mu['O'].hueco(u=9, tipo='paso', **PUERTA)
-    mu['E'].hueco(u=9.15, w=2.8, ys=1.7, R=None, tipo='nicho', fondo=0.5)      # hogar de la chimenea
     naves = [(-3, 2.7), (3.3, 9)]
     def techo_fin(w_):
         def f(u):
@@ -591,14 +628,15 @@ def hufflepuff():
         return f
     for lado in 'OE':
         for h in mu[lado].huecos: comprobar_hueco(mu[lado], h, techo_fin(mu[lado]), f'Hufflepuff {lado}')
-    brecha(z, mu['N'], m, rng, 1.75, 1.8, 2.6, 'Bodega_N', luz=False)
+    for h in mu['N'].huecos: comprobar_hueco(mu['N'], h, lambda u: y + ysv, 'Hufflepuff N')
+    mu['N'].hueco(u=2.2, tipo='paso', **PUERTA_CRIPTA)                               # pasillo al claustro (antes un boquete)
     for lado, w_ in mu.items():
         w_.construir(m); w_.moldura(m, y, 0.3, 0.1)
         if lado in 'NS': w_.moldura(m, y + ysv - 0.15, 0.18, 0.16)
     # arcada central entre las dos naves
     arc = Muro((x0, 2.7), (x1, 2.7), (0, -1), y, top, T)
     for k, uc in enumerate((1.75, 5.25, 8.75, 12.25)):
-        arc.hueco(u=uc, w=2.6, ys=1.9, R=1.3, tipo='paso')
+        arc.hueco(u=uc, w=2.6, ys=1.9, R=1.3, tipo='paso', marco=False)
     for h in arc.huecos: comprobar_hueco(arc, h, lambda u: y + ysv + 0.06, 'Hufflepuff arcada')
     arc.construir(m); arc.moldura(m, y, 0.3, 0.1)
     for u in (3.5, 7, 10.5):   # pilares de la arcada con capitel
@@ -612,30 +650,24 @@ def hufflepuff():
             mu[lado].caja(m, u - 0.25, u + 0.25, y, y + ysv - 0.1, -0.16, 0.02, 'Piedra')
             mu[lado].caja(m, u - 0.32, u + 0.32, y + ysv - 0.14, y + ysv + 0.02, -0.22, 0.02, 'Piedra')
     z.sondas.append(((27, y + 2.0, 3), (14.5, 6.5, 12.5)))
-    # chimenea: campana y fuego
-    E = mu['E']
-    E.caja(m, 9.15 - 1.75, 9.15 + 1.75, y + 1.7, y + 2.05, -0.75, 0.02, 'Piedra')
-    E.caja(m, 9.15 - 1.6, 9.15 + 1.6, y + 2.05, y + 3.2, -0.62, 0.02, 'Piedra')
-    E.caja(m, 9.15 - 1.2, 9.15 + 1.2, y + 3.2, y + 5.6, -0.45, 0.02, 'Ladrillo')
-    for sg in (-1, 1): E.caja(m, 9.15 + sg * 1.55 - 0.15, 9.15 + sg * 1.55 + 0.15, y, y + 1.7, -0.3, 0.02, 'Piedra')
-    pf = E.p(9.15, y, 0.28)
-    for k in range(3):
-        m.caja_or((pf[0] + 0.05 * k, y + 0.1 + 0.1 * k, pf[2] + (k - 1) * 0.25), (0.15, 0.15, 1.3), 90 + 20 * (k - 1), 'Madera')
-    m.prisma(pf[0], pf[2], y, y + 0.08, 0.7, 0.55, 10, 'Brasa')
-    pfu = E.p(9.15, y, 0.22); z.d('fuego_hogar', 'Fuego_Hogar', (pfu[0], y, pfu[2]), 0)
+    # chimenea de TRELLIS (elegida por Ivan) con troncos y morillo dentro; el fuego son particulas
+    E = mu['E']; pch, rch = z.en_muro(E, 9.15, y); z.d('chimenea', 'Chimenea_Hufflepuff', pch, rch, pared=False)
+    pf = E.p(9.15, y, -0.95); z.d('troncos', 'Troncos_Hufflepuff', (pf[0], y + 0.1, pf[2]), rch)
+    z.d('fuego_hogar', 'Fuego_Hogar', (pf[0], y + 0.25, pf[2]), 0)
     z.luz('Luz_Hogar', (pf[0] - 0.9, y + 1.0, pf[2]), FUEGO, 4.5, 11, sombra=True, parpadeo=(0.4, 3.5))
-    z.d('caldero', 'Caldero_Hogar', (pf[0] - 1.3, y, pf[2] - 1.9), ry_hacia(-1, 0))
+    z.d('caldero', 'Caldero_Hogar', (pf[0] - 1.7, y, pf[2] - 2.0), ry_hacia(-1, 0))   # al lado de la chimenea, no delante
     # cocina y despensa: cada cosa una sola vez y agrupada como se usaria
     z.d('mesa_larga', 'Mesa_Cocina', (27.2, y, 6.1), 90)
     z.d('velas_c', 'Velas_Mesa', (27.0, y + 0.86, 5.6), 40)
     z.luz('Luz_Velas_Mesa', (27.0, y + 1.3, 5.6), VELA, 1.3, 4)
     z.d('barriles', 'Barriles_Despensa', (21.7, y, -2.25), ry_hacia(0, 1) + 15)
     z.d('cajas', 'Cajas_Despensa', (21.4, y, 4.9), ry_hacia(1, 0) - 8)
-    pos, ry = z.en_muro(mu['N'], 8.75, y); z.d('alacena_despensa', 'Alacena', pos, ry, pared=True)
-    z.d('cofre', 'Cofre_Grano', (22.7, y, 7.95), ry_hacia(0, -1) + 12)
+    pos, ry = z.en_muro(mu['N'], 8.75, y, sep=ZOCALO); z.d('alacena_despensa', 'Alacena', pos, ry, pared=False)
+    z.d('cofre', 'Cofre_Sellado_Hufflepuff', (22.7, y, 7.95), ry_hacia(0, -1) + 12)   # progreso: solo se abre con el hechizo Abrir
+    z.d('emblema_Hufflepuff', 'Emblema_Hufflepuff', (22.7, y + 0.3, 7.95), 0)
     z.d('candelabro_pie', 'Candelabro_Bodega', (33.2, y, -1.9), 0)
-    z.d('emblema_casa_Hufflepuff', 'Emblema_Chimenea', E.p(9.15, y + 3.9, -0.45), ry_hacia(-1, 0))
-    for k, u in enumerate((4.5, 12.0)):
+    z.d('emblema_casa_Hufflepuff', 'Emblema_Chimenea', E.p(9.15, y + 4.4, -0.05), ry_hacia(-1, 0))   # en el muro, por encima de la chimenea
+    for k, u in enumerate((6.9, 12.0)):
         pos, ry = z.en_muro(mu['N'], u, y + 0.5); z.d('estandarte_casa_Hufflepuff', f'Estandarte_{k}', pos, ry)
     for k, u in enumerate((5.25, 12.25)):
         pos, ry = z.en_muro(mu['S'], u, y + 1.6); z.d('marco', f'Retrato_Hufflepuff_{k}', pos, ry)
@@ -651,10 +683,9 @@ def hufflepuff():
     for lado, u_ in (('S', 9.0), ('N', 11.0)):
         raiz(m, rng, mu[lado], u_, y + ysv - 0.05, esc=0.9)
     # objetos propios de Hufflepuff: plantas, miel y utensilios de cocina
-    sx, sz = sitio_libre(z, 28.75, -1.9, 0.55, 0.5, y); z.d('maceta_a', 'Maceta_0', (sx, y, sz), 0)
-    sx, sz = sitio_libre(z, 21.6, 2.6, 0.6, 0.6, y, ry=40); z.d('maceta_b', 'Maceta_1', (sx, y, sz), 40)
+    # sin macetas: parecian de terraza moderna (Ivan, dic. 2026)
     sx, sz = sitio_libre(z, 31.4, 7.85, 0.85, 0.32, y); z.d('tarros_miel', 'Tarros_Miel', (sx, y, sz), ry_hacia(0, -1))
-    pu, ru = z.en_muro(mu['E'], u_de('E', x0, x1, z0, z1, 1.6), y, sep=0.2); z.d('utensilios', 'Utensilios_Cocina', pu, ru, pared=False)
+    pu, ru = z.en_muro(mu['E'], u_de('E', x0, x1, z0, z1, 1.6), y + 1.45); z.d('utensilios', 'Utensilios_Cocina', pu, ru, pared=False)   # barra colgada en el muro
     return z
 
 # ---------------------------------------------------------------- Ravenclaw: torre-biblioteca
@@ -682,13 +713,12 @@ def ravenclaw():
         w_ = Muro((B[0], B[1]), (A[0], A[1]), (-nk[0], -nk[1]), y, top, T); muros.append((k, w_, nk))
     L = muros[0][1].L
     for k, w_, nk in muros:
-        if k == 0: w_.hueco(u=L / 2, tipo='paso', **PUERTA)
+        if k in (0, 3): w_.hueco(u=L / 2, tipo='paso', **PUERTA)          # 3: a la galeria
         if k == 10: brecha(z, w_, m, rng, L / 2, 2.2, 3.0, 'Torre')
         for h in w_.huecos: comprobar_hueco(w_, h, lambda u: y + ys, f'Ravenclaw lado {k}')
         w_.construir(m)
         w_.moldura(m, y, 0.35, 0.12); w_.moldura(m, y + ys - 0.15, 0.25, 0.22)
         if k != 0: w_.moldura(m, y + 3.75, 0.14, 0.12)            # imposta sobre las estanterias
-        if k not in (0, 5, 7): w_.arco_ciego(m, L / 2, 1.6, 4.4, 6.6, R=1.2, ancho=0.16, vuelo=0.1)
         if k in (2, 11): grieta(w_, m, rng, L / 2 + 1.2, y + 4.2, n=9)
     # columnillas en las esquinas que suben hasta el arranque de la boveda
     for p in esq:
@@ -730,15 +760,13 @@ def ravenclaw():
     # con retrato, dos librerias a los lados del cuadro. Las antorchas van en las columnillas de las esquinas.
     libre = L - 2 * 0.42                                  # entre las columnillas de las esquinas
     for k, w_, nk in muros:
-        if k in (0, 10): continue
+        if k in (0, 3, 10): continue
         if k in (4, 8):
             pos, ry = z.en_muro(w_, L / 2, y + 1.75); z.d('marco', f'Retrato_Ravenclaw_{k}', pos, ry)
             lado = (libre - 1.8) / 2
-            for sg in (-1, 1):
-                pl, rl = z.en_muro(w_, L / 2 + sg * (0.9 + lado / 2), y)
-                colocar(m, piezas_libreria(lado, semilla=k * 10 + sg), pl, rl)
+            for sg in (-1, 1): librerias(z, w_, L / 2 + sg * (0.9 + lado / 2), lado, y, f'{k}_{sg}')
         else:
-            pl, rl = z.en_muro(w_, L / 2, y); colocar(m, piezas_libreria(libre, semilla=k), pl, rl)
+            librerias(z, w_, L / 2, libre, y, f'{k}')
         if k in (5, 7):
             pos, ry = z.en_muro(w_, L / 2, y + 4.05); z.d('estandarte_casa_Ravenclaw', f'Estandarte_{k}', pos, ry)
     for i in (4, 5, 8, 9):                                # antorchas en las columnillas de los tramos con retrato
@@ -747,8 +775,8 @@ def ravenclaw():
         z.d('antorcha', f'Antorcha_Columna_{i}', pa, ry_hacia(dd[0], dd[2]), hollin=False)
     _, w10, _ = muros[10]
     pc, ryc = z.en_muro(w10, L / 2 + 0.6, y, sep=2.4); z.d('cristales_b', 'Cristales_Torre', pc, ryc)
-    z.luz('Luz_Cristales_Torre', (pc[0], y + 0.6, pc[2]), FRIA, 1.0, 3.5)
-    columna_caida(m, rng, C[0] - 4.4, C[1] - 3.0, y, 2.4, 0.17, 35, trozos=2)
+    z.luz('Luz_Cristales_Torre', (pc[0], y + 0.6, pc[2]), FRIA, 0.35, 2.5)
+    columna_caida(m, rng, C[0] - 4.4, C[1] - 3.0, y, 2.4, 0.17, 35, trozos=2, z=z)
     for k_ in (2, 6, 9):
         raiz(m, rng, muros[k_][1], L * 0.3, y + ys - 0.1, esc=1.3)
     z.sondas.append(((C[0], y + 3.0, C[1]), (16, 13, 16)))
@@ -756,14 +784,15 @@ def ravenclaw():
     m.prisma(C[0], C[1], y, y + 0.2, 1.2, 1.2, 12, 'PiedraOscura', liso=False)
     m.prisma(C[0], C[1], y + 0.2, y + 0.3, 0.75, 0.75, 12, 'Piedra', liso=False)
     z.d('bola_cristal', 'Bola_Cristal', (C[0], y + 0.3, C[1]), 0)
-    z.d('mesa_libros', 'Mesa_Estudio_A', (C[0] - 3.4, y, C[1] + 1.2), 110)
-    z.d('candelabro_pie', 'Candelabro_Lectura', (C[0] + 3.2, y, C[1] - 1.6), 250)
-    z.d('velas_a', 'Velas_Estudio', (C[0] + 2.9, y, C[1] + 2.4), 70)
-    z.luz('Luz_Velas_Estudio', (C[0] + 2.9, y + 0.6, C[1] + 2.4), VELA, 1.2, 3.5)
-    # objetos propios de Ravenclaw: instrumentos astronomicos y pergaminos
-    sx, sz = sitio_libre(z, -2.4, -32.0, 0.38, 0.38, y); z.d('esfera_armilar', 'Esfera_Armilar', (sx, y, sz), ry_hacia(2.4, 3.4))
-    sx, sz = sitio_libre(z, 1.7, -24.0, 0.5, 0.5, y); z.d('telescopio', 'Telescopio', (sx, y, sz), 200)
-    sx, sz = sitio_libre(z, 1.9, -33.3, 0.62, 0.32, y, ry=ry_hacia(-1.9, 4.7)); z.d('mesa_pergaminos', 'Mesa_Pergaminos', (sx, y, sz), ry_hacia(-1.9, 4.7))
+    # rincon de estudio delante de las librerias de los tramos 2 y 3; el telescopio en el 6, mirando a la boveda
+    def ante(k, u, sep, d=0.0):
+        pos, ry = z.en_muro(muros[k][1], L / 2 + u, y, sep=sep); return (pos[0], y, pos[2]), ry + d
+    p_, r_ = ante(9, 0.0, 0.95); z.d('mesa_libros', 'Mesa_Estudio_A', p_, r_)        # cajones hacia la sala: el alumno se sienta mirando a la libreria
+    p_, r_ = ante(9, -1.45, 0.75); z.d('candelabro_pie', 'Candelabro_Lectura', p_, r_)
+    p_, r_ = ante(9, 1.55, 0.85); z.d('esfera_armilar', 'Esfera_Armilar', p_, r_)
+    p_, r_ = ante(2, 0.0, 0.9); z.d('mesa_pergaminos', 'Mesa_Pergaminos', p_, r_)
+    p_, r_ = ante(6, 0.0, 1.1); z.d('telescopio', 'Telescopio', p_, r_)
+    p_, r_ = ante(11, 0.4, 0.7); z.d('emblema_Ravenclaw', 'Emblema_Ravenclaw', (p_[0], y + 1.3, p_[2]), r_)   # progreso: solo se ve con Lumos
     return z
 
 # ---------------------------------------------------------------- Slytherin: cripta
@@ -802,7 +831,7 @@ def slytherin():
                 for fila, yb in enumerate((0.25, 1.05)):
                     h = w_.hueco(u=uc, w=1.35, yb=yb, ys=yb + 0.55, R=None, tipo='nicho', fondo=0.5)
                     loculos.append((lado, uc, yb, k))
-    brecha(z, mu['S'], m, rng, 14.0, 2.0, 1.75, 'Cripta_S')
+    mu['S'].hueco(u=u_de('S', x0, x1, z0, z1, -24.0), tipo='paso', **PUERTA_CRIPTA)   # escalera a la galeria (antes un boquete)
     for lado, w_ in mu.items():
         techo = lambda u, w_=w_: altura_boveda(xs, zs, y + ys, alz, *(lambda p: (p[0], p[2]))(w_.p(u, 0, 0)), Rn=1.0)
         for h in w_.huecos: comprobar_hueco(w_, h, techo, f'Slytherin {lado}')
@@ -818,7 +847,7 @@ def slytherin():
     hundido = lambda x, zz: ((x + 36.1) / 1.3) ** 2 + ((zz - 3.5) / 1.05) ** 2 < 1.0
     boveda_cruceria(m, xs, zs, y + ys, alz, Rn=1.0, n=8, mat='PiedraOscura', nervio='PiedraOscura', ancho_nervio=0.22, ancho_fajon=0.36, huecos=(hundido,))
     derrumbe_techo(z, m, rng, -36.1, 3.5, 1.3, 1.05, altura_boveda(xs, zs, y + ys, alz, -36.1, 3.5, Rn=1.0) - 0.2, y, 'Boveda_Cripta')
-    columna_caida(m, rng, -27.6, 6.7, y, 2.4, 0.3, 100, mat='PiedraOscura')
+    columna_caida(m, rng, -27.6, 6.7, y, 2.4, 0.3, 100, mat='PiedraOscura', z=z)
     for lado, u_ in (('N', 2.0), ('N', 14.0), ('S', 6.0), ('O', 1.5), ('O', 14.5), ('E', 1.5), ('E', 14.5)):
         raiz(m, rng, mu[lado], u_, y + ys + 0.6, esc=0.85)
     for k, (cx, cz) in enumerate(((-32, 0.0),)):
@@ -830,7 +859,7 @@ def slytherin():
     sel = rng.sample(loculos, k=min(9, len(loculos)))
     for i, (lado, uc, yb, k) in enumerate(sel):
         pos, ry = z.en_muro(mu[lado], uc + rng.uniform(-0.08, 0.08), y + yb + 0.03, sep=-0.25)
-        z.d('huesos_a' if i % 2 else 'huesos_b', f'Huesos_{i}', pos, ry + rng.uniform(-5, 5), esc=0.72)
+        z.d('huesos_a' if i % 2 else 'huesos_b', f'Huesos_{i}', pos, ry + rng.uniform(-5, 5), esc=0.62)
     # retratos de la casa
     for lado, k in sorted(retratos):
         us = sorted(u_de(lado, x0, x1, z0, z1, v) for v in xs); u = (us[k] + us[k + 1]) / 2
@@ -839,6 +868,8 @@ def slytherin():
         z.luz(f'Luz_Velas_Retrato_{lado}', (pv[0], y + 0.5, pv[2]), (0.75, 1.0, 0.65), 1.2, 3.5)
     # sarcofagos: uno abierto, dos cerrados, colocados a distinto angulo, y un altar con velas al fondo
     z.d('sarcofago', 'Sarcofago_A', (-36.0, y, -5.4), 90)
+    z.d('sello', 'Sello_Slytherin', (-36.0, y + 1.02, -5.4), 90)                       # progreso: Lumos, Abrir y Rayo
+    z.d('emblema_Slytherin', 'Emblema_Slytherin', (-36.0, y + 1.15, -5.4), 90)
     z.d('sarcofago_abierto', 'Sarcofago_Abierto', (-24.2, y, 5.6), 4)
     z.d('sarcofago', 'Sarcofago_B', (-32.0, y, -6.3), 82)
     z.d('altar', 'Altar_Cripta', (-37.1, y, 0), ry_hacia(1, 0))
@@ -846,29 +877,271 @@ def slytherin():
     z.luz('Luz_Altar_Cripta', (-36.6, y + 1.6, 0), (0.8, 1.0, 0.7), 1.8, 5.5, sombra=True)
     z.d('velas_a', 'Velas_Sarcofago', (-37.3, y, -4.0), 130, esc=0.8)
     z.luz('Luz_Velas_Sarcofago', (-37.3, y + 0.5, -4.0), VELA, 1.1, 3.5)
-    pos, ry = z.en_muro(mu['N'], u_de('N', x0, x1, z0, z1, -32.0), y); z.d('estante_venenos', 'Estante_Venenos', pos, ry, pared=True)
+    pos, ry = z.en_muro(mu['N'], u_de('N', x0, x1, z0, z1, -32.0), y, sep=ZOCALO); z.d('estante_venenos', 'Estante_Venenos', pos, ry, pared=False)
     z.luz('Luz_Venenos', (pos[0], y + 1.2, pos[2] - 0.8), (0.4, 1.0, 0.45), 1.0, 3.5, parpadeo=(0.15, 1.2))
     z.d('emblema_casa_Slytherin', 'Emblema_Altar', mu['O'].p(8, y + 2.0, -0.1), ry_hacia(1, 0))
     for k, u in enumerate((11.5,)):
         pos, ry = z.en_muro(mu['O'], u, y + 0.15)
         z.d('estandarte_casa_Slytherin', f'Estandarte_{k}', pos, ry, esc=0.75)
-    ruina(m, rng, -24.0, -6.6, y, 0.7, 9, 'PiedraOscura', losas=2)
+    ruina(m, rng, -27.2, -6.9, y, 0.5, 6, 'PiedraOscura', losas=1)    # fuera del paso a la galeria
     losas_rotas(m, rng, -37.5, -22.5, -7.5, 7.5, y, 12, evita=(lambda x, zz: bx0 - 0.5 < x < bx1 + 0.5 and bz0 - 0.5 < zz < bz1 + 0.5,))
     z.sondas.append(((-30, y + 1.5, 0), (16.5, 4.5, 16.5)))
     # brillo frio que se refleja en el agua negra del estanque
     z.d('cristales_a', 'Cristales_Estanque', (bx0 - 0.15, y + 0.5, bz0 - 0.15), 40, esc=0.8)
-    z.luz('Luz_Cristales_Estanque', (bx0 + 0.4, y + 0.9, bz0 + 0.3), FRIA, 1.2, 4.5, parpadeo=(0.1, 0.5))
+    z.luz('Luz_Cristales_Estanque', (bx0 + 0.4, y + 0.9, bz0 + 0.3), FRIA, 0.4, 3, parpadeo=(0.1, 0.5))
     z.d('hongos_b', 'Hongos_Cripta', (-37.2, y, -6.8), 60)
     z.luz('Luz_Hongos_Cripta', (-37.0, y + 0.4, -6.6), (0.35, 0.95, 0.75), 0.8, 3)
-    z.niebla.append(dict(centro=(-30, y + 2, 0), tam=(17, 6, 17), densidad=0.09, color=(0.05, 0.07, 0.06)))
-    z.niebla.append(dict(centro=(-16, -1, 0), tam=(11, 6, 4), densidad=0.06, color=(0.05, 0.07, 0.07)))
+    z.niebla.append(dict(centro=(-30, y + 2, 0), tam=(17, 6, 17), densidad=0.09, color=(0.012, 0.016, 0.013)))
+    z.niebla.append(dict(centro=(-16, -1, 0), tam=(11, 6, 4), densidad=0.06, color=(0.012, 0.015, 0.014)))
     # objetos propios de Slytherin: frascos de pocion y serpientes de piedra junto al altar
-    fx, fz = sitio_libre(z, -24.0, -6.5, 0.68, 0.35, y, ry=ry_hacia(-1, 0)); z.d('mesa_frascos_a', 'Mesa_Frascos_0', (fx, y, fz), ry_hacia(-1, 0))
+    fx, fz = sitio_libre(z, -22.9, 3.4, 0.68, 0.35, y, ry=ry_hacia(-1, 0)); z.d('mesa_frascos_a', 'Mesa_Frascos_0', (fx, y, fz), ry_hacia(-1, 0))
     sx, sz = sitio_libre(z, -34.7, 6.3, 0.68, 0.35, y); z.d('mesa_frascos_b', 'Mesa_Frascos_1', (sx, y, sz), ry_hacia(0, -1))
     z.luz('Luz_Frascos_0', (fx, y + 1.3, fz), (0.4, 1.0, 0.5), 0.7, 3.0)
     for sg in (-1, 1):
         sx, sz = sitio_libre(z, -36.6, sg * 2.7, 0.45, 0.45, y, max_r=0.6); z.d('serpiente', f'Serpiente_{"S" if sg < 0 else "N"}', (sx, y, sz), ry_hacia(1, 0))
     return z
 
+
+# ================================================================ zonas nuevas (dic. 2026): mas mapa sin agrandar las salas
+# Todas las uniones llevan el mismo marco de piedra (geo.Muro.marco) y, donde cambia la altura, un pasillo-antesala con
+# escalones. Plano aprobado por Ivan: claustro al NE, galeria al SO, sala comun de Gryffindor al NO y criptas bajo el claustro.
+
+def antorchas_muro(z, mu, us, y, alto, nombre, sep=0.0):
+    """Antorchas en la cara de un muro; sep > 0 las adelanta (p. ej. sobre una media columna, sin mancha de hollin)."""
+    for k, u in enumerate(us):
+        pa, ra = z.en_muro(mu, u, y + alto, sep=sep); z.d('antorcha', f'Antorcha_{nombre}_{k}', pa, ra, hollin=sep == 0)
+
+def claustro():
+    """Claustro cubierto entre Gryffindor y Hufflepuff: crujias con boveda alrededor de un patio con arcada sobre antepecho.
+    La boveda del centro se hundio: tapon de roca (no entra luz de fuera) y el monton de escombros en el patio."""
+    z = Zona('Claustro'); m = z.m; rng = random.Random('claustro')
+    y = 0.0; x0, x1, z0, z1 = 16, 34, 25.5, 43.5; c = 3.5
+    px0, px1, pz0, pz1 = x0 + c, x1 - c, z0 + c, z1 - c          # patio
+    xs = [x0, px0, px1, x1]; zs = [z0, pz0, pz1, z1]; ys, alz = 4.2, 3.0
+    pasillo(z, 'Claustro_Gryffindor', (7.6, 34.5), (x0 - T, 34.5), PUERTA['w'], 1.8, y, 1.4, 1.4 + 10 * 0.4, PUERTA, antorchas=((3.9, 1),))
+    pasillo(z, 'Claustro_Hufflepuff', (31.8, 9.6), (31.8, z0 - T), PUERTA_CRIPTA['w'], -1.6, y, 2.0, 2.0 + 9 * 0.4, PUERTA_CRIPTA,
+            antorchas=((3.5, -1), (9.0, 1), (13.4, -1)), mat_boveda='Ladrillo', reja=(0.9, 'Hufflepuff_Claustro'))
+    suelo_rect(m, x0 - T, x1 + T, z0 - T, z1 + T, y)
+    m.cara([(px0, y + 0.012, pz0), (px0, y + 0.012, pz1), (px1, y + 0.012, pz1), (px1, y + 0.012, pz0)], 'Tierra', n=(0, 1, 0))   # patio de tierra
+    mu = muros_rect(x0, x1, z0, z1, y, y + ys + alz + 0.8)
+    mu['O'].hueco(u=u_de('O', x0, x1, z0, z1, 34.5), tipo='paso', **PUERTA)
+    mu['S'].hueco(u=u_de('S', x0, x1, z0, z1, 31.8), tipo='paso', **PUERTA_CRIPTA)
+    mu['N'].hueco(u=u_de('N', x0, x1, z0, z1, 25.0), tipo='paso', **PUERTA_CRIPTA)          # escalera a las criptas
+    for lado, w_ in mu.items():
+        techo = lambda u, w_=w_: altura_boveda(xs, zs, y + ys, alz, *(lambda p: (p[0], p[2]))(w_.p(u, 0, 0)), Rn=1.0)
+        for h in w_.huecos: comprobar_hueco(w_, h, techo, f'Claustro {lado}')
+        w_.construir(m)
+        w_.moldura(m, y, 0.35, 0.12); w_.moldura(m, y + ys - 0.15, 0.2, 0.18)
+    esquinas(m, x0, x1, z0, z1, y, y + ys)
+    for lado, lineas in (('N', (px0, px1)), ('S', (px0, px1)), ('O', (pz0, pz1)), ('E', (pz0, pz1))):
+        for v in lineas: media_columna(mu[lado], m, u_de(lado, x0, x1, z0, z1, v), y, y + ys)
+    # arcada del patio: cinco arcos por lado sobre antepecho; el del centro baja hasta el suelo (entrada al patio)
+    lados = [((px0, pz0 - 0.25), (px1, pz0 - 0.25), (0, -1)), ((px1, pz1 + 0.25), (px0, pz1 + 0.25), (0, 1)),
+             ((px0 - 0.25, pz1), (px0 - 0.25, pz0), (-1, 0)), ((px1 + 0.25, pz0), (px1 + 0.25, pz1), (1, 0))]
+    for A_, B_, d_ in lados:
+        arc = Muro(A_, B_, d_, y, y + ys, 0.5); n_ = 5; paso_ = arc.L / n_
+        for k in range(n_):
+            arc.hueco(u=paso_ * (k + 0.5), w=paso_ - 0.6, yb=0.0 if k == 2 else 0.7, ys=2.5, tipo='paso', marco=False)
+        arc.construir(m, 'Sillar'); arc.moldura(m, y + ys - 0.25, 0.25, 0.12, 'Sillar')
+        for k in range(1, n_):                                                           # columnillas entre arcos
+            q = arc.p(paso_ * k, 0, 0.25); m.prisma(q[0], q[2], y + 0.7, y + 2.5, 0.16, 0.16, 10, 'Sillar', tapas=(False, False))
+    for px in (px0, px1):
+        for pz in (pz0, pz1): columna_haz(m, px, pz, y, y + ys, r=0.42)
+    hundido = lambda x, zz: math.hypot(x - 25.0, zz - 34.5) < 2.8
+    boveda_cruceria(m, xs, zs, y + ys, alz, Rn=1.0, n=12, huecos=(hundido,))
+    derrumbe_techo(z, m, rng, 25.0, 34.5, 2.8, 2.8, altura_boveda(xs, zs, y + ys, alz, 25.0, 34.5, Rn=1.0) - 0.3, y, 'Boveda_Claustro')
+    for lado, u_, yy in (('E', 4.0, 2.1), ('N', 13.5, 1.4), ('S', 5.0, 2.6)):
+        grieta(mu[lado], m, rng, u_, y + yy, n=8)
+    for lado, u_ in (('E', 12.0), ('O', 3.0)):
+        raiz(m, rng, mu[lado], u_, y + ys - 0.05, esc=1.0)
+    # luz: antorchas en los muros de las crujias y un brasero en el patio, junto al derrumbe
+    antorchas_muro(z, mu['O'], (u_de('O', x0, x1, z0, z1, 29.6), u_de('O', x0, x1, z0, z1, 39.4)), y, 2.3, 'Claustro_O')
+    antorchas_muro(z, mu['E'], (u_de('E', x0, x1, z0, z1, 34.5),), y, 2.3, 'Claustro_E')
+    antorchas_muro(z, mu['N'], (u_de('N', x0, x1, z0, z1, 20.0), u_de('N', x0, x1, z0, z1, 30.0)), y, 2.3, 'Claustro_N')
+    antorchas_muro(z, mu['S'], (u_de('S', x0, x1, z0, z1, 22.0),), y, 2.3, 'Claustro_S')
+    z.d('brasero', 'Brasero_Patio', (px0 + 1.6, y, pz0 + 1.6), 25)
+    z.d('pozo', 'Pozo_Patio', (21.4, y, 38.2), 20)                                     # pozo seco en el patio, lejos del derrumbe
+    for k, (lado, v) in enumerate((('N', 21.5), ('N', 28.5), ('E', 30.0), ('E', 39.0))):
+        pb, rb = z.en_muro(mu[lado], u_de(lado, x0, x1, z0, z1, v), y, sep=ZOCALO + 0.3); z.d('banco_piedra', f'Banco_Claustro_{k}', pb, rb, pared=False)
+    z.luz('Luz_Brasero_Patio', (px0 + 1.6, y + 1.6, pz0 + 1.6), FUEGO, 2.4, 8, sombra=True, parpadeo=(0.35, 3))
+    z.sondas.append(((25, y + 2.5, 34.5), (18.5, 8, 18.5)))
+    return z
+
+def galeria():
+    """Galeria abovedada al SO que une Slytherin (escalera que sube) con Ravenclaw: estatuas en hornacinas y tapices."""
+    z = Zona('Galeria'); m = z.m; rng = random.Random('galeria')
+    y = 0.0; x0, x1, z0, z1 = -27, -12, -32.6, -24.6
+    xs = [-27, -22, -17, -12]; zs = [z0, z1]; ys, alz = 4.6, 3.2
+    pasillo(z, 'Galeria_Slytherin', (-24.0, -8.6), (-24.0, z1 + T), PUERTA_CRIPTA['w'], -2.4, y, 4.0, 4.0 + 14 * 0.4, PUERTA_CRIPTA,
+            antorchas=((2.0, 1), (12.0, -1)), mat='PiedraOscura', reja=(0.9, 'Slytherin_Galeria'))
+    xr = -(8.0 * math.cos(math.pi / 12) + T)                                  # cara exterior del lado oeste de la torre
+    pasillo(z, 'Galeria_Ravenclaw', (x1 + T, -28.6), (xr, -28.6), PUERTA['w'], y, 0.9, 0.4, 0.4 + 5 * 0.4, PUERTA)
+    suelo_rect(m, x0 - T, x1 + T, z0 - T, z1 + T, y)
+    mu = muros_rect(x0, x1, z0, z1, y, y + ys + alz + 0.8)
+    mu['N'].hueco(u=u_de('N', x0, x1, z0, z1, -24.0), tipo='paso', **PUERTA_CRIPTA)
+    mu['E'].hueco(u=u_de('E', x0, x1, z0, z1, -28.6), tipo='paso', **PUERTA)
+    hornacinas = [mu['S'].hueco(u=u_de('S', x0, x1, z0, z1, xc), w=1.7, yb=0.55, ys=3.0, tipo='nicho', fondo=0.48) for xc in (-24.5, -19.5, -14.5)]
+    for lado, w_ in mu.items():
+        techo = lambda u, w_=w_: altura_boveda(xs, zs, y + ys, alz, *(lambda p: (p[0], p[2]))(w_.p(u, 0, 0)), Rn=1.0)
+        for h in w_.huecos: comprobar_hueco(w_, h, techo, f'Galeria {lado}')
+        w_.construir(m)
+        w_.moldura(m, y, 0.35, 0.12); w_.moldura(m, y + ys - 0.15, 0.2, 0.18)
+    esquinas(m, x0, x1, z0, z1, y, y + ys)
+    for lado in 'NS':
+        for xx in xs[1:-1]: media_columna(mu[lado], m, u_de(lado, x0, x1, z0, z1, xx), y, y + ys)
+    boveda_cruceria(m, xs, zs, y + ys, alz, Rn=1.0, n=10)
+    for k, h in enumerate(hornacinas):
+        u = h['u']; w_ = mu['S']
+        w_.caja(m, u - 0.7, u + 0.7, y, y + 0.55, -0.6, 0.48, 'Piedra'); w_.caja(m, u - 0.76, u + 0.76, y + 0.5, y + 0.58, -0.66, 0.48, 'Piedra')
+        pos, ry = z.en_muro(w_, u, y + 0.58, sep=0.12); z.d('estatua_caballero', f'Estatua_Galeria_{k}', pos, ry)
+    for k, xc in enumerate((-19.5, -14.5)):
+        pt, rt = z.en_muro(mu['N'], u_de('N', x0, x1, z0, z1, xc), y + 4.3, sep=0.03); z.d('tapiz', f'Tapiz_Galeria_{k}', pt, rt, pared=False)
+    antorchas_muro(z, mu['N'], [u_de('N', x0, x1, z0, z1, v) for v in (-22.0, -17.0)], y, 2.3, 'Galeria_N', sep=0.32)   # sobre las medias columnas
+    antorchas_muro(z, mu['S'], [u_de('S', x0, x1, z0, z1, v) for v in (-22.0, -17.0)], y, 2.3, 'Galeria_S', sep=0.32)   # sobre las medias columnas
+    antorchas_muro(z, mu['O'], (1.6, 6.4), y, 2.3, 'Galeria_O')
+    pg, rg = z.en_muro(mu['O'], 4.0, y + 0.45); z.d('marco_gotico', 'Marco_Gotico_Galeria', pg, rg, pared=False)   # arco gotico de piedra al fondo
+    for lado, u_, yy in (('S', 2.4, 3.6), ('N', 12.5, 1.2)):
+        grieta(mu[lado], m, rng, u_, y + yy, n=7)
+    ruina(m, rng, -26.0, -31.6, y, 0.5, 5)
+    for k, v in enumerate((-19.5, -14.5)):
+        pb, rb = z.en_muro(mu['N'], u_de('N', x0, x1, z0, z1, v), y, sep=ZOCALO + 0.3); z.d('banco_piedra', f'Banco_Galeria_{k}', pb, rb, pared=False)
+    z.sondas.append(((-19.5, y + 2.5, -28.6), (15.5, 8, 8.5)))
+    return z
+
+def sala_comun():
+    """Sala comun de Gryffindor al NO: techo de vigas, gran chimenea en el muro oeste, tapices rojos y alfombra."""
+    z = Zona('SalaComun'); m = z.m; rng = random.Random('sala_comun')
+    y = 1.8; x0, x1, z0, z1 = -24, -12, 18, 31; yt = y + 5.2
+    pasillo(z, 'SalaComun', (-7.6, 24.5), (x1 + T, 24.5), PUERTA['w'], y, y, 1.9, 1.9, PUERTA, antorchas=((1.9, 1),))
+    suelo_rect(m, x0 - T, x1 + T, z0 - T, z1 + T, y)
+    tarima_madera(m, random.Random('tarima_sc'), x0 + 0.3, x1 - 0.3, z0 + 0.3, z1 - 0.3, y)
+    mu = muros_rect(x0, x1, z0, z1, y, yt + 0.4)
+    mu['E'].hueco(u=u_de('E', x0, x1, z0, z1, 24.5), tipo='paso', **PUERTA)
+    for lado, w_ in mu.items():
+        for h in w_.huecos: comprobar_hueco(w_, h, lambda u: yt - 0.3, f'SalaComun {lado}')
+        w_.construir(m)
+        w_.moldura(m, y, 0.3, 0.1); w_.moldura(m, yt - 0.35, 0.35, 0.2)
+    m.caja((x0 - T, yt, z0 - T), (x1 + T, yt + 0.3, z1 + T), 'Madera')                 # entablado del techo
+    for xb in np.arange(x0 + 1.5, x1 - 0.5, 2.0):                                     # vigas
+        m.caja((xb - 0.16, yt - 0.3, z0), (xb + 0.16, yt, z1), 'Madera')
+    esquinas(m, x0, x1, z0, z1, y, yt - 0.35)
+    # chimenea de TRELLIS con troncos y morillo; el fuego son particulas
+    O = mu['O']; uc = u_de('O', x0, x1, z0, z1, 24.5); pch, rch = z.en_muro(O, uc, y); z.d('chimenea', 'Chimenea_Sala_Comun', pch, rch, pared=False)
+    pf = O.p(uc, y, -0.95); z.d('troncos', 'Troncos_Sala_Comun', (pf[0], y + 0.1, pf[2]), rch)
+    z.d('fuego_hogar', 'Fuego_Sala_Comun', (pf[0], y + 0.25, pf[2]), 0)
+    z.luz('Luz_Hogar_Sala_Comun', (pf[0] + 1.0, y + 1.0, pf[2]), FUEGO, 4.0, 11, sombra=True, parpadeo=(0.4, 3.5))
+    m.cara([(x0 + 3.0, y + 0.03, 22.3), (x0 + 3.0, y + 0.03, 26.7), (x0 + 7.0, y + 0.03, 26.7), (x0 + 7.0, y + 0.03, 22.3)], 'Tapiz', n=(0, 1, 0))   # alfombra delante de la chimenea
+    # sillones de cuero mirando al fuego, a los lados de la alfombra
+    for k, (sx, sz, r_) in enumerate(((-18.6, 22.6, ry_hacia(-1, 0.45)), (-18.6, 26.4, ry_hacia(-1, -0.45)))):
+        z.d('sillon', f'Sillon_Sala_Comun_{k}', (sx, y, sz), r_)
+    z.d('mesita', 'Mesita_Sala_Comun', (-18.2, y, 24.5), 0)                             # entre los dos sillones
+    z.d('mesa_larga', 'Mesa_Sala_Comun', (-16.0, y, 21.0), 0)
+    z.d('velas_c', 'Velas_Sala_Comun', (-16.0, y + 0.86, 21.0), 30)
+    z.luz('Luz_Velas_Sala_Comun', (-16.0, y + 1.3, 21.0), VELA, 1.2, 4)
+    for k, xc in enumerate((-21.0, -15.0)):
+        pt, rt = z.en_muro(mu['N'], u_de('N', x0, x1, z0, z1, xc), y + 4.4, sep=0.03); z.d('tapiz', f'Tapiz_Sala_Comun_{k}', pt, rt, pared=False)
+    pos, ry = z.en_muro(mu['S'], u_de('S', x0, x1, z0, z1, -18.0), y + 1.75); z.d('marco', 'Retrato_Sala_Comun', pos, ry)
+    pos, ry = z.en_muro(mu['N'], u_de('N', x0, x1, z0, z1, -18.0), y + 2.6); z.d('emblema_casa_Gryffindor', 'Emblema_Sala_Comun', pos, ry)
+    librerias(z, mu['E'], u_de('E', x0, x1, z0, z1, 20.2), 2.6, y, 'SalaComun_S')
+    librerias(z, mu['E'], u_de('E', x0, x1, z0, z1, 28.8), 2.6, y, 'SalaComun_N')
+    z.d('candelabro_pie', 'Candelabro_Sala_Comun', (-13.0, y, 30.0), 0)
+    z.d('cofre', 'Cofre_Sala_Comun', (-23.2, y, 29.9), ry_hacia(1, -0.4))
+    antorchas_muro(z, mu['S'], (u_de('S', x0, x1, z0, z1, -21.5), u_de('S', x0, x1, z0, z1, -14.5)), y, 2.4, 'SalaComun_S')
+    z.sondas.append(((-18, y + 2.2, 24.5), (12.5, 5.5, 13.5)))
+    return z
+
+def criptas():
+    """Nivel inferior bajo el claustro: escalera larga, sala de criptas con loculos y un tunel corto sin salida que acaba
+    en una camara con un cofre (algo que encontrar)."""
+    z = Zona('Criptas'); m = z.m; rng = random.Random('criptas')
+    y = -4.2; x0, x1, z0, z1 = 19, 31, 56.5, 68.5
+    xs = [19, 23, 27, 31]; zs = [56.5, 60.5, 64.5, 68.5]; ys, alz = 2.1, 2.0
+    pasillo(z, 'Criptas', (25.0, 44.1), (25.0, z0 - T), PUERTA_CRIPTA['w'], 0.0, y, 1.0, 1.0 + 24 * 0.4, PUERTA_CRIPTA,
+            antorchas=((2.4, 1), (6.4, -1), (10.4, 1)), mat='PiedraOscura')
+    suelo_rect(m, x0 - T, x1 + T, z0 - T, z1 + T, y, 'Losa')
+    mu = muros_rect(x0, x1, z0, z1, y, y + ys + alz + 0.7)
+    mu['S'].hueco(u=u_de('S', x0, x1, z0, z1, 25.0), tipo='paso', **PUERTA_CRIPTA)
+    mu['E'].hueco(u=u_de('E', x0, x1, z0, z1, 62.5), tipo='paso', **PUERTA_CRIPTA)      # tunel a la camara
+    loculos = []
+    for lado, lineas in (('N', xs), ('S', xs), ('O', zs), ('E', zs)):
+        w_ = mu[lado]; us = sorted(u_de(lado, x0, x1, z0, z1, v) for v in lineas)
+        for k, (ua, ub) in enumerate(zip(us[:-1], us[1:])):
+            if k == 1 and lado in 'NSE': continue                                         # puertas y altar
+            for yb in (0.25, 1.05):
+                w_.hueco(u=(ua + ub) / 2, w=1.35, yb=yb, ys=yb + 0.55, R=None, tipo='nicho', fondo=0.5); loculos.append((lado, (ua + ub) / 2, yb))
+    for lado, w_ in mu.items():
+        techo = lambda u, w_=w_: altura_boveda(xs, zs, y + ys, alz, *(lambda p: (p[0], p[2]))(w_.p(u, 0, 0)), Rn=1.0)
+        for h in w_.huecos: comprobar_hueco(w_, h, techo, f'Criptas {lado}')
+        w_.construir(m, 'PiedraOscura')
+        w_.moldura(m, y, 0.18, 0.1, 'PiedraOscura'); w_.moldura(m, y + ys - 0.1, 0.16, 0.14, 'PiedraOscura')
+    for px in xs[1:-1]:
+        for pz in zs[1:-1]: columna_baja(m, px, pz, y, y + ys, r=0.34, mat='PiedraOscura')
+    boveda_cruceria(m, xs, zs, y + ys, alz, Rn=1.0, n=8, mat='PiedraOscura', nervio='PiedraOscura', ancho_nervio=0.22, ancho_fajon=0.36)
+    for i, (lado, uc, yb) in enumerate(rng.sample(loculos, k=min(7, len(loculos)))):
+        pos, ry = z.en_muro(mu[lado], uc, y + yb + 0.03, sep=-0.25); z.d('huesos_a' if i % 2 else 'huesos_b', f'Huesos_Cripta_{i}', pos, ry, esc=0.62)
+    z.d('sarcofago', 'Sarcofago_Cripta', (25.0, y, 62.5), 0)
+    z.d('urnas', 'Urnas_Cripta_0', (20.1, y, 67.5), 135); z.d('urnas', 'Urnas_Cripta_1', (29.9, y, 57.6), 315)
+    pos, ry = z.en_muro(mu['N'], u_de('N', x0, x1, z0, z1, 25.0), y); z.d('altar', 'Altar_Criptas', (pos[0], y, pos[2] - 0.6), ry)
+    z.d('velas_a', 'Velas_Altar_Criptas', (pos[0] + 0.9, y, pos[2] - 0.5), 70, esc=0.7)
+    z.luz('Luz_Altar_Criptas', (pos[0], y + 1.5, pos[2] - 1.0), VELA, 1.6, 5, sombra=True)
+    for lado, u_ in (('O', 2.0), ('N', 10.0)):
+        raiz(m, rng, mu[lado], u_, y + ys + 0.5, esc=0.8)
+    grieta(mu['O'], m, rng, 9.0, y + 0.4, n=7)
+    # tunel corto y camara sin salida
+    cx0, cx1, cz0, cz1 = 37.0, 41.0, 60.5, 64.5
+    pasillo(z, 'Criptas_Tunel', (x1 + T, 62.5), (cx0 - T, 62.5), PUERTA_CRIPTA['w'], y, y, 2.6, 2.6, PUERTA_CRIPTA, mat='PiedraOscura', reja=(1.2, 'Final'))
+    suelo_rect(m, cx0 - T, cx1 + T, cz0 - T, cz1 + T, y, 'Losa')
+    mc = muros_rect(cx0, cx1, cz0, cz1, y, y + ys + 1.6)
+    mc['O'].hueco(u=u_de('O', cx0, cx1, cz0, cz1, 62.5), tipo='paso', **PUERTA_CRIPTA)
+    for lado, w_ in mc.items():
+        w_.construir(m, 'PiedraOscura'); w_.moldura(m, y, 0.18, 0.1, 'PiedraOscura')
+    boveda_cruceria(m, [cx0, cx1], [cz0, cz1], y + ys + 0.5, 1.0, Rn=1.0, n=8, mat='PiedraOscura', nervio='PiedraOscura', ancho_nervio=0.2, ancho_fajon=0.3)
+    z.d('cofre', 'Cofre_Anuario', (39.6, y, 62.5), ry_hacia(-1, 0))   # progreso: aqui esta el anuario perdido
+    ps_, rs_ = z.en_muro(mc['E'], u_de('E', cx0, cx1, cz0, cz1, 62.5), y + 1.3); z.d('sello_anuario', 'Sello_Anuario', ps_, rs_, pared=False)   # sello de las cuatro casas
+    z.d('velas_c', 'Velas_Camara', (40.3, y, 61.3), 20, esc=0.8)
+    z.luz('Luz_Velas_Camara', (40.2, y + 0.5, 61.4), VELA, 1.2, 3.5)
+    rocas(m, rng, 38.0, 64.0, 0, 0, 0.5, 0.35, 6, (0.2, 0.4), 'PiedraOscura', apoyo=Apoyo(y), sillar=True)
+    z.niebla.append(dict(centro=(25, y + 1.5, 62.5), tam=(13, 4, 13), densidad=0.07, color=(0.012, 0.013, 0.012)))
+    z.sondas.append(((25, y + 1.5, 62.5), (12.5, 4.5, 12.5)))
+    return z
+
+# ---------------------------------------------------------------- escala del mapa
+# Las salas se disenan con las medidas de abajo y al final se agranda todo por igual (arquitectura, posiciones,
+# luces, niebla, escombros y rejas); los muebles y objetos conservan su tamano real. Ivan lo pidio mas amplio (dic. 2026).
+ESCALA = float(os.environ.get('ESCALA_MAPA', '1.0'))   # 1,3 agrandaba las salas, pero Ivan quiere mas zonas, no salas mas grandes
+
+def _uv_proyectada(p, uv):
+    """True si la UV del vertice es la proyeccion de geo.uv_proy (proporcional a la posicion): esas se escalan para
+    no estirar la textura. Las UV a mano (perfiles, modelos cargados) se dejan igual."""
+    P_ = _geo.P; cands = ((p[0] / P_, p[2] / P_), (p[0] / P_, -p[2] / P_), (p[2] / P_, p[1] / P_), (-p[2] / P_, p[1] / P_),
+                          (p[0] / P_, p[1] / P_), (-p[0] / P_, p[1] / P_))
+    return any(abs(uv[0] - c[0]) < 1e-4 and abs(uv[1] - c[1]) < 1e-4 for c in cands)
+
+def _escalar_malla(m, k):
+    vt = []
+    for p, uv in zip(m.v, m.vt):
+        vt.append((uv[0] * k, uv[1] * k) if _uv_proyectada(p, uv) else uv)
+    m.v = [np.asarray(p, float) * k for p in m.v]; m.vt = vt
+
+COLGADOS = {'cadenas': 2.92, 'candelabro': 2.6}   # alto de lo que cuelga del techo (su pivote esta abajo)
+
+def escalar(z, k):
+    if abs(k - 1) < 1e-6: return
+    for mm in [z.m, z.sucio] + [x[1] for x in z.extra]: _escalar_malla(mm, k)
+    def e3(p): return r3(tuple(float(c) * k for c in p))
+    for d in z.deco:
+        d['pos'] = e3(d['pos'])
+        if d['p'] == 'reja': d['s'] = round(d['s'] * k, 4)     # la reja va encajada en su hueco, que crece con la sala
+        if d['p'] in COLGADOS:                                     # cuelgan de la boveda: se sube el pie para que la parte de arriba siga tocandola
+            x_, y_, z_ = d['pos']; d['pos'] = r3((x_, y_ + COLGADOS[d['p']] * (k - 1), z_))
+    for L in z.luces: L['pos'] = e3(L['pos']); L['r'] = round(L['r'] * k, 2)
+    for nb in z.niebla: nb['centro'] = e3(nb['centro']); nb['tam'] = e3(nb['tam'])
+    z.sondas = [(e3(c), e3(t)) for c, t in z.sondas]
+    for hz in z.haces: hz['pos'] = e3(hz['pos']); hz['ancho'] *= k; hz['alto'] *= k
+    for e in z.esc: e['pos'] = e3(e['pos']); e['esc'] = round(e['esc'] * k, 4)   # escombros: parte de la ruina, crecen con ella
+
 def construir():
-    return {z.nombre: z for z in (vestibulo(), gryffindor(), hufflepuff(), ravenclaw(), slytherin())}
+    zonas = {z.nombre: z for z in (vestibulo(), gryffindor(), hufflepuff(), ravenclaw(), slytherin(),
+                                   claustro(), galeria(), sala_comun(), criptas())}
+    for z in zonas.values(): escalar(z, ESCALA)
+    return zonas

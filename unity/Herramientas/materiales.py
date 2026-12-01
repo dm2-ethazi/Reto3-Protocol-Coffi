@@ -441,7 +441,7 @@ def crear():
     G['Piedra'] = mat_pbr('M_Piedra', 'stone_wall_04', 1.7, tinte=(0.82, 0.8, 0.76), relieve=0.014)        # sillería vieja de juntas hundidas
     G['Sillar'] = mat_pbr('M_Sillar', 'medieval_blocks_03', 2.0, tinte=(0.8, 0.78, 0.74), relieve=0.008)    # pilares, nervios, molduras
     G['Boveda'] = mat_pbr('M_Boveda', 'castle_brick_07', 2.5, tinte=(0.62, 0.6, 0.58), relieve=0.003)
-    G['Losa'] = mat_pbr('M_Losa', 'monastery_stone_floor', 1.8, tinte=(0.62, 0.6, 0.57), suavidad=0.45, relieve=0.008)
+    G['Losa'] = mat_pbr('M_Losa', 'monastery_stone_floor', 1.3, tinte=(0.62, 0.6, 0.57), suavidad=0.35, relieve=0.002)   # losa mas pequena y casi plana
     G['Ladrillo'] = mat_pbr('M_Ladrillo', 'medieval_red_brick', 2.0, tinte=(0.8, 0.72, 0.66))
     G['PiedraOscura'] = mat_pbr('M_PiedraOscura', 'mossy_stone_wall', 2.0, tinte=(0.6, 0.62, 0.6), relieve=0.012)
     G['Roca'] = mat_pbr('M_Roca', 'dark_rock', 2.0, tinte=(0.75, 0.73, 0.7), relieve=0.0, suavidad=0.25)   # cascote seco: mate
@@ -453,8 +453,8 @@ def crear():
     G['Hierro'] = mat_lit('M_Hierro', (0.09, 0.085, 0.08), metal=0.85, liso=0.35)
     G['LlamaFria'] = mat_lit('M_LlamaFria', (0, 0, 0), emision=(0.45, 1.1, 2.8), doble=True)
     G['Grieta'] = mat_lit('M_Grieta', (0.015, 0.014, 0.013), liso=0.05)
-    G['GrietaLuz'] = mat_lit('M_GrietaLuz', (0.02, 0.03, 0.05), emision=(0.35, 0.65, 1.5), liso=0.3)
-    G['Cristal'] = mat_lit('M_Cristal', (0.15, 0.3, 0.45), emision=(0.4, 0.9, 1.8), liso=0.9)
+    G['GrietaLuz'] = mat_lit('M_GrietaLuz', (0.02, 0.03, 0.05), emision=(0.12, 0.22, 0.5), liso=0.3)
+    G['Cristal'] = mat_lit('M_Cristal', (0.15, 0.3, 0.45), emision=(0.15, 0.32, 0.65), liso=0.9)
     G['Hongo'] = mat_lit('M_Hongo', (0.2, 0.35, 0.3), emision=(0.25, 0.85, 0.6), liso=0.4)
     G['Hueso'] = mat_lit('M_Hueso', (0.74, 0.69, 0.56), liso=0.3)
     G['LlamaVela'] = mat_llama_vela()

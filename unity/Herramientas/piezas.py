@@ -68,13 +68,12 @@ def trono():
         m.caja((sx * 0.62 - 0.13, 0.45, -0.5), (sx * 0.62 + 0.13, 1.05, 0.4), S)
         m.caja((sx * 0.62 - 0.16, 1.05, -0.56), (sx * 0.62 + 0.16, 1.14, 0.42), S)
     m.caja((-0.75, 0.45, 0.35), (0.75, 2.9, 0.6), S)
-    # remate apuntado del respaldo
-    m.cara([(-0.75, 2.9, 0.35), (0, 3.6, 0.35), (0.75, 2.9, 0.35)], S, n=(0, 0, -1))
-    m.cara([(-0.75, 2.9, 0.6), (0, 3.6, 0.6), (0.75, 2.9, 0.6)], S, n=(0, 0, 1))
+    # remate del respaldo: cornisa plana y pilares rematados en bola (sin picos)
+    m.caja((-0.82, 2.9, 0.3), (0.82, 3.02, 0.65), S)
     for sx in (-1, 1):
-        m.cara([(0, 3.6, 0.35), (0, 3.6, 0.6), (sx * 0.75, 2.9, 0.6), (sx * 0.75, 2.9, 0.35)], S, n=(sx, 1.0, 0))
-        m.prisma(sx * 0.82, 0.48, 0, 3.0, 0.14, 0.12, 6, S)          # pinaculos
-        m.prisma(sx * 0.82, 0.48, 3.0, 3.55, 0.14, 0.0, 6, S, tapas=(False, False))
+        m.prisma(sx * 0.82, 0.48, 0, 3.0, 0.14, 0.12, 6, S)          # pilares
+        m.prisma(sx * 0.82, 0.48, 3.0, 3.1, 0.16, 0.16, 8, S)
+        m.prisma(sx * 0.82, 0.48, 3.1, 3.22, 0.16, 0.06, 8, S)
     m.caja((-0.5, 0.9, 0.33), (0.5, 2.5, 0.36), 'Terciopelo')
     return m
 
@@ -202,9 +201,9 @@ def llamas(frio=False, y0=0.8, radio=0.28):
         llama(m, d * math.cos(a), y0, d * math.sin(a), 0.14 + r.random() * 0.22, 0.12 + r.random() * 0.08, r.random(), 'LlamaFria' if frio else 'Llama')
     return m
 
-def lienzo():
-    """Lienzo del retrato: 1.0 x 0.98 m dentro del marco, mirando a -Z."""
-    m = M(); a, b = 0.5, 0.49
+def lienzo(ancho=1.0, alto=0.98):
+    """Lienzo del retrato (por defecto 1,0 x 0,98 m) mirando a -Z."""
+    m = M(); a, b = ancho / 2, alto / 2
     m.cara([(-a, -b, 0), (-a, b, 0), (a, b, 0), (a, -b, 0)], 'Lienzo', n=(0, 0, -1), uvs=[(0, 0), (0, 1), (1, 1), (1, 0)])
     return m
 
@@ -260,6 +259,16 @@ def varita(largo=0.45, r0=0.019, r1=0.007):
     m.v = [R @ np.asarray(p) for p in m.v]; m.vn = [R @ np.asarray(n_) for n_ in m.vn]
     return m
 
+def columna_tumbada(largo=3.4, r=0.4, trozos=3):
+    """Fuste caido y partido en tambores, tumbado a lo largo de X con la base en y = 0 (medida de referencia para
+    el modelo de TRELLIS que lo sustituye: modelos_trellis.SM_Columna_Caida)."""
+    m = M(); seg = largo / trozos; x = -largo / 2
+    for i in range(trozos):
+        c = M(); c.prisma(0, 0, 0, seg * 0.95, r, r * 0.97, 10, 'Piedra')
+        R = rot(0, 0, -90); c.v = [R @ np.asarray(p) + np.array([x, r, 0]) for p in c.v]; c.vn = [R @ np.asarray(n_) for n_ in c.vn]
+        m.unir(c); x += seg
+    return m
+
 def antorcha():
     """Antorcha de pared sin llama (la pone FuegoParticulas): placa y argolla de hierro, mango de madera y cabeza de brea.
     Pivote en la cara del muro, frente hacia -Z; la boca de la antorcha queda en (0, 0.22, -0.3)."""
@@ -276,7 +285,72 @@ def antorcha():
     m.unir(mango)
     return m
 
+def chimenea_sitio():
+    """Bloque del tamano de la chimenea de TRELLIS (SM_Chimenea): trasera en z = 0, frente hacia -Z."""
+    m = M(); m.caja((-1.0, 0, -2.0), (1.0, 3.0, 0), 'Piedra'); return m
+
+def troncos_sitio():
+    """Bloque del tamano de los troncos con morillo de TRELLIS (SM_Troncos), centrado."""
+    m = M(); m.caja((-0.3, 0, -0.27), (0.3, 0.55, 0.27), 'Madera'); return m
+
+def sillon_sitio():
+    """Bloque del tamano del sillon de TRELLIS (SM_Sillon), centrado."""
+    m = M(); m.caja((-0.42, 0, -0.45), (0.42, 1.1, 0.45), 'Madera'); return m
+
+def nota():
+    """Pergamino del inicio: hoja algo ondulada con los bordes enrollados, tirada en el suelo."""
+    m = M()
+    for i in range(8):                                         # hoja en tiras con una ligera onda
+        x0, x1 = -0.16 + 0.04 * i, -0.16 + 0.04 * (i + 1)
+        y0, y1 = 0.006 + 0.005 * math.sin(i * 0.9), 0.006 + 0.005 * math.sin((i + 1) * 0.9)
+        m.cara([(x0, y0, -0.12), (x0, y0, 0.12), (x1, y1, 0.12), (x1, y1, -0.12)], 'Pergamino', n=(0, 1, 0))
+    for sx in (-1, 1): m.caja((sx * 0.17 - 0.016, 0, -0.125), (sx * 0.17 + 0.016, 0.03, 0.125), 'Pergamino')   # bordes enrollados
+    return m
+
+# huecos de sitio de los modelos de TRELLIS (modelos_trellis.pieza los sustituye por el modelo escalado)
+def cascotes_a_sitio():
+    m = M(); m.caja((-0.8, 0, -0.8), (0.8, 0.5, 0.8), 'Piedra'); return m
+
+def cascotes_b_sitio():
+    m = M(); m.caja((-1.2, 0, -1.1), (1.2, 0.9, 1.1), 'Piedra'); return m
+
+def losa_partida_sitio():
+    m = M(); m.caja((-0.55, 0, -0.55), (0.55, 0.1, 0.55), 'Piedra'); return m
+
+def raices_sitio():
+    m = M(); m.caja((-0.45, 0, -0.3), (0.45, 1.8, 0), 'Piedra'); return m
+
+def emblema_sitio():
+    m = M(); m.caja((-0.125, 0, -0.02), (0.125, 0.3, 0.02), 'Piedra'); return m
+
+def banco_sitio():
+    m = M(); m.caja((-0.95, 0, -0.275), (0.95, 0.5, 0.275), 'Piedra'); return m
+
+def pozo_sitio():
+    m = M(); m.caja((-0.85, 0, -0.85), (0.85, 1.8, 0.85), 'Piedra'); return m
+
+def urnas_sitio():
+    m = M(); m.caja((-0.45, 0, -0.175), (0.45, 0.7, 0.175), 'Piedra'); return m
+
+def mesita_sitio():
+    m = M(); m.caja((-0.3, 0, -0.3), (0.3, 0.7, 0.3), 'Piedra'); return m
+
+def marco_gotico_sitio():
+    m = M(); m.caja((-0.9, 0, -0.35), (0.9, 2.6, 0), 'Piedra'); return m
+
+def sello_anuario_sitio():
+    m = M(); m.caja((-0.22, 0, -0.05), (0.22, 0.5, 0), 'Laton'); return m
+
 PIEZAS = {
+    'SM_Marco_Gotico': marco_gotico_sitio, 'SM_Sello_Anuario': sello_anuario_sitio,
+    'SM_Cascotes_A': cascotes_a_sitio, 'SM_Cascotes_B': cascotes_b_sitio, 'SM_Losa_Partida': losa_partida_sitio,
+    'SM_Raices_Colgantes': raices_sitio, 'SM_Emblema': emblema_sitio, 'SM_Banco_Piedra': banco_sitio, 'SM_Pozo': pozo_sitio,
+    'SM_Urnas': urnas_sitio, 'SM_Mesita': mesita_sitio,
+    'SM_Nota': nota,
+    'SM_Sillon': sillon_sitio,
+    'SM_Chimenea': chimenea_sitio,
+    'SM_Troncos': troncos_sitio,
+    'SM_Libreria_Obra': lambda: libreria(1.34),   # tramo de libreria de la torre de Ravenclaw (lo sustituye el de TRELLIS)
     'SM_Brasero': brasero,
     'SM_Brasero_Frio': lambda: brasero(True),
     'SM_Llamas': lambda: llamas(False),
@@ -297,6 +371,7 @@ PIEZAS = {
     'SM_Mesa_Larga': mesa_larga,
     'SM_Huesos_A': lambda: huesos(21),
     'SM_Huesos_B': lambda: huesos(22, 0.9),
+    'SM_Columna_Caida': columna_tumbada,
 }
 RAYOS = {}   # sin haces de luz del cielo: todo es subterraneo
 

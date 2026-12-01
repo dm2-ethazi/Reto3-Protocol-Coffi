@@ -205,8 +205,12 @@ def rot(rx, ry, rz=0.0):
     return Ry @ Rx @ Rz
 
 # ---------- perfiles de arco
+# Todos los arcos de la sala son de medio punto (redondos): los apuntados daban un aire de puntas por todas partes.
+MEDIO_PUNTO = True
+
 def arco(d, a, R):
     """Altura sobre el arranque de un arco (apuntado si R>a, de medio punto si R==a) a distancia d del eje."""
+    if MEDIO_PUNTO: R = a
     d = min(abs(d), a)
     return math.sqrt(max(R * R - (d + R - a) ** 2, 0.0))
 
@@ -220,6 +224,8 @@ SUCIEDAD = None   # malla donde los muros dejan su franja de suciedad y humedad 
 # La franja de mugre era un plano transparente de 1,1 m pegado al muro: tapaba el relieve de la sillería, se veía como
 # un panel más oscuro con bordes rectos y doble oscuro donde dos tramos se solapaban. Desactivada (el hollín sigue).
 FRANJA_SUCIEDAD = False
+# marco de piedra comun en todos los huecos de paso (Muro.marco); hueco(..., marco=False) lo quita en arcadas
+MARCOS = True
 
 class Muro:
     """Muro recto. A->B es la linea de la cara interior; 'dentro' es la normal hacia la sala.
@@ -304,10 +310,29 @@ class Muro:
                 # parteluz y tracerias sencillas
                 s.caja(m, h['u'] - 0.06, h['u'] + 0.06, yb, s.tope(h, h['u']), 0.15, dv + 0.08, mat)
                 s.caja(m, ul, ur, ys - 0.06, ys + 0.06, 0.15, dv + 0.08, mat)
+        if MARCOS:
+            for h in s.huecos:
+                if h['tipo'] == 'paso' and h.get('marco', True): s.marco(m, h)
         # tapa superior y extremos
         m.cara([s.p(0, s.y1, 0), s.p(s.L, s.y1, 0), s.p(s.L, s.y1, s.T), s.p(0, s.y1, s.T)], mat, n=(0, 1, 0))
         for u, sg in ((0, -1), (s.L, 1)):
             m.cara([s.p(u, s.y0, 0), s.p(u, s.y1, 0), s.p(u, s.y1, s.T), s.p(u, s.y0, s.T)], mat, n=s.dir * sg)
+    def marco(s, m, h, mat='Sillar', ancho=0.3, vuelo=0.14):
+        """Marco de puerta comun a todas las uniones entre zonas (como los kits modulares de Skyrim): jambas de sillar,
+        impostas y rosca del arco (o dintel). Va en la cara interior y tapa la junta con el pasillo."""
+        a = h['w'] / 2; ul, ur = h['u'] - a, h['u'] + a; yb = s.y0 + h['yb']; ys = s.y0 + h['ys']
+        for u0, u1 in ((ul - ancho, ul), (ur, ur + ancho)):
+            s.caja(m, u0, u1, yb, ys, -vuelo, 0.02, mat)                                   # jambas
+        for u0, u1 in ((ul - ancho - 0.06, ul + 0.04), (ur - 0.04, ur + ancho + 0.06)):
+            s.caja(m, u0, u1, ys - 0.18, ys, -vuelo - 0.05, 0.02, mat)                     # impostas
+        if h['R'] is None:
+            s.caja(m, ul - ancho, ur + ancho, ys, ys + 0.34, -vuelo, 0.02, mat)              # dintel
+        else:
+            ra = a + ancho / 2; Rr = h['R'] + ancho / 2
+            pts = [s.p(h['u'] - ra + 2 * ra * i / 20, ys + arco(-ra + 2 * ra * i / 20, ra, Rr), 0) for i in range(21)]
+            m.barrido(pts, [s.din] * len(pts), ancho, vuelo, mat, off=0.02, bisel=0.03)    # rosca
+            s.caja(m, h['u'] - 0.2, h['u'] + 0.2, ys + arco(0, a, h['R']) - 0.05, ys + arco(0, a, h['R']) + ancho + 0.05, -vuelo - 0.04, 0.02, mat)   # clave
+        # sin umbral: la losa elevada se veia como una tira de otra piedra en cada union (Ivan, dic. 2026)
     def caja(s, m, u0, u1, ya, yb, d0, d1, mat):
         """Caja alineada con el muro (u, y absoluta, d: negativo = sobresale hacia la sala)."""
         m.caja8([s.p(u1 if i & 1 else u0, yb if i & 2 else ya, d1 if i & 4 else d0) for i in range(8)], mat)

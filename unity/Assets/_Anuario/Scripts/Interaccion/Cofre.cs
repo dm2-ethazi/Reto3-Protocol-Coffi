@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace Anuario.Interaccion
 {
@@ -21,11 +21,15 @@ namespace Anuario.Interaccion
         private float k; private int sentido;
         private AudioSource fuente;
 
-        public override string Aviso => k > 0.5f ? "E - Cerrar cofre" : "E - Abrir cofre";
+        // Cofre_Sellado_*: solo se abre con el hechizo Abrir. Cofre_Anuario: guarda el anuario perdido (final del juego)
+        private bool sellado;
+        public bool Abierto => k > 0.5f;
+        public override string Aviso => sellado && k < 0.5f ? "Sellado con magia" : (k > 0.5f ? "E - Cerrar cofre" : "E - Abrir cofre");
         public override bool Disponible => sentido == 0;
 
         private void Awake()
         {
+            sellado = name.Contains("Sellado");
             if (tapa == null) tapa = BuscarHijo(transform, "Tapa");
             if (tapa == null) { enabled = false; return; }
             tapaPos = tapa.localPosition; tapaRot = tapa.localRotation;
@@ -59,9 +63,18 @@ namespace Anuario.Interaccion
             return null;
         }
 
+        /// <summary>Lo llama el hechizo Abrir: rompe el sello y abre.</summary>
+        public void AbrirConMagia(InteraccionJugador jugador)
+        {
+            if (sellado) { sellado = false; Anuario.Juego.Progreso.Avisar("El sello del cofre se deshace"); }
+            Interactuar(jugador);
+        }
+
         public override void Interactuar(InteraccionJugador jugador)
         {
             if (sentido != 0) return;
+            if (sellado && k < 0.5f) { Anuario.Juego.Progreso.Avisar("Está sellado con magia: prueba con el hechizo Abrir"); return; }
+            if (k < 0.5f && name.Contains("Anuario")) Anuario.Juego.Progreso.EncontrarAnuario();
             sentido = k > 0.5f ? -1 : 1;
             var clip = sentido > 0 ? sonidoAbrir : sonidoCerrar;
             if (clip != null) { fuente.pitch = Random.Range(0.95f, 1.05f); fuente.PlayOneShot(clip); }
