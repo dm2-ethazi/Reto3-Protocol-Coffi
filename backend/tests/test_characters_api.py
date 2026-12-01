@@ -8,7 +8,11 @@ from fastapi.testclient import TestClient
 
 from app.api.deps import get_conexion, get_repositorio, get_xml_service
 from app.core.config import Settings
-from app.core.errors import CharacterNotFoundError, SlugAlreadyExistsError
+from app.core.errors import (
+    BaseXUnavailableError,
+    CharacterNotFoundError,
+    SlugAlreadyExistsError,
+)
 from app.models.personaje import (
     Casa,
     Personaje,
@@ -100,7 +104,7 @@ class RepositorioFalso:
     ) -> Personaje:
         actual = self.detalle(slug)
         self.parcheados.append((slug, cambios, autor))
-        return actual
+        return actual.model_copy(update=cambios.model_dump(exclude_unset=True))
 
     def borrar(self, slug: str) -> Personaje:
         self.borrados.append(slug)
@@ -136,14 +140,26 @@ class ConexionFalsa:
 
 
 class XmlFalso:
-    """Doble de ServicioXml: recuerda los documentos retirados."""
+    """Doble de ServicioXml: recuerda los documentos retirados y movidos."""
 
     def __init__(self) -> None:
         self.borrados: list[str] = []
+        self.movidos: list[tuple[str, str | None]] = []
 
     def borrar(self, slug: str) -> int:
         self.borrados.append(slug)
         return 1
+
+    def mover(self, slug: str, casa: str | None) -> bool:
+        self.movidos.append((slug, casa))
+        return True
+
+
+class XmlCaido(XmlFalso):
+    """La capa XML no responde al mover el documento."""
+
+    def mover(self, slug: str, casa: str | None) -> bool:
+        raise BaseXUnavailableError()
 
 
 def preparar(
@@ -362,6 +378,70 @@ def test_patch_inexistente(client: TestClient, auth_headers: dict[str, str]) -> 
     assert respuesta.status_code == 404
     assert respuesta.json()["code"] == "CHARACTER_NOT_FOUND"
     assert conexion.rollbacks == 1
+
+
+def test_patch_de_casa_mueve_el_documento(client: TestClient, auth_headers: dict[str, str]) -> None:
+    repositorio = RepositorioFalso()
+    xml = XmlFalso()
+    preparar(client, repositorio, xml)
+
+    respuesta = client.patch(
+        "/api/v1/characters/harry-potter",
+        json={"casa": "Slytherin"},
+        headers=auth_headers,
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["casa"] == "Slytherin"
+    assert xml.movidos == [("harry-potter", "Slytherin")]
+
+
+def test_patch_sin_casa_no_toca_el_documento(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    xml = XmlFalso()
+    preparar(client, RepositorioFalso(), xml)
+
+    respuesta = client.patch(
+        "/api/v1/characters/harry-potter",
+        json={"nombre": "Harry J. Potter"},
+        headers=auth_headers,
+    )
+
+    assert respuesta.status_code == 200
+    assert xml.movidos == []
+
+
+def test_patch_de_casa_sin_basex_configurado(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    conexion = preparar(client, RepositorioFalso())
+
+    respuesta = client.patch(
+        "/api/v1/characters/harry-potter",
+        json={"casa": "Slytherin"},
+        headers=auth_headers,
+    )
+
+    assert respuesta.status_code == 200
+    assert conexion.commits == 1
+
+
+def test_patch_de_casa_con_basex_caido_revierte_y_devuelve_503(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    conexion = preparar(client, RepositorioFalso(), XmlCaido())
+
+    respuesta = client.patch(
+        "/api/v1/characters/harry-potter",
+        json={"casa": "Slytherin"},
+        headers=auth_headers,
+    )
+
+    assert respuesta.status_code == 503
+    assert respuesta.json()["code"] == "BASEX_UNAVAILABLE"
+    assert conexion.rollbacks == 1
+    assert conexion.commits == 0
 
 
 def test_borrado_escribe_lapida_y_limpia_capas(

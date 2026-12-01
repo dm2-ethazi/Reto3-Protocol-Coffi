@@ -162,9 +162,16 @@ def crear_personaje(
     summary="Modifica los campos de fuente de un personaje",
     description=(
         "200 con la ficha actualizada; 404 si no existe. Cada columna escrita se añade a "
-        "campos_editados en la misma sentencia (§4.2.2)."
+        "campos_editados en la misma sentencia (§4.2.2) y, si cambia la casa, el documento "
+        "XML se mueve a su colección en la misma petición (§4.4)."
     ),
-    responses={400: _INVALIDO, 401: _SIN_TOKEN, 404: _NO_ENCONTRADO, 409: _SIN_POSTGRES},
+    responses={
+        400: _INVALIDO,
+        401: _SIN_TOKEN,
+        404: _NO_ENCONTRADO,
+        409: _SIN_POSTGRES,
+        503: {"model": ErrorResponse, "description": "BaseX no está disponible"},
+    },
 )
 def modificar_personaje(
     slug: SlugPath,
@@ -172,11 +179,15 @@ def modificar_personaje(
     repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
     conexion: Annotated[Conexion, Depends(get_conexion)],
     cliente: Annotated[ClientIdentity, Depends(get_current_client)],
+    xml: Annotated[ServicioXml | None, Depends(get_xml_service)],
 ) -> Personaje:
     """Aplica el PATCH y deja la marca del campo con el nombre del cliente."""
 
     try:
         personaje = repositorio.parchear(slug, cambios, autor=cliente.name)
+        if "casa" in cambios.model_fields_set and xml is not None:
+            # La casa es la colección: si BaseX no responde, la petición no se aplica.
+            xml.mover(slug, personaje.casa)
     except Exception:
         conexion.rollback()
         raise
