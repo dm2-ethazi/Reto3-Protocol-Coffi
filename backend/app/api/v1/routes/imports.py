@@ -1,25 +1,124 @@
-"""POST /imports/csv: carga el CSV de 23 columnas (contrato §4.3, issue #9).
+"""Importaciones del anuario: CSV de 23 columnas (#9) y PotterDB (#8).
 
-Modos: `empty` vacía la tabla antes de cargar, `merge` actualiza por slug respetando
-`campos_editados` y `dry-run` calcula el informe y revierte la transacción. Si una fila
-no valida, no se escribe ninguna: el fichero se valida entero antes de tocar la base.
+`POST /imports/csv` es síncrona: valida el fichero entero antes de escribir. `POST
+/imports` es asíncrona (§3): devuelve `202 {import_id}` y el trabajo corre en segundo
+plano con su propia conexión, porque la de la petición se cierra al responder. El estado
+se consulta en `GET /imports/{id}`.
 """
 
 import logging
 from typing import Annotated
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Body, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Path, Query, status
 
-from app.api.deps import get_conexion, get_csv_service
+from app.api.deps import (
+    get_app_settings,
+    get_conexion,
+    get_csv_service,
+    get_import_service,
+    get_repositorio,
+)
+from app.core.config import Settings
+from app.core.errors import ImportInProgressError, ImportNotFoundError
 from app.core.security import get_current_client
 from app.models.csv import InformeCsv, ModoCsv
 from app.models.errors import ErrorResponse
-from app.repositories.conexion import Conexion
+from app.models.importacion import ImportacionIniciada, InformeImportacion
+from app.repositories.conexion import Conexion, conectar
+from app.repositories.postgres import RepositorioPostgres
 from app.services.csv import ServicioCsv
+from app.services.importacion import (
+    ServicioImportacion,
+    ejecutar_importacion,
+    soltar_cerrojo,
+    tomar_cerrojo,
+)
 
 logger = logging.getLogger("anuario.csv")
 
 router = APIRouter(tags=["imports"], dependencies=[Depends(get_current_client)])
+
+
+@router.post(
+    "/imports",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ImportacionIniciada,
+    summary="Inicia la importación de PotterDB",
+    description=(
+        "Devuelve el `import_id` con el que consultar el estado. El trabajo corre en "
+        "segundo plano: páginas con su sha256, normalización, upsert por `potterdb_id`."
+    ),
+    responses={
+        401: {"model": ErrorResponse, "description": "Token ausente o inválido"},
+        409: {
+            "model": ErrorResponse,
+            "description": "Importación en curso o PostgreSQL sin configurar",
+        },
+    },
+)
+def importar_potterdb(
+    tareas: BackgroundTasks,
+    servicio: Annotated[ServicioImportacion, Depends(get_import_service)],
+    repo: Annotated[RepositorioPostgres, Depends(get_repositorio)],
+    conexion: Annotated[Conexion, Depends(get_conexion)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> ImportacionIniciada:
+    """Registra la importación y la deja corriendo en segundo plano."""
+
+    if not tomar_cerrojo():
+        servicio.cerrar()
+        raise ImportInProgressError()
+
+    import_id = uuid4()
+    try:
+        repo.iniciar_importacion(import_id)
+        conexion.commit()
+    except Exception:
+        soltar_cerrojo()
+        servicio.cerrar()
+        conexion.rollback()
+        raise
+
+    tareas.add_task(_en_segundo_plano, settings.database_url or "", servicio, import_id)
+    logger.info("importacion_iniciada", extra={"import_id": str(import_id)})
+    return ImportacionIniciada(import_id=import_id)
+
+
+@router.get(
+    "/imports/{import_id}",
+    response_model=InformeImportacion,
+    summary="Estado y contadores de una importación",
+    description="Fecha, páginas, altas, actualizaciones, descartes y lápidas de la pasada.",
+    responses={
+        401: {"model": ErrorResponse, "description": "Token ausente o inválido"},
+        404: {"model": ErrorResponse, "description": "No hay una importación con ese id"},
+    },
+)
+def estado_importacion(
+    import_id: Annotated[UUID, Path(description="Id devuelto por POST /imports")],
+    repo: Annotated[RepositorioPostgres, Depends(get_repositorio)],
+) -> InformeImportacion:
+    """Lee el informe de la tabla `importacion`; 404 si el id no existe."""
+
+    informe = repo.importacion(import_id)
+    if informe is None:
+        raise ImportNotFoundError(f"No hay una importación con id {import_id}")
+    return informe
+
+
+def _en_segundo_plano(  # pragma: no cover - necesita PostgreSQL real
+    dsn: str,
+    servicio: ServicioImportacion,
+    import_id: UUID,
+) -> None:
+    """Trabajo de fondo con su propia conexión: la de la petición ya se cerró."""
+
+    conexion = conectar(dsn)
+    try:
+        ejecutar_importacion(servicio, RepositorioPostgres(conexion), conexion, import_id)
+    finally:
+        conexion.close()
 
 
 @router.post(
