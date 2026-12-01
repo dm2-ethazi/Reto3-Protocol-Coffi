@@ -55,6 +55,31 @@ def _ficha(slug: str) -> Any:
     return next(f for f in _fichas() if f is not None and f.slug == slug)
 
 
+def test_mover_cambia_la_coleccion_sin_tocar_el_documento(
+    servicio: ServicioXml, falso: BaseXFalso
+) -> None:
+    servicio.cargar_narrativa(_ficha("harry-potter"), ahora=AHORA)
+    assert "gryffindor/harry-potter.xml" in falso.docs
+
+    assert servicio.mover("harry-potter", "Slytherin") is True
+
+    assert "gryffindor/harry-potter.xml" not in falso.docs
+    assert "slytherin/harry-potter.xml" in falso.docs
+    assert servicio.documento("harry-potter")[0] == "slytherin"
+    assert servicio.mover("harry-potter", "Slytherin") is False
+
+
+def test_mover_manda_a_sin_casa_y_no_inventa_documentos(
+    servicio: ServicioXml, falso: BaseXFalso
+) -> None:
+    servicio.cargar_narrativa(_ficha("harry-potter"), ahora=AHORA)
+
+    assert servicio.mover("harry-potter", None) is True
+    assert "sin-casa/harry-potter.xml" in falso.docs
+    assert servicio.mover("nadie", "Gryffindor") is False
+    assert len(falso.docs) == 1
+
+
 # --- Limpieza de PotterDB -------------------------------------------------------------
 
 
