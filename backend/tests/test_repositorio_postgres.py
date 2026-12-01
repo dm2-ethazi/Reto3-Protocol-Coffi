@@ -11,8 +11,14 @@ import psycopg
 import pytest
 from psycopg.rows import dict_row
 
-from app.core.errors import CharacterNotFoundError, DBIntegrityError
-from app.models.personaje import FichaFuente, PersonajePatch, Ubicacion, Varita
+from app.core.errors import CharacterNotFoundError, DBIntegrityError, SlugAlreadyExistsError
+from app.models.personaje import (
+    FichaFuente,
+    PersonajeNuevo,
+    PersonajePatch,
+    Ubicacion,
+    Varita,
+)
 from app.repositories.postgres import RepositorioPostgres, a_personaje
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -432,6 +438,108 @@ def test_parchear_personaje_borrado() -> None:
 
     with pytest.raises(CharacterNotFoundError):
         RepositorioPostgres(conexion).parchear("harry-potter", PersonajePatch(nombre="X"))
+
+
+# --------------------------------------------------------------------------- #
+# Listado con total, alta y lápida (#7)
+# --------------------------------------------------------------------------- #
+
+
+def test_contar_comparte_los_filtros_del_listado() -> None:
+    conexion = ConexionFalsa(([{"total": 7}], None))
+
+    total = RepositorioPostgres(conexion).contar(casa="Gryffindor", q="harr")
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "count(*) AS total" in consulta
+    assert "p.borrado_en IS NULL" in consulta
+    assert parametros == ["Gryffindor", "%harr%", "%harr%"]
+    assert total == 7
+
+
+def test_contar_sin_filas_devuelve_cero() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    assert RepositorioPostgres(conexion).contar() == 0
+
+
+def test_listar_con_orden_descendente_y_desempate_por_id() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    RepositorioPostgres(conexion).listar(orden="-actualizado_en")
+
+    consulta, _ = conexion.cursores[0].consultas[0]
+    assert "ORDER BY p.actualizado_en DESC, p.id" in consulta
+
+
+def test_listar_ignora_un_orden_desconocido() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    RepositorioPostgres(conexion).listar(orden="; DROP TABLE personaje")
+
+    consulta, _ = conexion.cursores[0].consultas[0]
+    assert "ORDER BY p.nombre, p.id" in consulta
+
+
+def test_crear_marca_los_campos_de_fuente_enviados() -> None:
+    conexion = ConexionFalsa(([fila()], None))
+
+    creado = RepositorioPostgres(conexion).crear(
+        PersonajeNuevo(slug="harry-potter", nombre="Harry Potter", casa="Gryffindor"),
+        autor="desktop",
+    )
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "INSERT INTO personaje" in consulta
+    assert "ON CONFLICT (slug) DO NOTHING" in consulta
+    assert parametros["slug"] == "harry-potter"
+    assert parametros["varita_madera"] is None
+    assert len(parametros["row_hash"]) == 64
+    assert json.loads(parametros["campos_editados"]) == [
+        {"campo": "nombre", "autor": "desktop"},
+        {"campo": "casa", "autor": "desktop"},
+    ]
+    assert creado.slug == "harry-potter"
+
+
+def test_crear_con_slug_existente() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    with pytest.raises(SlugAlreadyExistsError) as error:
+        RepositorioPostgres(conexion).crear(
+            PersonajeNuevo(slug="harry-potter", nombre="Harry Potter")
+        )
+
+    assert "harry-potter" in str(error.value)
+
+
+def test_borrar_escribe_la_lapida() -> None:
+    conexion = ConexionFalsa(([fila(borrado_en=datetime(2026, 12, 1, tzinfo=UTC))], None))
+
+    borrado = RepositorioPostgres(conexion).borrar("harry-potter")
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "SET borrado_en = now()" in consulta
+    assert "AND p.borrado_en IS NULL" in consulta
+    assert parametros == ["harry-potter"]
+    assert borrado.borrado_en is not None
+
+
+def test_borrar_personaje_inexistente() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    with pytest.raises(CharacterNotFoundError):
+        RepositorioPostgres(conexion).borrar("nadie")
+
+
+def test_borrar_medios_del_personaje() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    RepositorioPostgres(conexion).borrar_medios("harry-potter")
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert consulta == "DELETE FROM medio WHERE slug = %s"
+    assert parametros == ["harry-potter"]
 
 
 # --------------------------------------------------------------------------- #

@@ -10,6 +10,7 @@ from app.repositories.postgres import RepositorioPostgres
 from app.services.csv import ServicioCsv
 from app.services.snapshots import ServicioAnr1
 from app.services.trace import TraceService
+from app.services.xml import ServicioXml
 
 
 def get_app_settings(request: Request) -> Settings:
@@ -51,3 +52,19 @@ def get_csv_service(conexion: Annotated[Conexion, Depends(get_conexion)]) -> Ser
     """Servicio CSV sobre la conexión de la petición (FastAPI la cachea por request)."""
 
     return ServicioCsv(RepositorioPostgres(conexion))
+
+
+def get_repositorio(conexion: Annotated[Conexion, Depends(get_conexion)]) -> RepositorioPostgres:
+    """Repositorio de personajes sobre la conexión de la petición.
+
+    Comparte la conexión con la ruta para que un POST pueda confirmar o revertir la
+    escritura en la misma transacción (§4.2.2).
+    """
+
+    return RepositorioPostgres(conexion)
+
+
+def get_xml_service(request: Request) -> ServicioXml | None:
+    """Ficha documental en BaseX; None si la capa XML no está configurada."""
+
+    return cast(ServicioXml | None, request.app.state.xml_service)

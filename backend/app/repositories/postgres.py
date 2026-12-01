@@ -9,6 +9,7 @@ decide cuándo hacer `commit`, de forma que el valor editado y su marca entran e
 misma transacción, como exige §4.2.2.
 """
 
+import hashlib
 import json
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, Final
@@ -16,7 +17,7 @@ from uuid import UUID
 
 import psycopg
 
-from app.core.errors import CharacterNotFoundError, DBIntegrityError
+from app.core.errors import CharacterNotFoundError, DBIntegrityError, SlugAlreadyExistsError
 from app.models.csv import FichaCsv
 from app.models.personaje import (
     CampoEditado,
@@ -24,6 +25,7 @@ from app.models.personaje import (
     FichaFuente,
     LugarPersonaje,
     Personaje,
+    PersonajeNuevo,
     PersonajePatch,
     ResultadoUpsert,
     Ubicacion,
@@ -188,6 +190,48 @@ _CASAS: Final[str] = (
 )
 
 _MEDIOS: Final[str] = f"SELECT {_COLUMNAS_MEDIO} FROM medio m WHERE m.slug = %s ORDER BY m.tipo"
+
+# Alta manual de §4.3: el slug repetido no es un error del driver sino un 409 (§3.2).
+_INSERTAR: Final[str] = (
+    "INSERT INTO personaje AS p ("
+    " slug, potterdb_id, nombre, nombre_original, especie, genero, casa, rol, descripcion,"
+    " patronus, alias, varita, row_hash, campos_editados)"
+    " VALUES ("
+    " %(slug)s, %(potterdb_id)s, %(nombre)s, %(nombre_original)s, %(especie)s,"
+    " %(genero)s, %(casa)s, %(rol)s, %(descripcion)s, %(patronus)s, %(alias)s::text[],"
+    " CASE WHEN %(varita_madera)s::text IS NULL"
+    "           AND %(varita_nucleo)s::text IS NULL"
+    "           AND %(varita_longitud)s::numeric IS NULL"
+    "      THEN NULL"
+    "      ELSE ROW(%(varita_madera)s::varchar, %(varita_nucleo)s::varchar,"
+    "               %(varita_longitud)s::numeric)::tipo_varita"
+    " END,"
+    " %(row_hash)s, %(campos_editados)s::jsonb)"
+    " ON CONFLICT (slug) DO NOTHING"
+    " RETURNING " + _COLUMNAS
+)
+
+_CONTAR: Final[str] = "SELECT count(*) AS total FROM personaje p WHERE p.borrado_en IS NULL"
+
+# Lápida de §4.3: la fila sigue para que una reimportación no la resucite (§4.2.1).
+_LAPIDA: Final[str] = (
+    "UPDATE personaje AS p"
+    " SET borrado_en = now(), actualizado_en = now()"
+    " WHERE p.slug = %s AND p.borrado_en IS NULL"
+    " RETURNING " + _COLUMNAS
+)
+
+_BORRAR_MEDIOS: Final[str] = "DELETE FROM medio WHERE slug = %s"
+
+# Solo columnas conocidas: el parámetro `sort` nunca llega al SQL (§3).
+_ORDEN: Final[dict[str, str]] = {
+    "nombre": "p.nombre",
+    "-nombre": "p.nombre DESC",
+    "slug": "p.slug",
+    "-slug": "p.slug DESC",
+    "actualizado_en": "p.actualizado_en",
+    "-actualizado_en": "p.actualizado_en DESC",
+}
 
 # --- CSV de personajes (§4.3, #9) -----------------------------------------
 
@@ -399,6 +443,66 @@ def _parametros_csv(fila: FichaCsv, import_id: UUID) -> dict[str, Any]:
     }
 
 
+def _filtros(
+    casa: str | None,
+    rol: str | None,
+    q: str | None,
+) -> tuple[list[str], list[Any]]:
+    """Condiciones de §4.3 compartidas por el listado paginado y su total."""
+
+    condiciones: list[str] = []
+    parametros: list[Any] = []
+    if casa is not None:
+        condiciones.append("p.casa = %s")
+        parametros.append(casa)
+    if rol is not None:
+        condiciones.append("p.rol = %s")
+        parametros.append(rol)
+    if q is not None:
+        condiciones.append("(p.nombre ILIKE %s OR p.slug ILIKE %s)")
+        patron = f"%{q}%"
+        parametros.extend((patron, patron))
+    return condiciones, parametros
+
+
+def _huella(datos: PersonajeNuevo) -> str:
+    """row_hash de §4.2: solo los campos de fuente, en orden canónico."""
+
+    contenido = datos.model_dump(mode="json", include=set(CAMPOS_FUENTE))
+    serializado = json.dumps(contenido, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(serializado.encode("utf-8")).hexdigest()
+
+
+def _parametros_alta(
+    datos: PersonajeNuevo,
+    *,
+    row_hash: str,
+    editados: Sequence[str],
+    autor: str | None,
+) -> dict[str, Any]:
+    """Alta manual → parámetros del INSERT, con el compuesto ya descompuesto."""
+
+    varita = datos.varita
+    return {
+        "slug": datos.slug,
+        "potterdb_id": datos.potterdb_id,
+        "nombre": datos.nombre,
+        "nombre_original": datos.nombre_original,
+        "especie": datos.especie,
+        "genero": datos.genero,
+        "casa": datos.casa,
+        "rol": datos.rol,
+        "descripcion": datos.descripcion,
+        "patronus": datos.patronus,
+        "alias": datos.alias,
+        "varita_madera": varita.madera if varita else None,
+        "varita_nucleo": varita.nucleo if varita else None,
+        "varita_longitud": varita.longitud_cm if varita else None,
+        "row_hash": row_hash,
+        "campos_editados": _marcas_json([], editados, autor),
+    }
+
+
 class RepositorioPostgres:
     """Acceso a PostgreSQL 16 con SQL explícito y tipos compuestos."""
 
@@ -415,28 +519,34 @@ class RepositorioPostgres:
         q: str | None = None,
         limite: int = 20,
         desde: int = 0,
+        orden: str = "nombre",
     ) -> list[Personaje]:
         """Listado con los filtros de §4.3; nunca devuelve filas con borrado_en."""
 
-        condiciones: list[str] = []
-        parametros: list[Any] = []
-        if casa is not None:
-            condiciones.append("p.casa = %s")
-            parametros.append(casa)
-        if rol is not None:
-            condiciones.append("p.rol = %s")
-            parametros.append(rol)
-        if q is not None:
-            condiciones.append("(p.nombre ILIKE %s OR p.slug ILIKE %s)")
-            patron = f"%{q}%"
-            parametros.extend((patron, patron))
-
+        condiciones, parametros = _filtros(casa, rol, q)
         consulta = _LISTAR_BASE
         if condiciones:
             consulta = f"{consulta} AND {' AND '.join(condiciones)}"
-        consulta = f"{consulta} ORDER BY p.nombre LIMIT %s OFFSET %s"
+        columna = _ORDEN.get(orden, "p.nombre")
+        consulta = f"{consulta} ORDER BY {columna}, p.id LIMIT %s OFFSET %s"
         parametros.extend((limite, desde))
         return [a_personaje(fila) for fila in self._filas(consulta, parametros)]
+
+    def contar(
+        self,
+        *,
+        casa: str | None = None,
+        rol: str | None = None,
+        q: str | None = None,
+    ) -> int:
+        """Total de filas vivas con los mismos filtros que el listado (§3)."""
+
+        condiciones, parametros = _filtros(casa, rol, q)
+        consulta = _CONTAR
+        if condiciones:
+            consulta = f"{consulta} AND {' AND '.join(condiciones)}"
+        fila = self._fila(consulta, parametros)
+        return 0 if fila is None else int(fila["total"])
 
     def detalle(self, slug: str) -> Personaje:
         """Ficha de un personaje vivo; los borrados no existen para la API."""
@@ -565,6 +675,31 @@ class RepositorioPostgres:
             raise CharacterNotFoundError(f"No hay personaje con slug «{slug}»")
         return a_personaje(fila)
 
+    def crear(self, datos: PersonajeNuevo, *, autor: str | None = None) -> Personaje:
+        """Alta de §4.3: devuelve la ficha creada o SLUG_ALREADY_EXISTS.
+
+        Los campos de fuente que llegan en el alta quedan marcados en `campos_editados`
+        (§4.2.2): los escribió una persona, así que la importación no debe pisarlos.
+        """
+
+        enviados = datos.model_dump(exclude_unset=True)
+        editados = [campo for campo in CAMPOS_FUENTE if campo in enviados]
+        fila = self._fila(
+            _INSERTAR,
+            _parametros_alta(datos, row_hash=_huella(datos), editados=editados, autor=autor),
+        )
+        if fila is None:
+            raise SlugAlreadyExistsError(f"Ya existe un personaje con slug «{datos.slug}»")
+        return a_personaje(fila)
+
+    def borrar(self, slug: str) -> Personaje:
+        """Lápida de §4.3: escribe `borrado_en` y devuelve la ficha ya borrada."""
+
+        fila = self._fila(_LAPIDA, [slug])
+        if fila is None:
+            raise CharacterNotFoundError(f"No hay personaje vivo con slug «{slug}»")
+        return a_personaje(fila)
+
     def upsert(
         self,
         ficha: FichaFuente,
@@ -660,6 +795,11 @@ class RepositorioPostgres:
         """Modo empty: deja la tabla sin filas antes de cargar el fichero entero."""
 
         self._ejecutar(_VACIAR_PERSONAJES)
+
+    def borrar_medios(self, slug: str) -> None:
+        """Retira los metadatos de los medios del personaje borrado (§4.3)."""
+
+        self._ejecutar(_BORRAR_MEDIOS, [slug])
 
     def iniciar_importacion(self, import_id: UUID) -> None:
         """Registra la importación; `personaje.import_id` la referencia."""
