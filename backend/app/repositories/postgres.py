@@ -19,6 +19,7 @@ import psycopg
 
 from app.core.errors import CharacterNotFoundError, DBIntegrityError, SlugAlreadyExistsError
 from app.models.csv import FichaCsv
+from app.models.importacion import InformeImportacion
 from app.models.personaje import (
     CampoEditado,
     Casa,
@@ -305,10 +306,24 @@ _INICIAR_IMPORTACION: Final[str] = (
 )
 
 _CERRAR_IMPORTACION: Final[str] = (
-    "UPDATE importacion SET terminada_en = now(), altas = %(altas)s,"
-    " actualizaciones = %(actualizaciones)s, conservados_por_edicion = %(conservados)s,"
-    " descartes = 0, duracion_ms = %(duracion_ms)s, estado = %(estado)s"
+    "UPDATE importacion SET terminada_en = now(), paginas = %(paginas)s,"
+    " altas = %(altas)s, actualizaciones = %(actualizaciones)s,"
+    " conservados_por_edicion = %(conservados)s, descartes = %(descartes)s,"
+    " lapsus = %(lapidas)s, duracion_ms = %(duracion_ms)s, estado = %(estado)s"
     " WHERE id = %(id)s"
+)
+
+# Informe de GET /imports/{id} (§3): los contadores que dejó la última pasada.
+_IMPORTACION: Final[str] = (
+    "SELECT id, iniciada_en, terminada_en, paginas, altas, actualizaciones,"
+    " conservados_por_edicion, descartes, lapsus, duracion_ms, estado"
+    " FROM importacion WHERE id = %s"
+)
+
+# Solo se cierra la que estaba en curso: no se pisa un informe ya terminado.
+_MARCAR_ERROR: Final[str] = (
+    "UPDATE importacion SET terminada_en = now(), estado = 'error'"
+    " WHERE id = %(id)s AND estado = 'en_curso'"
 )
 
 
@@ -463,6 +478,24 @@ def _filtros(
         patron = f"%{q}%"
         parametros.extend((patron, patron))
     return condiciones, parametros
+
+
+def a_informe(fila: Mapping[str, Any]) -> InformeImportacion:
+    """Fila de `importacion` → informe de §4.2 (`lapsus` es la columna de las lápidas)."""
+
+    return InformeImportacion(
+        import_id=fila["id"],
+        estado=str(fila.get("estado") or "en_curso"),
+        iniciada_en=fila["iniciada_en"],
+        terminada_en=fila.get("terminada_en"),
+        paginas=int(fila.get("paginas") or 0),
+        altas=int(fila.get("altas") or 0),
+        actualizaciones=int(fila.get("actualizaciones") or 0),
+        conservados_por_edicion=int(fila.get("conservados_por_edicion") or 0),
+        descartes=int(fila.get("descartes") or 0),
+        lapidas=int(fila.get("lapsus") or 0),
+        duracion_ms=fila.get("duracion_ms"),
+    )
 
 
 def _huella(datos: PersonajeNuevo) -> str:
@@ -815,6 +848,9 @@ class RepositorioPostgres:
         conservados_por_edicion: int,
         duracion_ms: int,
         estado: str,
+        paginas: int = 0,
+        descartes: int = 0,
+        lapidas: int = 0,
     ) -> None:
         """Cierra el informe de la importación con sus contadores (§4.2 paso 6)."""
 
@@ -822,13 +858,27 @@ class RepositorioPostgres:
             _CERRAR_IMPORTACION,
             {
                 "id": import_id,
+                "paginas": paginas,
                 "altas": altas,
                 "actualizaciones": actualizaciones,
                 "conservados": conservados_por_edicion,
+                "descartes": descartes,
+                "lapidas": lapidas,
                 "duracion_ms": duracion_ms,
                 "estado": estado,
             },
         )
+
+    def marcar_error(self, import_id: UUID) -> None:
+        """Deja en `error` una importación que no llegó a cerrarse (§3)."""
+
+        self._ejecutar(_MARCAR_ERROR, {"id": import_id})
+
+    def importacion(self, import_id: UUID) -> InformeImportacion | None:
+        """Informe de la importación, o None si el id no existe."""
+
+        fila = self._fila(_IMPORTACION, [import_id])
+        return None if fila is None else a_informe(fila)
 
     # -- auxiliares ---------------------------------------------------------
 

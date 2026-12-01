@@ -81,6 +81,48 @@ nueva con el mismo `row_hash`, marcas, modos y filas inválidas), `tests/test_cs
 (401, 409 sin base, adjunto, `merge`, `dry-run` y fichero inválido) y
 `tests/test_csv_repositorio.py` (recorrido en lotes, escritura y registro de la importación).
 
+## Importación de PotterDB (#8)
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/imports -H "Authorization: Bearer $TOKEN"
+# 202 {"import_id": "…"}
+curl http://127.0.0.1:8000/api/v1/imports/… -H "Authorization: Bearer $TOKEN"
+```
+
+Contrato §4.2 · issue #8. Código: `app/services/potterdb.py` (descarga y evidencia),
+`app/services/normalizador.py` (reglas de limpieza) y `app/services/importacion.py`
+(orquestación). El trabajo corre en segundo plano con su propia conexión: la petición
+responde `202 {import_id}` y el estado se consulta en `GET /imports/{id}`.
+
+Reglas de la importación:
+
+- Pagina `characters` con `page[size]=100`, tiempo límite de 10 s y **tres reintentos con
+espera creciente**; si aun así falla, el informe queda en `error` y la transacción se
+revierte sin filas a medias (`502 POTTERDB_UNAVAILABLE`).
+- Cada página se guarda **tal cual llega** con su `sha256` y su fecha en
+`data/raw/potterdb/<import_id>/pagina-0001.json`; el índice
+`data/raw/potterdb/indice.json` apunta a la última copia de cada página. Nada se
+sobrescribe: una página que cambia deja la versión anterior intacta.
+- Solo se procesan las páginas cuya huella cambia; el índice se confirma **después** del
+`commit`, así que una importación fallida no deja páginas marcadas como leídas.
+- Normalización: `attributes.wand` se aplana a `varita`, nulos y cadenas vacías son NULL,
+alias sin vacíos ni duplicados, NFC con trim y `vivo` derivado de `died` (vacío =
+desconocido). Se descarta el personaje sin `id`, sin nombre o con una casa fuera del
+catálogo.
+- `INSERT … ON CONFLICT (potterdb_id) DO UPDATE` con `CASE WHEN 'campo' = ANY(campos_editados)`
+por columna de fuente: repetir la importación sin cambios informa 0 actualizaciones, y una
+lápida (`borrado_en`) no se resucita.
+- Una segunda importación simultánea se rechaza con `409 IMPORT_IN_PROGRESS`.
+
+El informe (`importacion`) guarda fecha de inicio y fin, páginas, altas, actualizaciones,
+conservados por edición, descartes, lápidas y duración. El retrato de PotterDB y la
+regeneración del documento XML siguen siendo de #16 y #12 respectivamente.
+
+Pruebas: `tests/test_normalizador.py` (limpieza, NFC, alias, varita, casa, huella),
+`tests/test_importador_potterdb.py` (paginación, evidencia, índice, reintentos y 502),
+`tests/test_importacion_servicio.py` (lote, contadores, transacción y cerrojo) y
+`tests/test_imports_api.py` (401, 409 sin base o en curso, 202, estado y 404).
+
 ## BaseX y narrativa (#12)
 
 ```bash
