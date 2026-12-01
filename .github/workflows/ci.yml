@@ -1,0 +1,189 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - develop
+      - 'feature/**'
+  pull_request:
+    branches:
+      - main
+      - develop
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    name: detect
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      desktop: ${{ steps.filter.outputs.desktop }}
+      android: ${{ steps.filter.outputs.android }}
+      docs: ${{ steps.filter.outputs.docs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'sql/**'
+            desktop:
+              - 'desktop/**'
+            android:
+              - 'android/**'
+            docs:
+              - 'docs/**'
+              - 'README.md'
+
+  backend:
+    name: backend
+    needs: detect
+    if: needs.detect.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: ¿Hay backend?
+        id: exists
+        run: |
+          if [ -f backend/uv.lock ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: astral-sh/setup-uv@v5
+        if: steps.exists.outputs.ok == 'true'
+        with:
+          enable-cache: true
+      - name: Sincronizar dependencias
+        if: steps.exists.outputs.ok == 'true'
+        working-directory: backend
+        run: uv sync --locked
+      - name: Ruff
+        if: steps.exists.outputs.ok == 'true'
+        working-directory: backend
+        run: uv run ruff check .
+      - name: Formato
+        if: steps.exists.outputs.ok == 'true'
+        working-directory: backend
+        run: uv run ruff format --check .
+      - name: Tipos
+        if: steps.exists.outputs.ok == 'true'
+        working-directory: backend
+        run: uv run mypy .
+      - name: Pruebas
+        if: steps.exists.outputs.ok == 'true'
+        working-directory: backend
+        run: uv run pytest -q
+
+  desktop:
+    name: desktop
+    needs: detect
+    if: needs.detect.outputs.desktop == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: ¿Hay proyecto Maven?
+        id: exists
+        run: |
+          if [ -f desktop/pom.xml ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-java@v4
+        if: steps.exists.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verificar
+        if: steps.exists.outputs.ok == 'true'
+        working-directory: desktop
+        run: mvn -B verify
+
+  android:
+    name: android
+    needs: detect
+    if: needs.detect.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: ¿Hay proyecto Gradle?
+        id: exists
+        run: |
+          if [ -f android/gradlew ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-java@v4
+        if: steps.exists.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Lint, pruebas y APK
+        if: steps.exists.outputs.ok == 'true'
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon lint testDebugUnitTest assembleDebug
+
+  docs:
+    name: docs
+    needs: detect
+    if: needs.detect.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Comprobar enlaces locales
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          bad = []
+          for md in Path(".").rglob("*.md"):
+              if any(part in {".git", "node_modules", "entrega"} for part in md.parts):
+                  continue
+              text = md.read_text(encoding="utf-8")
+              for match in re.finditer(r"\[[^\]]+\]\(([^)]+)\)", text):
+                  link = match.group(1).split("#")[0].strip()
+                  if not link or link.startswith(("http://", "https://", "mailto:")):
+                      continue
+                  if not (md.parent / link).resolve().exists():
+                      bad.append(f"{md}: {link}")
+          if bad:
+              print("\n".join(bad))
+              sys.exit(1)
+          print("Enlaces locales OK")
+          PY
+
+  ci:
+    name: ci
+    if: always()
+    needs: [detect, backend, desktop, android, docs]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resumen
+        run: |
+          echo "detect: ${{ needs.detect.result }}"
+          echo "backend: ${{ needs.backend.result }}"
+          echo "desktop: ${{ needs.desktop.result }}"
+          echo "android: ${{ needs.android.result }}"
+          echo "docs: ${{ needs.docs.result }}"
+          for result in "${{ needs.detect.result }}" "${{ needs.backend.result }}" "${{ needs.desktop.result }}" "${{ needs.android.result }}" "${{ needs.docs.result }}"; do
+            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+              echo "✖ Hay un job en rojo"
+              exit 1
+            fi
+          done
+          echo "✔ CI correcta: los jobs sin cambios se saltan"

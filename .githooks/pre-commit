@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+branch="$(git symbolic-ref --quiet --short HEAD || true)"
+case "$branch" in
+  main|develop)
+    echo "✖ No se permite commit directo en '$branch'." >&2
+    echo "  Crea una rama feature/* y abre una PR." >&2
+    exit 1
+    ;;
+esac
+
+mapfile -t staged < <(git diff --cached --name-only --diff-filter=ACMR)
+[ "${#staged[@]}" -eq 0 ] && exit 0
+
+# Espacios sobrantes, líneas en blanco al final y marcadores de conflicto.
+if ! git diff --cached --check; then
+  echo "✖ Corrige espacios o marcadores de conflicto antes de commitear." >&2
+  exit 1
+fi
+
+PY="$(command -v python || command -v python3 || true)"
+fail=0
+
+for f in "${staged[@]}"; do
+  [ -f "$f" ] || continue
+
+  size="$(git cat-file -s ":$f" 2>/dev/null || echo 0)"
+  if [ "$size" -gt 2097152 ]; then
+    echo "✖ $f supera 2 MB (${size} bytes)." >&2
+    fail=1
+    continue
+  fi
+
+  case "$f" in
+    *.json)
+      if [ -n "$PY" ]; then
+        "$PY" -m json.tool "$f" >/dev/null || { echo "✖ JSON inválido: $f" >&2; fail=1; }
+      fi
+      ;;
+    *.toml)
+      if [ -n "$PY" ]; then
+        "$PY" -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$f" \
+          || { echo "✖ TOML inválido: $f" >&2; fail=1; }
+      fi
+      ;;
+    *.yml|*.yaml)
+      if [ -n "$PY" ] && "$PY" -c 'import yaml' >/dev/null 2>&1; then
+        "$PY" -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1], encoding="utf-8"))' "$f" \
+          || { echo "✖ YAML inválido: $f" >&2; fail=1; }
+      fi
+      ;;
+  esac
+done
+
+if printf '%s\n' "${staged[@]}" | grep -q '^backend/.*\.py$' && command -v ruff >/dev/null 2>&1; then
+  mapfile -t py < <(printf '%s\n' "${staged[@]}" | grep '^backend/.*\.py$')
+  ruff check "${py[@]}" || fail=1
+fi
+
+exit "$fail"
