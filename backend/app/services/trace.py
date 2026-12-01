@@ -34,15 +34,19 @@ class TraceService:
 
 
 def default_trace_service(
-    anr1: ServicioAnr1 | None = None, basex: ServicioXml | None = None
+    *,
+    anr1: ServicioAnr1 | None = None,
+    basex: ServicioXml | None = None,
+    postgres: LayerProbe | None = None,
 ) -> TraceService:
-    """PostgreSQL sigue sin sonda; BaseX mira su documento (#12) y ANR1 el último
+    """PostgreSQL mira su fila (#1), BaseX su documento (#12) y ANR1 el último
     snapshot (#14). Una capa no configurada responde ausente."""
 
+    sonda_postgres: LayerProbe = postgres or UnavailableProbe("postgresql")
     sonda_basex: LayerProbe = (
         FuncionProbe("basex", basex.traza) if basex is not None else UnavailableProbe("basex")
     )
     sonda_anr1: LayerProbe = (
         FuncionProbe("anr1", anr1.traza) if anr1 is not None else UnavailableProbe("anr1")
     )
-    return TraceService([UnavailableProbe("postgresql"), sonda_basex, sonda_anr1])
+    return TraceService([sonda_postgres, sonda_basex, sonda_anr1])
