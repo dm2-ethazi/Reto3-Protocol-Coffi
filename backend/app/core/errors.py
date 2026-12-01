@@ -85,6 +85,8 @@ DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.CHARACTER_NOT_FOUND: "El personaje no existe",
     ErrorCode.DB_INTEGRITY_ERROR: "La operación rompe una restricción de la base de datos",
     ErrorCode.SOURCE_NOT_IMPORTED: "No hay una importación previa",
+    ErrorCode.IMPORT_IN_PROGRESS: "Ya hay una importación en curso",
+    ErrorCode.POTTERDB_UNAVAILABLE: ("PotterDB no responde o devuelve un JSON inesperado"),
     ErrorCode.SLUG_ALREADY_EXISTS: "Ya existe un personaje con ese slug",
     ErrorCode.PERSISTENCE_INCOMPLETE: "La persistencia no está completa",
     ErrorCode.BINARY_CORRUPTED: "El snapshot ANR1 está dañado",
@@ -134,6 +136,27 @@ class SlugAlreadyExistsError(AnuarioError):
 class SourceNotImportedError(AnuarioError):
     code = ErrorCode.SOURCE_NOT_IMPORTED
     status_code = 409
+
+
+class ImportInProgressError(AnuarioError):
+    """Escritor único: una segunda importación simultánea se rechaza, no se encola."""
+
+    code = ErrorCode.IMPORT_IN_PROGRESS
+    status_code = 409
+
+
+class ImportNotFoundError(AnuarioError):
+    """El id de importación consultado no existe en la tabla `importacion`."""
+
+    code = ErrorCode.NOT_FOUND
+    status_code = 404
+
+
+class PotterDbUnavailableError(AnuarioError):
+    """PotterDB no responde o devuelve un JSON inesperado: 502 sin escribir nada."""
+
+    code = ErrorCode.POTTERDB_UNAVAILABLE
+    status_code = 502
 
 
 class LayerReadOnlyError(AnuarioError):

@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     basex_user: str = "admin"
     basex_password: SecretStr | None = None
     basex_timeout_s: float = 10.0
+    potterdb_url: str = "https://api.potterdb.com/v1"
+    potterdb_timeout_s: float = 10.0
+    potterdb_reintentos: int = 3
+    potterdb_espera_s: float = 0.5
 
     @property
     def anr1_dir(self) -> Path:
@@ -37,6 +41,12 @@ class Settings(BaseSettings):
     @property
     def media_dir(self) -> Path:
         return self.data_dir / "media"
+
+    @property
+    def potterdb_dir(self) -> Path:
+        """Evidencia cruda de PotterDB (§4.2 paso 1): páginas JSON con su sha256."""
+
+        return self.data_dir / "raw" / "potterdb"
 
     @property
     def restored_dir(self) -> Path:

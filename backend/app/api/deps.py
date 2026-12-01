@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from typing import Annotated, cast
 
+import httpx
 from fastapi import Depends, Request
 
 from app.core.config import Settings
@@ -8,6 +9,9 @@ from app.core.errors import PersistenceIncompleteError
 from app.repositories.conexion import Conexion, conectar
 from app.repositories.postgres import RepositorioPostgres
 from app.services.csv import ServicioCsv
+from app.services.importacion import ServicioImportacion
+from app.services.normalizador import Normalizador
+from app.services.potterdb import EvidenciaCruda, ImportadorPotterDb
 from app.services.snapshots import ServicioAnr1
 from app.services.trace import TraceService
 from app.services.xml import ServicioXml
@@ -68,3 +72,20 @@ def get_xml_service(request: Request) -> ServicioXml | None:
     """Ficha documental en BaseX; None si la capa XML no está configurada."""
 
     return cast(ServicioXml | None, request.app.state.xml_service)
+
+
+def get_import_service(request: Request) -> ServicioImportacion:
+    """Importador de PotterDB con su cliente HTTP y la evidencia cruda de `data/raw`."""
+
+    settings = get_app_settings(request)
+    cliente = httpx.Client(
+        base_url=settings.potterdb_url,
+        timeout=settings.potterdb_timeout_s,
+    )
+    importador = ImportadorPotterDb(
+        cliente,
+        EvidenciaCruda(settings.potterdb_dir),
+        reintentos=settings.potterdb_reintentos,
+        espera_s=settings.potterdb_espera_s,
+    )
+    return ServicioImportacion(importador, Normalizador())
