@@ -115,8 +115,11 @@ lápida (`borrado_en`) no se resucita.
 - Una segunda importación simultánea se rechaza con `409 IMPORT_IN_PROGRESS`.
 
 El informe (`importacion`) guarda fecha de inicio y fin, páginas, altas, actualizaciones,
-conservados por edición, descartes, lápidas y duración. El retrato de PotterDB y la
-regeneración del documento XML siguen siendo de #16 y #12 respectivamente.
+conservados por edición, descartes, lápidas y duración.
+
+Quedan fuera de esta issue, por no ser el JSON de evidencia: la descarga del retrato a
+`data/media` (capa de medios, §4.7) y la regeneración del documento XML, que hace
+`app.cli.narrativa` en #12.
 
 Pruebas: `tests/test_normalizador.py` (limpieza, NFC, alias, varita, casa, huella),
 `tests/test_importador_potterdb.py` (paginación, evidencia, índice, reintentos y 502),
