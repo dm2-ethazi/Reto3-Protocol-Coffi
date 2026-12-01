@@ -80,10 +80,10 @@ jobs:
         if: steps.exists.outputs.ok == 'true'
         working-directory: backend
         run: uv run mypy .
-      - name: Pruebas
+      - name: Pruebas y cobertura
         if: steps.exists.outputs.ok == 'true'
         working-directory: backend
-        run: uv run pytest -q
+        run: uv run pytest
 
   desktop:
     name: desktop

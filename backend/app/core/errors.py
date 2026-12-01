@@ -1,0 +1,288 @@
+import logging
+from collections.abc import Sequence
+from enum import StrEnum
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.core.context import get_request_id
+
+logger = logging.getLogger("anuario.errors")
+
+
+class ErrorCode(StrEnum):
+    """Códigos estables que consume el cliente."""
+
+    UNAUTHORIZED = "UNAUTHORIZED"
+    VALIDATION_ERROR = "VALIDATION_ERROR"
+    QUERY_NOT_ALLOWED = "QUERY_NOT_ALLOWED"
+    LOCATION_OUT_OF_RANGE = "LOCATION_OUT_OF_RANGE"
+    CHARACTER_NOT_FOUND = "CHARACTER_NOT_FOUND"
+    HOUSE_NOT_FOUND = "HOUSE_NOT_FOUND"
+    MEDIA_NOT_FOUND = "MEDIA_NOT_FOUND"
+    SLUG_ALREADY_EXISTS = "SLUG_ALREADY_EXISTS"
+    IMPORT_IN_PROGRESS = "IMPORT_IN_PROGRESS"
+    LAYER_READ_ONLY = "LAYER_READ_ONLY"
+    PERSISTENCE_INCOMPLETE = "PERSISTENCE_INCOMPLETE"
+    DB_INTEGRITY_ERROR = "DB_INTEGRITY_ERROR"
+    MEDIA_TOO_LARGE = "MEDIA_TOO_LARGE"
+    MEDIA_TYPE_UNSUPPORTED = "MEDIA_TYPE_UNSUPPORTED"
+    XML_VALIDATION_FAILED = "XML_VALIDATION_FAILED"
+    VIDEO_TOO_LONG = "VIDEO_TOO_LONG"
+    VIDEO_UNREADABLE = "VIDEO_UNREADABLE"
+    BINARY_CORRUPTED = "BINARY_CORRUPTED"
+    POTTERDB_UNAVAILABLE = "POTTERDB_UNAVAILABLE"
+    XML_UPDATE_FAILED = "XML_UPDATE_FAILED"
+    XML_FIELD_READ_ONLY = "XML_FIELD_READ_ONLY"
+    BASEX_UNAVAILABLE = "BASEX_UNAVAILABLE"
+    SNAPSHOT_NOT_FOUND = "SNAPSHOT_NOT_FOUND"
+    SNAPSHOT_IN_PROGRESS = "SNAPSHOT_IN_PROGRESS"
+    SOURCE_NOT_IMPORTED = "SOURCE_NOT_IMPORTED"
+    NOT_FOUND = "NOT_FOUND"
+    METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
+    HTTP_ERROR = "HTTP_ERROR"
+    INTERNAL_ERROR = "INTERNAL_ERROR"
+
+
+ERROR_STATUS: dict[ErrorCode, int] = {
+    ErrorCode.UNAUTHORIZED: 401,
+    ErrorCode.VALIDATION_ERROR: 400,
+    ErrorCode.QUERY_NOT_ALLOWED: 400,
+    ErrorCode.LOCATION_OUT_OF_RANGE: 400,
+    ErrorCode.CHARACTER_NOT_FOUND: 404,
+    ErrorCode.HOUSE_NOT_FOUND: 404,
+    ErrorCode.MEDIA_NOT_FOUND: 404,
+    ErrorCode.SLUG_ALREADY_EXISTS: 409,
+    ErrorCode.IMPORT_IN_PROGRESS: 409,
+    ErrorCode.LAYER_READ_ONLY: 409,
+    ErrorCode.PERSISTENCE_INCOMPLETE: 409,
+    ErrorCode.DB_INTEGRITY_ERROR: 409,
+    ErrorCode.MEDIA_TOO_LARGE: 413,
+    ErrorCode.MEDIA_TYPE_UNSUPPORTED: 415,
+    ErrorCode.XML_VALIDATION_FAILED: 422,
+    ErrorCode.VIDEO_TOO_LONG: 422,
+    ErrorCode.VIDEO_UNREADABLE: 422,
+    ErrorCode.BINARY_CORRUPTED: 422,
+    ErrorCode.POTTERDB_UNAVAILABLE: 502,
+    ErrorCode.XML_UPDATE_FAILED: 500,
+    ErrorCode.XML_FIELD_READ_ONLY: 409,
+    ErrorCode.BASEX_UNAVAILABLE: 503,
+    ErrorCode.SNAPSHOT_NOT_FOUND: 404,
+    ErrorCode.SNAPSHOT_IN_PROGRESS: 409,
+    ErrorCode.SOURCE_NOT_IMPORTED: 409,
+    ErrorCode.NOT_FOUND: 404,
+    ErrorCode.METHOD_NOT_ALLOWED: 405,
+    ErrorCode.HTTP_ERROR: 400,
+    ErrorCode.INTERNAL_ERROR: 500,
+}
+
+DEFAULT_MESSAGES: dict[ErrorCode, str] = {
+    ErrorCode.UNAUTHORIZED: "Token ausente, incorrecto o revocado",
+    ErrorCode.VALIDATION_ERROR: "La petición no es válida",
+    ErrorCode.CHARACTER_NOT_FOUND: "El personaje no existe",
+    ErrorCode.DB_INTEGRITY_ERROR: "La operación rompe una restricción de la base de datos",
+    ErrorCode.SOURCE_NOT_IMPORTED: "No hay una importación previa",
+    ErrorCode.IMPORT_IN_PROGRESS: "Ya hay una importación en curso",
+    ErrorCode.POTTERDB_UNAVAILABLE: ("PotterDB no responde o devuelve un JSON inesperado"),
+    ErrorCode.SLUG_ALREADY_EXISTS: "Ya existe un personaje con ese slug",
+    ErrorCode.PERSISTENCE_INCOMPLETE: "La persistencia no está completa",
+    ErrorCode.BINARY_CORRUPTED: "El snapshot ANR1 está dañado",
+    ErrorCode.BASEX_UNAVAILABLE: "BaseX no está disponible",
+    ErrorCode.XML_UPDATE_FAILED: "La modificación XML no se ha aplicado",
+    ErrorCode.SNAPSHOT_NOT_FOUND: "El snapshot no existe",
+    ErrorCode.SNAPSHOT_IN_PROGRESS: "Ya hay un snapshot en curso",
+    ErrorCode.INTERNAL_ERROR: "Error interno",
+}
+
+
+class AnuarioError(Exception):
+    """Error de negocio con código estable y estado HTTP."""
+
+    code: ErrorCode = ErrorCode.INTERNAL_ERROR
+    status_code: int = 500
+
+    def __init__(self, message: str | None = None) -> None:
+        self.message = message or DEFAULT_MESSAGES.get(self.code, "Error interno")
+        super().__init__(self.message)
+
+
+class UnauthorizedError(AnuarioError):
+    code = ErrorCode.UNAUTHORIZED
+    status_code = 401
+
+
+class CharacterNotFoundError(AnuarioError):
+    code = ErrorCode.CHARACTER_NOT_FOUND
+    status_code = 404
+
+
+class DBIntegrityError(AnuarioError):
+    """Violación de CHECK, FK o UNIQUE traducida al catálogo de errores."""
+
+    code = ErrorCode.DB_INTEGRITY_ERROR
+    status_code = 409
+
+
+class SlugAlreadyExistsError(AnuarioError):
+    """Alta con un slug que ya existe: 409 sin tocar la fila existente."""
+
+    code = ErrorCode.SLUG_ALREADY_EXISTS
+    status_code = 409
+
+
+class SourceNotImportedError(AnuarioError):
+    code = ErrorCode.SOURCE_NOT_IMPORTED
+    status_code = 409
+
+
+class ImportInProgressError(AnuarioError):
+    """Escritor único: una segunda importación simultánea se rechaza, no se encola."""
+
+    code = ErrorCode.IMPORT_IN_PROGRESS
+    status_code = 409
+
+
+class ImportNotFoundError(AnuarioError):
+    """El id de importación consultado no existe en la tabla `importacion`."""
+
+    code = ErrorCode.NOT_FOUND
+    status_code = 404
+
+
+class PotterDbUnavailableError(AnuarioError):
+    """PotterDB no responde o devuelve un JSON inesperado: 502 sin escribir nada."""
+
+    code = ErrorCode.POTTERDB_UNAVAILABLE
+    status_code = 502
+
+
+class LayerReadOnlyError(AnuarioError):
+    code = ErrorCode.LAYER_READ_ONLY
+    status_code = 409
+
+
+class PersistenceIncompleteError(AnuarioError):
+    """Falta una pieza de persistencia (por ejemplo, DATABASE_URL sin configurar)."""
+
+    code = ErrorCode.PERSISTENCE_INCOMPLETE
+    status_code = 409
+
+
+class ValidationFailedError(AnuarioError):
+    """Regla de negocio que la validación de Pydantic no puede expresar sola."""
+
+    code = ErrorCode.VALIDATION_ERROR
+    status_code = 400
+
+
+class HouseNotFoundError(AnuarioError):
+    code = ErrorCode.HOUSE_NOT_FOUND
+    status_code = 404
+
+
+class XmlValidationFailedError(AnuarioError):
+    """El documento no cumple anuario.xsd; el mensaje lleva el nodo y la regla."""
+
+    code = ErrorCode.XML_VALIDATION_FAILED
+    status_code = 422
+
+
+class XmlUpdateFailedError(AnuarioError):
+    code = ErrorCode.XML_UPDATE_FAILED
+    status_code = 500
+
+
+class BaseXUnavailableError(AnuarioError):
+    """BaseX no responde o rechaza las credenciales; la operación no se aplica."""
+
+    code = ErrorCode.BASEX_UNAVAILABLE
+    status_code = 503
+
+
+class BinaryCorruptedError(AnuarioError):
+    """Cabecera, índice o entrada de ANR1 que no cuadra con su CRC32 o sha256."""
+
+    code = ErrorCode.BINARY_CORRUPTED
+    status_code = 422
+
+
+class SnapshotNotFoundError(AnuarioError):
+    code = ErrorCode.SNAPSHOT_NOT_FOUND
+    status_code = 404
+
+
+class SnapshotInProgressError(AnuarioError):
+    """Escritor único: un segundo snapshot simultáneo se rechaza, no se encola."""
+
+    code = ErrorCode.SNAPSHOT_IN_PROGRESS
+    status_code = 409
+
+
+def _payload(code: ErrorCode, message: str) -> dict[str, str]:
+    return {
+        "code": code.value,
+        "message": message,
+        "request_id": get_request_id(),
+    }
+
+
+def register_exception_handlers(app: FastAPI) -> None:
+    """Registra la traducción común de excepciones a JSON."""
+
+    @app.exception_handler(AnuarioError)
+    async def _handle_anuario(_: Request, exc: AnuarioError) -> JSONResponse:
+        logger.warning(
+            "api_error",
+            extra={
+                "code": exc.code.value,
+                "status": exc.status_code,
+                "detail": exc.message,
+            },
+        )
+        return JSONResponse(status_code=exc.status_code, content=_payload(exc.code, exc.message))
+
+    @app.exception_handler(RequestValidationError)
+    async def _handle_validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+        errors: Sequence[Any] = exc.errors()
+        first: dict[str, Any] = dict(errors[0]) if errors else {}
+        location = ".".join(str(part) for part in first.get("loc", []))
+        message = f"Campo inválido: {location}" if location else "Petición inválida"
+        logger.warning(
+            "validation_error",
+            extra={"code": ErrorCode.VALIDATION_ERROR.value, "campo": location},
+        )
+        return JSONResponse(
+            status_code=400,
+            content=_payload(ErrorCode.VALIDATION_ERROR, message),
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _handle_http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        mapping = {
+            400: ErrorCode.VALIDATION_ERROR,
+            401: ErrorCode.UNAUTHORIZED,
+            404: ErrorCode.NOT_FOUND,
+            405: ErrorCode.METHOD_NOT_ALLOWED,
+        }
+        code = mapping.get(
+            exc.status_code,
+            ErrorCode.INTERNAL_ERROR if exc.status_code >= 500 else ErrorCode.HTTP_ERROR,
+        )
+        message = exc.detail if isinstance(exc.detail, str) else code.value
+        if exc.status_code >= 500:
+            message = "Error interno"
+        return JSONResponse(status_code=exc.status_code, content=_payload(code, message))
+
+    @app.exception_handler(Exception)
+    async def _handle_unexpected(_: Request, exc: Exception) -> JSONResponse:
+        logger.exception(
+            "unhandled_error",
+            extra={"code": ErrorCode.INTERNAL_ERROR.value},
+        )
+        return JSONResponse(
+            status_code=500,
+            content=_payload(ErrorCode.INTERNAL_ERROR, "Error interno"),
+        )

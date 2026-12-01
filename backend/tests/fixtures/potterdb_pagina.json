@@ -1,0 +1,74 @@
+{
+  "data": [
+    {
+      "id": "9e3f7ce4-b9a7-4244-b709-dae5c1f1d4a8",
+      "type": "character",
+      "attributes": {
+        "slug": "harry-potter",
+        "name": "Harry James Potter",
+        "house": "Gryffindor",
+        "born": "31 July, 1980",
+        "died": null,
+        "alias_names": ["The Boy Who Lived", " The Chosen One ", "The Boy Who Lived", ""],
+        "family_members": ["James Potter (father)", "Lily J. Potter (mother)"],
+        "jobs": ["Auror", "Head of the Department of Magical Law Enforcement"],
+        "titles": ["The Boy Who Lived", "The Chosen One"]
+      }
+    },
+    {
+      "id": "c3b1f9a4-90bf-4e5c-9a3e-6a2c3f0a6f1b",
+      "type": "character",
+      "attributes": {
+        "slug": "albus-dumbledore",
+        "name": "Albus Percival Wulfric Brian Dumbledore",
+        "house": "Gryffindor",
+        "born": "Late August, 1881",
+        "died": "30 June, 1997",
+        "alias_names": [],
+        "family_members": ["Percival Dumbledore (father)", "Kendra Dumbledore (mother)"],
+        "jobs": ["Headmaster of Hogwarts"],
+        "titles": ["Supreme Mugwump", "Chief Warlock"]
+      }
+    },
+    {
+      "id": "0a4d5f3e-2b6c-4d7e-8f90-1a2b3c4d5e6f",
+      "type": "character",
+      "attributes": {
+        "slug": "luna-lovegood",
+        "name": "Luna Lovegood",
+        "house": "Ravenclaw",
+        "born": "13 February, 1981",
+        "died": "",
+        "alias_names": ["Loony"],
+        "family_members": [],
+        "jobs": ["Magizoologist"],
+        "titles": []
+      }
+    },
+    {
+      "id": "1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9",
+      "type": "character",
+      "attributes": {
+        "slug": "garrick-ollivander",
+        "name": "Garrick Ollivander",
+        "house": null,
+        "born": "September, 1921",
+        "died": null,
+        "alias_names": null,
+        "family_members": null,
+        "jobs": ["Wandmaker <Ollivanders & Co.>"],
+        "titles": null
+      }
+    },
+    {
+      "id": "2a3b4c5d-6e7f-4809-9a1b-2c3d4e5f6a7b",
+      "type": "character",
+      "attributes": {
+        "slug": "sin-nombre",
+        "name": "   ",
+        "house": "Hufflepuff"
+      }
+    }
+  ],
+  "meta": {"pagination": {"current": 1, "records": 5}}
+}

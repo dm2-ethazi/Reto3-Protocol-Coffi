@@ -1,0 +1,26 @@
+# Servicio basex del Compose del anuario (issue #12). El Compose final (#18) lo
+# incluye con `include: [docker/basex/compose.yaml]` o copia este bloque.
+#
+#   docker compose -f docker/basex/compose.yaml --env-file .env up -d --build
+services:
+  basex:
+    build: .
+    environment:
+      BASEX_USER: ${BASEX_USER:-admin}
+      BASEX_PASSWORD: ${BASEX_PASSWORD:?Falta BASEX_PASSWORD en .env}
+    volumes:
+      - basexdata:/srv/basex/data
+    # Solo para desarrollo con la API fuera de Docker: escucha en 127.0.0.1 y nunca
+    # en la red. En la demo el puerto no se publica (§3.3): la API llega por la red
+    # interna en http://basex:8984.
+    ports:
+      - "127.0.0.1:${BASEX_PUERTO_LOCAL:-8984}:8984"
+    healthcheck:
+      test: ["CMD-SHELL", "basex 'true()' >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+volumes:
+  basexdata:
