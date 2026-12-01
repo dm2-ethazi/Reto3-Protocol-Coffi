@@ -56,6 +56,11 @@ class ServicioXml:
         ruta, xml = encontrado
         return ruta.split("/", 1)[0], desde_xml(xml)
 
+    def borrar(self, slug: str) -> int:
+        """Retira el documento del slug, en la colección en la que esté (§3, DELETE)."""
+
+        return self._repo.borrar(slug)
+
     def cargar_narrativa(
         self, ficha: FichaNarrativa, ahora: datetime | None = None
     ) -> ResultadoNarrativa:
