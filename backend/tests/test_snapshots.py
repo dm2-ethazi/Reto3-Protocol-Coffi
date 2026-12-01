@@ -1,6 +1,5 @@
 """ServicioAnr1: exportar, verificar, restaurar y traza (contrato §4.5)."""
 
-import os
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -21,6 +20,14 @@ from app.services.snapshots import (
 )
 
 CSV_PERSONAJE = b"id,slug,nombre\n1,harry-potter,Harry Potter\n2,luna-lovegood,\\N\n"
+
+
+def enlace(destino: Path, origen: Path) -> None:
+    """Crea un enlace simbólico o salta la prueba si el sistema no lo permite."""
+    try:
+        destino.symlink_to(origen)
+    except OSError:  # WinError 1314: Windows exige modo desarrollador o administrador
+        pytest.skip("el sistema no permite crear enlaces simbólicos")
 
 
 class CopiaFalsa:
@@ -53,7 +60,7 @@ def medios(tmp_path: Path) -> Path:
     (raiz / "harry-potter" / ".subida.tmp").write_bytes(b"a medias")
     (raiz / ".ocultos").mkdir()
     (raiz / ".ocultos" / "x.jpg").write_bytes(b"x")
-    os.symlink(raiz / "harry-potter" / "retrato.jpg", raiz / "enlace.jpg")
+    enlace(raiz / "enlace.jpg", raiz / "harry-potter" / "retrato.jpg")
     return raiz
 
 
@@ -188,7 +195,7 @@ def test_restaurar_rechaza_destino_enlazado(tmp_path: Path, servicio: ServicioAn
     real = tmp_path / "otro"
     real.mkdir()
     servicio._restaurados.parent.mkdir(parents=True, exist_ok=True)
-    os.symlink(real, servicio._restaurados)
+    enlace(servicio._restaurados, real)
     with pytest.raises(BinaryCorruptedError, match="enlace"):
         servicio.restaurar(sid)
 
@@ -198,7 +205,7 @@ def test_extraer_confina_la_ruta(tmp_path: Path, servicio: ServicioAnr1) -> None
     servicio.exportar(sid)
     raiz = tmp_path / "raiz"
     raiz.mkdir()
-    (raiz / "csv").symlink_to(tmp_path)
+    enlace(raiz / "csv", tmp_path)
     with LectorAnr1(servicio.existente(sid)) as lector:
         entrada = lector.entrada("csv/casa.csv")
         assert entrada is not None
@@ -206,7 +213,7 @@ def test_extraer_confina_la_ruta(tmp_path: Path, servicio: ServicioAnr1) -> None
             servicio._extraer(lector, entrada, raiz)
         (raiz / "csv").unlink()
         (raiz / "xml").mkdir()
-        (raiz / "xml" / "gryffindor").symlink_to(raiz / "xml")
+        enlace(raiz / "xml" / "gryffindor", raiz / "xml")
         xml = lector.entrada("xml/gryffindor/harry-potter.xml")
         assert xml is not None
         with pytest.raises(BinaryCorruptedError, match="Enlace"):
