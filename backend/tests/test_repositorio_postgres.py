@@ -797,3 +797,82 @@ def test_integracion_q1_a_q5(repo: RepositorioPostgres) -> None:
     assert renombrado.ubicacion is not None
     assert renombrado.ubicacion.nombre_lugar == "Bilbao"
     assert renombrado.ubicacion.latitud == 40.416775
+
+
+# --------------------------------------------------------------------------- #
+# Importación de PotterDB (#8)
+# --------------------------------------------------------------------------- #
+
+
+def test_importacion_devuelve_el_informe_de_la_fila() -> None:
+    import_id = UUID("00000000-0000-4000-8000-0000000000b1")
+    conexion = ConexionFalsa(
+        (
+            [
+                {
+                    "id": import_id,
+                    "iniciada_en": datetime(2026, 12, 1, 9, 0, tzinfo=UTC),
+                    "terminada_en": datetime(2026, 12, 1, 9, 0, 4, tzinfo=UTC),
+                    "paginas": 3,
+                    "altas": 2,
+                    "actualizaciones": 1,
+                    "conservados_por_edicion": 2,
+                    "descartes": 4,
+                    "lapsus": 1,
+                    "duracion_ms": 4200,
+                    "estado": "ok",
+                }
+            ],
+            None,
+        )
+    )
+
+    informe = RepositorioPostgres(conexion).importacion(import_id)
+
+    assert informe is not None
+    assert informe.import_id == import_id
+    assert (informe.paginas, informe.altas, informe.actualizaciones) == (3, 2, 1)
+    assert (informe.descartes, informe.lapidas) == (4, 1)
+    assert informe.estado == "ok"
+    assert informe.duracion_ms == 4200
+    assert conexion.cursores[0].consultas[0][1] == [import_id]
+
+
+def test_importacion_desconocida_es_none() -> None:
+    assert RepositorioPostgres(ConexionFalsa(([], None))).importacion(UUID(int=1)) is None
+
+
+def test_marcar_error_cierra_la_importacion_en_curso() -> None:
+    import_id = UUID("00000000-0000-4000-8000-0000000000b2")
+    conexion = ConexionFalsa()
+
+    RepositorioPostgres(conexion).marcar_error(import_id)
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "estado = 'error'" in consulta
+    assert "estado = 'en_curso'" in consulta
+    assert parametros == {"id": import_id}
+
+
+def test_cerrar_importacion_guarda_paginas_descartes_y_lapidas() -> None:
+    import_id = UUID("00000000-0000-4000-8000-0000000000b3")
+    conexion = ConexionFalsa()
+
+    RepositorioPostgres(conexion).cerrar_importacion(
+        import_id,
+        paginas=7,
+        altas=2,
+        actualizaciones=1,
+        conservados_por_edicion=2,
+        descartes=3,
+        lapidas=4,
+        duracion_ms=900,
+        estado="ok",
+    )
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "paginas = %(paginas)s" in consulta
+    assert "lapsus = %(lapidas)s" in consulta
+    assert parametros["paginas"] == 7
+    assert parametros["descartes"] == 3
+    assert parametros["lapidas"] == 4
