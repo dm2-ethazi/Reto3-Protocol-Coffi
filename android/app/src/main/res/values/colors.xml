@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pergamino">#FFF5EFE1</color>
+    <color name="pergamino_tarjeta">#FFFAF6EC</color>
+    <color name="tinta">#FF1B1B1B</color>
+    <color name="verde_profundo">#FF1E3B2F</color>
+    <color name="dorado">#FFB08D57</color>
+</resources>

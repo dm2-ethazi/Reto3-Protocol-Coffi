@@ -22,4 +22,6 @@ Anuario Digital de Hogwarts — Reto 3 del modelo ETHAZI (DM2).
 
 ## Estado
 
-Inicio del proyecto: solo estructura, sin código.
+Sprint 2 en curso. El cliente Android nativo está en `android/`: consulta del anuario, ficha,
+autorretrato, vídeo de 60 s, GPS muggle y ajustes de conexión, con la API `/api/v1` del contrato.
+El resto de módulos avanza en sus ramas `feature/*`.

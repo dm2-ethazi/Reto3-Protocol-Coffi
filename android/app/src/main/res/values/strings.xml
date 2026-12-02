@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Anuario de Hogwarts</string>
+
+    <!-- Navegación -->
+    <string name="tab_anuario">Anuario</string>
+    <string name="tab_retrato">Retrato</string>
+    <string name="tab_video">Vídeo</string>
+    <string name="tab_gps">GPS</string>
+    <string name="title_anuario">Anuario de Hogwarts</string>
+    <string name="title_detail">Ficha del personaje</string>
+    <string name="title_retrato">Autorretrato muggle</string>
+    <string name="title_video">Vídeo mágico</string>
+    <string name="title_gps">Lugar muggle (GPS)</string>
+    <string name="title_settings">Ajustes de conexión</string>
+    <string name="action_back">Volver</string>
+    <string name="action_settings">Abrir ajustes de conexión</string>
+    <string name="action_language">Cambiar idioma de la interfaz</string>
+    <string name="language_short">ES</string>
+
+    <!-- Anuario -->
+    <string name="search_hint">Buscar por nombre o alias…</string>
+    <string name="search_clear">Borrar búsqueda</string>
+    <string name="filter_houses">Filtrar por casa</string>
+    <string name="house_all">Todas</string>
+    <string name="house_none">Sin casa</string>
+    <string name="house_filter_cd">Filtrar por %1$s</string>
+    <string name="results_count">%1$d de %2$d personajes · Página %3$d (size %4$d)</string>
+    <string name="empty_title">Sin coincidencias en el anuario</string>
+    <string name="empty_body">Prueba a limpiar el filtro de casa o a buscar otro nombre o alias.</string>
+    <string name="clear_filters">Limpiar filtros</string>
+    <string name="loading_label">Consultando /api/v1/characters…</string>
+    <string name="meta_portrait">Retrato</string>
+    <string name="meta_no_data">—</string>
+    <string name="meta_video_seconds">%1$d s</string>
+    <string name="character_open_cd">Abrir ficha de %1$s</string>
+    <string name="character_portrait_cd">Retrato de %1$s</string>
+
+    <!-- Errores -->
+    <string name="error_network_title">Sin conexión con el servidor</string>
+    <string name="error_network_body">Comprueba que el móvil está en la misma red local que Docker Compose y vuelve a intentarlo.</string>
+    <string name="error_token_title">Token de cliente inválido o revocado</string>
+    <string name="error_token_body">La API rechazó la cabecera Authorization: Bearer. Actualiza el token en Ajustes.</string>
+    <string name="error_generic_title">Servicio no disponible temporalmente</string>
+    <string name="error_generic_body">El backend devolvió un error controlado sin perder tus datos locales.</string>
+    <string name="error_code_line">%1$s · %2$s</string>
+    <string name="retry">Reintentar</string>
+    <string name="open_settings">Abrir Ajustes</string>
+    <string name="upload_offline">Sin conexión. La captura se mantiene en pantalla para reintentar.</string>
+    <string name="uploading">Enviando…</string>
+
+    <!-- Ficha -->
+    <string name="alive">Vivo</string>
+    <string name="deceased">Fallecido</string>
+    <string name="quick_actions">Capturar desde Android</string>
+    <string name="update_portrait">Autorretrato</string>
+    <string name="record_video">Vídeo ≤ 60 s</string>
+    <string name="set_location">Fijar GPS</string>
+    <string name="aliases_label">Alias registrados</string>
+    <string name="wand_label">Varita (TIPO_VARITA)</string>
+    <string name="no_wand">Sin varita registrada</string>
+    <string name="location_label">Lugar muggle favorito (TIPO_UBICACION)</string>
+    <string name="no_location">Sin ubicación muggle asignada</string>
+    <string name="video_card_title">Vídeo de presentación mágico</string>
+    <string name="no_video">Todavía no tiene vídeo de presentación (máx. 60 s).</string>
+    <string name="play_video">Reproducir (Range)</string>
+    <string name="pause_video">Pausar</string>
+    <string name="video_source_line">MP4/H.264 · HTTP 206 Range · %1$s</string>
+    <string name="portrait_trace">%1$s · origen: %2$s · sha256: %3$s…</string>
+    <string name="detail_load_error">No se pudo cargar la ficha: %1$s</string>
+
+    <!-- Autorretrato -->
+    <string name="select_character">Personaje destino</string>
+    <string name="camera_tab">Cámara (CameraX)</string>
+    <string name="gallery_tab">Galería del sistema</string>
+    <string name="capture_btn">Capturar foto</string>
+    <string name="pick_gallery_btn">Elegir de galería</string>
+    <string name="upload_portrait_btn">Enviar autorretrato</string>
+    <string name="portrait_rules">JPEG o PNG · máx. 8 MB · lado ≥ 512 px · recorte 1:1</string>
+    <string name="crop_label">Recorte 1:1</string>
+    <string name="preview_tag">PREVIEW</string>
+    <string name="camera_tag">CameraX · 1:1</string>
+    <string name="portrait_empty">Sin captura todavía. Usa la cámara o la galería.</string>
+    <string name="portrait_hint">Abre la cámara para encuadrar el retrato en 1:1.</string>
+    <string name="permission_camera_title">Permiso de cámara necesario para CameraX</string>
+    <string name="permission_camera_body">Se solicita en contexto solo al abrir el autorretrato muggle.</string>
+    <string name="permission_denied_title">Permiso denegado</string>
+    <string name="permission_denied_body">La app sigue operativa sin cierres. Puedes conceder el permiso o elegir una imagen desde la galería del sistema.</string>
+    <string name="grant_permission">Conceder permiso</string>
+    <string name="use_gallery">Usar galería sin cámara</string>
+    <string name="file_meta">%1$s · %2$s · %3$s MB</string>
+    <string name="portrait_success">Autorretrato subido y reflejado en la ficha del personaje.</string>
+    <string name="portrait_too_small">Resolución insuficiente (%1$d px). El lado mínimo es 512 px.</string>
+    <string name="portrait_too_large">La imagen pesa %1$s MB y el máximo permitido es 8 MB.</string>
+    <string name="portrait_unsupported">Tipo de imagen no soportado. Usa JPEG o PNG.</string>
+    <string name="camera_error">No se pudo abrir la cámara: %1$s</string>
+
+    <!-- Vídeo -->
+    <string name="video_rules">MP4 / H.264 · máx. 60 s (MediaRecorder) · máx. 64 MB</string>
+    <string name="start_recording">Grabar vídeo</string>
+    <string name="stop_recording">Detener grabación</string>
+    <string name="upload_video_btn">Validar y subir vídeo</string>
+    <string name="video_empty">Pulsa «Grabar vídeo» para empezar (máximo 60 s).</string>
+    <string name="video_recording">Grabando… %1$s / 01:00</string>
+    <string name="video_clip_label">Clip grabado (MediaMetadataRetriever)</string>
+    <string name="video_meta">%1$d s · %2$s MB · H.264</string>
+    <string name="video_too_long">El clip dura %1$d s y el máximo es 60 s.</string>
+    <string name="video_too_large">El vídeo pesa %1$s MB y el máximo permitido es 64 MB.</string>
+    <string name="video_success">Vídeo verificado por ffprobe y publicado en la ficha.</string>
+    <string name="video_uploading">Subiendo clip…</string>
+    <string name="permission_mic_title">Permiso de micrófono denegado</string>
+    <string name="permission_mic_body">Puedes grabar sin audio o conceder el permiso del micrófono.</string>
+    <string name="video_camera_title">Vista de la cámara</string>
+    <string name="stop">Detener</string>
+    <string name="video_playback_error">No se pudo cargar el vídeo desde la API.</string>
+
+    <!-- GPS -->
+    <string name="gps_rules">FusedLocationProviderClient · rango lat [-90, 90], lon [-180, 180]</string>
+    <string name="latitude_label">Latitud [-90, 90]</string>
+    <string name="longitude_label">Longitud [-180, 180]</string>
+    <string name="place_name_label">Nombre del lugar muggle (3–100 caracteres)</string>
+    <string name="place_name_hint">Ej. Vitoria-Gasteiz o Puente de Bizkaia</string>
+    <string name="suggest_geocoder">Sugerir con Geocoder</string>
+    <string name="save_location_btn">Guardar ubicación</string>
+    <string name="gps_source">FusedLocationProviderClient</string>
+    <string name="gps_datum">WGS84</string>
+    <string name="gps_waiting">Esperando señal GPS…</string>
+    <string name="gps_live">En directo · %1$s</string>
+    <string name="gps_presets">Lugares de ejemplo</string>
+    <string name="location_success">Ubicación compuesta actualizada en PostgreSQL y visible en la ficha.</string>
+    <string name="location_range_error">Latitud debe estar en [-90, 90] y longitud en [-180, 180].</string>
+    <string name="location_name_error">El nombre del lugar debe tener entre 3 y 100 caracteres.</string>
+    <string name="permission_location_title">Permiso de ubicación necesario</string>
+    <string name="permission_location_body">El GPS solo se usa al abrir esta pantalla; sin permiso puedes escribir las coordenadas a mano.</string>
+    <string name="geocoder_empty">El geocoder no devolvió ningún nombre para estas coordenadas.</string>
+    <string name="coords_line">%1$s · %2$s</string>
+
+    <!-- Ajustes -->
+    <string name="settings_api_url">URL base del backend (/api/v1)</string>
+    <string name="settings_token">Token Bearer del cliente Android</string>
+    <string name="settings_token_hint">Token propio del cliente Android (revocable sin afectar a JavaFX ni a Unity).</string>
+    <string name="settings_language">Idioma de la interfaz</string>
+    <string name="settings_lang_es">Español (ES)</string>
+    <string name="settings_lang_en">English (EN)</string>
+    <string name="settings_health_btn">Comprobar /health (5 capas)</string>
+    <string name="settings_footer_build">Kotlin Nativo · AGP 8.7 · compileSdk/targetSdk 35 · minSdk 26</string>
+    <string name="settings_footer_data">Sin copia local del anuario; solo caché de imágenes.</string>
+    <string name="settings_saved">Ajustes guardados.</string>
+    <string name="health_checking">Comprobando /health…</string>
+    <string name="health_ok">API operativa · %1$d capas</string>
+    <string name="health_layers">Capas: %1$s</string>
+    <string name="health_fail">No se pudo contactar con /health: %1$s</string>
+    <string name="token_show">Mostrar token</string>
+    <string name="token_hide">Ocultar token</string>
+</resources>

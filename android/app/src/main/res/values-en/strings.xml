@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hogwarts Yearbook</string>
+
+    <!-- Navigation -->
+    <string name="tab_anuario">Yearbook</string>
+    <string name="tab_retrato">Portrait</string>
+    <string name="tab_video">Video</string>
+    <string name="tab_gps">GPS</string>
+    <string name="title_anuario">Hogwarts Yearbook</string>
+    <string name="title_detail">Character Profile</string>
+    <string name="title_retrato">Muggle Self-Portrait</string>
+    <string name="title_video">Magical Video</string>
+    <string name="title_gps">Muggle Place (GPS)</string>
+    <string name="title_settings">Connection Settings</string>
+    <string name="action_back">Back</string>
+    <string name="action_settings">Open connection settings</string>
+    <string name="action_language">Change interface language</string>
+    <string name="language_short">EN</string>
+
+    <!-- Yearbook -->
+    <string name="search_hint">Search by name or alias…</string>
+    <string name="search_clear">Clear search</string>
+    <string name="filter_houses">Filter by house</string>
+    <string name="house_all">All</string>
+    <string name="house_none">No house</string>
+    <string name="house_filter_cd">Filter by %1$s</string>
+    <string name="results_count">%1$d of %2$d characters · Page %3$d (size %4$d)</string>
+    <string name="empty_title">No matching characters</string>
+    <string name="empty_body">Try clearing the house filter or searching for another name or alias.</string>
+    <string name="clear_filters">Clear filters</string>
+    <string name="loading_label">Fetching /api/v1/characters…</string>
+    <string name="meta_portrait">Portrait</string>
+    <string name="meta_no_data">—</string>
+    <string name="meta_video_seconds">%1$d s</string>
+    <string name="character_open_cd">Open profile for %1$s</string>
+    <string name="character_portrait_cd">Portrait of %1$s</string>
+
+    <!-- Errors -->
+    <string name="error_network_title">No connection to backend</string>
+    <string name="error_network_body">Check that your phone is on the same local network as Docker Compose and try again.</string>
+    <string name="error_token_title">Invalid or revoked client token</string>
+    <string name="error_token_body">The API rejected the Authorization: Bearer header. Update your token in Settings.</string>
+    <string name="error_generic_title">Service temporarily unavailable</string>
+    <string name="error_generic_body">The backend returned a controlled error without losing local state.</string>
+    <string name="error_code_line">%1$s · %2$s</string>
+    <string name="retry">Retry</string>
+    <string name="open_settings">Open Settings</string>
+    <string name="upload_offline">No network. Capture stays ready to retry.</string>
+    <string name="uploading">Uploading…</string>
+
+    <!-- Profile -->
+    <string name="alive">Alive</string>
+    <string name="deceased">Deceased</string>
+    <string name="quick_actions">Capture on Android</string>
+    <string name="update_portrait">Self-Portrait</string>
+    <string name="record_video">Video ≤ 60 s</string>
+    <string name="set_location">Set GPS</string>
+    <string name="aliases_label">Registered aliases</string>
+    <string name="wand_label">Wand (TIPO_VARITA)</string>
+    <string name="no_wand">No wand recorded</string>
+    <string name="location_label">Favorite Muggle place (TIPO_UBICACION)</string>
+    <string name="no_location">No muggle location assigned yet</string>
+    <string name="video_card_title">Magical introduction video</string>
+    <string name="no_video">No introduction video uploaded yet (max 60 s).</string>
+    <string name="play_video">Play (Range)</string>
+    <string name="pause_video">Pause</string>
+    <string name="video_source_line">MP4/H.264 · HTTP 206 Range · %1$s</string>
+    <string name="portrait_trace">%1$s · origin: %2$s · sha256: %3$s…</string>
+    <string name="detail_load_error">Could not load profile: %1$s</string>
+
+    <!-- Portrait -->
+    <string name="select_character">Target character</string>
+    <string name="camera_tab">Camera (CameraX)</string>
+    <string name="gallery_tab">System Gallery</string>
+    <string name="capture_btn">Capture photo</string>
+    <string name="pick_gallery_btn">Pick from gallery</string>
+    <string name="upload_portrait_btn">Upload self-portrait</string>
+    <string name="portrait_rules">JPEG or PNG · max 8 MB · side ≥ 512 px · 1:1 crop</string>
+    <string name="crop_label">1:1 crop</string>
+    <string name="preview_tag">PREVIEW</string>
+    <string name="camera_tag">CameraX · 1:1</string>
+    <string name="portrait_empty">No capture yet. Use the camera or the gallery.</string>
+    <string name="portrait_hint">Open the camera to frame the portrait in 1:1.</string>
+    <string name="permission_camera_title">Camera permission needed for CameraX</string>
+    <string name="permission_camera_body">Requested in context only when opening the muggle self-portrait.</string>
+    <string name="permission_denied_title">Permission denied</string>
+    <string name="permission_denied_body">The app stays running without crashing. You can grant permission or pick an image from the system gallery.</string>
+    <string name="grant_permission">Grant permission</string>
+    <string name="use_gallery">Use gallery without camera</string>
+    <string name="file_meta">%1$s · %2$s · %3$s MB</string>
+    <string name="portrait_success">Portrait uploaded and updated on the character profile.</string>
+    <string name="portrait_too_small">Resolution too low (%1$d px). Minimum side is 512 px.</string>
+    <string name="portrait_too_large">Image size is %1$s MB; maximum allowed is 8 MB.</string>
+    <string name="portrait_unsupported">Unsupported image type. Use JPEG or PNG.</string>
+    <string name="camera_error">Could not open the camera: %1$s</string>
+
+    <!-- Video -->
+    <string name="video_rules">MP4 / H.264 · max 60 s (MediaRecorder) · max 64 MB</string>
+    <string name="start_recording">Record video</string>
+    <string name="stop_recording">Stop recording</string>
+    <string name="upload_video_btn">Validate &amp; upload video</string>
+    <string name="video_empty">Tap “Record video” to start (60 s maximum).</string>
+    <string name="video_recording">Recording… %1$s / 01:00</string>
+    <string name="video_clip_label">Recorded clip (MediaMetadataRetriever)</string>
+    <string name="video_meta">%1$d s · %2$s MB · H.264</string>
+    <string name="video_too_long">Clip is %1$d s; the maximum is 60 s.</string>
+    <string name="video_too_large">Video size is %1$s MB; maximum allowed is 64 MB.</string>
+    <string name="video_success">Video verified by ffprobe and published to the profile.</string>
+    <string name="video_uploading">Uploading clip…</string>
+    <string name="permission_mic_title">Microphone permission denied</string>
+    <string name="permission_mic_body">You can record without audio or grant the microphone permission.</string>
+    <string name="video_camera_title">Camera view</string>
+    <string name="stop">Stop</string>
+    <string name="video_playback_error">Could not load the video from the API.</string>
+
+    <!-- GPS -->
+    <string name="gps_rules">FusedLocationProviderClient · lat range [-90, 90], lon [-180, 180]</string>
+    <string name="latitude_label">Latitude [-90, 90]</string>
+    <string name="longitude_label">Longitude [-180, 180]</string>
+    <string name="place_name_label">Muggle place name (3–100 chars)</string>
+    <string name="place_name_hint">e.g. Vitoria-Gasteiz or Puente de Bizkaia</string>
+    <string name="suggest_geocoder">Suggest via Geocoder</string>
+    <string name="save_location_btn">Save location</string>
+    <string name="gps_source">FusedLocationProviderClient</string>
+    <string name="gps_datum">WGS84</string>
+    <string name="gps_waiting">Waiting for GPS signal…</string>
+    <string name="gps_live">Live · %1$s</string>
+    <string name="gps_presets">Sample places</string>
+    <string name="location_success">Composite location updated in PostgreSQL and visible on the profile.</string>
+    <string name="location_range_error">Latitude must be within [-90, 90] and longitude within [-180, 180].</string>
+    <string name="location_name_error">Place name must be between 3 and 100 characters.</string>
+    <string name="permission_location_title">Location permission needed</string>
+    <string name="permission_location_body">GPS is only used while this screen is open; without permission you can type coordinates by hand.</string>
+    <string name="geocoder_empty">The geocoder returned no name for these coordinates.</string>
+    <string name="coords_line">%1$s · %2$s</string>
+
+    <!-- Settings -->
+    <string name="settings_api_url">Backend Base URL (/api/v1)</string>
+    <string name="settings_token">Android Client Bearer Token</string>
+    <string name="settings_token_hint">Android client token only (revocable without affecting JavaFX or Unity).</string>
+    <string name="settings_language">Interface language</string>
+    <string name="settings_lang_es">Español (ES)</string>
+    <string name="settings_lang_en">English (EN)</string>
+    <string name="settings_health_btn">Check /health (5 layers)</string>
+    <string name="settings_footer_build">Native Kotlin · AGP 8.7 · compileSdk/targetSdk 35 · minSdk 26</string>
+    <string name="settings_footer_data">No local copy of the yearbook; image cache only.</string>
+    <string name="settings_saved">Settings saved.</string>
+    <string name="health_checking">Checking /health…</string>
+    <string name="health_ok">API online · %1$d layers</string>
+    <string name="health_layers">Layers: %1$s</string>
+    <string name="health_fail">Could not reach /health: %1$s</string>
+    <string name="token_show">Show token</string>
+    <string name="token_hide">Hide token</string>
+</resources>

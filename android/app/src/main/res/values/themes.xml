@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Anuario" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/verde_profundo</item>
+        <item name="colorPrimaryDark">@color/verde_profundo</item>
+        <item name="colorAccent">@color/dorado</item>
+        <item name="android:windowBackground">@color/pergamino</item>
+        <item name="android:statusBarColor">@color/verde_profundo</item>
+        <item name="android:navigationBarColor">@color/pergamino</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

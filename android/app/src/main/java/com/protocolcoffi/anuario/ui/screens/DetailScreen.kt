@@ -1,0 +1,453 @@
+package com.protocolcoffi.anuario.ui.screens
+
+import android.net.Uri
+import android.widget.VideoView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import coil.compose.AsyncImage
+import com.protocolcoffi.anuario.R
+import com.protocolcoffi.anuario.data.Personaje
+import com.protocolcoffi.anuario.ui.AppState
+import com.protocolcoffi.anuario.ui.components.ErrorPanel
+import com.protocolcoffi.anuario.ui.components.FieldLabel
+import com.protocolcoffi.anuario.ui.components.HouseBadge
+import com.protocolcoffi.anuario.ui.components.PrimaryButton
+import com.protocolcoffi.anuario.ui.components.SectionCard
+import com.protocolcoffi.anuario.ui.mediaUrlFor
+import com.protocolcoffi.anuario.ui.theme.AnuarioColors
+import kotlinx.coroutines.delay
+import java.util.Locale
+
+@Composable
+fun DetailScreen(
+    state: AppState,
+    personaje: Personaje?,
+    onRetry: () -> Unit,
+    onOpenPortrait: (String) -> Unit,
+    onOpenVideo: (String) -> Unit,
+    onOpenGps: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (personaje == null) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (state.detailError != null) {
+                ErrorPanel(error = state.detailError, onRetry = onRetry)
+            } else {
+                CircularProgressIndicator(color = AnuarioColors.Verde)
+            }
+        }
+        return
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize().background(AnuarioColors.Pergamino),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            SectionCard {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(92.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(AnuarioColors.casaFondo(personaje.casa).copy(alpha = 0.35f))
+                            .border(
+                                1.dp,
+                                AnuarioColors.Dorado.copy(alpha = 0.4f),
+                                RoundedCornerShape(10.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = personaje.nombre.take(1).uppercase(),
+                            color = AnuarioColors.Verde,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        AsyncImage(
+                            model = mediaUrlFor(personaje.slug, "portrait"),
+                            contentDescription = stringResource(
+                                R.string.character_portrait_cd,
+                                personaje.nombre
+                            ),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = personaje.nombre,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 21.sp
+                        )
+                        personaje.nombreOriginal
+                            ?.takeIf { it != personaje.nombre }
+                            ?.let {
+                                Text(
+                                    text = it,
+                                    fontSize = 12.sp,
+                                    color = AnuarioColors.Tinta.copy(alpha = 0.7f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            HouseBadge(casa = personaje.casa)
+                            personaje.vivo?.let { vivo ->
+                                Text(
+                                    text = stringResource(
+                                        if (vivo) R.string.alive else R.string.deceased
+                                    ),
+                                    fontSize = 12.sp,
+                                    color = AnuarioColors.Tinta.copy(alpha = 0.75f)
+                                )
+                            }
+                        }
+                        Text(
+                            text = personaje.rol ?: "—",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AnuarioColors.Verde
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FieldLabel(stringResource(R.string.quick_actions), modifier = Modifier.padding(start = 2.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton(
+                        text = stringResource(R.string.update_portrait),
+                        icon = Icons.Filled.PhotoCamera,
+                        onClick = { onOpenPortrait(personaje.slug) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    PrimaryButton(
+                        text = stringResource(R.string.record_video),
+                        icon = Icons.Filled.Videocam,
+                        onClick = { onOpenVideo(personaje.slug) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    PrimaryButton(
+                        text = stringResource(R.string.set_location),
+                        icon = Icons.Filled.Place,
+                        onClick = { onOpenGps(personaje.slug) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        item {
+            SectionCard {
+                Text(
+                    text = personaje.descripcion ?: "—",
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp
+                )
+                if (personaje.retratoRef != null) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(AnuarioColors.Dorado.copy(alpha = 0.25f)))
+                    Text(
+                        text = stringResource(
+                            R.string.portrait_trace,
+                            personaje.retratoRef,
+                            personaje.retratoOrigen ?: "—",
+                            personaje.retratoSha256?.take(8) ?: "—"
+                        ),
+                        fontSize = 11.sp,
+                        color = AnuarioColors.Tinta.copy(alpha = 0.65f)
+                    )
+                }
+            }
+        }
+
+        item {
+            SectionCard {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.Person,
+                            contentDescription = null,
+                            tint = AnuarioColors.Dorado,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            stringResource(R.string.aliases_label),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AnuarioColors.Verde
+                        )
+                    }
+                    Text(
+                        text = personaje.alias.joinToString(" · ").ifEmpty { "—" },
+                        fontSize = 13.sp
+                    )
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(AnuarioColors.Dorado.copy(alpha = 0.25f)))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.AutoAwesome,
+                            contentDescription = null,
+                            tint = AnuarioColors.Dorado,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            stringResource(R.string.wand_label),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AnuarioColors.Verde
+                        )
+                    }
+                    Text(
+                        text = personaje.varita?.resumen() ?: stringResource(R.string.no_wand),
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+
+        item {
+            SectionCard {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.Videocam,
+                        contentDescription = null,
+                        tint = AnuarioColors.Dorado,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        stringResource(R.string.video_card_title),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AnuarioColors.Verde
+                    )
+                }
+                if (personaje.tieneVideo) {
+                    DetailVideoPlayer(
+                        url = mediaUrlFor(personaje.slug, "video"),
+                        token = state.token,
+                        duracionS = personaje.videoDuracionS,
+                        videoRef = personaje.videoRef
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.no_video),
+                        fontSize = 13.sp,
+                        color = AnuarioColors.Tinta.copy(alpha = 0.65f)
+                    )
+                }
+            }
+        }
+
+        item {
+            SectionCard {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.Place,
+                        contentDescription = null,
+                        tint = AnuarioColors.Dorado,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        stringResource(R.string.location_label),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AnuarioColors.Verde
+                    )
+                }
+                val ubicacion = personaje.ubicacion
+                if (ubicacion != null) {
+                    Text(ubicacion.nombreLugar, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = stringResource(
+                            R.string.coords_line,
+                            String.format(Locale.US, "lat %.6f", ubicacion.latitud),
+                            String.format(Locale.US, "lon %.6f", ubicacion.longitud)
+                        ),
+                        fontSize = 12.sp,
+                        color = AnuarioColors.Tinta.copy(alpha = 0.75f)
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.no_location),
+                        fontSize = 13.sp,
+                        color = AnuarioColors.Tinta.copy(alpha = 0.65f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailVideoPlayer(url: String, token: String, duracionS: Int?, videoRef: String?) {
+    val context = LocalContext.current
+    var videoView by remember { mutableStateOf<VideoView?>(null) }
+    var playing by remember { mutableStateOf(false) }
+    var positionMs by remember { mutableIntStateOf(0) }
+    var durationMs by remember { mutableIntStateOf((duracionS ?: 0) * 1000) }
+    var playbackError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(playing) {
+        while (playing) {
+            val view = videoView
+            if (view == null || !view.isPlaying) {
+                playing = false
+            } else {
+                positionMs = view.currentPosition
+                if (view.duration > 0) durationMs = view.duration
+            }
+            delay(250)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(160.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(AnuarioColors.Tinta)
+        ) {
+            AndroidView(
+                factory = { ctx ->
+                    VideoView(ctx).apply {
+                        setVideoURI(Uri.parse(url), mapOf("Authorization" to "Bearer $token"))
+                        setOnPreparedListener {
+                            durationMs = if (it.duration > 0) it.duration else durationMs
+                        }
+                        setOnCompletionListener {
+                            playing = false
+                            positionMs = 0
+                            seekTo(0)
+                        }
+                        // Sin diálogo del sistema: el error se muestra dentro de la tarjeta.
+                        setOnErrorListener { _, _, _ ->
+                            playing = false
+                            playbackError = true
+                            true
+                        }
+                    }.also { videoView = it }
+                },
+                update = { videoView = it },
+                modifier = Modifier.fillMaxSize()
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(
+                            R.string.video_source_line,
+                            videoRef ?: "media/videos"
+                        ),
+                        fontSize = 10.sp,
+                        color = AnuarioColors.Pergamino.copy(alpha = 0.85f)
+                    )
+                    if (playbackError) {
+                        Text(
+                            text = stringResource(R.string.video_playback_error),
+                            fontSize = 10.sp,
+                            color = AnuarioColors.Pergamino.copy(alpha = 0.85f)
+                        )
+                    }
+                }
+                PrimaryButton(
+                    text = stringResource(
+                        if (playing) R.string.pause_video else R.string.play_video
+                    ),
+                    icon = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    onClick = {
+                        val view = videoView ?: return@PrimaryButton
+                        if (playing) {
+                            view.pause()
+                            playing = false
+                        } else {
+                            view.start()
+                            playing = true
+                        }
+                    }
+                )
+            }
+        }
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(50))
+                .background(AnuarioColors.Tinta.copy(alpha = 0.12f))
+        ) {
+            val fraction = if (durationMs > 0) {
+                (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+            } else 0f
+            Box(
+                Modifier
+                    .fillMaxWidth(fraction)
+                    .height(5.dp)
+                    .background(AnuarioColors.Dorado)
+            )
+        }
+    }
+}
