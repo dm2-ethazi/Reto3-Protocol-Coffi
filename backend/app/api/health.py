@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Request
 
-from app.api.deps import get_app_settings
+from app.api.deps import get_app_settings, get_xml_service
 from app.models.health import HealthResponse
 from app.services.health import build_health
 
@@ -16,4 +16,5 @@ router = APIRouter(tags=["salud"])
 def health(request: Request) -> HealthResponse:
     """Devuelve la versión y el estado de cada capa de persistencia."""
 
-    return build_health(get_app_settings(request))
+    xml = get_xml_service(request)
+    return build_health(get_app_settings(request), xml.disponible if xml is not None else None)
