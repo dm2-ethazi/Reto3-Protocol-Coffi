@@ -5,7 +5,7 @@ import httpx
 from fastapi import Depends, Request
 
 from app.core.config import Settings
-from app.core.errors import PersistenceIncompleteError
+from app.core.errors import BaseXUnavailableError, PersistenceIncompleteError
 from app.repositories.conexion import Conexion, conectar
 from app.repositories.postgres import RepositorioPostgres
 from app.services.csv import ServicioCsv
@@ -52,6 +52,24 @@ def get_conexion(request: Request) -> Iterator[Conexion]:
         conexion.close()
 
 
+def get_conexion_opcional(request: Request) -> Iterator[Conexion | None]:
+    """Como `get_conexion`, pero None si no hay PostgreSQL configurado.
+
+    La capa XML funciona sin la relacional; solo pierde el recálculo de `vivo`, que
+    verify detecta y reconcile corrige (§4.6).
+    """
+
+    dsn = get_app_settings(request).database_url
+    if not dsn:
+        yield None
+        return
+    conexion = conectar(dsn)
+    try:
+        yield conexion
+    finally:
+        conexion.close()
+
+
 def get_csv_service(conexion: Annotated[Conexion, Depends(get_conexion)]) -> ServicioCsv:
     """Servicio CSV sobre la conexión de la petición (FastAPI la cachea por request)."""
 
@@ -72,6 +90,15 @@ def get_xml_service(request: Request) -> ServicioXml | None:
     """Ficha documental en BaseX; None si la capa XML no está configurada."""
 
     return cast(ServicioXml | None, request.app.state.xml_service)
+
+
+def get_xml_service_requerido(request: Request) -> ServicioXml:
+    """Las rutas de /sources/xml necesitan BaseX: sin él, 503 BASEX_UNAVAILABLE (§4.7)."""
+
+    servicio = get_xml_service(request)
+    if servicio is None:
+        raise BaseXUnavailableError("La capa XML no está configurada (falta BASEX_PASSWORD)")
+    return servicio
 
 
 def get_import_service(request: Request) -> ServicioImportacion:

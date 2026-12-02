@@ -224,6 +224,13 @@ _LAPIDA: Final[str] = (
 
 _BORRAR_MEDIOS: Final[str] = "DELETE FROM medio WHERE slug = %s"
 
+# Proyección `vivo` de §4.6: la única columna que la escritura XML recalcula (#13).
+_ACTUALIZAR_VIVO: Final[str] = (
+    "UPDATE personaje AS p SET vivo = %(vivo)s, actualizado_en = now()"
+    " WHERE p.slug = %(slug)s AND p.borrado_en IS NULL AND p.vivo IS DISTINCT FROM %(vivo)s"
+    " RETURNING p.id"
+)
+
 # Solo columnas conocidas: el parámetro `sort` nunca llega al SQL (§3).
 _ORDEN: Final[dict[str, str]] = {
     "nombre": "p.nombre",
@@ -833,6 +840,15 @@ class RepositorioPostgres:
         """Retira los metadatos de los medios del personaje borrado (§4.3)."""
 
         self._ejecutar(_BORRAR_MEDIOS, [slug])
+
+    def actualizar_vivo(self, slug: str, vivo: bool | None) -> bool:
+        """Recalcula la proyección `vivo` desde la muerte del documento XML (§4.6).
+
+        No marca el campo: `vivo` no es de fuente ni editable, se deriva. Devuelve False si
+        no había nada que cambiar o la fila no está viva.
+        """
+
+        return self._fila(_ACTUALIZAR_VIVO, {"slug": slug, "vivo": vivo}) is not None
 
     def iniciar_importacion(self, import_id: UUID) -> None:
         """Registra la importación; `personaje.import_id` la referencia."""
