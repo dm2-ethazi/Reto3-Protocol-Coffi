@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+import httpx
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
+from app.services.xml import ServicioXml
+from tests.basex_falso import BaseXFalso, repo_con
 
 
 class _Cursor:
@@ -66,3 +71,14 @@ def test_health_detecta_postgres_caido(
     assert body["estado"] == "degraded"
     assert body["capas"]["relational"] == {"estado": "down", "detalle": "PostgreSQL no responde"}
     assert body["capas"]["csv"]["estado"] == "down"
+
+
+def test_health_comprueba_basex_de_verdad(client: TestClient, app: Any) -> None:
+    app.state.xml_service = ServicioXml(repo_con(BaseXFalso()))
+    assert client.get("/health").json()["capas"]["xml"] == {"estado": "ok", "detalle": None}
+
+    def caido(_peticion: Any) -> Any:
+        raise httpx.ConnectError("sin BaseX")
+
+    app.state.xml_service = ServicioXml(repo_con(caido))
+    assert client.get("/health").json()["capas"]["xml"]["estado"] == "down"

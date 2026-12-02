@@ -2,8 +2,9 @@
 
 PostgreSQL es la única capa ya integrada: /health comprueba con una consulta que
 responde y que la tabla `personaje` —de la que se calcula el CSV— es consultable. Las
-capas XML, ANR1 y binaria se informan como `not_configured` hasta que se integren sus
-issues (#12, #14), y el JSON de evidencia llega con el importador (#8). Ninguna capa
+capa XML comprueba BaseX con una consulta real si está configurado (#12). La binaria se
+informa como `not_configured` hasta que exista su capa, y el JSON de evidencia llega con
+el importador (#8). Ninguna capa
 se informa como `ok` sin comprobarla, y un fallo deja la capa en `down` sin tumbar
 /health.
 """
@@ -55,14 +56,26 @@ def _postgres(settings: Settings, consulta: str, capa: str) -> LayerHealth:
     return LayerHealth(estado="ok")
 
 
-def build_health(settings: Settings) -> HealthResponse:
+def _basex(disponible: Callable[[], bool] | None) -> LayerHealth:
+    """BaseX (#12): una consulta trivial por REST con las credenciales de la API."""
+
+    if disponible is None:
+        return LayerHealth(estado="not_configured", detalle="BASEX_PASSWORD no está configurada")
+    if not disponible():
+        return LayerHealth(estado="down", detalle="BaseX no responde")
+    return LayerHealth(estado="ok")
+
+
+def build_health(
+    settings: Settings, xml_disponible: Callable[[], bool] | None = None
+) -> HealthResponse:
     """Devuelve el estado comprobado de cada capa, sin inventar `ok`."""
 
     pendiente = LayerHealth(estado="not_configured", detalle=_PENDIENTE)
     comprobaciones: dict[str, Callable[[], LayerHealth]] = {
         "json": lambda: pendiente,
         "csv": lambda: _postgres(settings, _CSV, "csv"),
-        "xml": lambda: pendiente,
+        "xml": lambda: _basex(xml_disponible),
         "binary": lambda: pendiente,
         "relational": lambda: _postgres(settings, _RELACIONAL, "relational"),
     }

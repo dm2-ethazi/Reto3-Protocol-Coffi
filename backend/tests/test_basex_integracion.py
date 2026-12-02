@@ -87,3 +87,43 @@ def test_validacion_en_el_servidor_y_movimiento(repo: RepositorioBaseX) -> None:
     assert movido.movido_desde == "gryffindor"
     assert [c.ruta for c in repo.claves()] == ["hufflepuff/harry-potter.xml"]
     assert repo.borrar("harry-potter") == 1
+
+
+def test_catalogo_q1_q6_contra_basex_real(repo: RepositorioBaseX) -> None:
+    """T-05, T-19 y T-24 con las consultas del catálogo de #13."""
+
+    from app.core.errors import QueryNotAllowedError
+    from app.models.documento import ConsultaXml
+
+    servicio = ServicioXml(repo)
+    cargar(servicio, [FIXTURE])
+
+    def q(query: str, **variables: str) -> list[dict[str, object]]:
+        return servicio.consultar(ConsultaXml(query=query, variables=variables)).filas
+
+    assert [f["slug"] for f in q("Q1", casa="Gryffindor")] == [
+        "albus-dumbledore",
+        "harry-potter",
+    ]
+    assert [f["slug"] for f in q("Q2", texto="LOONY")] == ["luna-lovegood"]
+    assert {f["casa"]: f["total"] for f in q("Q3")}["sin-casa"] == 1
+
+    fila = q("Q4", slug="harry-potter", campo="familia", valor='["James Potter", "Lily Potter"]')
+    assert fila[0]["valor"] == ["James Potter", "Lily Potter"] and fila[0]["marcado"] is True
+    q("Q4", slug="harry-potter", campo="resena", valor="El niño que vivió")
+    q("Q4", slug="luna-lovegood", campo="titulos", valor="")
+    with pytest.raises(XmlValidationFailedError):
+        q("Q4", slug="harry-potter", campo="nacimiento", valor="x" * 501)
+
+    # La modificación sigue ahí al releer y vuelve a validar con el XSD (Q5).
+    _, xml = servicio.crudo("harry-potter")
+    assert "<resena>El niño que vivió</resena>" in xml
+    assert q("Q5", slug="harry-potter") == [{"slug": "harry-potter", "valido": True, "errores": []}]
+    # Una recarga de PotterDB no pisa la familia marcada ni la reseña.
+    cargar(servicio, [FIXTURE])
+    _, xml = servicio.crudo("harry-potter")
+    assert "<miembro>Lily Potter</miembro>" in xml and "El niño que vivió" in xml
+
+    with pytest.raises(QueryNotAllowedError):
+        q("for $p in collection('anuario') return $p")
+    assert q("Q6", slug="luna-lovegood") == [{"slug": "luna-lovegood", "borrados": 1, "quedan": 0}]

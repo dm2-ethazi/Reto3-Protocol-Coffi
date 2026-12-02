@@ -94,6 +94,9 @@ DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.XML_UPDATE_FAILED: "La modificación XML no se ha aplicado",
     ErrorCode.SNAPSHOT_NOT_FOUND: "El snapshot no existe",
     ErrorCode.SNAPSHOT_IN_PROGRESS: "Ya hay un snapshot en curso",
+    ErrorCode.QUERY_NOT_ALLOWED: "Consulta XML fuera del catálogo Q1–Q6 o sin parámetros",
+    ErrorCode.XML_FIELD_READ_ONLY: "Ese campo no se escribe desde la capa XML",
+    ErrorCode.NOT_FOUND: "El recurso no existe",
     ErrorCode.INTERNAL_ERROR: "Error interno",
 }
 
@@ -219,6 +222,27 @@ class SnapshotInProgressError(AnuarioError):
 
     code = ErrorCode.SNAPSHOT_IN_PROGRESS
     status_code = 409
+
+
+class QueryNotAllowedError(AnuarioError):
+    """Consulta fuera del catálogo Q1–Q6, sin sus parámetros o con parámetros de más."""
+
+    code = ErrorCode.QUERY_NOT_ALLOWED
+    status_code = 400
+
+
+class XmlFieldReadOnlyError(AnuarioError):
+    """Escritura en /sources/xml de nombre, alias, casa u otra clave copiada (§4.4)."""
+
+    code = ErrorCode.XML_FIELD_READ_ONLY
+    status_code = 409
+
+
+class PersistenceRunNotFoundError(AnuarioError):
+    """No hay ninguna ejecución de /persistence/run con ese run_id."""
+
+    code = ErrorCode.NOT_FOUND
+    status_code = 404
 
 
 def _payload(code: ErrorCode, message: str) -> dict[str, str]:
