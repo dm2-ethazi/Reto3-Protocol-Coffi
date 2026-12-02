@@ -7,22 +7,42 @@ de §4.2.2 en el almacén dueño: se sustituye cada campo de fuente salvo el que
 """
 
 import hashlib
+import json
 import logging
 from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final, Protocol
 
-from app.core.errors import CharacterNotFoundError
-from app.models.documento import (
-    CAMPOS_FUENTE_XML,
-    DocumentoPersonaje,
-    FichaNarrativa,
-    ResultadoNarrativa,
+from app.core.errors import (
+    CharacterNotFoundError,
+    QueryNotAllowedError,
+    SlugAlreadyExistsError,
+    ValidationFailedError,
+    XmlFieldReadOnlyError,
 )
+from app.models.documento import (
+    CAMPOS_DOCUMENTALES,
+    CAMPOS_FUENTE_XML,
+    CAMPOS_SOLO_LECTURA_XML,
+    AltaDocumental,
+    CampoControl,
+    ClaveDocumento,
+    ConsultaXml,
+    DocumentoPersonaje,
+    EdicionDocumental,
+    FichaNarrativa,
+    IdConsulta,
+    ResultadoConsulta,
+    ResultadoNarrativa,
+    VistaDocumento,
+)
+from app.models.personaje import Personaje
 from app.models.trace import LayerTrace
 from app.repositories.anr1 import TipoEntrada
 from app.repositories.basex import RepositorioBaseX
 from app.repositories.xml_documento import (
+    COLECCION_SIN_CASA,
+    PATRON_SLUG,
     a_xml,
     coleccion_de,
     desde_xml,
@@ -33,6 +53,93 @@ from app.repositories.xml_documento import (
 from app.services.snapshots import EntradaFuente
 
 logger = logging.getLogger("anuario.xml")
+
+
+# Catálogo de §4.4: parámetros obligatorios de cada consulta. No se admite ninguno más.
+CATALOGO: Final[dict[str, tuple[str, tuple[str, ...]]]] = {
+    "Q1": ("Personajes de una casa", ("casa",)),
+    "Q2": ("Búsqueda por nombre o alias", ("texto",)),
+    "Q3": ("Recuento por casa", ()),
+    "Q4": ("Modificación persistente de un campo documental", ("slug", "campo", "valor")),
+    "Q5": ("Validación del documento con anuario.xsd en el servidor", ("slug",)),
+    "Q6": ("Borrado del documento y comprobación", ("slug",)),
+}
+
+_LISTAS: Final[frozenset[str]] = frozenset({"familia", "puestos", "titulos"})
+
+
+class ProyeccionVivo(Protocol):
+    """Quien guarda `vivo` (PostgreSQL): la escritura XML solo recalcula esa columna."""
+
+    def actualizar_vivo(self, slug: str, vivo: bool | None) -> bool: ...
+
+
+def vivo_de(muerte: str | None) -> bool | None:
+    """Proyección de §4.6: false si el documento tiene muerte; si no, desconocido."""
+
+    return False if muerte else None
+
+
+def _slug(valor: str) -> str:
+    slug = valor.strip()
+    if not PATRON_SLUG.fullmatch(slug) or len(slug) > 120:
+        raise ValidationFailedError(f"Slug no válido: {valor!r}")
+    return slug
+
+
+def _valor_campo(campo: str, valor: Any) -> str | list[str] | None:
+    """Limpia un campo documental como la importación (§4.2): NFC, trim, sin vacíos."""
+
+    if campo in _LISTAS:
+        return limpiar_lista(valor)
+    if campo == "resena":
+        if valor is None:
+            return None
+        texto = str(valor).strip()
+        return texto or None
+    return limpiar_texto(valor)
+
+
+def _lista_de_variable(texto: str) -> list[str]:
+    """Q4 recibe texto: una lista va como array JSON o separada por «|»."""
+
+    crudo = texto.strip()
+    if crudo.startswith("["):
+        try:
+            datos: list[Any] = json.loads(crudo)
+        except json.JSONDecodeError as exc:
+            raise ValidationFailedError("valor no es un array JSON válido") from exc
+        return limpiar_lista([str(x) for x in datos if x is not None])
+    return limpiar_lista(crudo.split("|")) if crudo else []
+
+
+def _campos_enviados(cuerpo: EdicionDocumental, *, ignorar: tuple[str, ...] = ()) -> list[str]:
+    """Campos documentales presentes en el cuerpo; rechaza cualquier otra clave."""
+
+    extra = set(cuerpo.model_extra or {})
+    solo_lectura = sorted(extra & CAMPOS_SOLO_LECTURA_XML)
+    if solo_lectura:
+        raise XmlFieldReadOnlyError(
+            f"Campos de solo lectura en la capa XML: {', '.join(solo_lectura)}. "
+            "La identidad y la casa se cambian en /characters."
+        )
+    if extra:
+        raise ValidationFailedError(f"Campos desconocidos: {', '.join(sorted(extra))}")
+    return [c for c in CAMPOS_DOCUMENTALES if c in cuerpo.model_fields_set and c not in ignorar]
+
+
+def _marcar(
+    control: list[CampoControl], campos: list[str], momento: datetime
+) -> list[CampoControl]:
+    """Añade o renueva la marca de los campos de fuente editados; la reseña no se marca."""
+
+    fuente = [c for c in campos if c in CAMPOS_FUENTE_XML]
+    conservadas = [m for m in control if m.nombre not in fuente]
+    nuevas = [
+        CampoControl.model_validate({"nombre": c, "editado": True, "actualizado_en": momento})
+        for c in fuente
+    ]
+    return conservadas + nuevas
 
 
 def _contenido(documento: DocumentoPersonaje) -> dict[str, Any]:
@@ -46,6 +153,11 @@ class ServicioXml:
 
     def __init__(self, repositorio: RepositorioBaseX) -> None:
         self._repo = repositorio
+
+    def disponible(self) -> bool:
+        """BaseX responde a una consulta trivial con las credenciales configuradas."""
+
+        return self._repo.disponible()
 
     def documento(self, slug: str) -> tuple[str, DocumentoPersonaje]:
         """(colección, documento) del slug o CHARACTER_NOT_FOUND."""
@@ -146,6 +258,226 @@ class ServicioXml:
             },
         )
         return resultado
+
+    # --- /sources/xml (#13) ------------------------------------------------------------
+
+    def claves(self) -> list[ClaveDocumento]:
+        """(slug, colección, potterdb_id) de cada documento: el listado de la capa."""
+
+        return self._repo.claves()
+
+    def crudo(self, slug: str) -> tuple[str, str]:
+        """(ruta, xml) tal y como está guardado en BaseX, o CHARACTER_NOT_FOUND."""
+
+        encontrado = self._repo.buscar(_slug(slug))
+        if encontrado is None:
+            raise CharacterNotFoundError(f"No hay ficha documental para '{slug}'")
+        return encontrado
+
+    def crear(
+        self,
+        alta: AltaDocumental,
+        identidad: Personaje,
+        proyeccion: ProyeccionVivo | None = None,
+        ahora: datetime | None = None,
+    ) -> VistaDocumento:
+        """POST: crea la ficha de un personaje vivo que aún no la tiene.
+
+        Nombre, alias, casa y potterdb_id se copian de la fila de PostgreSQL; los campos
+        documentales que llegan son de una persona, así que los de fuente quedan marcados.
+        """
+
+        campos = _campos_enviados(alta)
+        if self._repo.buscar(alta.slug) is not None:
+            raise SlugAlreadyExistsError(f"'{alta.slug}' ya tiene ficha documental")
+        momento = ahora or datetime.now(UTC)
+        valores = {c: _valor_campo(c, getattr(alta, c)) for c in campos}
+        documento = DocumentoPersonaje(
+            slug=alta.slug,
+            potterdb_id=identidad.potterdb_id,
+            actualizado_en=momento,
+            nombre=limpiar_texto(identidad.nombre) or alta.slug,
+            alias=limpiar_lista(identidad.alias),
+            control=_marcar([], [c for c in campos if valores[c] not in (None, [])], momento),
+            **{c: v for c, v in valores.items() if v is not None},
+        )
+        ruta = ruta_documento(coleccion_de(identidad.casa), alta.slug)
+        vivo = vivo_de(documento.muerte)
+        if proyeccion is not None and documento.muerte:
+            proyeccion.actualizar_vivo(alta.slug, vivo)
+        self._repo.guardar(ruta, a_xml(documento))
+        logger.info("xml_creado", extra={"slug": alta.slug, "campos": campos})
+        return self._releer(alta.slug, vivo)
+
+    def editar(
+        self,
+        slug: str,
+        edicion: EdicionDocumental,
+        proyeccion: ProyeccionVivo | None = None,
+        ahora: datetime | None = None,
+    ) -> VistaDocumento:
+        """PUT: escribe los campos enviados y su marca en una sola actualización (§4.2.2)."""
+
+        campos = _campos_enviados(edicion)
+        if not campos:
+            raise ValidationFailedError("No hay ningún campo documental que escribir")
+        ruta, xml = self.crudo(slug)
+        anterior = desde_xml(xml)
+        momento = ahora or datetime.now(UTC)
+        cambios: dict[str, Any] = {c: _valor_campo(c, getattr(edicion, c)) for c in campos}
+        for lista in _LISTAS & cambios.keys():
+            cambios[lista] = cambios[lista] or []
+        nuevo = anterior.model_copy(
+            update={
+                **cambios,
+                "actualizado_en": momento,
+                "control": _marcar(anterior.control, campos, momento),
+            }
+        )
+        # Se valida el modelo entero: un model_copy no pasa por los validadores.
+        nuevo = DocumentoPersonaje.model_validate(nuevo.model_dump())
+        vivo = vivo_de(nuevo.muerte)
+        if proyeccion is not None and "muerte" in campos:
+            proyeccion.actualizar_vivo(anterior.slug, vivo)
+        self._repo.guardar(ruta, a_xml(nuevo))
+        logger.info("xml_editado", extra={"slug": anterior.slug, "campos": campos})
+        return self._releer(anterior.slug, vivo)
+
+    def retirar(self, slug: str, proyeccion: ProyeccionVivo | None = None) -> tuple[int, int]:
+        """DELETE y Q6: borra el documento y lo relee; (borrados, quedan).
+
+        Si la ficha tenía muerte, `vivo` vuelve a desconocido: ya no hay de dónde derivarlo.
+        """
+
+        _, xml = self.crudo(slug)
+        documento = desde_xml(xml)
+        if proyeccion is not None and documento.muerte:
+            proyeccion.actualizar_vivo(documento.slug, None)
+        borrados = self._repo.borrar(documento.slug)
+        quedan = 0 if self._repo.buscar(documento.slug) is None else 1
+        logger.info("xml_borrado", extra={"slug": documento.slug, "borrados": borrados})
+        return borrados, quedan
+
+    def consultar(
+        self,
+        consulta: ConsultaXml,
+        proyeccion: ProyeccionVivo | None = None,
+        ahora: datetime | None = None,
+    ) -> ResultadoConsulta:
+        """POST /sources/xml/query: ejecuta una consulta del catálogo Q1–Q6.
+
+        El cliente solo elige el identificador; los parámetros se comprueban aquí (todos
+        los obligatorios y ninguno más) y viajan a BaseX como variables externas.
+        """
+
+        identificador = consulta.query.strip().upper()
+        if identificador not in CATALOGO:
+            raise QueryNotAllowedError(
+                f"'{consulta.query}' no está en el catálogo; usa Q1, Q2, Q3, Q4, Q5 o Q6"
+            )
+        descripcion, obligatorios = CATALOGO[identificador]
+        variables = {k.strip(): v for k, v in consulta.variables.items()}
+        # En Q4 un valor vacío es legítimo (retira el campo), pero tiene que venir.
+        faltan = [
+            n
+            for n in obligatorios
+            if n not in variables or (n != "valor" and not variables[n].strip())
+        ]
+        sobran = sorted(set(variables) - set(obligatorios))
+        if faltan or sobran:
+            detalle = []
+            if faltan:
+                detalle.append(f"faltan {', '.join(faltan)}")
+            if sobran:
+                detalle.append(f"sobran {', '.join(sobran)}")
+            raise QueryNotAllowedError(f"{identificador}: {'; '.join(detalle)}")
+
+        filas = self._ejecutar(identificador, variables, proyeccion, ahora)
+        logger.info("xml_consulta", extra={"query": identificador, "filas": len(filas)})
+        id_consulta: IdConsulta = identificador  # type: ignore[assignment]
+        return ResultadoConsulta(
+            query=id_consulta,
+            descripcion=descripcion,
+            variables=variables,
+            total=len(filas),
+            filas=filas,
+        )
+
+    def _ejecutar(
+        self,
+        identificador: str,
+        variables: dict[str, str],
+        proyeccion: ProyeccionVivo | None,
+        ahora: datetime | None,
+    ) -> list[dict[str, Any]]:
+        if identificador == "Q1":
+            casa = variables["casa"].strip()
+            coleccion = COLECCION_SIN_CASA if casa.lower() == COLECCION_SIN_CASA else None
+            return self._repo.q1_casa(coleccion or coleccion_de(casa))
+        if identificador == "Q2":
+            texto = limpiar_texto(variables["texto"]) or ""
+            if len(texto) > 120:
+                raise ValidationFailedError("texto admite como mucho 120 caracteres")
+            return self._repo.q2_buscar(texto)
+        if identificador == "Q3":
+            return self._repo.q3_recuento()
+        slug = _slug(variables["slug"])
+        if identificador == "Q4":
+            return [self._q4(slug, variables["campo"], variables["valor"], proyeccion, ahora)]
+        if identificador == "Q5":
+            errores = self._repo.q5_validar(slug)
+            if errores is None:
+                raise CharacterNotFoundError(f"No hay ficha documental para '{slug}'")
+            return [{"slug": slug, "valido": not errores, "errores": errores}]
+        borrados, quedan = self.retirar(slug, proyeccion)
+        return [{"slug": slug, "borrados": borrados, "quedan": quedan}]
+
+    def _q4(
+        self,
+        slug: str,
+        campo: str,
+        texto: str,
+        proyeccion: ProyeccionVivo | None,
+        ahora: datetime | None,
+    ) -> dict[str, Any]:
+        campo = campo.strip()
+        if campo in CAMPOS_SOLO_LECTURA_XML:
+            raise XmlFieldReadOnlyError(f"'{campo}' no se escribe desde la capa XML")
+        if campo not in CAMPOS_DOCUMENTALES:
+            raise QueryNotAllowedError(
+                f"Q4 solo modifica {', '.join(CAMPOS_DOCUMENTALES)}; '{campo}' no lo es"
+            )
+        valor = _lista_de_variable(texto) if campo in _LISTAS else _valor_campo(campo, texto)
+        marcar = campo in CAMPOS_FUENTE_XML
+        if proyeccion is not None and campo == "muerte":
+            if self._repo.buscar(slug) is None:
+                raise CharacterNotFoundError(f"No hay ficha documental para '{slug}'")
+            proyeccion.actualizar_vivo(slug, vivo_de(valor if isinstance(valor, str) else None))
+        ruta = self._repo.q4_modificar(
+            slug, campo, valor, marcar=marcar, ahora=ahora or datetime.now(UTC)
+        )
+        if ruta is None:
+            raise CharacterNotFoundError(f"No hay ficha documental para '{slug}'")
+        # Relectura: lo que se devuelve es lo que BaseX tiene guardado, no lo enviado.
+        _, xml = self.crudo(slug)
+        releido = desde_xml(xml)
+        return {
+            "slug": slug,
+            "coleccion": ruta.split("/", 1)[0],
+            "campo": campo,
+            "valor": getattr(releido, campo),
+            "marcado": campo in releido.editados(),
+        }
+
+    def _releer(self, slug: str, vivo: bool | None) -> VistaDocumento:
+        ruta, xml = self.crudo(slug)
+        return VistaDocumento(
+            slug=slug,
+            coleccion=ruta.split("/", 1)[0],
+            ruta=ruta,
+            documento=desde_xml(xml),
+            vivo=vivo,
+        )
 
     def traza(self, slug: str) -> LayerTrace:
         encontrado = self._repo.buscar(slug)

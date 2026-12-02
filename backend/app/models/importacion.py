@@ -10,6 +10,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from app.models.documento import FichaNarrativa
 from app.models.personaje import FichaFuente
 
 #: Estados de una importación: en curso mientras corre, ok si termina y error si falla.
@@ -45,3 +46,11 @@ class LoteImportacion(BaseModel):
     paginas_sin_cambios: int = Field(default=0, ge=0)
     descartes: int = Field(default=0, ge=0)
     fichas: list[FichaFuente] = Field(default_factory=list)
+    narrativas: dict[str, FichaNarrativa] = Field(
+        default_factory=dict,
+        description="Campos documentales de cada recurso, por potterdb_id (#12)",
+    )
+    consolidados: list[tuple[str, str]] = Field(
+        default_factory=list,
+        description="(slug local, potterdb_id) de las filas vivas tras el upsert",
+    )

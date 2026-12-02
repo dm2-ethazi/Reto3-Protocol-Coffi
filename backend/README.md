@@ -18,11 +18,16 @@ lee `.env` desde `backend/` o desde la raíz; `.env` está ignorado por Git.
 
 | Método | Ruta | Token | Respuesta |
 |---|---|---|---|
-| GET | `/health` | No | `{estado, version, capas}` |
+| GET | `/health` | No | `{estado, version, capas}`; `xml` consulta BaseX de verdad |
 | GET | `/api/v1/characters/{slug}/trace` | Sí | Presencia y checksum por capa |
 | GET | `/api/v1/exports/csv/characters` | Sí | CSV de 23 columnas en streaming ([#9](#csv-de-personajes-9)) |
 | POST | `/api/v1/imports/csv?modo=merge` | Sí | `202 {import_id, altas, actualizaciones, …}`: importa el CSV |
 | POST | `/api/v1/snapshots` | Sí | `202 {snapshot_id, modo}`: exporta o restaura ANR1 v2 ([formato](#snapshot-binario-anr1-v2-14)) |
+| GET | `/api/v1/sources/xml/characters[/{slug}]` | Sí | Claves de los documentos, o el XML de uno ([#13](#capa-xml-por-api-y-consultas-q1q6-13)) |
+| POST/PUT/DELETE | `/api/v1/sources/xml/characters[/{slug}]` | Sí | Alta, edición de los seis campos documentales y borrado (Q6) |
+| POST | `/api/v1/sources/xml/query` | Sí | Filas de la consulta Q1–Q6 pedida |
+| POST | `/api/v1/persistence/run` | Sí | `202 {run_id, modo}`: verify, reconcile o rebuild ([#15](#mantenimiento-verify-reconcile-y-rebuild-15)) |
+| GET | `/api/v1/persistence/run/{run_id}` | Sí | Estado y resultado de la ejecución |
 | GET | `/openapi.json` | No | Esquema OpenAPI |
 | GET | `/docs` | No | Documentación interactiva |
 
@@ -117,9 +122,9 @@ lápida (`borrado_en`) no se resucita.
 El informe (`importacion`) guarda fecha de inicio y fin, páginas, altas, actualizaciones,
 conservados por edición, descartes, lápidas y duración.
 
-Quedan fuera de esta issue, por no ser el JSON de evidencia: la descarga del retrato a
-`data/media` (capa de medios, §4.7) y la regeneración del documento XML, que hace
-`app.cli.narrativa` en #12.
+Queda fuera de esta issue, por no ser el JSON de evidencia, la descarga del retrato a
+`data/media` (capa de medios, §4.7). La regeneración del documento XML la hace la propia
+importación cuando BaseX está configurado (ver [Carga de narrativa](#carga-de-narrativa)).
 
 Pruebas: `tests/test_normalizador.py` (limpieza, NFC, alias, varita, casa, huella),
 `tests/test_importador_potterdb.py` (paginación, evidencia, índice, reintentos y 502),
@@ -191,6 +196,7 @@ reciben los valores como variables externas: ningún slug ni documento se concat
 | `validar(xml)` | Q5 sin escribir |
 | `borrar(slug)` | Q6 |
 | `claves()` | `(slug, colección, potterdb_id)` de cada documento, para `verify` (#15) |
+| `q1_casa`, `q2_buscar`, `q3_recuento`, `q4_modificar`, `q5_validar` | Catálogo de §4.4 ([#13](#capa-xml-por-api-y-consultas-q1q6-13)) |
 | `documentos()` | Todos los documentos, para el snapshot ANR1 |
 
 Errores: sin conexión, credenciales rechazadas o 5xx → `503 BASEX_UNAVAILABLE`; consulta rechazada
@@ -213,6 +219,17 @@ Errores: sin conexión, credenciales rechazadas o 5xx → `503 BASEX_UNAVAILABLE
 `family_members`, `jobs`, `titles`, `alias_names`) con la limpieza de §4.2: NFC, trim, vacío a
 NULL y listas sin duplicados. Cuando exista el Normalizador de #8 debería delegar en él.
 
+#### Dentro de la importación
+
+`POST /imports` también regenera los documentos cuando hay `BASEX_PASSWORD`. Después de
+confirmar PostgreSQL, cada fila consolidada (alta, actualización o sin cambios; nunca una lápida)
+carga su narrativa con el **slug local** y la **casa final de la fila**, que ya respeta su marca,
+así que el documento cae en la colección correcta. `vivo` se proyecta desde la muerte del
+documento: `false` si la hay; si no, solo se corrige un `false` que ya no tiene de dónde salir.
+Un fallo de BaseX se registra en el log y no deshace la importación: `verify` lista el documento
+que falte y `reconcile` lo crea ([#15](#mantenimiento-verify-reconcile-y-rebuild-15)). Las
+páginas sin cambios no se reprocesan, igual que en PostgreSQL.
+
 #### CLI
 
 Carga páginas JSON:API ya guardadas como evidencia, sin llamar a PotterDB:
@@ -223,8 +240,7 @@ uv run python -m app.cli.narrativa ../data/raw/potterdb
 
 Imprime `{paginas, alta, actualizacion, sin_cambios, descartes, movidos,
 conservados_por_edicion, errores}`. Repetirla sin cambios da todo en `sin_cambios`. La colección
-sale de la casa de PotterDB; dentro de la importación (#8) debe salir de la casa final de
-PostgreSQL, que respeta la marca de `campos_editados`.
+sale de la casa de PotterDB; dentro de la importación sale de la casa final de PostgreSQL.
 
 ### Servicio en Docker
 
@@ -252,6 +268,178 @@ Compose de la demo (#18) no se publica y la API usa `BASEX_URL=http://basex:8984
 
 Probado contra BaseX 11.9: las dos pruebas de integración pasan y una modificación con
 `replace value of node` sobrevive a reiniciar el servidor (T-24).
+
+## Capa XML por API y consultas Q1–Q6 (#13)
+
+Contrato §3, §4.4 y §4.6 · issue #13. Código: `app/api/v1/routes/sources_xml.py`, los métodos
+`crear`, `editar`, `retirar` y `consultar` de `app/services/xml.py` y el catálogo de
+`app/repositories/basex.py`. Sin `BASEX_PASSWORD` todas estas rutas responden
+`503 BASEX_UNAVAILABLE`.
+
+### Rutas
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/sources/xml/characters` | `[{slug, coleccion, potterdb_id, ruta}]` de cada documento |
+| GET | `/sources/xml/characters/{slug}` | El documento tal y como está en BaseX (`application/xml`, ruta en `X-Ruta`) |
+| POST | `/sources/xml/characters` | `201`: crea la ficha de un personaje vivo que no la tiene |
+| PUT | `/sources/xml/characters/{slug}` | Escribe los campos documentales enviados (PUT parcial) |
+| DELETE | `/sources/xml/characters/{slug}` | `204`: Q6, borra el documento y comprueba que ya no está |
+| POST | `/sources/xml/query` | `{query, variables}` → `{query, descripcion, variables, total, filas}` |
+
+Solo se escriben los seis campos que el documento posee: `resena`, `nacimiento`, `muerte`,
+`familia`, `puestos` y `titulos`. `nombre`, `alias`, `casa`, `slug`, `potterdb_id`, `control` y
+el resto de claves copiadas devuelven `409 XML_FIELD_READ_ONLY`: la identidad y la casa se
+cambian en `/characters`, que ya mueve el documento de colección. Una clave desconocida es
+`400 VALIDATION_ERROR` y un documento que no valida el XSD, `422 XML_VALIDATION_FAILED` sin
+guardar nada.
+
+- **PUT** limpia los valores como la importación (NFC, trim, listas sin vacíos ni duplicados). Un
+  texto vacío, `null` o una lista vacía retiran el campo. Cada campo de fuente escrito queda
+  marcado en `control` en la misma actualización; la reseña no se marca porque siempre es local.
+  Responde `{slug, coleccion, ruta, documento, vivo}` con el documento releído de BaseX.
+- **POST** recibe `{slug, …campos}`. Necesita PostgreSQL (`409 PERSISTENCE_INCOMPLETE` si no
+  hay `DATABASE_URL`) porque copia nombre, alias, casa y `potterdb_id` de la fila del personaje
+  (`404` si no existe o está borrado). Si ya hay ficha, `409 SLUG_ALREADY_EXISTS`.
+- **`vivo`** es la única excepción de §4.6: escribir la muerte la recalcula en PostgreSQL en la
+  misma petición (`false` si hay muerte, `null` si no). Se actualiza la fila sin confirmar, se
+  escribe BaseX y solo entonces se confirma; si BaseX falla o el XML no valida, la fila se revierte.
+  Borrar una ficha con muerte devuelve `vivo` a `null`. Sin PostgreSQL la escritura XML sigue
+  funcionando y `verify` (#15) detecta el desfase.
+
+```bash
+curl -X PUT -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"resena": "El niño que vivió", "familia": ["James Potter", "Lily Potter"]}' \
+  http://127.0.0.1:8000/api/v1/sources/xml/characters/harry-potter
+```
+
+### Catálogo Q1–Q6
+
+El cliente nunca envía XQuery: manda el identificador y sus parámetros como texto, que es lo que
+ya hace la pantalla Capas del escritorio. Las consultas son fijas en el repositorio y los valores
+viajan como variables externas.
+
+| Query | Variables | XQuery | Filas |
+|---|---|---|---|
+| Q1 | `casa` (`Gryffindor`, `gryffindor` o `sin-casa`) | predicado y orden sobre `collection('anuario/' \|\| $casa)` | `slug, nombre, nacimiento, muerte` |
+| Q2 | `texto` | `contains(lower-case(nombre))` o `some $a in alias satisfies …` | `slug, nombre, casa, alias, coincide_en` |
+| Q3 | — | `count(collection('anuario/' \|\| $c)/personaje)` por colección | `casa, total` (las cinco) |
+| Q4 | `slug`, `campo`, `valor` | `copy … modify (replace value of node …)` + marca en `control` + `validate:xsd-report` + `db:put`, y relectura | `slug, coleccion, campo, valor, marcado` |
+| Q5 | `slug` | `validate:xsd-report` del documento guardado | `slug, valido, errores` |
+| Q6 | `slug` | `db:delete('anuario', $ruta)` y relectura | `slug, borrados, quedan` |
+
+En Q4 las listas (`familia`, `puestos`, `titulos`) van como array JSON (`["James", "Lily"]`) o
+separadas por `|`, y un valor vacío retira el campo. Q4 sobre `muerte` y Q6 recalculan `vivo`
+igual que PUT y DELETE. El XSD viaja como variable en cada consulta porque BaseX corre en otro
+contenedor y no tiene `/app/schemas/anuario.xsd`; el efecto es el mismo que
+`validate:xsd(…, '/app/schemas/anuario.xsd')`.
+
+`400 QUERY_NOT_ALLOWED` sin llegar a BaseX (T-19): identificador fuera del catálogo (incluida
+cualquier XQuery), parámetro obligatorio ausente o vacío, o parámetros de más. Un campo de Q4 que
+es clave copiada da `409 XML_FIELD_READ_ONLY`, y un slug sin ficha, `404 CHARACTER_NOT_FOUND`.
+
+```bash
+curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"query": "Q4", "variables": {"slug": "harry-potter", "campo": "resena", "valor": "Buscador"}}' \
+  http://127.0.0.1:8000/api/v1/sources/xml/query
+```
+
+### Pruebas
+
+- `tests/test_xml_consultas.py`: Q1–Q6 con el doble de BaseX, marcas, listas, XML inválido sin
+  guardar, `vivo` y T-19 (ninguna consulta rechazada llega a BaseX).
+- `tests/test_sources_xml_api.py`: rutas con la forma de las peticiones del escritorio,
+  `XML_FIELD_READ_ONLY`, `503` sin BaseX, y confirmación o reversión de PostgreSQL.
+- `tests/test_basex_integracion.py::test_catalogo_q1_q6_contra_basex_real`: el catálogo contra
+  BaseX 11.9 real, incluida una recarga de PotterDB que no pisa la familia marcada ni la reseña.
+
+Probado contra BaseX 11.9: la reseña escrita con Q4 sigue ahí después de parar y arrancar el
+servidor (T-24).
+
+## Mantenimiento: verify, reconcile y rebuild (#15)
+
+Contrato §4.6 y §4.7 · issue #15. Código: `app/services/persistencia.py`,
+`app/api/v1/routes/persistence.py` y `app/cli/persistencia.py`.
+
+La API no propaga datos entre capas porque cada dato tiene un solo dueño. Lo que pasa por fuera
+de ella (una edición en la consola de BaseX, un documento borrado, un fichero copiado a mano en
+`data/media`) se revisa con una sola operación de tres modos:
+
+```bash
+curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"modo": "verify"}' http://127.0.0.1:8000/api/v1/persistence/run
+# 202 {"run_id": "20261202T080000Z-1a2b3c", "modo": "verify"}
+curl -H "Authorization: Bearer <token>" \
+  http://127.0.0.1:8000/api/v1/persistence/run/20261202T080000Z-1a2b3c
+
+uv run python -m app.cli.persistencia --verify      # o --reconcile, --rebuild
+```
+
+El trabajo corre en segundo plano con su propia conexión. `GET /persistence/run/{run_id}`
+devuelve `{run_id, modo, estado, cliente, iniciado_en, terminado_en, informe, error}`, y el
+mismo JSON queda en `data/persistence/<run_id>.json` como auditoría de quién lanzó qué y cuándo.
+La CLI ejecuta el mismo código, imprime ese JSON y sale con 0 si no queda ninguna incidencia, 1
+si queda alguna y 2 si falla. Sin PostgreSQL (los tres modos), o sin BaseX en verify y
+reconcile, `POST` responde `409 PERSISTENCE_INCOMPLETE` antes de aceptar el run.
+
+El informe trae `revisados` (personajes vivos y borrados, documentos, medios, ficheros y el
+snapshot comprobado), `incidencias` (lo que sigue pendiente), `por_tipo`, `corregidas` (solo
+reconcile) y `snapshot_id` (solo rebuild).
+
+### verify
+
+Informa y no corrige. Los personajes borrados no cuentan.
+
+| Incidencia | Qué compara |
+|---|---|
+| `documento_ausente` | Fila viva sin documento en BaseX (T-14) |
+| `coleccion_incorrecta` | El documento no está en la colección de la casa de su fila |
+| `potterdb_distinto` | `potterdb_id` de la fila ≠ `potterdb-id` del documento |
+| `documento_duplicado` / `documento_ilegible` | Mismo slug en dos colecciones / documento que no se puede leer |
+| `documento_huerfano` | Documento sin fila viva (no hay fila o es una lápida) |
+| `marca_en_dos_almacenes` | Un campo documental marcado también en `campos_editados` (§4.2.2) |
+| `vivo_desfasado` | `vivo` no es `false` habiendo muerte, o es `false` sin ella |
+| `medio_sin_fichero` / `medio_fuera_de_media` | Fila de `medio` sin fichero, o con una ruta que sale de `data/media` |
+| `medio_sin_huella` / `medio_checksum_distinto` | Sin `sha256` o `bytes`, o el sha256 del fichero no coincide |
+| `medio_huerfano` | Fichero de `data/media` sin fila (los temporales que empiezan por punto no cuentan) |
+| `snapshot_corrupto` | El último snapshot ANR1 no pasa su CRC32 y su sha256 |
+| `snapshot_medio_sin_registro` | Medio del último snapshot que ya no tiene fila |
+
+La ruta de un medio puede ir relativa a `data/` (`media/harry-potter/retrato.jpg`) o a
+`data/media`; en los dos casos se confina a `data/media`.
+
+### reconcile
+
+Primero hace lo mismo que verify, luego corrige solo lo que no adopta contenido y vuelve a
+comparar para informar lo que queda:
+
+- **`documento_ausente`**: crea el documento mínimo validado con el slug, `potterdb_id`,
+  nombre y alias de la fila, en la colección de su casa y sin datos locales ni marcas. La
+  narrativa llega con la siguiente importación.
+- **`medio_sin_huella`**: rellena `sha256` y `bytes` del fichero presente; nunca sustituye una
+  huella ya guardada.
+- **`vivo_desfasado`**: recalcula la proyección desde la muerte del documento.
+
+Nunca pisa un documento existente ni un campo marcado, no mueve documentos, no recrea un
+personaje borrado (T-34) y no borra nada: los huérfanos se quedan en el informe para decidir con
+la evidencia.
+
+### rebuild
+
+Comprueba que el maestro está completo (filas vivas y casas conocidas; si no,
+`PERSISTENCE_INCOMPLETE`) y genera un snapshot ANR1 nuevo desde PostgreSQL, BaseX y `data/media`,
+con su índice regenerado, y lo verifica. Con ANR1 v2 cada snapshot se escribe entero en un
+fichero nuevo, así que no hay registros libres que compactar: el snapshot anterior se queda como
+estaba. Nunca reescribe documentos ni filas.
+
+### Pruebas
+
+- `tests/test_persistencia.py`: cada incidencia de verify, reconcile sin pisar nada (documento
+  existente intacto, lápida, huérfano), rebuild con y sin maestro, estado de los runs y CLI.
+- `tests/test_persistence_api.py`: `202`, consulta del run, `409` sin configuración, `404` y `401`.
+- `tests/test_persistencia_integracion.py` contra PostgreSQL 16 y BaseX 11.9 reales
+  (`POSTGRES_TEST_URL` y `BASEX_TEST_URL`): T-14, T-34, T-35, huella de un medio y rebuild.
+  Vacía `personaje` y `medio` y recrea la base `anuario`: no lo lances contra la de la demo.
 
 ## Calidad
 

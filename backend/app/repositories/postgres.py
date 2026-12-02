@@ -20,6 +20,7 @@ import psycopg
 from app.core.errors import CharacterNotFoundError, DBIntegrityError, SlugAlreadyExistsError
 from app.models.csv import FichaCsv
 from app.models.importacion import InformeImportacion
+from app.models.persistencia import IdentidadFila
 from app.models.personaje import (
     CampoEditado,
     Casa,
@@ -223,6 +224,32 @@ _LAPIDA: Final[str] = (
 )
 
 _BORRAR_MEDIOS: Final[str] = "DELETE FROM medio WHERE slug = %s"
+
+# Mantenimiento de §4.6 (#15): verify compara estas filas con BaseX y data/media.
+_IDENTIDADES: Final[str] = (
+    "SELECT p.slug, p.casa, p.potterdb_id, p.nombre, p.alias, p.vivo, p.campos_editados,"
+    " p.borrado_en IS NOT NULL AS borrado"
+    " FROM personaje p ORDER BY p.slug"
+)
+
+_TODOS_MEDIOS: Final[str] = (
+    "SELECT m.slug, m.tipo, m.ruta, m.sha256, m.bytes FROM medio m ORDER BY m.slug, m.tipo"
+)
+
+# reconcile solo rellena la huella que falta: nunca sustituye un sha256 ya guardado.
+_COMPLETAR_MEDIO: Final[str] = (
+    "UPDATE medio AS m SET sha256 = COALESCE(m.sha256, %(sha256)s),"
+    " bytes = COALESCE(m.bytes, %(bytes)s), actualizado_en = now()"
+    " WHERE m.slug = %(slug)s AND m.tipo = %(tipo)s AND (m.sha256 IS NULL OR m.bytes IS NULL)"
+    " RETURNING m.id"
+)
+
+# Proyección `vivo` de §4.6: la única columna que la escritura XML recalcula (#13).
+_ACTUALIZAR_VIVO: Final[str] = (
+    "UPDATE personaje AS p SET vivo = %(vivo)s, actualizado_en = now()"
+    " WHERE p.slug = %(slug)s AND p.borrado_en IS NULL AND p.vivo IS DISTINCT FROM %(vivo)s"
+    " RETURNING p.id"
+)
 
 # Solo columnas conocidas: el parámetro `sort` nunca llega al SQL (§3).
 _ORDEN: Final[dict[str, str]] = {
@@ -833,6 +860,43 @@ class RepositorioPostgres:
         """Retira los metadatos de los medios del personaje borrado (§4.3)."""
 
         self._ejecutar(_BORRAR_MEDIOS, [slug])
+
+    def actualizar_vivo(self, slug: str, vivo: bool | None) -> bool:
+        """Recalcula la proyección `vivo` desde la muerte del documento XML (§4.6).
+
+        No marca el campo: `vivo` no es de fuente ni editable, se deriva. Devuelve False si
+        no había nada que cambiar o la fila no está viva.
+        """
+
+        return self._fila(_ACTUALIZAR_VIVO, {"slug": slug, "vivo": vivo}) is not None
+
+    def identidades(self) -> list[IdentidadFila]:
+        """(slug, casa, potterdb_id) y lo que verify necesita de cada fila, borrados incluidos."""
+
+        return [
+            IdentidadFila(
+                slug=str(fila["slug"]),
+                casa=fila.get("casa"),
+                potterdb_id=fila.get("potterdb_id"),
+                nombre=str(fila["nombre"]),
+                alias=list(fila.get("alias") or []),
+                vivo=fila.get("vivo"),
+                campos_editados=[m.campo for m in _marcas(fila.get("campos_editados"))],
+                borrado=bool(fila.get("borrado")),
+            )
+            for fila in self._filas(_IDENTIDADES)
+        ]
+
+    def todos_medios(self) -> list[dict[str, Any]]:
+        """Metadatos de todos los medios: (slug, tipo, ruta, sha256, bytes)."""
+
+        return [dict(fila) for fila in self._filas(_TODOS_MEDIOS)]
+
+    def completar_medio(self, slug: str, tipo: str, *, sha256: str, bytes_: int) -> bool:
+        """Rellena sha256 y bytes de un medio que no los tiene; nunca los sustituye."""
+
+        parametros = {"slug": slug, "tipo": tipo, "sha256": sha256, "bytes": bytes_}
+        return self._fila(_COMPLETAR_MEDIO, parametros) is not None
 
     def iniciar_importacion(self, import_id: UUID) -> None:
         """Registra la importación; `personaje.import_id` la referencia."""

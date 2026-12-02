@@ -11,11 +11,13 @@ import threading
 import time
 from uuid import UUID
 
+from app.core.errors import AnuarioError, BaseXUnavailableError
 from app.models.importacion import InformeImportacion, LoteImportacion
 from app.repositories.conexion import Conexion
 from app.repositories.postgres import RepositorioPostgres
 from app.services.normalizador import Normalizador
 from app.services.potterdb import ImportadorPotterDb
+from app.services.xml import ServicioXml, ficha_desde_potterdb
 
 logger = logging.getLogger("anuario.importacion")
 
@@ -39,9 +41,15 @@ def soltar_cerrojo() -> None:
 class ServicioImportacion:
     """Descarga, normaliza y consolida las páginas de PotterDB."""
 
-    def __init__(self, importador: ImportadorPotterDb, normalizador: Normalizador) -> None:
+    def __init__(
+        self,
+        importador: ImportadorPotterDb,
+        normalizador: Normalizador,
+        xml: ServicioXml | None = None,
+    ) -> None:
         self._importador = importador
         self._normalizador = normalizador
+        self._xml = xml
 
     def descargar(self, import_id: UUID) -> LoteImportacion:
         """Recorre las páginas que cambiaron y normaliza sus fichas."""
@@ -58,6 +66,10 @@ class ServicioImportacion:
                     lote.descartes += 1
                     continue
                 lote.fichas.append(ficha)
+                if self._xml is not None:
+                    narrativa = ficha_desde_potterdb(recurso, import_id)
+                    if narrativa is not None:
+                        lote.narrativas[ficha.potterdb_id] = narrativa
 
         logger.info(
             "potterdb_descargado",
@@ -89,6 +101,8 @@ class ServicioImportacion:
                 actualizaciones += 1
             elif resultado.accion == "descartado":
                 lapidas += 1
+            if resultado.accion != "descartado":
+                lote.consolidados.append((resultado.slug, ficha.potterdb_id))
             conservados += len(resultado.campos_conservados)
 
         duracion_ms = int((time.perf_counter() - inicio) * 1000)
@@ -114,6 +128,48 @@ class ServicioImportacion:
                 "duracion_ms": duracion_ms,
             },
         )
+
+    @property
+    def con_xml(self) -> bool:
+        """Hay capa XML configurada: la importación también regenera los documentos."""
+
+        return self._xml is not None
+
+    def cargar_narrativa(self, lote: LoteImportacion, repo: RepositorioPostgres) -> dict[str, int]:
+        """Paso de BaseX (§4.2.2, #12): regenera el documento de cada fila consolidada.
+
+        Corre después de confirmar PostgreSQL, con el slug local y la casa final de la fila
+        (que ya respeta su marca), así que el documento cae en la colección correcta. La
+        regla de marcas del XML conserva la reseña y los campos editados. `vivo` se
+        proyecta desde la muerte del documento. Un fallo no deshace la importación: el
+        documento que falte lo lista verify y lo crea reconcile (#15).
+        """
+
+        informe = {"alta": 0, "actualizacion": 0, "sin_cambios": 0, "errores": 0}
+        if self._xml is None:
+            return informe
+        for slug, potterdb_id in lote.consolidados:
+            narrativa = lote.narrativas.get(potterdb_id)
+            if narrativa is None:
+                continue
+            try:
+                fila = repo.detalle(slug)
+                resultado = self._xml.cargar_narrativa(
+                    narrativa.model_copy(update={"slug": slug, "casa": fila.casa})
+                )
+                if resultado.vivo is False or fila.vivo is False:
+                    repo.actualizar_vivo(slug, resultado.vivo)
+            except BaseXUnavailableError:
+                logger.warning("xml_narrativa_cortada", extra={"slug": slug})
+                informe["errores"] += 1
+                break
+            except AnuarioError as exc:
+                logger.warning("xml_narrativa_fallo", extra={"slug": slug, "code": exc.code})
+                informe["errores"] += 1
+                continue
+            informe[resultado.accion] += 1
+        logger.info("xml_narrativa_importacion", extra=informe)
+        return informe
 
     def confirmar(self) -> None:
         """Fija la evidencia; solo se llama cuando la transacción ya confirmó."""
@@ -143,6 +199,13 @@ def ejecutar_importacion(
             _marcar_error(repo, conexion, import_id)
             raise
         servicio.confirmar()
+        if servicio.con_xml:
+            try:
+                servicio.cargar_narrativa(lote, repo)
+                conexion.commit()
+            except Exception:
+                conexion.rollback()
+                logger.exception("xml_narrativa_importacion", extra={"import_id": str(import_id)})
         return repo.importacion(import_id)
     finally:
         servicio.cerrar()
