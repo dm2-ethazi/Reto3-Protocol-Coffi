@@ -476,6 +476,10 @@ if os.path.exists(BASE+'/Modelos/Decoracion/elfo/elfo.obj.meta'):
     PI(OBJ('elfo','Modelos/Decoracion/elfo'),'Modelo',_el.root,(0,0,0),180,0.9)   # elfo de TRELLIS (variante D), 90 cm; TRELLIS mira a +Z: girado hacia la sala (-Z)
 else: cube(_el.root,'Provisional',(0,0.45,0),(0.35,0.9,0.25),'Madera')
 _el.save(); PREF['elfo']=_el
+_rx=Prefab(KIT,'KIT_Raices_Escaneo'); _rx.root.static=True   # escaneo de Sketchfab (importar_sketchfab.CREDITOS_EXTRA), unidades a metros con 0,06
+if os.path.exists(BASE+'/Modelos/Decoracion/raices_escaneo/raices_escaneo.obj.meta'):
+    PI(OBJ('raices_escaneo','Modelos/Decoracion/raices_escaneo'),'Modelo',_rx.root,(0,-0.03,0),0,0.06)
+_rx.save(); PREF['raices_escaneo']=_rx
 _sa=Prefab(KIT,'KIT_Salida_Cripta'); _sa.root.static=False   # frente -Z hacia la camara del anuario; el tunel sigue por +Z
 _sa.root.scripts.append((SJ['SalidaCripta'],{'sonidoLosa':CLIP('Reja_Subir')},next(ids)))
 cube(_sa.root,'Losa',(0,1.5,0.15),(2.9,3.1,0.35),'PiedraOscuraKit')

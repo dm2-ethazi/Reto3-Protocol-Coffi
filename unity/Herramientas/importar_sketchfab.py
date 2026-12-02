@@ -315,6 +315,12 @@ def preparar(nombre):
         meta_modelo(p, {mat: mats[mat]}); salidas.append(p)
     return salidas
 
+# modelos de Sketchfab que no pasan por preparar() (escaneos convertidos con Blender y blender_trellis.py)
+CREDITOS_EXTRA = {
+    'raices_escaneo': dict(titulo='Tree Roots', autor='Andre.Zakhya', uid='cb3a7847f11444679196ca156972bb0b', licencia='CC-BY 4.0',
+                           nota='escaneo de raices de secuoya; malla a 30.000 caras y textura a 2048 px'),
+}
+
 def creditos():
     p = os.path.join(DEST, 'CREDITOS.txt')
     txt = ['Modelos descargados de Sketchfab (https://sketchfab.com). Licencias Creative Commons:',
@@ -322,6 +328,8 @@ def creditos():
     for n, d in MODELOS.items():
         txt.append(f"{n}: \"{d['titulo']}\" de {d['autor']} - https://sketchfab.com/3d-models/{d['uid']} - {d['licencia']}"
                    + (' (NO COMERCIAL)' if 'NC' in d['licencia'] else '') + ' - texturas reducidas a 2048 px' + ('; partido en cuerpo y tapa para abrirlo' if d.get('junta') else '') + '.')
+    for n, d in CREDITOS_EXTRA.items():
+        txt.append(f"{n}: \"{d['titulo']}\" de {d['autor']} - https://sketchfab.com/3d-models/{d['uid']} - {d['licencia']} - {d['nota']}.")
     os.makedirs(DEST, exist_ok=True); open(p, 'w', newline='\n', encoding='utf-8').write('\n'.join(txt) + '\n')
 
 if __name__ == '__main__':

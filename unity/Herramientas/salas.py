@@ -174,8 +174,10 @@ def raiz(m, rng, mu, u, y_arriba, esc=1.0):
         if h is None: break
         izq, der = h['u'] - h['w'] / 2 - medio, h['u'] + h['w'] / 2 + medio
         u = izq if abs(u - izq) <= abs(u - der) and izq > medio else der
-    p = mu.p(u, y_arriba - RAICES_ALTO * e, 0.0)
-    z.d('raices_muro', _nombre(z, 'Raices'), p, ry_hacia(mu.din[0], mu.din[2]), esc=e, pared=False)   # raices de TRELLIS saliendo de una grieta (dic. 2026)
+    # tierra con raices que ha entrado por una grieta y se derrama al pie del muro (escaneo real de Sketchfab, CC-BY;
+    # las de TRELLIS colgadas del muro no pegaban). El escaneo mide 2,3 x 1,6 m y unos 40 cm de alto.
+    p = mu.p(u, mu.y0, -0.75)
+    z.d('raices_escaneo', _nombre(z, 'Raices'), (p[0], mu.y0, p[2]), ry_hacia(mu.din[0], mu.din[2]) + (u * 37) % 30 - 15, esc=round(0.85 + 0.3 * ((u * 13) % 1), 3), pared=False)
 
 def raices_colgando(m, rng, cx, cz, y, radio, n):
     """Raices que cuelgan del borde de una boveda hundida (una o dos, segun el tamano del hueco)."""
