@@ -13,6 +13,7 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.repositories.basex import crear_repositorio_basex
 from app.repositories.probes import PostgresProbe
+from app.services.persistencia import crear_servicio_persistencia
 from app.services.snapshots import FuenteSnapshot, crear_servicio_anr1
 from app.services.trace import LayerProbe, default_trace_service
 from app.services.xml import FuenteBaseX, ServicioXml
@@ -57,6 +58,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     otras: list[FuenteSnapshot] = [FuenteBaseX(basex)] if basex is not None else []
     app.state.xml_service = xml_service
     app.state.snapshot_service = crear_servicio_anr1(resolved, otras)
+    app.state.persistence_service = crear_servicio_persistencia(
+        resolved, basex, app.state.snapshot_service
+    )
     sonda_postgres: LayerProbe | None = None
     if resolved.database_url:
         sonda_postgres = PostgresProbe(resolved.database_url, timeout_s=resolved.db_timeout_s)
