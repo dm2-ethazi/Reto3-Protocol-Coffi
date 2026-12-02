@@ -154,6 +154,11 @@ class ServicioXml:
     def __init__(self, repositorio: RepositorioBaseX) -> None:
         self._repo = repositorio
 
+    def disponible(self) -> bool:
+        """BaseX responde a una consulta trivial con las credenciales configuradas."""
+
+        return self._repo.disponible()
+
     def documento(self, slug: str) -> tuple[str, DocumentoPersonaje]:
         """(colección, documento) del slug o CHARACTER_NOT_FOUND."""
 
