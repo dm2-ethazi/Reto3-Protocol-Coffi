@@ -115,4 +115,4 @@ def get_import_service(request: Request) -> ServicioImportacion:
         reintentos=settings.potterdb_reintentos,
         espera_s=settings.potterdb_espera_s,
     )
-    return ServicioImportacion(importador, Normalizador())
+    return ServicioImportacion(importador, Normalizador(), get_xml_service(request))
