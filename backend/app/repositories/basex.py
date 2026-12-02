@@ -11,8 +11,9 @@ import json
 import logging
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import httpx
 
@@ -91,6 +92,109 @@ json:serialize(array {
 """
 
 
+# --- Catálogo Q1–Q6 de §4.4 (#13) ------------------------------------------------------
+# El cliente solo elige el identificador y pasa variables; estas son las únicas XQuery que
+# llegan a BaseX desde /sources/xml/query. Las colecciones son la ruta: Q1 y Q3 recorren
+# collection('anuario/' || $casa) y nunca miran un campo «casa» dentro del documento.
+
+_Q1_CASA: Final[str] = """
+declare variable $casa external;
+json:serialize(array {
+  for $p in collection('anuario/' || $casa)/personaje
+  order by lower-case($p/nombre), string($p/@slug)
+  return map {
+    'slug': string($p/@slug),
+    'nombre': string($p/nombre),
+    'nacimiento': if ($p/nacimiento) then string($p/nacimiento) else (),
+    'muerte': if ($p/muerte) then string($p/muerte) else ()
+  }
+})
+"""
+
+_Q2_BUSCAR: Final[str] = """
+declare variable $texto external;
+let $t := lower-case($texto)
+return json:serialize(array {
+  for $p in collection('anuario')/personaje
+  let $en_nombre := contains(lower-case($p/nombre), $t)
+  where $en_nombre or (some $a in $p/alias satisfies contains(lower-case($a), $t))
+  order by lower-case($p/nombre), string($p/@slug)
+  return map {
+    'slug': string($p/@slug),
+    'nombre': string($p/nombre),
+    'casa': substring-before(db:path($p), '/'),
+    'alias': array { $p/alias ! string() },
+    'coincide_en': if ($en_nombre) then 'nombre' else 'alias'
+  }
+})
+"""
+
+_Q3_RECUENTO: Final[str] = """
+json:serialize(array {
+  for $c in ('gryffindor', 'hufflepuff', 'ravenclaw', 'slytherin', 'sin-casa')
+  return map { 'casa': $c, 'total': count(collection('anuario/' || $c)/personaje) }
+})
+"""
+
+# Q4: el campo se cambia con `replace value of node` (o se crea/retira el nodo si antes
+# no existía o queda vacío), su marca se escribe en control y el resultado se valida con
+# el XSD antes de guardarse, todo en la misma actualización: o se aplica entero o nada.
+_Q4_MODIFICAR: Final[str] = """
+declare variable $xsd external;
+declare variable $slug external;
+declare variable $campo external;
+declare variable $valor external;
+declare variable $valores external;
+declare variable $ahora external;
+declare variable $marcar external;
+declare variable $orden := ('nombre', 'alias', 'nacimiento', 'muerte', 'familia', 'puestos',
+                            'titulos', 'resena', 'control');
+declare variable $hijos := map { 'familia': 'miembro', 'puestos': 'puesto', 'titulos': 'titulo' };
+let $p := (collection('anuario')/personaje[@slug = $slug])[1]
+return if (empty($p)) then update:output('') else
+  let $ruta := db:path($p)
+  let $posicion := index-of($orden, $campo)
+  let $es_lista := map:contains($hijos, $campo)
+  let $nuevo :=
+    if ($es_lista) then (
+      let $items := parse-json($valores)?*
+      return if (empty($items)) then ()
+             else element { $campo } { $items ! element { $hijos($campo) } { . } }
+    )
+    else if ($valor = '') then ()
+    else element { $campo } { $valor }
+  let $copia := copy $c := $p modify (
+    replace value of node $c/@actualizado-en with $ahora,
+    let $actual := $c/*[name() = $campo]
+    return if (exists($actual) and exists($nuevo) and not($es_lista))
+      then replace value of node $actual with $valor
+      else (
+        delete node $actual,
+        if (exists($nuevo))
+        then insert node $nuevo before $c/*[index-of($orden, name()) > $posicion][1]
+        else ()
+      ),
+    if ($marcar = 'true') then (
+      delete node $c/control/campo[@nombre = $campo],
+      insert node <campo nombre="{ $campo }" editado="true" actualizado_en="{ $ahora }"/>
+        into $c/control
+    ) else ()
+  ) return $c
+  let $informe := validate:xsd-report($copia, parse-xml($xsd))
+  return if ($informe/status = 'valid') then (
+    db:put('anuario', $copia, $ruta),
+    update:output(json:serialize(map { 'ruta': $ruta, 'informe': serialize($informe) }))
+  ) else update:output(json:serialize(map { 'ruta': $ruta, 'informe': serialize($informe) }))
+"""
+
+_Q5_VALIDAR: Final[str] = """
+declare variable $xsd external;
+declare variable $slug external;
+let $p := (collection('anuario')/personaje[@slug = $slug])[1]
+return if (empty($p)) then '' else serialize(validate:xsd-report($p, parse-xml($xsd)))
+"""
+
+
 def cuerpo_consulta(texto: str, variables: Mapping[str, str]) -> bytes:
     """Petición REST de BaseX con la consulta y sus variables externas, bien escapadas."""
 
@@ -115,6 +219,27 @@ def _primer_error(informe: str) -> str:
         return "documento no válido"
     linea, columna = mensaje.get("line", "?"), mensaje.get("column", "?")
     return f"línea {linea}, columna {columna}: {(mensaje.text or '').strip()}"
+
+
+def _errores(informe: str) -> list[str]:
+    """Todos los mensajes de un informe de validate:xsd-report, con línea y columna."""
+
+    try:
+        raiz = ET.fromstring(informe)
+    except ET.ParseError:
+        return ["informe de validación ilegible"]
+    if (raiz.findtext("status") or "").strip() == "valid":
+        return []
+    mensajes = [
+        f"línea {m.get('line', '?')}, columna {m.get('column', '?')}: {(m.text or '').strip()}"
+        for m in raiz.findall("message")
+    ]
+    return mensajes or ["documento no válido"]
+
+
+def _lista_json(crudo: str) -> list[dict[str, Any]]:
+    datos = json.loads(crudo or "[]")
+    return [dict(fila) for fila in datos if isinstance(fila, dict)]
 
 
 class RepositorioBaseX:
@@ -194,6 +319,72 @@ class RepositorioBaseX:
         )
         if "<status>valid</status>" not in informe:
             raise XmlValidationFailedError(f"El XML no valida: {_primer_error(informe)}")
+
+    # --- Catálogo Q1–Q6 (#13) ------------------------------------------------------
+
+    def q1_casa(self, coleccion: str) -> list[dict[str, Any]]:
+        """Q1: personajes de una colección, ordenados por nombre."""
+
+        self.asegurar_base()
+        return _lista_json(self.consultar(_Q1_CASA, {"casa": coleccion}))
+
+    def q2_buscar(self, texto: str) -> list[dict[str, Any]]:
+        """Q2: nombre o alias que contienen el texto, sin distinguir mayúsculas."""
+
+        self.asegurar_base()
+        return _lista_json(self.consultar(_Q2_BUSCAR, {"texto": texto}))
+
+    def q3_recuento(self) -> list[dict[str, Any]]:
+        """Q3: número de documentos de cada colección (las cuatro casas y sin-casa)."""
+
+        self.asegurar_base()
+        return _lista_json(self.consultar(_Q3_RECUENTO))
+
+    def q4_modificar(
+        self,
+        slug: str,
+        campo: str,
+        valor: str | list[str] | None,
+        *,
+        marcar: bool,
+        ahora: datetime,
+    ) -> str | None:
+        """Q4: cambia un campo documental y su marca en una sola actualización validada.
+
+        Devuelve la ruta del documento, o None si el slug no tiene ficha. Una lista vacía
+        o un texto vacío retiran el nodo, igual que hace `a_xml` con los valores nulos.
+        """
+
+        self.asegurar_base()
+        es_lista = isinstance(valor, list)
+        crudo = self.consultar(
+            _Q4_MODIFICAR,
+            {
+                "xsd": self._xsd,
+                "slug": slug,
+                "campo": campo,
+                "valor": "" if es_lista or valor is None else str(valor),
+                "valores": json.dumps(valor if es_lista else [], ensure_ascii=False),
+                "ahora": ahora.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+                "marcar": "true" if marcar else "false",
+            },
+        ).strip()
+        if not crudo:
+            return None
+        datos = json.loads(crudo)
+        informe = str(datos["informe"])
+        if "<status>valid</status>" not in informe:
+            raise XmlValidationFailedError(f"El XML no valida: {_primer_error(informe)}")
+        return str(datos["ruta"])
+
+    def q5_validar(self, slug: str) -> list[str] | None:
+        """Q5: aplica el XSD al documento guardado; lista de errores (vacía si valida)."""
+
+        self.asegurar_base()
+        informe = self.consultar(_Q5_VALIDAR, {"xsd": self._xsd, "slug": slug}).strip()
+        if not informe:
+            return None
+        return _errores(informe)
 
     def borrar(self, slug: str) -> int:
         """Q6: borra el documento del slug (en cualquier colección) y devuelve cuántos."""
