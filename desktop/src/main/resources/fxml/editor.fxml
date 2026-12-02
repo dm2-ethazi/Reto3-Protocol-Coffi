@@ -18,7 +18,7 @@
             fitToWidth="true" styleClass="screen-scroll" hbarPolicy="NEVER">
     <VBox spacing="14" styleClass="screen">
         <padding>
-            <Insets top="22" right="26" bottom="26" left="26"/>
+            <Insets top="20" right="20" bottom="24" left="20"/>
         </padding>
 
         <Label fx:id="formTitle" styleClass="page-title"/>

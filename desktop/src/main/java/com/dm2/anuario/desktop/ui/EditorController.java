@@ -81,7 +81,7 @@ public final class EditorController extends BaseController implements RoutedScre
             }
         });
         roleBox.setEditable(true);
-        errorLabel.setText("");
+        showError(null);
         loadHouses(null);
     }
 
@@ -148,7 +148,7 @@ public final class EditorController extends BaseController implements RoutedScre
         lonField.clear();
         placeField.clear();
         muggleBox.setSelected(false);
-        errorLabel.setText("");
+        showError(null);
         houseBox.getSelectionModel().selectFirst();
         roleBox.setValue("");
         nameField.requestFocus();
@@ -178,7 +178,7 @@ public final class EditorController extends BaseController implements RoutedScre
     public void save() {
         String problem = validate();
         if (problem != null) {
-            errorLabel.setText(problem);
+            showError(problem);
             return;
         }
         Character draft = original == null ? new Character() : original.copy();
@@ -200,7 +200,7 @@ public final class EditorController extends BaseController implements RoutedScre
         draft.muggle = muggleBox.isSelected();
 
         saveButton.setDisable(true);
-        errorLabel.setText("");
+        showError(null);
         Async.run(() -> creating ? api.create(draft) : api.update(draft), saved -> {
             saveButton.setDisable(false);
             nav.showFicha(saved.slug == null || saved.slug.isBlank() ? draft.slug : saved.slug);
@@ -208,6 +208,14 @@ public final class EditorController extends BaseController implements RoutedScre
             saveButton.setDisable(false);
             Ui.error(i18n, window(), error);
         });
+    }
+
+    /** El aviso solo ocupa sitio cuando hay algo que avisar. */
+    private void showError(String message) {
+        boolean visible = message != null && !message.isBlank();
+        errorLabel.setText(visible ? message : "");
+        errorLabel.setVisible(visible);
+        errorLabel.setManaged(visible);
     }
 
     private String validate() {

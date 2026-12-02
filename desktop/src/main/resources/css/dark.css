@@ -12,6 +12,20 @@
     -fx-text-fill: #F2EDE3;
 }
 
+/* Modena pinta las etiquetas con -fx-text-background-color, que sale oscura: aquí el texto
+   por defecto es claro y las clases de más abajo ajustan los casos concretos. */
+.value {
+    -fx-text-fill: #F2EDE3;
+}
+
+.check-box {
+    -fx-text-fill: #F2EDE3;
+}
+
+.statusbar .label {
+    -fx-text-fill: #D8CFBA;
+}
+
 .topbar {
     -fx-background-color: #1B2340;
     -fx-border-color: transparent transparent #2C3550 transparent;
@@ -192,7 +206,56 @@
     -fx-text-fill: #F2EDE3;
 }
 
+.table-view .placeholder .label {
+    -fx-text-fill: #A9A08C;
+}
+
 .table-view:focused {
     -fx-border-color: #B08D57;
     -fx-border-width: 2;
+}
+
+/* Barras de desplazamiento del tema oscuro: sin el gris claro de Modena. */
+.scroll-bar:vertical,
+.scroll-bar:horizontal {
+    -fx-background-color: #1B2130;
+}
+
+.scroll-bar .track {
+    -fx-background-color: #1B2130;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: #3A4460;
+    -fx-background-radius: 6;
+}
+
+.scroll-bar .thumb:hover {
+    -fx-background-color: #4A5470;
+}
+
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-background-color: #6E7A96;
+}
+
+/* Tarjetas de capas en tinta de noche. */
+.panel {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #2C3550;
+}
+
+.panel .code-area,
+.panel .code-area .content {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.panel .code-area:focused {
+    -fx-border-color: #B08D57;
 }

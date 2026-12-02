@@ -25,17 +25,23 @@
             <padding>
                 <Insets top="18" right="0" bottom="12" left="0"/>
             </padding>
-            <FlowPane hgap="8" vgap="8" alignment="CENTER_LEFT" styleClass="filter-flow">
-                <Label fx:id="searchLabel" text="%anuario.search" styleClass="field-label"
-                       minWidth="-Infinity" labelFor="$searchField"/>
-                <TextField fx:id="searchField" promptText="%anuario.searchPrompt"
-                           prefWidth="240" minWidth="170" maxWidth="560"/>
-                <Label fx:id="houseFilterLabel" text="%anuario.house" styleClass="field-label"
-                       minWidth="-Infinity" labelFor="$houseFilter"/>
-                <ComboBox fx:id="houseFilter" prefWidth="150" minWidth="120"/>
-                <Label fx:id="roleFilterLabel" text="%anuario.role" styleClass="field-label"
-                       minWidth="-Infinity" labelFor="$roleFilter"/>
-                <ComboBox fx:id="roleFilter" prefWidth="140" minWidth="120"/>
+            <FlowPane hgap="10" vgap="8" alignment="CENTER_LEFT" styleClass="filter-flow">
+                <HBox spacing="6" alignment="CENTER_LEFT">
+                    <Label fx:id="searchLabel" text="%anuario.search" styleClass="field-label"
+                           minWidth="-Infinity" labelFor="$searchField"/>
+                    <TextField fx:id="searchField" promptText="%anuario.searchPrompt"
+                               prefWidth="240" minWidth="170" maxWidth="560"/>
+                </HBox>
+                <HBox spacing="6" alignment="CENTER_LEFT">
+                    <Label fx:id="houseFilterLabel" text="%anuario.house" styleClass="field-label"
+                           minWidth="-Infinity" labelFor="$houseFilter"/>
+                    <ComboBox fx:id="houseFilter" prefWidth="150" minWidth="120"/>
+                </HBox>
+                <HBox spacing="6" alignment="CENTER_LEFT">
+                    <Label fx:id="roleFilterLabel" text="%anuario.role" styleClass="field-label"
+                           minWidth="-Infinity" labelFor="$roleFilter"/>
+                    <ComboBox fx:id="roleFilter" prefWidth="140" minWidth="120"/>
+                </HBox>
                 <Button fx:id="searchButton" text="%action.search" onAction="#search" styleClass="primary"/>
                 <Button fx:id="clearButton" text="%action.clear" onAction="#clearFilters"/>
             </FlowPane>
@@ -66,9 +72,9 @@
             <padding>
                 <Insets top="10" right="0" bottom="12" left="0"/>
             </padding>
-            <Button fx:id="prevButton" text="‹" onAction="#previousPage" styleClass="pager"/>
-            <Label fx:id="pageLabel" styleClass="pager-label"/>
-            <Button fx:id="nextButton" text="›" onAction="#nextPage" styleClass="pager"/>
+            <Button fx:id="prevButton" onAction="#previousPage" styleClass="pager"/>
+            <Label fx:id="pageLabel" styleClass="pager-label, value"/>
+            <Button fx:id="nextButton" onAction="#nextPage" styleClass="pager"/>
             <Label fx:id="totalLabel" styleClass="muted"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Label fx:id="pageSizeLabel" text="%anuario.pageSize" styleClass="field-label"

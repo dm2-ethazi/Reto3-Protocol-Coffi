@@ -32,7 +32,8 @@
     -fx-font-size: 11px;
 }
 
-.nav-button {
+/* Dos selectores: el estilo base .button tambien aplica a estos botones y va despues. */
+.sidebar .nav-button {
     -fx-background-color: transparent;
     -fx-text-fill: #E9E1CF;
     -fx-alignment: CENTER_LEFT;
@@ -44,17 +45,18 @@
     -fx-cursor: hand;
 }
 
-.nav-button:hover {
+.sidebar .nav-button:hover {
     -fx-background-color: rgba(255, 255, 255, 0.08);
 }
 
-.nav-button.selected {
+.sidebar .nav-button.selected {
     -fx-background-color: rgba(176, 141, 87, 0.24);
     -fx-text-fill: #FFFFFF;
     -fx-border-color: #B08D57;
+    -fx-border-radius: 6;
 }
 
-.nav-button:focused {
+.sidebar .nav-button:focused {
     -fx-border-color: #B08D57;
     -fx-border-width: 2;
     -fx-border-radius: 6;
@@ -117,6 +119,11 @@
     -fx-border-color: transparent transparent #B08D57 transparent;
     -fx-border-width: 0 0 1 0;
     -fx-padding: 0 0 4 0;
+}
+
+/* Valores de la ficha y del paginador: color explícito para que el tema oscuro lo cambie. */
+.value {
+    -fx-text-fill: #1B1B1B;
 }
 
 .error-text {
@@ -193,11 +200,11 @@
     -fx-fill: #1B1B1B;
 }
 
-.nav-button .icon {
+.sidebar .nav-button .icon {
     -fx-fill: #D9CEB4;
 }
 
-.nav-button.selected .icon {
+.sidebar .nav-button.selected .icon {
     -fx-fill: #FFFFFF;
 }
 
@@ -291,7 +298,7 @@
 }
 
 .pager {
-    -fx-padding: 4 10 4 10;
+    -fx-padding: 5 10 5 10;
 }
 
 .pager-label {
@@ -320,10 +327,13 @@
     -fx-text-fill: #5C5443;
 }
 
-.portrait {
+.portrait-frame {
     -fx-background-color: #E8DFC9;
+    -fx-background-radius: 4;
     -fx-border-color: #B08D57;
+    -fx-border-radius: 4;
     -fx-border-width: 2;
+    -fx-padding: 4;
 }
 
 .house-tag {
@@ -378,7 +388,26 @@
     -fx-padding: 10 0 0 0;
 }
 
-.split-pane-divider {
-    -fx-background-color: #DED3B8;
-    -fx-padding: 0 1 0 1;
+/* Divisor invisible pero arrastrable: deja aire entre las dos tarjetas. */
+.capas-split > .split-pane-divider {
+    -fx-background-color: transparent;
+    -fx-padding: 0 5 0 5;
+}
+
+/* Tarjetas de capas: el marco lo pone la tarjeta, no el area de texto. */
+.panel {
+    -fx-background-color: #FFFDF7;
+    -fx-background-radius: 6;
+    -fx-border-color: #DED3B8;
+    -fx-border-radius: 6;
+}
+
+.panel .code-area,
+.panel .code-area .content {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.panel .code-area:focused {
+    -fx-border-color: #B08D57;
 }

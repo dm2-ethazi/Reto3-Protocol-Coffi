@@ -35,17 +35,27 @@
 
     <center>
         <SplitPane dividerPositions="0.58" styleClass="capas-split">
-            <VBox spacing="6">
-                <Label fx:id="resultTitle" text="%capas.result" styleClass="section-title"/>
-                <TextArea fx:id="resultArea" styleClass="code-area" VBox.vgrow="ALWAYS"/>
+            <VBox styleClass="panel" spacing="8">
+                <padding>
+                    <Insets top="12" right="12" bottom="12" left="12"/>
+                </padding>
+                <HBox spacing="8" alignment="CENTER_LEFT" minHeight="38">
+                    <Label fx:id="resultTitle" text="%capas.result" styleClass="section-title"/>
+                </HBox>
+                <TextArea fx:id="resultArea" styleClass="code-area" VBox.vgrow="ALWAYS"
+                          maxHeight="Infinity"/>
             </VBox>
-            <VBox spacing="6">
-                <HBox spacing="8" alignment="CENTER_LEFT">
+            <VBox styleClass="panel" spacing="8">
+                <padding>
+                    <Insets top="12" right="12" bottom="12" left="12"/>
+                </padding>
+                <HBox spacing="8" alignment="CENTER_LEFT" minHeight="38">
                     <Label fx:id="traceTitle" text="%capas.traceTitle" styleClass="section-title"/>
                     <Region HBox.hgrow="ALWAYS"/>
                     <Button fx:id="traceButton" text="%capas.trace" onAction="#trace"/>
                 </HBox>
-                <TextArea fx:id="traceArea" styleClass="code-area" VBox.vgrow="ALWAYS"/>
+                <TextArea fx:id="traceArea" styleClass="code-area" VBox.vgrow="ALWAYS"
+                          maxHeight="Infinity"/>
             </VBox>
         </SplitPane>
     </center>

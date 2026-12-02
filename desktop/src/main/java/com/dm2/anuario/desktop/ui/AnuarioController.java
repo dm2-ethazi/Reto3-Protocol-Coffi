@@ -113,6 +113,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         pageLabel.setText(i18n.t("anuario.page", 1, 1));
         totalLabel.setText(i18n.t("anuario.total", 0L));
         spinner.setVisible(false);
+        spinner.setManaged(false);
         updateActions();
         loadHouses();
         ready = true;
@@ -376,6 +377,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
 
     private void setBusy(boolean value) {
         spinner.setVisible(value);
+        spinner.setManaged(value);
         searchButton.setDisable(value);
         refreshButton.setDisable(value);
         newButton.setDisable(value);

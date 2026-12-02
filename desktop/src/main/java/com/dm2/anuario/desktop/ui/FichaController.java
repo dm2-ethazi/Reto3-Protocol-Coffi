@@ -7,6 +7,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.StackPane;
 
 import java.io.ByteArrayInputStream;
 
@@ -34,6 +35,7 @@ public final class FichaController extends BaseController implements RoutedScree
     @FXML private Label reviewTitle;
     @FXML private Label editHint;
     @FXML private ImageView portrait;
+    @FXML private StackPane portraitFrame;
     @FXML private TextArea reviewArea;
     @FXML private Button editButton;
     @FXML private Button reviewButton;
@@ -115,19 +117,28 @@ public final class FichaController extends BaseController implements RoutedScree
 
     private void loadPortrait(Character value) {
         portrait.setImage(null);
-        if (value.retratoRef == null || value.retratoRef.isBlank()) {
-            portrait.setVisible(false);
+        boolean hasPortrait = value.retratoRef != null && !value.retratoRef.isBlank();
+        showPortrait(hasPortrait);
+        if (!hasPortrait) {
             return;
         }
-        portrait.setVisible(true);
         Async.run(() -> api.media(value.slug, "retrato"),
                 bytes -> {
                     Image image = new Image(new ByteArrayInputStream(bytes));
-                    if (!image.isError()) {
+                    if (image.isError()) {
+                        showPortrait(false);
+                    } else {
                         portrait.setImage(image);
                     }
                 },
-                error -> portrait.setVisible(false));
+                error -> showPortrait(false));
+    }
+
+    /** El marco y la imagen se ocultan juntos para no dejar un recuadro vacío en la ficha. */
+    private void showPortrait(boolean visible) {
+        portrait.setVisible(visible);
+        portraitFrame.setVisible(visible);
+        portraitFrame.setManaged(visible);
     }
 
     private String location(Character value) {

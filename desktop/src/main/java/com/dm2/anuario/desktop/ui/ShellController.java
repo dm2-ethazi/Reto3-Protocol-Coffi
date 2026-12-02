@@ -29,12 +29,12 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML private Label screenTitle;
     @FXML private Label apiLabel;
     @FXML private Label statusLabel;
-    @FXML private Label shortcutHint;
     @FXML private Label versionLabel;
     @FXML private Button navAnuario;
     @FXML private Button navCapas;
     @FXML private Button navAjustes;
     @FXML private Button helpButton;
+    @FXML private Button aboutButton;
 
     private final Deque<Route> history = new ArrayDeque<>();
     private ViewLoader loader;
@@ -49,6 +49,7 @@ public final class ShellController extends BaseController implements Navigator {
         Ui.icon(navCapas, "layers");
         Ui.icon(navAjustes, "settings");
         Ui.icon(helpButton, "help");
+        Ui.icon(aboutButton, "info");
         applyTexts();
         root.sceneProperty().addListener((observable, oldScene, scene) -> {
             if (scene != null) {
@@ -217,9 +218,9 @@ public final class ShellController extends BaseController implements Navigator {
         body.setMaxWidth(520);
         body.setAccessibleRole(AccessibleRole.TEXT);
         alert.getDialogPane().setContent(body);
-        alert.getDialogPane().setMinWidth(560);
         alert.getDialogPane().getButtonTypes().setAll(
                 new ButtonType(i18n.t("action.close"), ButtonBar.ButtonData.OK_DONE));
+        Ui.prepare(alert);
         alert.showAndWait();
     }
 
@@ -230,7 +231,6 @@ public final class ShellController extends BaseController implements Navigator {
         navAnuario.setText(i18n.t("nav.anuario"));
         navCapas.setText(i18n.t("nav.capas"));
         navAjustes.setText(i18n.t("nav.ajustes"));
-        shortcutHint.setText(i18n.t("status.shortcuts"));
         apiLabel.setText(config.normalizedBaseUrl());
         apiLabel.setAccessibleText(i18n.t("status.api") + ": " + config.normalizedBaseUrl());
         screenTitle.setText(i18n.t(current.destination().titleKey()));
@@ -244,11 +244,17 @@ public final class ShellController extends BaseController implements Navigator {
         Ui.tooltip(navAjustes, i18n, "tip.navAjustes");
         Ui.accessible(helpButton, i18n.t("a11y.help"));
         Ui.tooltip(helpButton, i18n, "tip.help");
-        shortcutHint.setAccessibleRole(AccessibleRole.TEXT);
+        Ui.accessible(aboutButton, i18n.t("about.header"));
+        Ui.tooltip(aboutButton, i18n, "tip.about");
         statusLabel.setAccessibleRole(AccessibleRole.TEXT);
         root.setAccessibleText(i18n.t("app.title"));
         content.setAccessibleText(i18n.t("a11y.content"));
-        shortcutHint.setAccessibleText(i18n.t("status.shortcuts"));
+    }
+
+    /** Acerca de: quién hace la aplicación, con qué tecnología y en qué versión. */
+    @FXML
+    private void showAbout() {
+        Ui.info(i18n, stage(), i18n.t("about.header"), i18n.t("about.body", i18n.t("app.version")));
     }
 
     private void highlight(Destination destination) {

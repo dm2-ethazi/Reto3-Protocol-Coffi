@@ -5,11 +5,13 @@ import com.dm2.anuario.desktop.i18n.I18n;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Control;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
@@ -26,63 +28,65 @@ import java.util.Optional;
 /** Utilidades de presentación: errores por {@code code}, confirmaciones y descargas. */
 public final class Ui {
 
+    /** Ancho máximo del texto de un diálogo: más allá, la línea se vuelve incómoda de leer. */
+    private static final double DIALOG_TEXT_WIDTH = 548;
+
     private Ui() {
     }
 
-    public static void error(I18n i18n, Window owner, Throwable throwable) {
-        String title = i18n.t("error.title");
+    /** Diálogo de error por {@code code}, sin mostrar: el llamante decide cuándo abrirlo. */
+    public static Dialog<ButtonType> errorDialog(I18n i18n, Window owner, Throwable throwable) {
         String header;
-        StringBuilder detail = new StringBuilder();
+        String message;
+        StringBuilder meta = new StringBuilder();
+        String hint = null;
 
         if (throwable instanceof ApiException api) {
             header = i18n.error(api.code());
-            detail.append(api.getMessage() == null ? "" : api.getMessage());
-            detail.append("\n\n").append(i18n.t("error.code")).append(": ").append(api.code());
+            message = api.getMessage() == null ? "" : api.getMessage();
+            meta.append(i18n.t("error.code")).append(": ").append(api.code());
             if (api.status() > 0) {
-                detail.append(" · HTTP ").append(api.status());
+                meta.append(" · HTTP ").append(api.status());
             }
             if (api.requestId() != null && !api.requestId().isBlank()) {
-                detail.append('\n').append(i18n.t("error.requestId")).append(": ").append(api.requestId());
+                meta.append('\n').append(i18n.t("error.requestId")).append(": ").append(api.requestId());
             }
             if ("UNAUTHORIZED".equals(api.code())) {
-                detail.append("\n\n").append(i18n.t("error.unauthorizedHint"));
-            }
-            if ("NETWORK_ERROR".equals(api.code())) {
-                detail.append("\n\n").append(i18n.t("error.networkHint"));
+                hint = i18n.t("error.unauthorizedHint");
+            } else if ("NETWORK_ERROR".equals(api.code())) {
+                hint = i18n.t("error.networkHint");
             }
         } else {
             header = i18n.t("error.UNKNOWN");
-            detail.append(throwable.getMessage() == null ? throwable.toString() : throwable.getMessage());
+            message = throwable.getMessage() == null ? throwable.toString() : throwable.getMessage();
         }
 
         Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.initOwner(owner);
-        alert.setTitle(title);
-        alert.setHeaderText(header);
-        alert.setContentText(detail.toString());
-        alert.getDialogPane().setMinWidth(520);
-        alert.getDialogPane().setPrefWidth(600);
-        alert.setResizable(true);
-        alert.showAndWait();
+        alert.setTitle(i18n.t("error.title"));
+        return finish(alert, i18n, owner, header, body(message, meta.toString(), hint));
+    }
+
+    public static void error(I18n i18n, Window owner, Throwable throwable) {
+        errorDialog(i18n, owner, throwable).showAndWait();
     }
 
     public static void info(I18n i18n, Window owner, String header, String content) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.initOwner(owner);
         alert.setTitle(i18n.t("app.shortTitle"));
-        alert.setHeaderText(header);
-        alert.setContentText(content);
-        alert.showAndWait();
+        finish(alert, i18n, owner, header, body(content, null, null)).showAndWait();
     }
 
     public static boolean confirm(I18n i18n, Window owner, String header, String content) {
-        ButtonType delete = new ButtonType(i18n.t("action.confirm"), ButtonType.OK.getButtonData());
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, content, delete, ButtonType.CANCEL);
-        alert.initOwner(owner);
+        ButtonType confirm = new ButtonType(i18n.t("action.confirm"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancel = new ButtonType(i18n.t("action.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle(i18n.t("confirm.title"));
+        alert.initOwner(owner);
         alert.setHeaderText(header);
-        alert.getDialogPane().setMinWidth(480);
-        return alert.showAndWait().filter(delete::equals).isPresent();
+        alert.getDialogPane().setContent(body(content, null, null));
+        alert.getDialogPane().getButtonTypes().setAll(confirm, cancel);
+        prepare(alert);
+        return alert.showAndWait().filter(confirm::equals).isPresent();
     }
 
     public static Optional<String> multilineInput(I18n i18n, Window owner, String header, String current) {
@@ -90,13 +94,18 @@ public final class Ui {
         dialog.initOwner(owner);
         dialog.setTitle(i18n.t("resena.title"));
         dialog.setHeaderText(header);
+
         TextArea area = new TextArea(current == null ? "" : current);
         area.setPrefRowCount(8);
         area.setWrapText(true);
         area.setAccessibleText(header);
-        dialog.getDialogPane().setContent(new VBox(8, new Label(i18n.t("resena.hint")), area));
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.setResultConverter(button -> button == ButtonType.OK ? area.getText() : null);
+        dialog.getDialogPane().setContent(new VBox(8, line(i18n.t("resena.hint"), "muted"), area));
+
+        ButtonType accept = new ButtonType(i18n.t("action.save"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancel = new ButtonType(i18n.t("action.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().setAll(accept, cancel);
+        prepare(dialog);
+        dialog.setResultConverter(button -> button == accept ? area.getText() : null);
         return dialog.showAndWait();
     }
 
@@ -111,6 +120,62 @@ public final class Ui {
             Files.write(file.toPath(), content);
         } catch (Exception exception) {
             error(i18n, owner, exception);
+        }
+    }
+
+    /**
+     * Deja cualquier diálogo sin recortes: el texto manda sobre el tamaño y los botones conservan su
+     * ancho natural, así que ninguna etiqueta se elide.
+     */
+    public static void prepare(Dialog<?> dialog) {
+        DialogPane pane = dialog.getDialogPane();
+        pane.setMinWidth(520);
+        pane.setPrefWidth(600);
+        pane.setMinHeight(Region.USE_PREF_SIZE);
+        dialog.setResizable(false);
+        protectButtons(pane);
+        protectDialogButtons(pane);
+        // El botón solo existe cuando el diálogo tiene piel: se vuelve a ajustar al abrirse.
+        dialog.setOnShown(event -> protectDialogButtons(pane));
+    }
+
+    private static Dialog<ButtonType> finish(Alert alert, I18n i18n, Window owner, String header, Node content) {
+        alert.initOwner(owner);
+        alert.setHeaderText(header);
+        alert.getDialogPane().setContent(content);
+        alert.getDialogPane().getButtonTypes().setAll(closeButton(i18n));
+        prepare(alert);
+        return alert;
+    }
+
+    private static ButtonType closeButton(I18n i18n) {
+        return new ButtonType(i18n.t("action.close"), ButtonBar.ButtonData.OK_DONE);
+    }
+
+    private static VBox body(String message, String meta, String hint) {
+        VBox box = new VBox(10);
+        box.getChildren().addAll(line(message, "value"), line(meta, "muted"), line(hint, "muted"));
+        return box;
+    }
+
+    /** Etiqueta de diálogo: se envuelve, no se recorta y no ocupa sitio si no hay texto. */
+    private static Label line(String text, String styleClass) {
+        Label label = new Label(text == null ? "" : text);
+        label.setWrapText(true);
+        label.setMaxWidth(DIALOG_TEXT_WIDTH);
+        label.getStyleClass().add(styleClass);
+        boolean visible = text != null && !text.isBlank();
+        label.setVisible(visible);
+        label.setManaged(visible);
+        return label;
+    }
+
+    private static void protectDialogButtons(DialogPane pane) {
+        for (ButtonType type : pane.getButtonTypes()) {
+            if (pane.lookupButton(type) instanceof ButtonBase button) {
+                button.setMinWidth(Region.USE_PREF_SIZE);
+                button.setWrapText(false);
+            }
         }
     }
 

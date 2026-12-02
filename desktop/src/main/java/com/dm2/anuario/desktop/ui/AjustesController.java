@@ -29,8 +29,6 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML private Button testButton;
     @FXML private Button saveButton;
 
-    private boolean ready;
-
     @FXML
     private void initialize() {
         Ui.icon(testButton, "check");
@@ -54,23 +52,6 @@ public final class AjustesController extends BaseController implements RoutedScr
         tokenField.setAccessibleText(i18n.t("ajustes.token"));
         statusLabel.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
 
-        // El idioma y el tema se aplican al elegirlos, sin esperar a Guardar.
-        languageBox.valueProperty().addListener((observable, old, value) -> {
-            if (ready && value != null) {
-                config.language(languageBox.getSelectionModel().getSelectedIndex() == 1 ? "en" : "es");
-                persistPreferences();
-                i18n.setLanguage(config.language());
-                nav.reloadI18n();
-            }
-        });
-        themeBox.valueProperty().addListener((observable, old, value) -> {
-            if (ready && value != null) {
-                config.theme(themeBox.getSelectionModel().getSelectedIndex() == 1 ? "dark" : "light");
-                persistPreferences();
-                nav.themeChanged();
-            }
-        });
-        ready = true;
     }
 
     @Override
@@ -80,7 +61,7 @@ public final class AjustesController extends BaseController implements RoutedScr
 
     @FXML
     private void testConnection() {
-        applyFields();
+        applyConnection();
         statusLabel.setText(i18n.t("ajustes.testing"));
         testButton.setDisable(true);
         Async.run(api::health, health -> {
@@ -100,34 +81,81 @@ public final class AjustesController extends BaseController implements RoutedScr
 
     @FXML
     private void save() {
-        applyFields();
+        String url = config.normalizedBaseUrl();
+        String token = config.token();
+        String language = config.language();
+        String theme = config.theme();
+
+        applyAll();
+
+        boolean connectionChanged = !url.equals(config.normalizedBaseUrl())
+                || !token.equals(config.token());
+        boolean languageChanged = !language.equals(config.language());
+        boolean themeChanged = !theme.equals(config.theme());
+
+        if (!connectionChanged && !languageChanged && !themeChanged) {
+            Ui.info(i18n, window(), i18n.t("ajustes.nothingHeader"), i18n.t("ajustes.savedNothing"));
+            return;
+        }
+
         try {
             config.save();
         } catch (IOException exception) {
             Ui.error(i18n, window(), exception);
             return;
         }
-        i18n.setLanguage(config.language());
-        nav.reloadI18n();
-        nav.themeChanged();
-        Ui.info(i18n, window(), i18n.t("ajustes.savedHeader"), i18n.t("ajustes.savedBody"));
-    }
 
-    private void persistPreferences() {
-        try {
-            config.save();
-        } catch (IOException exception) {
-            // La preferencia ya está aplicada en memoria; se avisa sin bloquear el cambio.
-            Ui.error(i18n, window(), exception);
+        javafx.stage.Window owner = window();
+        if (languageChanged) {
+            i18n.setLanguage(config.language());
         }
+        if (themeChanged) {
+            nav.themeChanged();
+        }
+        if (languageChanged) {
+            nav.reloadI18n();
+        }
+        Ui.info(i18n, owner, i18n.t("ajustes.savedHeader"),
+                savedBody(connectionChanged, languageChanged, themeChanged));
     }
 
-    private void applyFields() {
+    /** Aviso ajustado a lo que de verdad cambió. */
+    String savedBody(boolean connection, boolean language, boolean theme) {
+        List<String> parts = new ArrayList<>();
+        if (connection) {
+            parts.add(i18n.t("ajustes.part.connection"));
+        }
+        if (language) {
+            parts.add(i18n.t("ajustes.part.language",
+                    "en".equals(config.language()) ? i18n.t("lang.en") : i18n.t("lang.es")));
+        }
+        if (theme) {
+            parts.add(i18n.t("ajustes.part.theme",
+                    "dark".equals(config.theme()) ? i18n.t("theme.dark") : i18n.t("theme.light")));
+        }
+        return i18n.t("ajustes.savedBody", joined(parts));
+    }
+
+    private String joined(List<String> parts) {
+        if (parts.size() <= 1) {
+            return parts.isEmpty() ? "" : parts.get(0);
+        }
+        return String.join(", ", parts.subList(0, parts.size() - 1))
+                + " " + i18n.t("ajustes.and") + " " + parts.get(parts.size() - 1);
+    }
+
+    /** Probar la conexión usa la URL y el token escritos, sin tocar idioma ni tema. */
+    private void applyConnection() {
         config.baseUrl(urlField.getText());
         config.token(tokenField.getText());
+        urlField.setText(config.normalizedBaseUrl());
+    }
+
+    /** Guardar es lo que hace efecto: conexión, idioma y tema. */
+    private void applyAll() {
+        applyConnection();
         config.language(languageBox.getSelectionModel().getSelectedIndex() == 1 ? "en" : "es");
         config.theme(themeBox.getSelectionModel().getSelectedIndex() == 1 ? "dark" : "light");
-        urlField.setText(config.normalizedBaseUrl());
     }
 
     private String layers(JsonNode health) {

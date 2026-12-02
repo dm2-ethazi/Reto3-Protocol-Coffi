@@ -15,17 +15,17 @@
       fx:controller="com.dm2.anuario.desktop.ui.AjustesController"
       styleClass="screen" spacing="16">
     <padding>
-        <Insets top="22" right="26" bottom="26" left="26"/>
+        <Insets top="20" right="20" bottom="24" left="20"/>
     </padding>
 
     <Label text="%ajustes.title" styleClass="page-title"/>
 
     <GridPane hgap="14" vgap="12">
         <columnConstraints>
-            <ColumnConstraints minWidth="120" prefWidth="140"/>
-            <ColumnConstraints hgrow="ALWAYS" prefWidth="420"/>
-            <ColumnConstraints minWidth="120" prefWidth="140"/>
-            <ColumnConstraints prefWidth="220"/>
+            <ColumnConstraints minWidth="110" prefWidth="130"/>
+            <ColumnConstraints minWidth="180" hgrow="ALWAYS" prefWidth="360"/>
+            <ColumnConstraints minWidth="110" prefWidth="130"/>
+            <ColumnConstraints minWidth="120" prefWidth="180"/>
         </columnConstraints>
 
         <Label fx:id="urlLabel" text="%ajustes.url" styleClass="field-label" labelFor="$urlField"
@@ -47,7 +47,7 @@
     </GridPane>
 
     <Label fx:id="hintLabel" text="%ajustes.hint" styleClass="muted" wrapText="true"/>
-    <Label fx:id="statusLabel" wrapText="true"/>
+    <Label fx:id="statusLabel" styleClass="value" wrapText="true"/>
 
     <HBox spacing="10">
         <Button fx:id="testButton" text="%ajustes.test" onAction="#testConnection"/>

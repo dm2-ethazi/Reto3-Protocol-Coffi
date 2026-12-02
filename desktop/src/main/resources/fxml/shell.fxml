@@ -40,6 +40,8 @@
             <Label fx:id="apiLabel" styleClass="api-chip"/>
             <Button fx:id="helpButton" onAction="#showShortcuts" styleClass="icon-button"
                     mnemonicParsing="false"/>
+            <Button fx:id="aboutButton" onAction="#showAbout" styleClass="icon-button"
+                    mnemonicParsing="false"/>
         </HBox>
     </top>
     <center>
@@ -52,7 +54,6 @@
             </padding>
             <Label fx:id="statusLabel"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Label fx:id="shortcutHint" styleClass="muted"/>
         </HBox>
     </bottom>
 </BorderPane>
