@@ -44,6 +44,12 @@ class Settings(BaseSettings):
         return self.data_dir / "media"
 
     @property
+    def persistence_dir(self) -> Path:
+        """Estado de cada ejecución de /persistence/run (#15), uno por run_id."""
+
+        return self.data_dir / "persistence"
+
+    @property
     def potterdb_dir(self) -> Path:
         """Evidencia cruda de PotterDB (§4.2 paso 1): páginas JSON con su sha256."""
 
