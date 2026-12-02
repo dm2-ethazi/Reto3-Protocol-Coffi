@@ -26,6 +26,8 @@ lee `.env` desde `backend/` o desde la raíz; `.env` está ignorado por Git.
 | GET | `/api/v1/sources/xml/characters[/{slug}]` | Sí | Claves de los documentos, o el XML de uno ([#13](#capa-xml-por-api-y-consultas-q1q6-13)) |
 | POST/PUT/DELETE | `/api/v1/sources/xml/characters[/{slug}]` | Sí | Alta, edición de los seis campos documentales y borrado (Q6) |
 | POST | `/api/v1/sources/xml/query` | Sí | Filas de la consulta Q1–Q6 pedida |
+| POST | `/api/v1/persistence/run` | Sí | `202 {run_id, modo}`: verify, reconcile o rebuild ([#15](#mantenimiento-verify-reconcile-y-rebuild-15)) |
+| GET | `/api/v1/persistence/run/{run_id}` | Sí | Estado y resultado de la ejecución |
 | GET | `/openapi.json` | No | Esquema OpenAPI |
 | GET | `/docs` | No | Documentación interactiva |
 
@@ -225,7 +227,7 @@ carga su narrativa con el **slug local** y la **casa final de la fila**, que ya 
 así que el documento cae en la colección correcta. `vivo` se proyecta desde la muerte del
 documento: `false` si la hay; si no, solo se corrige un `false` que ya no tiene de dónde salir.
 Un fallo de BaseX se registra en el log y no deshace la importación: `verify` lista el documento
-que falte y `reconcile` lo crea (#15). Las
+que falte y `reconcile` lo crea ([#15](#mantenimiento-verify-reconcile-y-rebuild-15)). Las
 páginas sin cambios no se reprocesan, igual que en PostgreSQL.
 
 #### CLI
@@ -353,6 +355,91 @@ curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/js
 
 Probado contra BaseX 11.9: la reseña escrita con Q4 sigue ahí después de parar y arrancar el
 servidor (T-24).
+
+## Mantenimiento: verify, reconcile y rebuild (#15)
+
+Contrato §4.6 y §4.7 · issue #15. Código: `app/services/persistencia.py`,
+`app/api/v1/routes/persistence.py` y `app/cli/persistencia.py`.
+
+La API no propaga datos entre capas porque cada dato tiene un solo dueño. Lo que pasa por fuera
+de ella (una edición en la consola de BaseX, un documento borrado, un fichero copiado a mano en
+`data/media`) se revisa con una sola operación de tres modos:
+
+```bash
+curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"modo": "verify"}' http://127.0.0.1:8000/api/v1/persistence/run
+# 202 {"run_id": "20261202T080000Z-1a2b3c", "modo": "verify"}
+curl -H "Authorization: Bearer <token>" \
+  http://127.0.0.1:8000/api/v1/persistence/run/20261202T080000Z-1a2b3c
+
+uv run python -m app.cli.persistencia --verify      # o --reconcile, --rebuild
+```
+
+El trabajo corre en segundo plano con su propia conexión. `GET /persistence/run/{run_id}`
+devuelve `{run_id, modo, estado, cliente, iniciado_en, terminado_en, informe, error}`, y el
+mismo JSON queda en `data/persistence/<run_id>.json` como auditoría de quién lanzó qué y cuándo.
+La CLI ejecuta el mismo código, imprime ese JSON y sale con 0 si no queda ninguna incidencia, 1
+si queda alguna y 2 si falla. Sin PostgreSQL (los tres modos), o sin BaseX en verify y
+reconcile, `POST` responde `409 PERSISTENCE_INCOMPLETE` antes de aceptar el run.
+
+El informe trae `revisados` (personajes vivos y borrados, documentos, medios, ficheros y el
+snapshot comprobado), `incidencias` (lo que sigue pendiente), `por_tipo`, `corregidas` (solo
+reconcile) y `snapshot_id` (solo rebuild).
+
+### verify
+
+Informa y no corrige. Los personajes borrados no cuentan.
+
+| Incidencia | Qué compara |
+|---|---|
+| `documento_ausente` | Fila viva sin documento en BaseX (T-14) |
+| `coleccion_incorrecta` | El documento no está en la colección de la casa de su fila |
+| `potterdb_distinto` | `potterdb_id` de la fila ≠ `potterdb-id` del documento |
+| `documento_duplicado` / `documento_ilegible` | Mismo slug en dos colecciones / documento que no se puede leer |
+| `documento_huerfano` | Documento sin fila viva (no hay fila o es una lápida) |
+| `marca_en_dos_almacenes` | Un campo documental marcado también en `campos_editados` (§4.2.2) |
+| `vivo_desfasado` | `vivo` no es `false` habiendo muerte, o es `false` sin ella |
+| `medio_sin_fichero` / `medio_fuera_de_media` | Fila de `medio` sin fichero, o con una ruta que sale de `data/media` |
+| `medio_sin_huella` / `medio_checksum_distinto` | Sin `sha256` o `bytes`, o el sha256 del fichero no coincide |
+| `medio_huerfano` | Fichero de `data/media` sin fila (los temporales que empiezan por punto no cuentan) |
+| `snapshot_corrupto` | El último snapshot ANR1 no pasa su CRC32 y su sha256 |
+| `snapshot_medio_sin_registro` | Medio del último snapshot que ya no tiene fila |
+
+La ruta de un medio puede ir relativa a `data/` (`media/harry-potter/retrato.jpg`) o a
+`data/media`; en los dos casos se confina a `data/media`.
+
+### reconcile
+
+Primero hace lo mismo que verify, luego corrige solo lo que no adopta contenido y vuelve a
+comparar para informar lo que queda:
+
+- **`documento_ausente`**: crea el documento mínimo validado con el slug, `potterdb_id`,
+  nombre y alias de la fila, en la colección de su casa y sin datos locales ni marcas. La
+  narrativa llega con la siguiente importación.
+- **`medio_sin_huella`**: rellena `sha256` y `bytes` del fichero presente; nunca sustituye una
+  huella ya guardada.
+- **`vivo_desfasado`**: recalcula la proyección desde la muerte del documento.
+
+Nunca pisa un documento existente ni un campo marcado, no mueve documentos, no recrea un
+personaje borrado (T-34) y no borra nada: los huérfanos se quedan en el informe para decidir con
+la evidencia.
+
+### rebuild
+
+Comprueba que el maestro está completo (filas vivas y casas conocidas; si no,
+`PERSISTENCE_INCOMPLETE`) y genera un snapshot ANR1 nuevo desde PostgreSQL, BaseX y `data/media`,
+con su índice regenerado, y lo verifica. Con ANR1 v2 cada snapshot se escribe entero en un
+fichero nuevo, así que no hay registros libres que compactar: el snapshot anterior se queda como
+estaba. Nunca reescribe documentos ni filas.
+
+### Pruebas
+
+- `tests/test_persistencia.py`: cada incidencia de verify, reconcile sin pisar nada (documento
+  existente intacto, lápida, huérfano), rebuild con y sin maestro, estado de los runs y CLI.
+- `tests/test_persistence_api.py`: `202`, consulta del run, `409` sin configuración, `404` y `401`.
+- `tests/test_persistencia_integracion.py` contra PostgreSQL 16 y BaseX 11.9 reales
+  (`POSTGRES_TEST_URL` y `BASEX_TEST_URL`): T-14, T-34, T-35, huella de un medio y rebuild.
+  Vacía `personaje` y `medio` y recrea la base `anuario`: no lo lances contra la de la demo.
 
 ## Calidad
 
