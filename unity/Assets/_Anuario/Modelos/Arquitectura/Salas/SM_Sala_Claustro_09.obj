@@ -151,7 +151,7 @@ vn 0.0000 -0.0000 -1.0000
 vn 0.0000 -0.0000 -1.0000
 vn 0.0000 -0.0000 -1.0000
 g SM_Sala_Claustro_09
-usemtl Tierra
+usemtl TierraPatio
 f 4/4/4 3/3/3 2/2/2
 f 4/4/4 2/2/2 1/1/1
 usemtl Sillar

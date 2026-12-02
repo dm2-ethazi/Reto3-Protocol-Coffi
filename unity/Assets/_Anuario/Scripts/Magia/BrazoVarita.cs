@@ -114,7 +114,7 @@ namespace Anuario.Magia
             float dt = Time.deltaTime;
 
             // balanceo con el ratón: el brazo se queda un poco atrás al girar
-            Vector2 d = Mouse.current != null && !control.Bloqueado && Cursor.lockState == CursorLockMode.Locked ? Mouse.current.delta.ReadValue() : Vector2.zero;
+            Vector2 d = !control.Bloqueado && Cursor.lockState == CursorLockMode.Locked ? Anuario.Jugador.Entrada.Mirar(true) : Vector2.zero;   // ratón o stick derecho
             inercia = Vector3.Lerp(inercia, new Vector3(-d.x, -d.y, 0f) * balanceoRaton, 1f - Mathf.Exp(-10f * dt));
             inercia = Vector3.ClampMagnitude(inercia, 0.03f);
 

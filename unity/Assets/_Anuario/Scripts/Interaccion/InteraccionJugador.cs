@@ -1,4 +1,4 @@
-﻿using Anuario.Jugador;
+using Anuario.Jugador;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -32,18 +32,15 @@ namespace Anuario.Interaccion
 
         private void Update()
         {
-            var teclado = Keyboard.current;
-            if (teclado == null) return;
-
             if (enFoco != null)
             {
                 mirado = null;
-                if (teclado.eKey.wasPressedThisFrame || teclado.escapeKey.wasPressedThisFrame) enFoco.Salir();
+                if (Anuario.Jugador.Entrada.Usar || Anuario.Jugador.Entrada.Volver) enFoco.Salir();
                 return;
             }
 
             mirado = Buscar();
-            if (mirado != null && mirado.Disponible && teclado.eKey.wasPressedThisFrame) mirado.Interactuar(this);
+            if (mirado != null && mirado.Disponible && Anuario.Jugador.Entrada.Usar) mirado.Interactuar(this);
         }
 
         /// <summary>
@@ -83,9 +80,11 @@ namespace Anuario.Interaccion
 
         private void OnGUI()
         {
-            string texto = enFoco != null ? (enFoco.Disponible ? "E / Esc - Volver" : null)
+            bool mando = Anuario.Jugador.Entrada.UsandoMando;
+            string texto = enFoco != null ? (enFoco.Disponible ? (mando ? "X / B - Volver" : "E / Esc - Volver") : null)
                          : (mirado != null && mirado.Disponible ? mirado.Aviso : null);
             if (string.IsNullOrEmpty(texto)) return;
+            if (mando && texto.StartsWith("E - ")) texto = "X - " + texto.Substring(4);   // los avisos dicen la tecla E
             estilo ??= new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.MiddleCenter,

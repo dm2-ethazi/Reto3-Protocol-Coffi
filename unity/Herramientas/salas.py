@@ -276,7 +276,9 @@ def llaves(z, casa, n, escondidas=()):
     for j, p in enumerate(escondidas): z.d('llave_alada', f'Llave_{casa}_{n + j}', p, 0)
 
 def jaula(z, casa, x, zz, y):
-    """Jaula colgante con el emblema de la casa dentro (JaulaEmblema.cs): sube cuando caen todas sus llaves."""
+    """Jaula colgante con el emblema de la casa dentro (JaulaEmblema.cs): sube cuando caen todas sus llaves.
+    Se busca un sitio despejado cerca (sin escombros, columnas ni muebles debajo)."""
+    x, zz = sitio_libre(z, x, zz, 0.7, 0.7, y, alto=2.2, max_r=3.5)
     z.d('jaula', f'Jaula_{casa}', (x, y + 0.75, zz), 0)
     z.d(f'emblema_{casa}', f'Emblema_{casa}', (x, y + 0.95, zz), 0)
 
@@ -633,7 +635,7 @@ def gryffindor():
     # progreso: el Rayo rompe los escombros que tapan el cofre, y dentro hay una llave alada; el emblema esta en su jaula
     z.d('escombros_rompibles', 'Escombros_Rompibles_Gryffindor', (-5.9, y, 36.0), 30, esc=1.15)
     llaves(z, 'Gryffindor', 3, escondidas=[(-6.1, y + 0.35, 36.0)])
-    jaula(z, 'Gryffindor', 4.5, 30.0, y)
+    jaula(z, 'Gryffindor', 0.0, 30.0, y)   # en medio de la nave, lejos del derrumbe
     z.d('candelabro_pie', 'Candelabro_Retratos', (-5.9, y, 32.0), 0)
     # objetos propios de Gryffindor: armas, armaduras y tapices rojos
     pa, ra = z.en_muro(mu['E'], u_de('E', x0, x1, z0, z1, 26.3), y, sep=0.2); z.d('armero', 'Armero_Capilla', pa, ra, pared=False)   # la puerta del claustro ocupa el tramo 32-37
@@ -961,7 +963,7 @@ def claustro():
     pasillo(z, 'Claustro_Hufflepuff', (31.8, 9.6), (31.8, z0 - T), PUERTA_CRIPTA['w'], -1.6, y, 2.0, 2.0 + 9 * 0.4, PUERTA_CRIPTA,
             antorchas=((3.5, -1), (9.0, 1), (13.4, -1)), mat_boveda='Ladrillo', reja=(0.9, 'Hufflepuff_Claustro'))
     suelo_rect(m, x0 - T, x1 + T, z0 - T, z1 + T, y)
-    m.cara([(px0, y + 0.012, pz0), (px0, y + 0.012, pz1), (px1, y + 0.012, pz1), (px1, y + 0.012, pz0)], 'Tierra', n=(0, 1, 0))   # patio de tierra
+    m.cara([(px0, y + 0.012, pz0), (px0, y + 0.012, pz1), (px1, y + 0.012, pz1), (px1, y + 0.012, pz0)], 'TierraPatio', n=(0, 1, 0))   # patio de tierra con piedras y musgo
     mu = muros_rect(x0, x1, z0, z1, y, y + ys + alz + 0.8)
     mu['O'].hueco(u=u_de('O', x0, x1, z0, z1, 34.5), tipo='paso', **PUERTA)
     mu['S'].hueco(u=u_de('S', x0, x1, z0, z1, 31.8), tipo='paso', **PUERTA_CRIPTA)

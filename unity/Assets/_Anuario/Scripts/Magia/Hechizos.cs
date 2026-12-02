@@ -93,23 +93,19 @@ namespace Anuario.Magia
             // la luz de Lumos va un poco por delante de la punta: pegada a ella deslumbraría la mano
             if (luzLumos.enabled) luzLumos.transform.position = brazo.Punta.position + camara.forward * 0.3f;
 
-            var raton = Mouse.current;
-            var teclado = Keyboard.current;
-            if (raton == null || teclado == null) return;
             if (control.Bloqueado || Cursor.lockState != CursorLockMode.Locked) { apuntado = null; resaltado.Marcar(null, Vector3.zero); return; }
 
-            if (teclado.digit1Key.wasPressedThisFrame) Elegir(Tipo.Rayo);
-            else if (teclado.digit2Key.wasPressedThisFrame) Elegir(Tipo.Lumos);
-            else if (teclado.digit3Key.wasPressedThisFrame) Elegir(Tipo.Abrir);
-            float rueda = raton.scroll.ReadValue().y;
-            if (rueda > 0.1f) Elegir((Tipo)(((int)actual + 2) % 3));
-            else if (rueda < -0.1f) Elegir((Tipo)(((int)actual + 1) % 3));
+            // teclado (1 2 3, rueda) o mando (RB / LB): Anuario.Jugador.Entrada
+            int directo = Anuario.Jugador.Entrada.HechizoDirecto();
+            if (directo >= 0) Elegir((Tipo)directo);
+            int cambio = Anuario.Jugador.Entrada.CambiarHechizo();
+            if (cambio != 0) Elegir((Tipo)(((int)actual + 3 + cambio) % 3));
 
             // con Abrir elegido, lo que se puede abrir y está en la mira brilla
             apuntado = actual == Tipo.Abrir ? BlancoAbrir(out _) : null;
             resaltado.Marcar(apuntado != null ? apuntado.transform : null, -camara.forward);
 
-            if (raton.leftButton.wasPressedThisFrame && Time.time >= listo)
+            if (Anuario.Jugador.Entrada.Lanzar(true) && Time.time >= listo)
             {
                 listo = Time.time + espera;
                 brazo.Lanzar();

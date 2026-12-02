@@ -45,11 +45,11 @@ namespace Anuario.Interaccion
         {
             base.Update();
             if (!Mirando || indice == null) return;
-            var t = Keyboard.current;
-            if (t == null) return;
             int paginas = indice.casas.Count + 1;
-            if (t.dKey.wasPressedThisFrame || t.rightArrowKey.wasPressedThisFrame) Pasar(+1, paginas);
-            if (t.aKey.wasPressedThisFrame || t.leftArrowKey.wasPressedThisFrame) Pasar(-1, paginas);
+            var t = Keyboard.current;
+            var nav = Anuario.Jugador.Entrada.Navegar();   // cruceta o stick del mando, flechas
+            if ((t != null && t.dKey.wasPressedThisFrame) || nav.x > 0) Pasar(+1, paginas);
+            if ((t != null && t.aKey.wasPressedThisFrame) || nav.x < 0) Pasar(-1, paginas);
             giroPagina = Mathf.MoveTowards(giroPagina, 0f, Time.deltaTime * 4f);
         }
 

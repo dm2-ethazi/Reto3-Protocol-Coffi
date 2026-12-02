@@ -60,15 +60,15 @@ namespace Anuario.Jugador
 
         private void Update()
         {
+            if (Bloqueado) return;
             var teclado = Keyboard.current;
             var raton = Mouse.current;
-            if (teclado == null || raton == null || Bloqueado) return;
+            if (teclado != null && teclado.escapeKey.wasPressedThisFrame) BloquearCursor(false);
+            else if (!cursorBloqueado && ((raton != null && raton.leftButton.wasPressedThisFrame) || Entrada.UsandoMando)) BloquearCursor(true);
 
-            if (teclado.escapeKey.wasPressedThisFrame) BloquearCursor(false);
-            else if (!cursorBloqueado && raton.leftButton.wasPressedThisFrame) BloquearCursor(true);
-
-            if (cursorBloqueado) Mirar(raton.delta.ReadValue());
-            Mover(teclado);
+            // teclado y ratón o mando (Entrada.cs)
+            if (cursorBloqueado) Mirar(Entrada.Mirar(true));
+            Mover();
         }
 
         private void Mirar(Vector2 delta)
@@ -80,22 +80,16 @@ namespace Anuario.Jugador
             if (camara != null) camara.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
-        private void Mover(Keyboard teclado)
+        private void Mover()
         {
-            Vector2 entrada = Vector2.zero;
-            if (teclado.wKey.isPressed || teclado.upArrowKey.isPressed) entrada.y += 1;
-            if (teclado.sKey.isPressed || teclado.downArrowKey.isPressed) entrada.y -= 1;
-            if (teclado.dKey.isPressed || teclado.rightArrowKey.isPressed) entrada.x += 1;
-            if (teclado.aKey.isPressed || teclado.leftArrowKey.isPressed) entrada.x -= 1;
-            entrada = Vector2.ClampMagnitude(entrada, 1f);
-
-            float velocidad = teclado.leftShiftKey.isPressed ? velocidadCorrer : velocidadAndar;
+            Vector2 entrada = Entrada.Mover();
+            float velocidad = Entrada.Correr ? velocidadCorrer : velocidadAndar;
             Vector3 horizontal = (transform.right * entrada.x + transform.forward * entrada.y) * velocidad;
 
             if (controlador.isGrounded) { ultimoEnSuelo = Time.time; if (velocidadVertical < 0f) velocidadVertical = -2f; }
 
             // salto: v = raíz(2·g·h); vale en el suelo o justo después de dejarlo
-            if (teclado.spaceKey.wasPressedThisFrame && Time.time - ultimoEnSuelo <= margenSalto && velocidadVertical <= 0f)
+            if (Entrada.Saltar && Time.time - ultimoEnSuelo <= margenSalto && velocidadVertical <= 0f)
             {
                 velocidadVertical = Mathf.Sqrt(2f * -gravedad * alturaSalto);
                 ultimoEnSuelo = -1f;

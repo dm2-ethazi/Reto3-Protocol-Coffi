@@ -534,6 +534,8 @@ GOTEO={'Slytherin':(-4.0,4.5,0.4),'Hufflepuff':(5.0,-4.5,0.22)}   # desplazamien
 HECHOS=set()   # OBJ de Salas generados en esta pasada (los demas son de antes y se borran al final)
 import json
 _aj=os.path.join(HERR,'ajustes_apoyo.json'); AJUSTES=json.load(open(_aj)) if os.path.exists(_aj) else {}
+# caras que se pisan entre salas, pasillos y vecinas (esquinas y juntas): la de encima se adelanta unos milimetros
+print('caras separadas:',geo.separar_solapes([m_ for z_ in Z.values() for m_ in [z_.m]+[e[1] for e in z_.extra]]))
 for zona,z in Z.items():
     mallas=[(f'SM_Sala_{zona}',z.m,True)]+z.extra+([(f'SM_Suciedad_{zona}',z.sucio,False)] if z.sucio.ntris() else [])
     m=Prefab(MOD,f'MOD_{zona}')
@@ -628,7 +630,7 @@ head=head[:li]+seg2+head[li+4000:]
 amb=GO('Ambiente',static=False,scripts=[(SC['AmbienteMagico'],{'seguir':'{fileID: 330585546}','maxParticulas':300,'volumen':'{x: 14, y: 5, z: 14}','colorPolvo':'{r: 1, g: 0.82, b: 0.55, a: 0.3}','exposicion':0.15,'bloom':1.2,'vineta':0.5,'filtroColor':'{r: 1, g: 1, b: 1, a: 1}'}),
                                         (SC['NieblaPorZonas'],{'seguir':'{fileID: 330585546}','velocidad':1.5}),
                                         (SC['SombrasPorCalidad'],{'cadaSegundos':0.4}),   # cuantas luces: AjustesJuego (calidad de sombras)
-                                        (SC['AguasVivas'],{'chapoteo':CLIP('Chapoteo')})])
+                                        (SC['AguasVivas'],{'chapoteo':CLIP('Chapoteo'),'shaderAgua':'{fileID: 4800000, guid: %s, type: 3}'%re.search(r'guid: (\w+)',open(BASE+'/Shaders/Agua.shader.meta').read()).group(1)})])
 ent=GO('Entorno',static=False)
 for zona,m in modulos.items(): PI(m,zona,ent)
 # ---------- JUGADOR (primera persona): capsula + script, con la camara como hija

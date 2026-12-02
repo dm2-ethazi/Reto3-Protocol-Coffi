@@ -492,6 +492,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   chapoteo: {fileID: 8300000, guid: 10e1308d11d64f2cae032f769dc32d0a, type: 3}
+  shaderAgua: {fileID: 4800000, guid: b74c0940713b5a8439d8e3ba9f280615, type: 3}
   colorEstanque: {r: 0.012, g: 0.022, b: 0.02, a: 1}
   colorCharco: {r: 0.035, g: 0.035, b: 0.032, a: 1}
   velocidadA: {x: 0.018, y: 0.011}

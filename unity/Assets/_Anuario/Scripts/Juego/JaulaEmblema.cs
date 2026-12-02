@@ -6,7 +6,8 @@ namespace Anuario.Juego
     /// Jaula colgada de una cadena con el emblema de una casa dentro (el objeto se llama Jaula_&lt;Casa&gt;). Cuando se
     /// derriban todas las llaves aladas de la casa, la jaula sube hasta la bóveda tirada por su cadena y deja el emblema
     /// flotando donde estaba (Emblema.cs lo enseña cuando <see cref="Abierta"/>).
-    /// Si no tiene modelo hijo, se hace una jaula de barrotes por código.
+    /// Lleva un candado por cada llave alada de su casa: cada llave derribada vuela a su candado y lo abre (así se ve cuántas
+    /// faltan). Si no tiene modelo hijo, se hace una jaula de barrotes por código.
     /// </summary>
     public class JaulaEmblema : MonoBehaviour
     {
@@ -19,6 +20,8 @@ namespace Anuario.Juego
         private Vector3 inicio;
         private float k;             // 0 abajo (cerrada) .. 1 arriba
         private bool subiendo;
+        private readonly System.Collections.Generic.List<Transform> candados = new System.Collections.Generic.List<Transform>();
+        private int reservados;
 
         /// <summary>Ya ha subido lo bastante para coger el emblema.</summary>
         public bool Abierta => k > 0.7f;
@@ -43,6 +46,9 @@ namespace Anuario.Juego
 
         private void Update()
         {
+            // un candado por llave (las llaves se apuntan en su Start, que puede ir después del de la jaula)
+            if (!Progreso.JaulaAbierta(casa) && candados.Count < Progreso.LlavesTotal(casa) - Progreso.LlavesCaidas(casa) && Time.frameCount > 2)
+                while (candados.Count < Progreso.LlavesTotal(casa) - Progreso.LlavesCaidas(casa)) CrearCandado(candados.Count);
             if (!subiendo) { if (k < 1f) Balancear(); return; }
             k = Mathf.MoveTowards(k, 1f, Time.deltaTime / duracion);
             Colocar();
@@ -57,6 +63,41 @@ namespace Anuario.Juego
             // arranca despacio, con un tirón al principio
             float s = Mathf.SmoothStep(0f, 1f, k);
             transform.position = inicio + Vector3.up * subida * s;
+        }
+
+        /// <summary>El siguiente candado libre (al que vuela una llave derribada).</summary>
+        public Transform ReservarCandado() => reservados < candados.Count ? candados[reservados++] : null;
+
+        /// <summary>La llave ha llegado: el candado se abre, cae al suelo y se apaga su brillo.</summary>
+        public void AbrirCandado(Transform c)
+        {
+            if (c == null) return;
+            c.SetParent(null, true);
+            var arco = c.Find("Arco"); if (arco != null) arco.localRotation = Quaternion.Euler(0f, 70f, 0f);
+            var col = c.gameObject.AddComponent<BoxCollider>(); col.size = new Vector3(0.07f, 0.09f, 0.04f);
+            var rb = c.gameObject.AddComponent<Rigidbody>(); rb.mass = 0.3f; rb.linearVelocity = Random.insideUnitSphere + Vector3.up;
+            var luz = c.GetComponentInChildren<Light>(); if (luz != null) Destroy(luz.gameObject);
+            Destroy(c.gameObject, 6f);
+        }
+
+        /// <summary>Candado de hierro colgado del aro de en medio, con un brillo del color de la casa.</summary>
+        private void CrearCandado(int i)
+        {
+            const float r = 0.34f;
+            float a = (i + 0.5f) * Mathf.PI * 2f / Mathf.Max(4, Progreso.LlavesTotal(casa)) + Mathf.PI * 0.5f;
+            var c = new GameObject("Candado_" + i).transform; c.SetParent(transform, false);
+            c.localPosition = new Vector3(Mathf.Cos(a) * r, 0.3f, Mathf.Sin(a) * r);
+            c.localRotation = Quaternion.LookRotation(new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)));
+            var cuerpo = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(cuerpo.GetComponent<Collider>());
+            cuerpo.transform.SetParent(c, false); cuerpo.transform.localScale = new Vector3(0.07f, 0.06f, 0.03f);
+            var arco = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(arco.GetComponent<Collider>());
+            var piv = new GameObject("Arco").transform; piv.SetParent(c, false); piv.localPosition = new Vector3(-0.022f, 0.03f, 0f);
+            arco.transform.SetParent(piv, false); arco.transform.localPosition = new Vector3(0.022f, 0.03f, 0f); arco.transform.localScale = new Vector3(0.045f, 0.03f, 0.012f);
+            if (materialBarrotes != null) { cuerpo.GetComponent<Renderer>().sharedMaterial = materialBarrotes; arco.GetComponent<Renderer>().sharedMaterial = materialBarrotes; }
+            var luz = new GameObject("Brillo").AddComponent<Light>(); luz.transform.SetParent(c, false); luz.transform.localPosition = Vector3.forward * 0.08f;
+            luz.type = LightType.Point; luz.range = 0.6f; luz.intensity = 0.8f; luz.shadows = LightShadows.None;
+            luz.color = casa == Casa.Gryffindor ? new Color(1f, 0.35f, 0.2f) : casa == Casa.Hufflepuff ? new Color(1f, 0.85f, 0.3f) : casa == Casa.Ravenclaw ? new Color(0.4f, 0.6f, 1f) : new Color(0.35f, 1f, 0.5f);
+            candados.Add(c);
         }
 
         /// <summary>Jaula redonda de barrotes de hierro con aros, techo y argolla (si el prefab no trae modelo).</summary>

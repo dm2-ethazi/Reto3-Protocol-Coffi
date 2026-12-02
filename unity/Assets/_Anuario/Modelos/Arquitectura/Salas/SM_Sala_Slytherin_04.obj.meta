@@ -197,6 +197,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: TierraPatio
+    second: {fileID: 2100000, guid: 95e13ed07eda4ab1ac9320843062719d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: VidrioBola
     second: {fileID: 2100000, guid: d32551d1204c47db86915b8b3f379f21, type: 2}
   materials:

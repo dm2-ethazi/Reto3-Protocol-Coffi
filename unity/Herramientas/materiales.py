@@ -343,7 +343,7 @@ KD = {'Piedra': '0.6 0.6 0.6', 'Losa': '0.5 0.5 0.5', 'Madera': '0.4 0.3 0.2', '
       'Ladrillo': '0.5 0.25 0.15', 'Agua': '0.05 0.08 0.07', 'Llama': '1 0.6 0.2', 'Brasa': '0.6 0.15 0.05',
       'Cera': '0.85 0.8 0.65', 'Hierro': '0.15 0.15 0.15', 'LlamaFria': '0.4 0.7 1', 'Grieta': '0.02 0.02 0.02',
       'GrietaLuz': '0.3 0.5 0.9', 'Cristal': '0.4 0.7 0.9', 'Hongo': '0.3 0.8 0.6',
-      'PiedraOscura': '0.3 0.3 0.3', 'Hueso': '0.8 0.75 0.6', 'Boveda': '0.5 0.45 0.4', 'Roca': '0.3 0.3 0.3', 'Sillar': '0.55 0.55 0.52', 'LlamaVela': '1 0.6 0.2', 'Raiz': '0.3 0.22 0.15', 'Lienzo': '0.1 0.08 0.06', 'AguaCharco': '0.06 0.06 0.06', 'Suciedad': '0.1 0.09 0.07', 'Hollin': '0.02 0.02 0.02', 'Pocion': '0.1 0.5 0.15', 'Terracota': '0.42 0.2 0.11', 'Tierra': '0.09 0.07 0.05', 'Hoja': '0.1 0.24 0.07', 'Miel': '0.5 0.26 0.03', 'Tela': '0.55 0.5 0.4', 'Laton': '0.55 0.41 0.17', 'Pergamino': '0.72 0.64 0.46', 'Tapiz': '0.42 0.05 0.04', 'Lomos': '0.2 0.1 0.08', 'Paginas': '0.3 0.26 0.19', 'PocionTenue': '0.03 0.12 0.05', 'VidrioBola': '0.08 0.14 0.22'}
+      'PiedraOscura': '0.3 0.3 0.3', 'Hueso': '0.8 0.75 0.6', 'Boveda': '0.5 0.45 0.4', 'Roca': '0.3 0.3 0.3', 'Sillar': '0.55 0.55 0.52', 'LlamaVela': '1 0.6 0.2', 'Raiz': '0.3 0.22 0.15', 'Lienzo': '0.1 0.08 0.06', 'AguaCharco': '0.06 0.06 0.06', 'Suciedad': '0.1 0.09 0.07', 'Hollin': '0.02 0.02 0.02', 'Pocion': '0.1 0.5 0.15', 'Terracota': '0.42 0.2 0.11', 'Tierra': '0.09 0.07 0.05', 'TierraPatio': '0.3 0.25 0.2', 'Hoja': '0.1 0.24 0.07', 'Miel': '0.5 0.26 0.03', 'Tela': '0.55 0.5 0.4', 'Laton': '0.55 0.41 0.17', 'Pergamino': '0.72 0.64 0.46', 'Tapiz': '0.42 0.05 0.04', 'Lomos': '0.2 0.1 0.08', 'Paginas': '0.3 0.26 0.19', 'PocionTenue': '0.03 0.12 0.05', 'VidrioBola': '0.08 0.14 0.22'}
 
 def lomos_libros():
     """Lomos de libros viejos en fila (1 m de estante a lo ancho, 1 fila de alto): colores apagados, nervios y
@@ -469,6 +469,8 @@ def crear():
     G['Pocion'] = mat_lit('M_Pocion', (0.04, 0.22, 0.07), emision=(0.06, 0.45, 0.12), liso=0.9)
     G['Terracota'] = mat_lit('M_Terracota', (0.42, 0.2, 0.11), liso=0.2)
     G['Tierra'] = mat_lit('M_Tierra', (0.09, 0.065, 0.045), liso=0.1)
+    # patio del claustro: tierra con piedras, musgo y hierbajos (Poly Haven brown_mud_rocks_01, 1,3 m); antes era tierra lisa casi negra
+    G['TierraPatio'] = mat_pbr('M_TierraPatio', 'brown_mud_rocks_01', 1.3, tinte=(0.7, 0.68, 0.64), suavidad=0.3, relieve=0.01)
     G['Hoja'] = mat_lit('M_Hoja', (0.1, 0.24, 0.07), liso=0.35, doble=True)
     G['Miel'] = mat_lit('M_Miel', (0.5, 0.26, 0.03), liso=0.85)
     G['Tela'] = mat_lit('M_Tela', (0.55, 0.5, 0.4), liso=0.1)

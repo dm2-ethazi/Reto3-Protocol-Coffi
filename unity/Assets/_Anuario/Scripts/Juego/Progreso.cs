@@ -143,6 +143,26 @@ namespace Anuario.Juego
             Cambio?.Invoke();
         }
 
+        /// <summary>El siguiente paso de la partida, para el objetivo en pantalla (como en cualquier juego).</summary>
+        public static string Objetivo()
+        {
+            Cargar();
+            foreach (var c in Orden)
+            {
+                if (Colocado(c)) continue;
+                if (EnMano(c)) return $"Lleva el emblema de {c} al atril del vestíbulo";
+                if (JaulaAbierta(c)) return $"Coge el emblema de {c} de su jaula";
+                int total = LlavesTotal(c), caidas = LlavesCaidas(c);
+                string pista = c == Casa.Gryffindor ? "una está en el cofre tapado por escombros (Rayo)" :
+                               c == Casa.Hufflepuff ? "una está en el cofre sellado (hechizo Abrir)" :
+                               c == Casa.Ravenclaw ? "solo se ven con Lumos" : "una duerme bajo el sello del sarcófago";
+                return total > 0 ? $"Derriba con el Rayo las llaves aladas de {c} ({caidas}/{total}): {pista}"
+                                 : $"Ve a la sala de {c} y busca su jaula";
+            }
+            if (!AnuarioEncontrado) return "El elfo es libre: baja a las criptas y coge el anuario perdido";
+            return Escapado ? "" : "Escapa de la cripta por la escalera que sube a la luz";
+        }
+
         private static Casa? Siguiente(Casa c) => (int)c < 3 ? Orden[(int)c + 1] : (Casa?)null;
 
         /// <summary>
@@ -174,7 +194,7 @@ namespace Anuario.Juego
             new Color(0.62f, 0.12f, 0.1f), new Color(0.85f, 0.68f, 0.2f), new Color(0.15f, 0.28f, 0.6f), new Color(0.12f, 0.45f, 0.25f) };
         private readonly Queue<string> cola = new Queue<string>();
         private string actual; private float hasta;
-        private GUIStyle estilo, letra;
+        private GUIStyle estilo, letra, objetivo;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Crear()
@@ -220,6 +240,17 @@ namespace Anuario.Juego
                 }
                 GUI.color = Color.white;
                 GUI.Label(r, c.ToString().Substring(0, 1), letra);
+            }
+            // objetivo actual, arriba a la izquierda (debajo del contador de FPS si está)
+            var obj = Progreso.Objetivo();
+            if (!string.IsNullOrEmpty(obj))
+            {
+                objetivo ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(h * 0.021f), wordWrap = true, richText = true };
+                objetivo.normal.textColor = new Color(0.95f, 0.88f, 0.7f);
+                var ro = new Rect(16, h * 0.06f, Screen.width * 0.32f, h * 0.1f);
+                float alto = objetivo.CalcHeight(new GUIContent("Objetivo: " + obj), ro.width);
+                GUI.color = new Color(0, 0, 0, 0.45f); GUI.DrawTexture(new Rect(ro.x - 8, ro.y - 4, ro.width + 16, alto + 8), Texture2D.whiteTexture);
+                GUI.color = Color.white; GUI.Label(new Rect(ro.x, ro.y, ro.width, alto), "<b>Objetivo:</b> " + obj, objetivo);
             }
             if (!string.IsNullOrEmpty(actual))
             {

@@ -41,7 +41,8 @@ namespace Anuario.Juego
         /// <summary>Las llaves en vuelo (para la ayuda a apuntar del Rayo).</summary>
         public static readonly List<LlaveAlada> Activas = new List<LlaveAlada>();
 
-        private enum Estado { Escondida, Volando, Cayendo, Caida }
+        private enum Estado { Escondida, Volando, Cayendo, Volviendo, Caida }
+        private JaulaEmblema jaula;       // la jaula de su casa: la rondan y, derribadas, vuelan a abrir uno de sus candados
         private Estado estado = Estado.Volando;
         private Casa casa;
         private Vector3 vel, destino, quiebro;
@@ -83,6 +84,8 @@ namespace Anuario.Juego
             }
             soloLumos = casa == Casa.Ravenclaw;
             cofre = Cercano<Cofre>(1.2f); sello = Cercano<Sello>(2.5f);
+            foreach (var j in FindObjectsByType<JaulaEmblema>(FindObjectsSortMode.None))
+                if (Progreso.TryCasa(j.name, out var cj) && cj == casa) jaula = j;
             if (cofre != null || sello != null) estado = Estado.Escondida;
             Mostrar(estado == Estado.Escondida ? 0f : 1f);
             NuevoDestino(false);
@@ -182,9 +185,17 @@ namespace Anuario.Juego
         }
 
         // ------------------------------------------------------------------ vuelo
+        /// <summary>Un punto donde ir: en un anillo alrededor de su jaula (la guardan), sin salir de la sala.</summary>
         private Vector3 PuntoZona()
         {
             var t = tamZona * 0.5f - new Vector3(0.6f, 0.4f, 0.6f);
+            if (jaula != null)
+            {
+                float a = Random.value * Mathf.PI * 2f, r = Random.Range(1.8f, 4.8f);
+                var j = jaula.transform.position;
+                var p = new Vector3(j.x + Mathf.Cos(a) * r, centroZona.y + Random.Range(-t.y, t.y), j.z + Mathf.Sin(a) * r);
+                return new Vector3(Mathf.Clamp(p.x, centroZona.x - t.x, centroZona.x + t.x), p.y, Mathf.Clamp(p.z, centroZona.z - t.z, centroZona.z + t.z));
+            }
             return centroZona + new Vector3(Random.Range(-t.x, t.x), Random.Range(-t.y, t.y), Random.Range(-t.z, t.z));
         }
 
@@ -214,6 +225,7 @@ namespace Anuario.Juego
                     return;
                 case Estado.Volando: Volar(); break;
                 case Estado.Cayendo: Caer(); break;
+                case Estado.Volviendo: Volver(); break;
             }
         }
 
@@ -301,7 +313,7 @@ namespace Anuario.Juego
             var rb = gameObject.AddComponent<Rigidbody>();
             rb.mass = 0.2f; rb.linearVelocity = vel * 0.5f + Vector3.up * 1.2f; rb.angularVelocity = Random.onUnitSphere * 9f;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            Progreso.LlaveDerribada(casa);
+            if (jaula == null) Progreso.LlaveDerribada(casa);   // sin jaula cuenta ya; con jaula, al llegar a su candado
         }
 
         private void Caer()
@@ -309,13 +321,37 @@ namespace Anuario.Juego
             tCaida += Time.deltaTime;
             if (alaI != null) { alaI.localRotation = Quaternion.Slerp(alaI.localRotation, Quaternion.Euler(0, 0, 70f), Time.deltaTime * 3f); alaD.localRotation = Quaternion.Slerp(alaD.localRotation, Quaternion.Euler(0, 0, -70f), Time.deltaTime * 3f); }
             if (brillo != null) brillo.intensity = Mathf.MoveTowards(brillo.intensity, 0f, Time.deltaTime);
-            // a los 4 s se queda en el suelo (sin física) y a los 8 s se desvanece
-            if (tCaida > 4f && estado == Estado.Cayendo)
+            // aturdida en el suelo; luego se levanta brillando y vuela sola a abrir un candado de su jaula
+            if (tCaida > 2.2f && estado == Estado.Cayendo)
             {
                 var rb = GetComponent<Rigidbody>(); if (rb != null) Destroy(rb);
-                estado = Estado.Caida;
-                Destroy(gameObject, 4f);
+                esfera.enabled = false;
+                if (jaula != null) { estado = Estado.Volviendo; candado = jaula.ReservarCandado(); }
+                else { estado = Estado.Caida; Destroy(gameObject, 4f); }
             }
+        }
+
+        private Transform candado;
+
+        /// <summary>Vuela recta y deprisa hasta su candado, gira dentro como en una cerradura y lo abre.</summary>
+        private void Volver()
+        {
+            float dt = Time.deltaTime;
+            var meta = candado != null ? candado.position : jaula.transform.position + Vector3.up * 0.3f;
+            if (brillo != null) brillo.intensity = Mathf.MoveTowards(brillo.intensity, 2.2f, dt * 3f);
+            var d = meta - transform.position;
+            if (d.magnitude > 0.06f)
+            {
+                transform.position += d.normalized * Mathf.Min(d.magnitude, 3.5f * dt);
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d.normalized), 8f * dt);
+                Batir(aleteo * 1.4f);
+                return;
+            }
+            estado = Estado.Caida;
+            if (sonidoCaida != null) AudioSource.PlayClipAtPoint(sonidoCaida, meta, 0.7f);
+            jaula.AbrirCandado(candado);
+            Progreso.LlaveDerribada(casa);
+            Destroy(gameObject);
         }
 
         private void OnDrawGizmosSelected()

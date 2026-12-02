@@ -13,6 +13,8 @@ namespace Anuario.Ambiente
     public class AguasVivas : MonoBehaviour
     {
         [SerializeField] private AudioClip chapoteo;
+        [Tooltip("Shaders/Agua.shader: fondo visible con refracción, absorción por profundidad, Fresnel y destellos. Vacío: el agua de espejo de antes")]
+        [SerializeField] private Shader shaderAgua;
         [SerializeField] private Color colorEstanque = new Color(0.012f, 0.022f, 0.02f, 1f);
         [SerializeField] private Color colorCharco = new Color(0.035f, 0.035f, 0.032f, 1f);
         [SerializeField] private Vector2 velocidadA = new Vector2(0.018f, 0.011f);
@@ -31,8 +33,9 @@ namespace Anuario.Ambiente
                 var mat = r.sharedMaterial;
                 if (mat == null || !mat.name.StartsWith("M_Agua")) continue;
                 bool charco = mat.name.Contains("Charco");
-                var m = new Material(mat) { name = mat.name };
-                HacerAgua(m, charco ? colorCharco : colorEstanque, r.bounds.size, charco);
+                Material m;
+                if (shaderAgua != null && shaderAgua.isSupported) { m = new Material(shaderAgua) { name = mat.name }; AguaReal(m, charco); }
+                else { m = new Material(mat) { name = mat.name }; HacerAgua(m, charco ? colorCharco : colorEstanque, r.bounds.size, charco); }
                 r.sharedMaterial = m; materiales.Add(m);
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 CrearTrigger(r, charco);
@@ -44,8 +47,27 @@ namespace Anuario.Ambiente
             float t = Time.time;
             foreach (var m in materiales)
             {
+                if (m.shader == shaderAgua) continue;   // el shader propio mueve sus ondas solo
                 m.SetTextureOffset("_BumpMap", velocidadA * t);
                 m.SetTextureOffset("_DetailNormalMap", velocidadB * t);
+            }
+        }
+
+        /// <summary>El agua con el shader propio: el estanque oscuro y profundo; los charcos casi transparentes.</summary>
+        private void AguaReal(Material m, bool charco)
+        {
+            m.SetTexture("_Olas", olas);
+            if (charco)
+            {
+                m.SetColor("_ColorSomero", new Color(0.8f, 0.8f, 0.78f)); m.SetColor("_ColorProfundo", new Color(0.02f, 0.02f, 0.018f));
+                m.SetFloat("_Absorcion", 30f); m.SetFloat("_TamOlas", 0.9f); m.SetFloat("_FuerzaOlas", 0.25f);
+                m.SetFloat("_Refraccion", 0.015f); m.SetFloat("_BordeHumedo", 0.004f); m.SetFloat("_FuerzaReflejo", 0f);
+            }
+            else
+            {
+                m.SetColor("_ColorSomero", new Color(0.5f, 0.6f, 0.55f)); m.SetColor("_ColorProfundo", new Color(0.006f, 0.014f, 0.012f));
+                m.SetFloat("_Absorcion", 3f); m.SetFloat("_TamOlas", 1.6f); m.SetFloat("_FuerzaOlas", 0.55f);
+                m.SetFloat("_Refraccion", 0.05f); m.SetFloat("_BordeHumedo", 0.05f); m.SetFloat("_FuerzaReflejo", 0f);   // la sonda de la cripta sale gris: solo destellos
             }
         }
 

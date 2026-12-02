@@ -166,8 +166,47 @@ class M:
                 t.groups.setdefault(mat, []).append(idx)
         return [t for _, (t, _) in sorted(trozos.items())]
 
+    def separar_solapes(s, paso=0.0025):
+        """Caras en el mismo plano, mirando al mismo lado y que se pisan (imposta sobre pilastra, marco sobre muro,
+        tramos de muro que se cruzan en las esquinas...): en Unity parpadean y al moverse se ve la de debajo.
+        La que se hizo despues (los detalles se ponen encima) se adelanta unos milimetros por cada una que pisa.
+        Devuelve cuantas caras se han movido."""
+        return separar_solapes([s], paso)
+
+    def _sin_uso(s, paso=0.0025):
+        caras = [(mat, f) for mat, fs in s.groups.items() for f in fs]
+        grupos = {}
+        for k, (mat, f) in enumerate(caras):
+            P = np.array([s.v[i - 1] for i in f]); N = np.zeros(3)
+            for i in range(len(P)): N += np.cross(P[i], P[(i + 1) % len(P)])
+            ln = np.linalg.norm(N)
+            if ln < 1e-9: continue
+            n = N / ln; d = float(n @ P[0])
+            grupos.setdefault((tuple(np.round(n, 2)), round(d / 0.004)), []).append((k, P, n))
+        movidas = 0
+        for lista in grupos.values():
+            if len(lista) < 2: continue
+            n = lista[0][2]; u = np.cross(n, [0, 1, 0] if abs(n[1]) < 0.9 else [1, 0, 0]); u /= np.linalg.norm(u); w = np.cross(n, u)
+            planas = []
+            for k, P, _ in lista:
+                Q = np.stack([P @ u, P @ w], 1); c = Q.mean(0)
+                Q = c + (Q - c) * np.maximum(0, 1 - 0.015 / np.maximum(np.linalg.norm(Q - c, axis=1), 1e-6))[:, None]   # 1,5 cm hacia dentro: tocarse por un borde no cuenta
+                planas.append((k, Q, Q.min(0), Q.max(0)))
+            planas.sort(key=lambda e: e[0])
+            for j in range(1, len(planas)):
+                kj, Qj, mnj, mxj = planas[j]; pisa = 0
+                for i in range(j):
+                    ki, Qi, mni, mxi = planas[i]
+                    if (mnj > mxi).any() or (mni > mxj).any(): continue
+                    if _poligonos_se_pisan(Qi, Qj): pisa += 1
+                if pisa:
+                    for idx in caras[kj][1]: s.v[idx - 1] = np.asarray(s.v[idx - 1]) + n * paso * pisa
+                    movidas += 1
+        return movidas
+
     def save(s, path):
         name = os.path.basename(path)[:-4]
+        s.separar_solapes()
         with open(path, 'w', newline='\n') as o:
             o.write(f'# {name} - generado por Herramientas, unidades en metros\nmtllib Kit.mtl\n')
             for p in s.v: o.write(f'v {-p[0]:.4f} {p[1]:.4f} {p[2]:.4f}\n')
@@ -180,6 +219,50 @@ class M:
                     f = f[::-1]
                     for i in range(1, len(f) - 1):
                         o.write('f ' + ' '.join(f'{k}/{k}/{k}' for k in (f[0], f[i], f[i + 1])) + '\n')
+
+def separar_solapes(mallas, paso=0.0025):
+    """Como M.separar_solapes pero entre varias mallas a la vez (sala, pasillos y salas vecinas: las juntas de las
+    esquinas). Las caras de las mallas que van despues en la lista, y dentro de cada una las hechas despues, quedan
+    por encima."""
+    caras = [(mm, f) for mm in mallas for fs in mm.groups.values() for f in fs]
+    grupos = {}
+    for k, (mm, f) in enumerate(caras):
+        P = np.array([mm.v[i - 1] for i in f]); N = np.zeros(3)
+        for i in range(len(P)): N += np.cross(P[i], P[(i + 1) % len(P)])
+        ln = np.linalg.norm(N)
+        if ln < 1e-9: continue
+        n = N / ln; d = float(n @ P[0])
+        grupos.setdefault((tuple(np.round(n, 2)), round(d / 0.004)), []).append((k, P, n))
+    movidas = 0
+    for lista in grupos.values():
+        if len(lista) < 2: continue
+        n = lista[0][2]; u = np.cross(n, [0, 1, 0] if abs(n[1]) < 0.9 else [1, 0, 0]); u /= np.linalg.norm(u); w = np.cross(n, u)
+        planas = []
+        for k, P, _ in lista:
+            Q = np.stack([P @ u, P @ w], 1); c = Q.mean(0)
+            Q = c + (Q - c) * np.maximum(0, 1 - 0.015 / np.maximum(np.linalg.norm(Q - c, axis=1), 1e-6))[:, None]
+            planas.append((k, Q, Q.min(0), Q.max(0)))
+        planas.sort(key=lambda e: e[0])
+        for j in range(1, len(planas)):
+            kj, Qj, mnj, mxj = planas[j]; pisa = 0
+            for i in range(j):
+                ki, Qi, mni, mxi = planas[i]
+                if (mnj > mxi).any() or (mni > mxj).any(): continue
+                if _poligonos_se_pisan(Qi, Qj): pisa += 1
+            if pisa:
+                mm, f = caras[kj]
+                for idx in f: mm.v[idx - 1] = np.asarray(mm.v[idx - 1]) + n * paso * min(pisa, 4)
+                movidas += 1
+    return movidas
+
+def _poligonos_se_pisan(A, B):
+    """Dos poligonos convexos 2D se solapan (eje separador)."""
+    for P in (A, B):
+        for i in range(len(P)):
+            e = P[(i + 1) % len(P)] - P[i]; ax = np.array([-e[1], e[0]])
+            a, b = A @ ax, B @ ax
+            if a.max() <= b.min() + 1e-9 or b.max() <= a.min() + 1e-9: return False
+    return True
 
 def cargar_obj(path):
     """Lee un OBJ exportado por Blender (Y arriba) y lo pasa a coordenadas de Unity (X negada).

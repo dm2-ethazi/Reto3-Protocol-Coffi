@@ -41,6 +41,7 @@ namespace Anuario.Jugador
         private AjustesJuego.Valores editando;
         private Opcion resaltada;
         private Vector2 scroll;
+        private int foco;               // fila elegida con el mando o las flechas
         private bool preguntarSalir;
         // confirmación de pantalla (solo fuera del editor)
         private AjustesJuego.Valores pantallaAnterior;
@@ -99,17 +100,35 @@ namespace Anuario.Jugador
                 v.modoPantalla = pantallaAnterior.modoPantalla; v.ancho = pantallaAnterior.ancho; v.alto = pantallaAnterior.alto;
                 pantallaAnterior = null; AjustesJuego.Aplicar(v); editando = AjustesJuego.Actual.Copia();
             }
-            if (!Abierto) return;
-            var teclado = Keyboard.current;
-            if (teclado == null) return;
-            if (teclado.escapeKey.wasPressedThisFrame)
+            if (pantallaAnterior != null)                       // ¿mantener la pantalla? A sí, B no
             {
-                if (pantallaAnterior != null) confirmarHasta = 0f;
-                else if (preguntarSalir) preguntarSalir = false;
-                else Volver();
+                if (Entrada.Aceptar) pantallaAnterior = null; else if (Entrada.Volver) confirmarHasta = 0f;
+                return;
             }
-            if (teclado.qKey.wasPressedThisFrame) pestana = (Pestana)(((int)pestana + 3) % 4);
-            if (teclado.eKey.wasPressedThisFrame) pestana = (Pestana)(((int)pestana + 1) % 4);
+            if (!Abierto) return;
+            if (preguntarSalir)                                 // cambios sin aplicar: A aplicar, X descartar, B seguir
+            {
+                if (Entrada.Aceptar) { Aplicar(); if (pantallaAnterior == null) Cerrar(); else preguntarSalir = false; }
+                else if (Entrada.BotonRestablecer) { editando = AjustesJuego.Actual.Copia(); Cerrar(); }
+                else if (Entrada.Volver) preguntarSalir = false;
+                return;
+            }
+            if (Entrada.Volver) { Volver(); return; }
+            if (Entrada.PestanaAnterior) { pestana = (Pestana)(((int)pestana + 3) % 4); foco = 0; scroll = Vector2.zero; }
+            if (Entrada.PestanaSiguiente) { pestana = (Pestana)(((int)pestana + 1) % 4); foco = 0; scroll = Vector2.zero; }
+            if (Entrada.BotonAplicar && HayCambios) Aplicar();
+            if (Entrada.BotonRestablecer) Restablecer();
+            // filas con la cruceta o el stick: arriba/abajo elige, izquierda/derecha cambia el valor
+            var lista = opciones[pestana];
+            var nav = Entrada.Navegar();
+            if (nav.y != 0) { foco = (foco - nav.y + lista.Count) % lista.Count; resaltada = lista[foco]; }
+            if (nav.x != 0)
+            {
+                var o = lista[Mathf.Clamp(foco, 0, lista.Count - 1)]; resaltada = o;
+                if (o.EsBarra) o.escribirF(editando, Mathf.Clamp(o.leerF(editando) + nav.x * (o.max - o.min) * 0.05f, o.min, o.max));
+                else Cambiar(o, nav.x);
+            }
+            if (Entrada.Aceptar && !lista[Mathf.Clamp(foco, 0, lista.Count - 1)].EsBarra) Cambiar(lista[foco], 1);
         }
 
         // ------------------------------------------------------------------ opciones
@@ -274,7 +293,7 @@ namespace Anuario.Jugador
             GUI.Label(new Rect(panel.x + m, panel.y + m * 0.5f, panel.width * 0.3f, H * 0.07f), "AJUSTES", sTitulo);
             // pestañas
             float tw = panel.width * 0.13f, tx = panel.x + panel.width * 0.3f, ty = panel.y + m * 0.6f, th = H * 0.06f;
-            GUI.Label(new Rect(tx - tw * 0.35f, ty, tw * 0.3f, th), "Q", sPestana);
+            GUI.Label(new Rect(tx - tw * 0.35f, ty, tw * 0.3f, th), Entrada.UsandoMando ? "LB" : "Q", sPestana);
             for (int i = 0; i < 4; i++)
             {
                 var r = new Rect(tx + i * tw, ty, tw, th);
@@ -282,7 +301,7 @@ namespace Anuario.Jugador
                 if (GUI.Button(r, NombresPestana[i], sel ? sPestanaSel : sPestana)) { pestana = (Pestana)i; scroll = Vector2.zero; }
                 if (sel) GUI.DrawTexture(new Rect(r.x + r.width * 0.15f, r.yMax - 3, r.width * 0.7f, 3), tOro);
             }
-            GUI.Label(new Rect(tx + 4 * tw + tw * 0.05f, ty, tw * 0.3f, th), "E", sPestana);
+            GUI.Label(new Rect(tx + 4 * tw + tw * 0.05f, ty, tw * 0.3f, th), Entrada.UsandoMando ? "RB" : "E", sPestana);
 
             // filas
             var lista = opciones[pestana];
@@ -295,7 +314,9 @@ namespace Anuario.Jugador
             {
                 var o = lista[i];
                 var r = new Rect(0, i * (fh + 4), interior.width, fh);
-                bool sobre = r.Contains(Event.current.mousePosition);
+                bool sobre = Entrada.UsandoMando ? i == foco : r.Contains(Event.current.mousePosition);
+                if (Entrada.UsandoMando && i == foco && Event.current.type == EventType.Repaint)   // que la fila elegida se vea
+                    scroll.y = Mathf.Clamp(scroll.y, r.yMax - zona.height, r.y);
                 if (sobre) { resaltada = o; algunaResaltada = true; }
                 GUI.DrawTexture(r, sobre || resaltada == o ? tFilaSel : tFila);
                 GUI.Label(new Rect(r.x, r.y, r.width * 0.45f, r.height), o.nombre, sobre ? sFilaSel : sFila);
@@ -320,12 +341,12 @@ namespace Anuario.Jugador
 
             // botones de abajo
             float bw = panel.width * 0.17f, bh = H * 0.055f, by = panel.yMax - bh - m * 0.6f;
-            if (GUI.Button(new Rect(panel.x + m, by, bw, bh), "Restablecer", sBoton)) Restablecer();
+            if (GUI.Button(new Rect(panel.x + m, by, bw, bh), Entrada.UsandoMando ? "(X) Restablecer" : "Restablecer", sBoton)) Restablecer();
             GUI.enabled = HayCambios;
             if (GUI.Button(new Rect(panel.xMax - m - bw * 3 - m, by, bw, bh), "Descartar", sBoton)) editando = AjustesJuego.Actual.Copia();
-            if (GUI.Button(new Rect(panel.xMax - m - bw * 2 - m * 0.5f, by, bw, bh), "Aplicar", sBoton)) Aplicar();
+            if (GUI.Button(new Rect(panel.xMax - m - bw * 2 - m * 0.5f, by, bw, bh), Entrada.UsandoMando ? "(Y) Aplicar" : "Aplicar", sBoton)) Aplicar();
             GUI.enabled = true;
-            if (GUI.Button(new Rect(panel.xMax - m - bw, by, bw, bh), "Volver (Esc)", sBoton)) Volver();
+            if (GUI.Button(new Rect(panel.xMax - m - bw, by, bw, bh), Entrada.UsandoMando ? "(B) Volver" : "Volver (Esc)", sBoton)) Volver();
             if (HayCambios) GUI.Label(new Rect(panel.x + m + bw + m, by, panel.width * 0.25f, bh), "Hay cambios sin aplicar", sCoste);
 
             if (preguntarSalir) DibujarPreguntaSalir();

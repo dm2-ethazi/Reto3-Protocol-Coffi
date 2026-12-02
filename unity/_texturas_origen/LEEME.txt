@@ -20,3 +20,4 @@ mossy_stone_wall       Amal Kumar     2.0 x 2.0 m   M_PiedraOscura (cripta)
 medieval_blocks_02 y castle_wall_slates ya no se usan.
 bark_brown_02          Rob Tuytel     1.0 x 1.0 m   M_Raiz (raices que bajan por muros y bovedas)
 velour_velvet          colormass, Rico Cilliers  0.28 x 0.28 m  M_Terciopelo (cortinas de los retratos), desde el 02/12/2026
+brown_mud_rocks_01     Rob Tuytel     1.3 x 1.3 m   M_TierraPatio (patio del claustro, alrededor del pozo), desde el 02/12/2026
