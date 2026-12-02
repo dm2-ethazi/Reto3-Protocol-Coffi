@@ -29,20 +29,27 @@ namespace Anuario.Ambiente
             foreach (var ps in GetComponentsInChildren<ParticleSystem>()) bases.Add((ps, ps.emission.rateOverTimeMultiplier));
             AjustarCalidad(QualitySettings.GetQualityLevel());
             QualitySettings.activeQualityLevelChanged += AlCambiarCalidad;
+            Anuario.Juego.AjustesJuego.Cambiado += AlCambiarAjustes;
         }
 
         private readonly System.Collections.Generic.List<(ParticleSystem ps, float tasa)> bases = new();
 
-        private void OnDestroy() => QualitySettings.activeQualityLevelChanged -= AlCambiarCalidad;
+        private void OnDestroy()
+        {
+            QualitySettings.activeQualityLevelChanged -= AlCambiarCalidad;
+            Anuario.Juego.AjustesJuego.Cambiado -= AlCambiarAjustes;
+        }
+
+        private void AlCambiarAjustes() => AjustarCalidad(QualitySettings.GetQualityLevel());
         private void AlCambiarCalidad(int anterior, int nuevo) => AjustarCalidad(nuevo);
 
-        /// <summary>En el nivel "Clase" (equipos del aula) menos llamas y chispas, y sin humo.</summary>
+        /// <summary>Con efectos medios o bajos (ajustes del juego) menos llamas y chispas, y sin humo.</summary>
         private void AjustarCalidad(int nivel)
         {
-            bool clase = QualitySettings.names[nivel] == "Clase";
+            int efectos = Anuario.Juego.AjustesJuego.Actual.efectos;
             foreach (var (ps, tasa) in bases)
             {
-                float f = !clase ? 1f : ps.name == "Humo" ? 0f : ps.name == "Chispas" ? 0.4f : 0.6f;
+                float f = efectos >= 2 ? 1f : ps.name == "Humo" ? 0f : ps.name == "Chispas" ? (efectos == 1 ? 0.4f : 0.2f) : (efectos == 1 ? 0.6f : 0.4f);
                 var em = ps.emission;
                 em.rateOverTimeMultiplier = tasa * f;
             }

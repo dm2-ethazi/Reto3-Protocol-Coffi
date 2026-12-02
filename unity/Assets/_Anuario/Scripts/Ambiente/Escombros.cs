@@ -10,7 +10,7 @@ namespace Anuario.Ambiente
     /// (Graphics.RenderMeshInstanced) en vez de ir horneados en la malla de la sala.
     /// Las piedras se agrupan en montones: cada montón se descarta si no está en el campo de visión,
     /// usa la malla LOD1 (~1/3 de caras) a partir de cierta distancia y desaparece de lejos
-    /// (antes los montones pequeños). En el nivel de calidad "Clase" las distancias se acortan.
+    /// (antes los montones pequeños). Las distancias las escala la "distancia de detalle" de los ajustes del juego.
     /// Al jugar crea una sola colisión con las mallas LOD1 (las raíces no chocan).
     /// Los datos los escribe Herramientas/modular.py.
     /// </summary>
@@ -51,8 +51,6 @@ namespace Anuario.Ambiente
         [Tooltip("Los montones con radio menor que este desaparecen antes.")]
         [SerializeField] private float radioPequeno = 1.2f;
         [SerializeField] private float distanciaFinPequeno = 20f;
-        [Tooltip("Factor de las distancias en el nivel de calidad Clase (equipos del aula).")]
-        [SerializeField] private float factorClase = 0.6f;
 
         // por montón: lista de (índice de lote, matriz) ya en coordenadas de mundo
         private List<int>[] lotesMonton;
@@ -65,7 +63,7 @@ namespace Anuario.Ambiente
         private int nMallas, nMats;
         private bool listo;
         private float factor = 1f;
-        private bool clase;
+        private bool sinSombra;
 
         private void OnEnable()
         {
@@ -73,13 +71,17 @@ namespace Anuario.Ambiente
             RenderPipelineManager.beginCameraRendering += Dibujar;
             AlCambiarCalidad(0, QualitySettings.GetQualityLevel());
             QualitySettings.activeQualityLevelChanged += AlCambiarCalidad;
+            Anuario.Juego.AjustesJuego.Cambiado += AlCambiarAjustes;
         }
 
         private void OnDisable()
         {
             RenderPipelineManager.beginCameraRendering -= Dibujar;
             QualitySettings.activeQualityLevelChanged -= AlCambiarCalidad;
+            Anuario.Juego.AjustesJuego.Cambiado -= AlCambiarAjustes;
         }
+
+        private void AlCambiarAjustes() => AlCambiarCalidad(0, QualitySettings.GetQualityLevel());
 
         private void OnValidate() { if (isActiveAndEnabled) Preparar(); }
 
@@ -90,8 +92,8 @@ namespace Anuario.Ambiente
 
         private void AlCambiarCalidad(int anterior, int nivel)
         {
-            clase = QualitySettings.names[nivel] == "Clase";
-            factor = clase ? factorClase : 1f;
+            factor = Anuario.Juego.AjustesJuego.FactorDetalle;
+            sinSombra = Anuario.Juego.AjustesJuego.Actual.sombras < 3;   // sombras de escombros solo en Alta y Ultra
         }
 
         private static Mesh MallaDe(GameObject modelo)
@@ -181,8 +183,8 @@ namespace Anuario.Ambiente
                 {
                     camera = cam,
                     layer = gameObject.layer,
-                    // sombras solo de cerca y no en Clase: cada luz con sombra vuelve a dibujar todo lo que cae en su alcance
-                    shadowCastingMode = cerca && !clase ? ShadowCastingMode.On : ShadowCastingMode.Off,
+                    // sombras solo de cerca y con sombras altas: cada luz con sombra vuelve a dibujar todo lo que cae en su alcance
+                    shadowCastingMode = cerca && !sinSombra ? ShadowCastingMode.On : ShadowCastingMode.Off,
                     receiveShadows = true,
                     worldBounds = cajasLote[i],
                 };

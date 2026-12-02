@@ -6,13 +6,11 @@ namespace Anuario.Ambiente
     /// <summary>
     /// Limita cuántas luces de punto proyectan sombra a la vez. Cada luz de punto con sombra vuelve a dibujar
     /// seis veces (una por cara del cubo) todo lo que hay en su alcance, y era lo que más triángulos costaba.
-    /// En el nivel de calidad "Clase" solo las <see cref="maxClase"/> luces con sombra más cercanas a la cámara
-    /// la mantienen; en los demás niveles, <see cref="maxOtros"/> (-1 = sin límite, 0 = ninguna).
+    /// Cuántas la mantienen (las más cercanas a la cámara) lo dice la calidad de sombras de los ajustes del juego
+    /// (<see cref="Anuario.Juego.AjustesJuego.LucesConSombra"/>: -1 = sin límite, 0 = ninguna).
     /// </summary>
     public class SombrasPorCalidad : MonoBehaviour
     {
-        [SerializeField] private int maxClase = 2;
-        [SerializeField] private int maxOtros = -1;
         [SerializeField] private float cadaSegundos = 0.4f;
 
         private readonly List<Light> luces = new List<Light>();
@@ -26,13 +24,20 @@ namespace Anuario.Ambiente
                 if (l.type != LightType.Directional && l.shadows != LightShadows.None) { luces.Add(l); tipo.Add(l.shadows); }
             AlCambiarCalidad(0, QualitySettings.GetQualityLevel());
             QualitySettings.activeQualityLevelChanged += AlCambiarCalidad;
+            Anuario.Juego.AjustesJuego.Cambiado += AlCambiarAjustes;
         }
 
-        private void OnDestroy() => QualitySettings.activeQualityLevelChanged -= AlCambiarCalidad;
+        private void OnDestroy()
+        {
+            QualitySettings.activeQualityLevelChanged -= AlCambiarCalidad;
+            Anuario.Juego.AjustesJuego.Cambiado -= AlCambiarAjustes;
+        }
+
+        private void AlCambiarAjustes() => AlCambiarCalidad(0, QualitySettings.GetQualityLevel());
 
         private void AlCambiarCalidad(int anterior, int nivel)
         {
-            max = QualitySettings.names[nivel] == "Clase" ? maxClase : maxOtros;
+            max = Anuario.Juego.AjustesJuego.LucesConSombra;
             siguiente = 0f;
         }
 

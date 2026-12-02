@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Anuario.Ambiente
@@ -7,7 +7,7 @@ namespace Anuario.Ambiente
     /// Haz de luz fría que sale de una grieta luminosa, con motas de polvo flotando dentro.
     /// Barato: tres planos cruzados aditivos (sin cálculo volumétrico) y un sistema de partículas.
     /// El haz sale por +Z local y cae un poco; se crea al arrancar, sin assets extra.
-    /// En el nivel de calidad "Clase" lleva la mitad de motas.
+    /// Con efectos medios o bajos (ajustes del juego) lleva la mitad de motas.
     /// </summary>
     public class HazPolvo : MonoBehaviour
     {
@@ -58,8 +58,7 @@ namespace Anuario.Ambiente
             go.transform.localPosition = new Vector3(0f, 0f, largo * 0.45f);
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            bool clase = QualitySettings.names[QualitySettings.GetQualityLevel()] == "Clase";
-            int n = clase ? motas / 2 : motas;
+            int n = Anuario.Juego.AjustesJuego.Actual.efectos < 2 ? motas / 2 : motas;
             var main = ps.main;
             main.loop = true; main.prewarm = true;
             main.startLifetime = new ParticleSystem.MinMaxCurve(6f, 10f);

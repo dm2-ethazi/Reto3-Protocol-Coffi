@@ -24,12 +24,26 @@ namespace Anuario.Ambiente
         [SerializeField] private Color filtroColor = Color.white;
 
         private Transform polvo;
+        private Bloom efectoBloom;
+        private ColorAdjustments ajusteColor;
 
         private void Start()
         {
             if (seguir == null && Camera.main != null) seguir = Camera.main.transform;
             CrearPolvo();
             CrearPostprocesado();
+            AlCambiarAjustes();
+            Anuario.Juego.AjustesJuego.Cambiado += AlCambiarAjustes;
+        }
+
+        private void OnDestroy() => Anuario.Juego.AjustesJuego.Cambiado -= AlCambiarAjustes;
+
+        /// <summary>Brillo y bloom del menú de ajustes.</summary>
+        private void AlCambiarAjustes()
+        {
+            var a = Anuario.Juego.AjustesJuego.Actual;
+            if (efectoBloom != null) efectoBloom.active = a.bloom;
+            if (ajusteColor != null) ajusteColor.postExposure.value = exposicion + a.brillo;
         }
 
         private void LateUpdate()
@@ -125,7 +139,7 @@ namespace Anuario.Ambiente
             vol.priority = 10f;
             var perfil = ScriptableObject.CreateInstance<VolumeProfile>();
 
-            var b = perfil.Add<Bloom>(true);
+            var b = efectoBloom = perfil.Add<Bloom>(true);
             b.intensity.value = bloom;
             b.threshold.value = 0.9f;
             b.scatter.value = 0.75f;
@@ -136,7 +150,7 @@ namespace Anuario.Ambiente
             v.smoothness.value = 0.45f;
             v.color.value = Color.black;
 
-            var c = perfil.Add<ColorAdjustments>(true);
+            var c = ajusteColor = perfil.Add<ColorAdjustments>(true);
             c.postExposure.value = exposicion;
             c.contrast.value = 12f;
             c.saturation.value = -5f;

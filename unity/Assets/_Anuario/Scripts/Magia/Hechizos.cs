@@ -148,16 +148,27 @@ namespace Anuario.Magia
         {
             Sonar(sonidoRayo);
             Vector3 destino = Objetivo(60f, out _, out _);
+            // ayuda a apuntar: si la mira está casi sobre una llave alada, el rayo va a donde estará al llegar
+            float mejor = 5f;
+            foreach (var llave in Anuario.Juego.LlaveAlada.Activas)
+            {
+                if (!llave.Derribable) continue;
+                var hacia = llave.transform.position - camara.position;
+                float ang = Vector3.Angle(camara.forward, hacia);
+                if (ang > mejor || hacia.magnitude > 30f) continue;
+                mejor = ang; destino = llave.transform.position + llave.Velocidad * (hacia.magnitude / velocidadRayo);
+            }
             Proyectil.Crear(brazo.Punta.position, destino, velocidadRayo, ColorRayo, transform, p => { Estallido(p, ColorRayo, true); Golpear(p); });
         }
 
-        /// <summary>El rayo rompe lo que es rompible (escombros que tapan un paso) y el sello del sarcófago.</summary>
+        /// <summary>El rayo rompe lo que es rompible (escombros que tapan un paso) y el sello del sarcófago, y derriba las llaves aladas.</summary>
         private static void Golpear(Vector3 p)
         {
             foreach (var c in Physics.OverlapSphere(p, 0.9f, ~0, QueryTriggerInteraction.Collide))
             {
                 var r = c.GetComponentInParent<Rompible>(); if (r != null) r.Romper();
                 var s = c.GetComponentInParent<Sello>(); if (s != null) s.Rayo();
+                var l = c.GetComponentInParent<Anuario.Juego.LlaveAlada>(); if (l != null) l.Derribar();
             }
         }
 

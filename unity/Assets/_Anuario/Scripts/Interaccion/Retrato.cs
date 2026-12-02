@@ -1,9 +1,10 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace Anuario.Interaccion
 {
     /// <summary>
-    /// Retrato tapado por una cortina (hijo "Velo"). Con E la cortina se descorre hacia un lado,
+    /// Retrato tapado por una cortina de terciopelo de dos paños (hijo "Cortina", <see cref="Anuario.Ambiente.CortinaTerciopelo"/>;
+    /// si no la hay, el "Velo" viejo de un solo paño). Con E la cortina se recoge a los lados,
     /// un foco ilumina el cuadro y la cámara se acerca a "Punto_Retrato". Con E o Esc se vuelve:
     /// la cámara regresa al jugador y la cortina se cierra.
     /// El prefab mira hacia -Z (el muro está en z = 0 y la sala delante).
@@ -24,6 +25,7 @@ namespace Anuario.Interaccion
         [SerializeField] private float intensidadLuz = 3.5f;
 
         private Vector3 veloEscala, veloPos;
+        private Anuario.Ambiente.CortinaTerciopelo cortina;
         private Light luz;
 
         public override string Aviso => "E - Ver retrato";
@@ -39,6 +41,8 @@ namespace Anuario.Interaccion
             if (punto == null) punto = transform.Find("Punto_Retrato");
             if (punto == null) punto = transform;
             if (velo != null) { veloEscala = velo.localScale; veloPos = velo.localPosition; }
+            cortina = GetComponentInChildren<Anuario.Ambiente.CortinaTerciopelo>(true);
+            if (cortina != null) velo = null;   // la barra (Velo) se queda quieta: lo que se mueve es la tela
             if (imagen != null) PonerImagen(imagen);
 
             CrearVolumen(new Vector3(0f, 0f, -0.25f), new Vector3(1.9f, 1.9f, 0.5f));
@@ -77,6 +81,7 @@ namespace Anuario.Interaccion
 
         protected override void AlAvanzar(float k)
         {
+            if (cortina != null) cortina.Apertura = k;
             if (velo != null)
             {
                 // se recoge hacia el lado izquierdo con una leve ondulación, como una tela al correrse

@@ -327,12 +327,15 @@ def FBX_IA(n):
     o.ext=(e[0],e[2],e[1]); return o
 for _n in IA_USAR:
     if os.path.exists(BASE+f'/{rutas.carpeta(_n)}/{_n}.obj.meta'): F[_n]=FBX_IA(_n)
-SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','AmbienteMagico','TintePorCasa','ZonaNiebla','NieblaPorZonas','FuegoParticulas','SonidoAmbiente','HazPolvo','Escombros','SombrasPorCalidad','AguasVivas')}
+SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','AmbienteMagico','TintePorCasa','ZonaNiebla','NieblaPorZonas','FuegoParticulas','SonidoAmbiente','HazPolvo','Escombros','SombrasPorCalidad','AguasVivas','CortinaTerciopelo')}
 # sonidos sintetizados (Herramientas/sonidos.py): referencia a un AudioClip y lista de clips para los campos de los scripts
 AU={os.path.basename(f)[:-9]:re.search(r'guid: (\w+)',open(f).read()).group(1) for f in glob.glob(BASE+'/Audio/*.wav.meta')}
 CLIP=lambda n: f'{{fileID: 8300000, guid: {AU[n]}, type: 3}}'
 CLIPS=lambda pre: '\n'+'\n'.join(f'  - {CLIP(n)}' for n in sorted(AU) if n.startswith(pre))
 SI={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Interaccion/{n}.cs.meta').read()).group(1) for n in ('InteraccionJugador','Retrato','Reja','Atril','Cofre','BolaCristal','Emblema','Nota','Sello','Rompible')}
+# decals de URP: el script DecalProjector esta en el paquete (guid fijo de URP) y el material de grietas en Materiales/Decals
+DECAL='0777d029ed3dffa4692f417d4aba19ca'
+MAT_GRIETA='{fileID: 2100000, guid: %s, type: 2}'%re.search(r'guid: (\w+)',open(BASE+'/Materiales/Decals/M_Grieta_Decal.mat.meta').read()).group(1)
 FLAMA=lambda v=0.35,vel=3: (SC['ParpadeoLuz'],{'variacion':v,'velocidad':vel})
 TORCH=(1.0,0.71,0.38)
 # ---------- KIT (pivote: centro de celda en el suelo para suelos/techos; centro del borde para muros, +Z hacia fuera)
@@ -378,7 +381,9 @@ PI(OBJ('marco_tallado','Modelos/Decoracion/marco_tallado'),'Marco',marco.root,(0
 GO('Punto_Retrato',marco.root,(0,0,-0.15),static=False)
 geo.guardar_obj(_pz.lienzo(0.9,1.33),f'{BASE}/{rutas.carpeta_pieza("SM_Lienzo")}/SM_Lienzo.obj')
 PI(OBJ('SM_Lienzo',rutas.carpeta_pieza('SM_Lienzo')),'Lienzo',marco.root,(0,0,-0.09))   # oleo de relleno; la foto real va en Retrato.imagen
-PI(O['SM_Velo'],'Velo',marco.root)
+PI(O['SM_Velo'],'Velo',marco.root)   # barra y soportes; la tela es CortinaTerciopelo (dos panos que se recogen)
+_MT=re.search(r'guid: (\w+)',open(BASE+'/Materiales/Kit/M_Terciopelo.mat.meta').read()).group(1)
+GO('Cortina',marco.root,static=False,scripts=[(SC['CortinaTerciopelo'],{'material':f'{{fileID: 2100000, guid: {_MT}, type: 2}}'})])
 marco.save()
 nicho=Prefab(KIT,'KIT_Muro_Nicho_4m')
 PI(muro,'Muro',nicho.root)
@@ -446,7 +451,7 @@ PREF['brasero']=PZ['brasero']   # el brasero de Tripo con sus llamas, no el mode
 for _c in ('Gryffindor','Hufflepuff','Ravenclaw','Slytherin'):
     _e=Prefab(KIT,f'KIT_EmblemaProgreso_{_c}'); _e.root.static=False   # ojo: KIT_Emblema_<Casa> ya es el escudo de pared de props.py
     _e.root.scripts.append((SI['Emblema'],{},next(ids)))            # la casa la saca del nombre del objeto (Emblema_<Casa>)
-    PI(PZ['emblema'],'Modelo',_e.root); cube(_e.root,'Colision',(0,0.15,0),(0.3,0.32,0.12),'Madera'); _e.save()   # emblema de TRELLIS (escudo con gema)
+    PI(PZ.get(f'emblema_{_c.lower()}',PZ['emblema']),'Modelo',_e.root); cube(_e.root,'Colision',(0,0.15,0),(0.3,0.32,0.12),'Madera'); _e.save()   # emblema de TRELLIS de su casa (animal y colores) si esta generado; si no, el escudo con gema
     PREF[f'emblema_{_c}']=_e
 _n=Prefab(KIT,'KIT_Nota'); _n.root.static=False; _n.root.scripts.append((SI['Nota'],{},next(ids)))
 PI(PZ['nota'],'Modelo',_n.root); _n.save(); PREF['nota']=_n
@@ -454,6 +459,28 @@ _s=Prefab(KIT,'KIT_Sello'); _s.root.static=False; _s.root.scripts.append((SI['Se
 cube(_s.root,'Colision',(0,0.03,0),(0.75,0.06,0.75),'Piedra'); _s.save(); PREF['sello']=_s
 _r=Prefab(KIT,'KIT_Escombros_Rompibles'); _r.root.static=False; _r.root.scripts.append((SI['Rompible'],{},next(ids)))
 PI(PZ['cascotes_b'],'Modelo',_r.root,scale=0.75); cube(_r.root,'Colision',(0,0.45,0),(1.7,0.9,1.6),'Piedra'); _r.save(); PREF['escombros_rompibles']=_r
+# ---------- PROGRESO NUEVO (dic. 2026): llaves aladas, jaulas de los emblemas, elfo encadenado y salida de la cripta
+SJ={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Juego/{n}.cs.meta').read()).group(1) for n in ('LlaveAlada','JaulaEmblema','ElfoEncadenado','SalidaCripta')}
+_GM=lambda n: re.search(r'guid: (\w+)',open(BASE+f'/Materiales/Kit/{n}.mat.meta').read()).group(1)
+MAT['HierroKit']=_GM('M_Hierro'); MAT['PiedraOscuraKit']=_GM('M_PiedraOscura')
+_HIERRO=f"{{fileID: 2100000, guid: {MAT['HierroKit']}, type: 2}}"
+_l=Prefab(KIT,'KIT_Llave_Alada'); _l.root.static=False   # llave de TRELLIS (variante C); LlaveAlada.cs le separa las alas para batirlas
+if os.path.exists(BASE+'/Modelos/Decoracion/llave_alada/llave_alada.obj.meta'):
+    PI(OBJ('llave_alada','Modelos/Decoracion/llave_alada'),'Modelo',_l.root,(0,-0.2,0),0,0.4)   # 40 cm de ala a ala, centrada en el pivote
+_l.root.scripts.append((SJ['LlaveAlada'],{'sonidoCaida':CLIP('Reja_Golpe')},next(ids))); _l.save(); PREF['llave_alada']=_l
+_j=Prefab(KIT,'KIT_Jaula'); _j.root.static=False         # sin modelo hijo: JaulaEmblema.cs hace los barrotes
+_j.root.scripts.append((SJ['JaulaEmblema'],{'materialBarrotes':_HIERRO,'sonidoCadena':CLIP('Reja_Subir')},next(ids))); _j.save(); PREF['jaula']=_j
+_el=Prefab(KIT,'KIT_Elfo'); _el.root.static=False
+_el.root.scripts.append((SJ['ElfoEncadenado'],{'hierro':_HIERRO,'sonidoRomper':CLIP('Reja_Golpe'),'sonidoDesaparecer':CLIP('Hechizo_Impacto')},next(ids)))
+if os.path.exists(BASE+'/Modelos/Decoracion/elfo/elfo.obj.meta'):
+    PI(OBJ('elfo','Modelos/Decoracion/elfo'),'Modelo',_el.root,(0,0,0),180,0.9)   # elfo de TRELLIS (variante D), 90 cm; TRELLIS mira a +Z: girado hacia la sala (-Z)
+else: cube(_el.root,'Provisional',(0,0.45,0),(0.35,0.9,0.25),'Madera')
+_el.save(); PREF['elfo']=_el
+_sa=Prefab(KIT,'KIT_Salida_Cripta'); _sa.root.static=False   # frente -Z hacia la camara del anuario; el tunel sigue por +Z
+_sa.root.scripts.append((SJ['SalidaCripta'],{'sonidoLosa':CLIP('Reja_Subir')},next(ids)))
+cube(_sa.root,'Losa',(0,1.5,0.15),(2.9,3.1,0.35),'PiedraOscuraKit')
+GO('Luz_Fuera',_sa.root,(0,3.6,8.5),static=False,light=dict(col=(1.0,0.95,0.82),i=9.0,r=14,tipo='punto',ang=50,sombra=False))
+_sa.save(); PREF['salida_cripta']=_sa
 # ---------- ROCAS, SILLARES Y RAICES para Escombros.cs: un OBJ a detalle completo y otro LOD1 de cada una
 import lod; importlib.reload(lod)
 ROC=BASE+'/Modelos/Arquitectura/Rocas'
@@ -553,6 +580,12 @@ for zona,z in Z.items():
            'volumen':0.22,'radioLleno':round(0.5*min(tam_[0],tam_[2]),2),'radioMaximo':round(0.5*max(tam_[0],tam_[2])+3,2),'reverb':REVERB.get(zona,6)})])
         if zona in GOTEO: GO(f'Sonido_Goteo_{k}',g['Sonido'],(cen_[0]+GOTEO[zona][0],cen_[1],cen_[2]+GOTEO[zona][1]),static=False,scripts=[(SC['SonidoAmbiente'],{'clip':CLIP('Goteo_Bucle'),
            'volumen':GOTEO[zona][2],'radioLleno':2.5,'radioMaximo':12,'reverb':0})])
+    # grietas: decals de URP (Materiales/Decals/M_Grieta_Decal, atlas de grietas.py) proyectados contra el muro; la caja va
+    # de 10 cm delante del muro (cruza las impostas) a 16 cm dentro; el zocalo sobresale 16 cm y no se pinta
+    for k,gr in enumerate(z.grietas):
+        GO(f'Grieta_{k}',g['Decorado'],gr['pos'],ry=gr['ry'],static=False,scripts=[(DECAL,{'m_Material':MAT_GRIETA,'m_DrawDistance':30,'m_FadeScale':0.8,
+           'm_StartAngleFade':180,'m_EndAngleFade':180,'m_UVScale':'{x: %s, y: 1}'%(1/salas.GRIETAS_DECAL),'m_UVBias':'{x: %s, y: 0}'%(gr['tira']/salas.GRIETAS_DECAL),
+           'm_ScaleMode':0,'m_Offset':'{x: 0, y: 0, z: 0.13}','m_Size':'{x: %s, y: %s, z: 0.26}'%(gr['ancho'],gr['alto']),'m_FadeFactor':1,'version':1})])
     for k,hz in enumerate(z.haces):
         GO(f'Haz_Grieta_{k}',g['Luces'],hz['pos'],ry=hz['ry'],rx=14,static=False,scripts=[(SC['HazPolvo'],{'largo':4.5,'ancho':hz['ancho'],'alto':hz['alto']})])
     for k,nb in enumerate(z.niebla):
@@ -592,10 +625,9 @@ seg2=re.sub(r'  m_Intensity: [\d.]+','  m_Intensity: 0',seg,1)   # sin sol/luna 
 seg2=re.sub(r'  m_Shadows:\r?\n    m_Type: \d','  m_Shadows:\n    m_Type: 0',seg2,1)
 seg2=re.sub(r'  m_Color: \{[^}]*\}','  m_Color: {r: 1, g: 1, b: 1, a: 1}',seg2,1)
 head=head[:li]+seg2+head[li+4000:]
-MAX_SOMBRAS_CLASE=int(os.environ.get('MAX_SOMBRAS_CLASE','1'))   # luces de punto con sombra a la vez en calidad Clase (las mas cercanas)
 amb=GO('Ambiente',static=False,scripts=[(SC['AmbienteMagico'],{'seguir':'{fileID: 330585546}','maxParticulas':300,'volumen':'{x: 14, y: 5, z: 14}','colorPolvo':'{r: 1, g: 0.82, b: 0.55, a: 0.3}','exposicion':0.15,'bloom':1.2,'vineta':0.5,'filtroColor':'{r: 1, g: 1, b: 1, a: 1}'}),
                                         (SC['NieblaPorZonas'],{'seguir':'{fileID: 330585546}','velocidad':1.5}),
-                                        (SC['SombrasPorCalidad'],{'maxClase':MAX_SOMBRAS_CLASE,'maxOtros':-1,'cadaSegundos':0.4}),
+                                        (SC['SombrasPorCalidad'],{'cadaSegundos':0.4}),   # cuantas luces: AjustesJuego (calidad de sombras)
                                         (SC['AguasVivas'],{'chapoteo':CLIP('Chapoteo')})])
 ent=GO('Entorno',static=False)
 for zona,m in modulos.items(): PI(m,zona,ent)

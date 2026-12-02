@@ -7,16 +7,20 @@ namespace Anuario.Juego
     public enum Casa { Gryffindor, Hufflepuff, Ravenclaw, Slytherin }
 
     /// <summary>
-    /// Progreso de la partida (de momento sin la API): qué emblemas se han encontrado y cuáles están ya en el atril.
-    /// Cada emblema colocado abre la reja de la casa siguiente: Gryffindor → Hufflepuff → Ravenclaw → Slytherin, y con
-    /// los cuatro se abre la cámara de las criptas donde está el anuario perdido. Se guarda en PlayerPrefs al colocar
-    /// un emblema y al cerrar el juego.
+    /// Progreso de la partida (de momento sin la API). En cada casa revolotean llaves aladas (<see cref="LlaveAlada"/>):
+    /// derribarlas todas con el Rayo abre la jaula (<see cref="JaulaEmblema"/>) donde está su emblema. Cada emblema
+    /// colocado en el atril abre la reja de la casa siguiente (Gryffindor → Hufflepuff → Ravenclaw → Slytherin) y rompe una
+    /// cadena del elfo encerrado en la sala común (<see cref="ElfoEncadenado"/>). Con los cuatro el elfo queda libre y
+    /// abre la cámara de las criptas: se coge el anuario perdido y se escapa por la salida (<see cref="SalidaCripta"/>).
+    /// Se guarda en PlayerPrefs al colocar un emblema, al abrir una jaula y al cerrar el juego.
     /// </summary>
     public static class Progreso
     {
         private const string Clave = "Anuario.Progreso.v1";
-        private static int encontrados, colocados;
-        private static bool introVista, notaLeida, anuarioEncontrado, cargado;
+        private static int encontrados, colocados, jaulas;
+        private static bool introVista, notaLeida, anuarioEncontrado, escapado, cargado;
+        // llaves aladas: cuántas hay en cada casa y cuántas se han derribado (no se guarda: al volver a entrar revolotean otra vez)
+        private static readonly int[] llavesTotal = new int[4], llavesCaidas = new int[4];
 
         /// <summary>Se lanza cada vez que cambia algo (para el HUD, las rejas, etc.).</summary>
         public static event Action Cambio;
@@ -36,19 +40,21 @@ namespace Anuario.Juego
                 int.TryParse(p[0], out encontrados); int.TryParse(p[1], out colocados);
                 introVista = p[2] == "1"; notaLeida = p[3] == "1"; anuarioEncontrado = p[4] == "1";
             }
+            if (p.Length >= 7) { int.TryParse(p[5], out jaulas); escapado = p[6] == "1"; }
         }
 
         public static void Guardar()
         {
             Cargar();
-            PlayerPrefs.SetString(Clave, $"{encontrados};{colocados};{(introVista ? 1 : 0)};{(notaLeida ? 1 : 0)};{(anuarioEncontrado ? 1 : 0)}");
+            PlayerPrefs.SetString(Clave, $"{encontrados};{colocados};{(introVista ? 1 : 0)};{(notaLeida ? 1 : 0)};{(anuarioEncontrado ? 1 : 0)};{jaulas};{(escapado ? 1 : 0)}");
             PlayerPrefs.Save();
         }
 
         public static void Borrar()
         {
             PlayerPrefs.DeleteKey(Clave);
-            encontrados = colocados = 0; introVista = notaLeida = anuarioEncontrado = false; cargado = true;
+            encontrados = colocados = jaulas = 0; introVista = notaLeida = anuarioEncontrado = escapado = false; cargado = true;
+            System.Array.Clear(llavesCaidas, 0, 4);
             Cambio?.Invoke();
         }
 
@@ -63,6 +69,39 @@ namespace Anuario.Juego
         public static bool AnuarioEncontrado { get { Cargar(); return anuarioEncontrado; } }
 
         public static void Avisar(string texto) => Aviso?.Invoke(texto);
+
+        // ------------------------------------------------------------------ llaves aladas y jaulas
+        public static bool JaulaAbierta(Casa c) { Cargar(); return (jaulas & Bit(c)) != 0; }
+        public static int LlavesTotal(Casa c) => llavesTotal[(int)c];
+        public static int LlavesCaidas(Casa c) => llavesCaidas[(int)c];
+
+        /// <summary>Cada llave se apunta al arrancar (así cada casa puede tener las que quiera).</summary>
+        public static void RegistrarLlave(Casa c) => llavesTotal[(int)c]++;
+        public static void OlvidarLlave(Casa c) => llavesTotal[(int)c] = Mathf.Max(0, llavesTotal[(int)c] - 1);
+
+        public static void LlaveDerribada(Casa c)
+        {
+            Cargar();
+            int i = (int)c; llavesCaidas[i]++;
+            int quedan = llavesTotal[i] - llavesCaidas[i];
+            if (JaulaAbierta(c)) return;
+            if (quedan > 0) { Avisar(quedan == 1 ? $"Queda una llave de {c}" : $"Quedan {quedan} llaves de {c}"); Cambio?.Invoke(); return; }
+            jaulas |= Bit(c); Guardar();
+            Avisar($"Las llaves de {c} abren su jaula: el emblema es tuyo");
+            Cambio?.Invoke();
+        }
+
+        /// <summary>Cadenas del elfo que quedan (una por emblema que falta en el atril).</summary>
+        public static int CadenasElfo => 4 - NumColocados;
+        public static bool ElfoLibre => Completo;
+        public static bool Escapado { get { Cargar(); return escapado; } }
+
+        public static void Escapar()
+        {
+            Cargar();
+            if (escapado) return;
+            escapado = true; Guardar(); Cambio?.Invoke();
+        }
 
         public static void Encontrar(Casa c)
         {
@@ -83,12 +122,12 @@ namespace Anuario.Juego
                 if (!EnMano(c)) continue;
                 colocados |= Bit(c); n++;
                 var abre = Siguiente(c);
-                Avisar(abre.HasValue ? $"El emblema de {c} brilla en el atril: la reja de {abre} se ha abierto"
-                                     : $"El emblema de {c} brilla en el atril");
+                Avisar(abre.HasValue ? $"El emblema de {c} brilla en el atril: la reja de {abre} se ha abierto y una cadena del elfo se rompe"
+                                     : $"El emblema de {c} brilla en el atril y se rompe la última cadena del elfo");
             }
             if (n > 0)
             {
-                if (Completo) Avisar("Los cuatro emblemas brillan. Abajo, en las criptas, se oye un portón");
+                if (Completo) Avisar("El elfo es libre. Abajo, en las criptas, se oye un portón: es la salida");
                 Guardar();
                 Cambio?.Invoke();
             }

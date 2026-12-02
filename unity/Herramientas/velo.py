@@ -68,10 +68,16 @@ m=M()
 m.box((-W-0.1,TOP-0.01,ZF-0.06),(W+0.1,TOP+0.06,ZF),'Madera')
 for x in (-W-0.04,W+0.04): m.box((x-0.03,TOP-0.01,ZF-0.04),(x+0.03,TOP+0.05,0),'Madera',skip=('+z',))
 m.box((-W-0.02,TOP+0.06,ZF-0.04),(W+0.02,TOP+0.1,0),'Madera',skip=('+z',))   # tapa superior: cierra por arriba
-off=len(V)
-V2=V+m.v; UV2=UV+m.vt; NR2=NR+m.vn
-groups=[('Terciopelo',F)]+[(k,[[i+off for i in f] for f in fs]) for k,fs in m.groups.items()]
+# desde dic. 2026 la tela es CortinaTerciopelo.cs (dos panos que se recogen con pliegues de verdad): el OBJ lleva
+# solo la barra y sus soportes. TELA_EN_OBJ=True vuelve a meter la cortina vieja de un pano.
+TELA_EN_OBJ=False
+if TELA_EN_OBJ:
+    off=len(V); V2=V+m.v; UV2=UV+m.vt; NR2=NR+m.vn
+    groups=[('Terciopelo',F)]+[(k,[[i+off for i in f] for f in fs]) for k,fs in m.groups.items()]
+else:
+    V2,UV2,NR2=m.v,m.vt,m.vn; groups=list(m.groups.items())
 os.makedirs('obj',exist_ok=True); write('obj/SM_Velo.obj',V2,UV2,NR2,groups)
+import shutil; shutil.copy('obj/SM_Velo.obj','../Assets/_Anuario/Modelos/Decoracion/retrato/SM_Velo.obj')
 # comprobacion de orientacion
 bad=0
 for mat,fs in groups:

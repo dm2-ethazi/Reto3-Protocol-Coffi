@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &2000005644
+--- !u!1 &2000006271
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,7 +8,7 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2000005655}
+  - component: {fileID: 2000006282}
   m_Layer: 0
   m_Name: KIT_Pieza_Velas_C
   m_TagString: Untagged
@@ -16,30 +16,30 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 4294967295
   m_IsActive: 1
---- !u!4 &2000005655
+--- !u!4 &2000006282
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2000005644}
+  m_GameObject: {fileID: 2000006271}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.0, z: 0, w: 1.0}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2000005677}
-  - {fileID: 2000005699}
+  - {fileID: 2000006304}
+  - {fileID: 2000006326}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &2000005666
+--- !u!1001 &2000006293
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 2000005655}
+    m_TransformParent: {fileID: 2000006282}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 204f6bf5b9c25274d8d4bf6d2b43fe61, type: 3}
       propertyPath: m_LocalPosition.x
@@ -102,18 +102,18 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 204f6bf5b9c25274d8d4bf6d2b43fe61, type: 3}
---- !u!4 &2000005677 stripped
+--- !u!4 &2000006304 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 204f6bf5b9c25274d8d4bf6d2b43fe61, type: 3}
-  m_PrefabInstance: {fileID: 2000005666}
+  m_PrefabInstance: {fileID: 2000006293}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &2000005688
+--- !u!1001 &2000006315
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 2000005655}
+    m_TransformParent: {fileID: 2000006282}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 22e32ce737d74be4add1032fc6dd9ef4, type: 3}
       propertyPath: m_LocalPosition.x
@@ -164,8 +164,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 22e32ce737d74be4add1032fc6dd9ef4, type: 3}
---- !u!4 &2000005699 stripped
+--- !u!4 &2000006326 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 22e32ce737d74be4add1032fc6dd9ef4, type: 3}
-  m_PrefabInstance: {fileID: 2000005688}
+  m_PrefabInstance: {fileID: 2000006315}
   m_PrefabAsset: {fileID: 0}

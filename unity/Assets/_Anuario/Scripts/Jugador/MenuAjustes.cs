@@ -1,0 +1,398 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Anuario.Juego;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Anuario.Jugador
+{
+    /// <summary>
+    /// Menú de ajustes como el de cualquier juego de PC: pestañas (Pantalla, Gráficos, Controles, Sonido), cada opción
+    /// con su selector ◀ valor ▶ o su barra, y a la derecha qué hace la opción y cuánto cuesta. Los cambios se
+    /// preparan y se aplican con "Aplicar"; si se sale con cambios pendientes pregunta. Al cambiar la pantalla
+    /// (resolución o modo) pide confirmarla en 15 s o vuelve a la anterior.
+    /// Lo abre <see cref="MenuPausa"/>; también dibuja el contador de FPS si está activado.
+    /// </summary>
+    public class MenuAjustes : MonoBehaviour
+    {
+        private enum Pestana { Pantalla, Graficos, Controles, Sonido }
+        private static readonly string[] NombresPestana = { "Pantalla", "Gráficos", "Controles", "Sonido" };
+
+        /// <summary>Una fila del menú: cómo se lee y se cambia, y su ayuda.</summary>
+        private class Opcion
+        {
+            public string nombre, ayuda, coste;
+            public Func<AjustesJuego.Valores, string[]> valores;           // selector: lista de valores
+            public Func<AjustesJuego.Valores, int> leer;
+            public Action<AjustesJuego.Valores, int> escribir;
+            public float min, max; public Func<float, string> formato;     // barra
+            public Func<AjustesJuego.Valores, float> leerF;
+            public Action<AjustesJuego.Valores, float> escribirF;
+            public bool grafica;                                            // al tocarla, el preajuste pasa a Personalizada
+            public bool EsBarra => leerF != null;
+        }
+
+        public bool Abierto { get; private set; }
+        /// <summary>Fotograma en que se cerró (para que el mismo Esc no cierre también la pausa).</summary>
+        public int FrameCierre { get; private set; } = -1;
+        private Action alCerrar;
+        private Pestana pestana;
+        private AjustesJuego.Valores editando;
+        private Opcion resaltada;
+        private Vector2 scroll;
+        private bool preguntarSalir;
+        // confirmación de pantalla (solo fuera del editor)
+        private AjustesJuego.Valores pantallaAnterior;
+        private float confirmarHasta;
+        // contador de FPS
+        private float fpsSuave, msSuave;
+
+        private Dictionary<Pestana, List<Opcion>> opciones;
+        private List<(int w, int h)> resoluciones;
+        private GUIStyle sTitulo, sPestana, sPestanaSel, sFila, sFilaSel, sValor, sFlecha, sAyudaTitulo, sAyuda, sCoste, sBoton, sFps;
+        private Texture2D tFondo, tPanel, tFila, tFilaSel, tOro, tBarra, tBarraLlena;
+        private int altoEstilos;
+
+        private static readonly Color Oro = new Color(0.93f, 0.82f, 0.55f), Texto = new Color(0.86f, 0.83f, 0.76f), Apagado = new Color(0.55f, 0.52f, 0.47f);
+
+        // ------------------------------------------------------------------ abrir y cerrar
+        public void Abrir(Action cerrado)
+        {
+            alCerrar = cerrado;
+            editando = AjustesJuego.Actual.Copia();
+            Abierto = true; preguntarSalir = false; scroll = Vector2.zero;
+            if (opciones == null) CrearOpciones();
+        }
+
+        private bool HayCambios => editando != null && !editando.Igual(AjustesJuego.Actual);
+
+        private void Volver()
+        {
+            if (HayCambios) { preguntarSalir = true; return; }
+            Cerrar();
+        }
+
+        private void Cerrar()
+        {
+            Abierto = false; preguntarSalir = false; FrameCierre = Time.frameCount;
+            alCerrar?.Invoke();
+        }
+
+        private void Aplicar()
+        {
+            var antes = AjustesJuego.Actual.Copia();
+            bool pantalla = antes.modoPantalla != editando.modoPantalla || antes.ancho != editando.ancho || antes.alto != editando.alto;
+            AjustesJuego.Aplicar(editando);
+            editando = AjustesJuego.Actual.Copia();
+            if (pantalla && !Application.isEditor) { pantallaAnterior = antes; confirmarHasta = Time.unscaledTime + 15f; }
+        }
+
+        private void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            if (dt > 0f) { fpsSuave = Mathf.Lerp(fpsSuave <= 0f ? 1f / dt : fpsSuave, 1f / dt, 0.05f); msSuave = 1000f / Mathf.Max(fpsSuave, 1f); }
+
+            if (pantallaAnterior != null && Time.unscaledTime > confirmarHasta)   // no ha confirmado: se vuelve a la pantalla de antes
+            {
+                var v = AjustesJuego.Actual.Copia();
+                v.modoPantalla = pantallaAnterior.modoPantalla; v.ancho = pantallaAnterior.ancho; v.alto = pantallaAnterior.alto;
+                pantallaAnterior = null; AjustesJuego.Aplicar(v); editando = AjustesJuego.Actual.Copia();
+            }
+            if (!Abierto) return;
+            var teclado = Keyboard.current;
+            if (teclado == null) return;
+            if (teclado.escapeKey.wasPressedThisFrame)
+            {
+                if (pantallaAnterior != null) confirmarHasta = 0f;
+                else if (preguntarSalir) preguntarSalir = false;
+                else Volver();
+            }
+            if (teclado.qKey.wasPressedThisFrame) pestana = (Pestana)(((int)pestana + 3) % 4);
+            if (teclado.eKey.wasPressedThisFrame) pestana = (Pestana)(((int)pestana + 1) % 4);
+        }
+
+        // ------------------------------------------------------------------ opciones
+        private static string[] SiNo => new[] { "Desactivado", "Activado" };
+
+        private static Opcion Selector(string nombre, string ayuda, string coste, Func<AjustesJuego.Valores, string[]> valores,
+            Func<AjustesJuego.Valores, int> leer, Action<AjustesJuego.Valores, int> escribir, bool grafica = false) =>
+            new Opcion { nombre = nombre, ayuda = ayuda, coste = coste, valores = valores, leer = leer, escribir = escribir, grafica = grafica };
+
+        private static Opcion Barra(string nombre, string ayuda, string coste, float min, float max, Func<float, string> formato,
+            Func<AjustesJuego.Valores, float> leer, Action<AjustesJuego.Valores, float> escribir) =>
+            new Opcion { nombre = nombre, ayuda = ayuda, coste = coste, min = min, max = max, formato = formato, leerF = leer, escribirF = escribir };
+
+        private void CrearOpciones()
+        {
+            resoluciones = Screen.resolutions.Select(r => (r.width, r.height)).Distinct().OrderByDescending(r => r.width * 10000 + r.height).ToList();
+            string[] Res(AjustesJuego.Valores v) => new[] { "Escritorio" }.Concat(resoluciones.Select(r => $"{r.w} × {r.h}")).ToArray();
+            int LeerRes(AjustesJuego.Valores v) => v.ancho <= 0 ? 0 : Mathf.Max(0, resoluciones.IndexOf((v.ancho, v.alto)) + 1);
+            void EscribirRes(AjustesJuego.Valores v, int i) { if (i == 0) v.ancho = v.alto = 0; else (v.ancho, v.alto) = resoluciones[i - 1]; }
+            string enEditor = Application.isEditor ? "\n\nEn el editor de Unity no cambia: manda la ventana Game." : "";
+
+            opciones = new Dictionary<Pestana, List<Opcion>>
+            {
+                [Pestana.Pantalla] = new List<Opcion>
+                {
+                    Selector("Modo de pantalla", "Pantalla completa da el mejor rendimiento. La ventana sin bordes ocupa toda la pantalla pero deja cambiar de programa al momento." + enEditor, "Bajo",
+                        v => new[] { "Pantalla completa", "Ventana sin bordes", "Ventana" }, v => v.modoPantalla, (v, i) => v.modoPantalla = i),
+                    Selector("Resolución", "Tamaño de la imagen en la pantalla. La resolución de render (pestaña Gráficos) es lo que de verdad cuesta." + enEditor, "Alto",
+                        Res, LeerRes, EscribirRes),
+                    Selector("Sincronización vertical", "Espera al refresco del monitor: quita el tearing (la imagen partida) a cambio de algo más de retardo. Con ella activada no se usa el límite de FPS.", "Bajo",
+                        v => SiNo, v => v.vsync ? 1 : 0, (v, i) => v.vsync = i == 1),
+                    Selector("Límite de FPS", "Fotogramas por segundo como máximo. Limitarlos baja el calor y el ruido del ordenador.", "Ninguno",
+                        v => AjustesJuego.LimitesFps.Select(f => f > 0 ? f.ToString() : "Sin límite").ToArray(), v => v.limiteFps, (v, i) => v.limiteFps = i),
+                    Barra("Campo de visión", "Ángulo vertical que ve la cámara. Más grande se ve más a los lados, pero las cosas parecen más lejos.", "Bajo",
+                        55f, 100f, f => Mathf.RoundToInt(f) + "°", v => v.campoVision, (v, f) => v.campoVision = Mathf.Round(f)),
+                    Barra("Brillo", "Aclara u oscurece la imagen. Ajústalo hasta que se distinga la piedra en las zonas oscuras sin que el negro se vuelva gris.", "Ninguno",
+                        -1f, 1f, f => (f >= 0 ? "+" : "") + f.ToString("0.0"), v => v.brillo, (v, f) => v.brillo = Mathf.Round(f * 10f) / 10f),
+                    Selector("Mostrar FPS", "Contador de fotogramas por segundo y milisegundos por fotograma en la esquina.", "Ninguno",
+                        v => SiNo, v => v.mostrarFps ? 1 : 0, (v, i) => v.mostrarFps = i == 1),
+                },
+                [Pestana.Graficos] = new List<Opcion>
+                {
+                    Selector("Preajuste", "Cambia todas las opciones de gráficos a la vez.\n\nBaja: ordenadores muy justos.\nMedia: los PCs del aula sin tarjeta gráfica (60 FPS).\nAlta: PCs con tarjeta gráfica.\nUltra: lo máximo.\n\nSi tocas cualquier opción, pasa a Personalizada.", "",
+                        v => AjustesJuego.NombresPreajuste, v => (int)v.preajuste,
+                        (v, i) => { if (i < 4) { var p = AjustesJuego.DePreajuste((AjustesJuego.Preajuste)i, v); CopiarGraficos(p, v); } else v.preajuste = AjustesJuego.Preajuste.Personalizada; }),
+                    Selector("Resolución de render", "Resolución a la que se dibuja la imagen antes de escalarla a la pantalla con AMD FSR. Es lo que más FPS da en gráficas integradas: al 75 % se dibuja poco más de la mitad de píxeles.", "Muy alto",
+                        v => AjustesJuego.Escalados.Select(e => e.nombre).ToArray(), v => v.escalado, (v, i) => v.escalado = i, true),
+                    Selector("Antialiasing", "Suaviza los bordes en diente de sierra. FXAA es casi gratis pero emborrona un poco; SMAA es más nítido.", "Bajo",
+                        v => new[] { "Desactivado", "FXAA", "SMAA" }, v => v.antialias, (v, i) => v.antialias = i, true),
+                    Selector("Calidad de texturas", "Tamaño de las texturas en la memoria de vídeo. Baja usa una cuarta parte de la resolución; Media, la mitad.", "Medio (memoria)",
+                        v => new[] { "Baja", "Media", "Alta" }, v => v.texturas, (v, i) => v.texturas = i, true),
+                    Selector("Filtrado anisotrópico", "Mantiene nítidos los suelos y muros que se ven de lado y a lo lejos.", "Bajo",
+                        v => SiNo, v => v.anisotropico ? 1 : 0, (v, i) => v.anisotropico = i == 1, true),
+                    Selector("Calidad de sombras", "Resolución de las sombras de las antorchas y cuántas luces proyectan sombra a la vez. Cada luz con sombra vuelve a dibujar lo que tiene alrededor seis veces.", "Alto",
+                        v => new[] { "Desactivadas", "Baja", "Media", "Alta", "Ultra" }, v => v.sombras, (v, i) => v.sombras = i, true),
+                    Selector("Oclusión ambiental", "Oscurece los rincones y las juntas donde llega menos luz (SSAO). Da mucha profundidad a la piedra.", "Alto",
+                        v => SiNo, v => v.oclusion ? 1 : 0, (v, i) => v.oclusion = i == 1, true),
+                    Selector("Grietas (decals)", "Grietas proyectadas sobre los muros.", "Bajo",
+                        v => SiNo, v => v.decals ? 1 : 0, (v, i) => v.decals = i == 1, true),
+                    Selector("Efectos", "Cantidad de partículas: llamas, chispas, humo y polvo en los haces de luz.", "Medio",
+                        v => new[] { "Bajos", "Medios", "Altos" }, v => v.efectos, (v, i) => v.efectos = i, true),
+                    Selector("Distancia de detalle", "Hasta dónde se ven los escombros y los modelos con todo su detalle antes de simplificarse o desaparecer.", "Medio",
+                        v => new[] { "Baja", "Media", "Alta", "Ultra" }, v => v.detalle, (v, i) => v.detalle = i, true),
+                    Selector("Resplandor (bloom)", "Halo de luz alrededor del fuego y de las cosas que brillan.", "Bajo",
+                        v => SiNo, v => v.bloom ? 1 : 0, (v, i) => v.bloom = i == 1, true),
+                },
+                [Pestana.Controles] = new List<Opcion>
+                {
+                    Barra("Sensibilidad del ratón", "Cuánto gira la cámara al mover el ratón.", "Ninguno",
+                        0.2f, 3f, f => f.ToString("0.0") + "×", v => v.sensibilidad, (v, f) => v.sensibilidad = Mathf.Round(f * 10f) / 10f),
+                    Selector("Invertir eje vertical", "Mover el ratón hacia delante mira hacia abajo, como en un simulador de vuelo.", "Ninguno",
+                        v => SiNo, v => v.invertirY ? 1 : 0, (v, i) => v.invertirY = i == 1),
+                },
+                [Pestana.Sonido] = new List<Opcion>
+                {
+                    Barra("Volumen general", "Volumen de todo el juego.", "Ninguno",
+                        0f, 1f, f => Mathf.RoundToInt(f * 100f) + " %", v => v.volumen, (v, f) => v.volumen = Mathf.Round(f * 100f) / 100f),
+                },
+            };
+        }
+
+        private static void CopiarGraficos(AjustesJuego.Valores de, AjustesJuego.Valores a)
+        {
+            a.preajuste = de.preajuste; a.escalado = de.escalado; a.antialias = de.antialias; a.texturas = de.texturas;
+            a.anisotropico = de.anisotropico; a.sombras = de.sombras; a.oclusion = de.oclusion; a.decals = de.decals;
+            a.efectos = de.efectos; a.detalle = de.detalle; a.bloom = de.bloom;
+        }
+
+        /// <summary>Valores por defecto de la pestaña abierta (los gráficos vuelven al preajuste Alta).</summary>
+        private void Restablecer()
+        {
+            var def = new AjustesJuego.Valores();
+            switch (pestana)
+            {
+                case Pestana.Pantalla:
+                    editando.modoPantalla = def.modoPantalla; editando.ancho = def.ancho; editando.alto = def.alto; editando.vsync = def.vsync;
+                    editando.limiteFps = def.limiteFps; editando.campoVision = def.campoVision; editando.brillo = def.brillo; editando.mostrarFps = def.mostrarFps; break;
+                case Pestana.Graficos: CopiarGraficos(AjustesJuego.DePreajuste(AjustesJuego.Preajuste.Alta), editando); break;
+                case Pestana.Controles: editando.sensibilidad = def.sensibilidad; editando.invertirY = def.invertirY; break;
+                case Pestana.Sonido: editando.volumen = def.volumen; break;
+            }
+        }
+
+        private void Cambiar(Opcion o, int paso)
+        {
+            var lista = o.valores(editando);
+            o.escribir(editando, (o.leer(editando) + paso + lista.Length) % lista.Length);
+            if (o.grafica) editando.preajuste = AjustesJuego.Detectar(editando);
+        }
+
+        // ------------------------------------------------------------------ dibujo
+        private static Texture2D Color1(Color c) { var t = new Texture2D(1, 1); t.SetPixel(0, 0, c); t.Apply(); return t; }
+
+        private void Estilos()
+        {
+            int h = Screen.height;
+            if (sTitulo != null && altoEstilos == h) return;
+            altoEstilos = h;
+            if (tFondo == null)
+            {
+                tFondo = Color1(new Color(0f, 0f, 0f, 0.78f)); tPanel = Color1(new Color(0.07f, 0.06f, 0.05f, 0.94f));
+                tFila = Color1(new Color(1f, 1f, 1f, 0.03f)); tFilaSel = Color1(new Color(0.93f, 0.82f, 0.55f, 0.13f));
+                tOro = Color1(Oro); tBarra = Color1(new Color(1f, 1f, 1f, 0.12f)); tBarraLlena = Color1(new Color(0.93f, 0.82f, 0.55f, 0.85f));
+            }
+            int F(float k) => Mathf.Max(10, Mathf.RoundToInt(h * k));
+            GUIStyle Etiqueta(float k, Color c, TextAnchor a, FontStyle f = FontStyle.Normal)
+            {
+                var s = new GUIStyle(GUI.skin.label) { fontSize = F(k), alignment = a, fontStyle = f, wordWrap = true, richText = true };
+                s.normal.textColor = c; return s;
+            }
+            sTitulo = Etiqueta(0.042f, Oro, TextAnchor.MiddleLeft, FontStyle.Bold);
+            sPestana = Etiqueta(0.024f, Apagado, TextAnchor.MiddleCenter);
+            sPestanaSel = Etiqueta(0.024f, Oro, TextAnchor.MiddleCenter, FontStyle.Bold);
+            sFila = Etiqueta(0.021f, Texto, TextAnchor.MiddleLeft); sFila.padding = new RectOffset(F(0.015f), 0, 0, 0);
+            sFilaSel = new GUIStyle(sFila); sFilaSel.normal.textColor = Color.white;
+            sValor = Etiqueta(0.021f, Color.white, TextAnchor.MiddleCenter);
+            sFlecha = Etiqueta(0.024f, Oro, TextAnchor.MiddleCenter, FontStyle.Bold);
+            sAyudaTitulo = Etiqueta(0.027f, Oro, TextAnchor.UpperLeft, FontStyle.Bold);
+            sAyuda = Etiqueta(0.019f, Texto, TextAnchor.UpperLeft);
+            sCoste = Etiqueta(0.018f, Apagado, TextAnchor.UpperLeft, FontStyle.Italic);
+            sBoton = new GUIStyle(GUI.skin.button) { fontSize = F(0.021f) };
+            sBoton.normal.textColor = sBoton.hover.textColor = Texto;
+            sFps = Etiqueta(0.02f, new Color(0.7f, 1f, 0.7f), TextAnchor.UpperLeft, FontStyle.Bold);
+        }
+
+        private void OnGUI()
+        {
+            Estilos();
+            if (AjustesJuego.Actual.mostrarFps)
+                GUI.Label(new Rect(12, 8, 400, 40), $"{Mathf.RoundToInt(fpsSuave)} FPS  ·  {msSuave:0.0} ms", sFps);
+            if (pantallaAnterior != null) { DibujarConfirmarPantalla(); return; }
+            if (!Abierto) return;
+
+            float W = Screen.width, H = Screen.height;
+            GUI.DrawTexture(new Rect(0, 0, W, H), tFondo);
+            var panel = new Rect(W * 0.08f, H * 0.08f, W * 0.84f, H * 0.84f);
+            GUI.DrawTexture(panel, tPanel);
+            GUI.DrawTexture(new Rect(panel.x, panel.y, panel.width, 2), tOro);
+            GUI.DrawTexture(new Rect(panel.x, panel.yMax - 2, panel.width, 2), tOro);
+            float m = H * 0.03f;
+
+            GUI.Label(new Rect(panel.x + m, panel.y + m * 0.5f, panel.width * 0.3f, H * 0.07f), "AJUSTES", sTitulo);
+            // pestañas
+            float tw = panel.width * 0.13f, tx = panel.x + panel.width * 0.3f, ty = panel.y + m * 0.6f, th = H * 0.06f;
+            GUI.Label(new Rect(tx - tw * 0.35f, ty, tw * 0.3f, th), "Q", sPestana);
+            for (int i = 0; i < 4; i++)
+            {
+                var r = new Rect(tx + i * tw, ty, tw, th);
+                bool sel = (int)pestana == i;
+                if (GUI.Button(r, NombresPestana[i], sel ? sPestanaSel : sPestana)) { pestana = (Pestana)i; scroll = Vector2.zero; }
+                if (sel) GUI.DrawTexture(new Rect(r.x + r.width * 0.15f, r.yMax - 3, r.width * 0.7f, 3), tOro);
+            }
+            GUI.Label(new Rect(tx + 4 * tw + tw * 0.05f, ty, tw * 0.3f, th), "E", sPestana);
+
+            // filas
+            var lista = opciones[pestana];
+            var zona = new Rect(panel.x + m, panel.y + H * 0.13f, panel.width * 0.6f - m, panel.height - H * 0.13f - H * 0.1f);
+            float fh = Mathf.Min(H * 0.058f, zona.height / lista.Count - 4f);   // sin barra de desplazamiento si caben
+            var interior = new Rect(0, 0, zona.width - 20, lista.Count * (fh + 4));
+            scroll = GUI.BeginScrollView(zona, scroll, interior, false, false);
+            bool algunaResaltada = false;
+            for (int i = 0; i < lista.Count; i++)
+            {
+                var o = lista[i];
+                var r = new Rect(0, i * (fh + 4), interior.width, fh);
+                bool sobre = r.Contains(Event.current.mousePosition);
+                if (sobre) { resaltada = o; algunaResaltada = true; }
+                GUI.DrawTexture(r, sobre || resaltada == o ? tFilaSel : tFila);
+                GUI.Label(new Rect(r.x, r.y, r.width * 0.45f, r.height), o.nombre, sobre ? sFilaSel : sFila);
+                var c = new Rect(r.x + r.width * 0.46f, r.y + fh * 0.12f, r.width * 0.52f, fh * 0.76f);
+                if (o.EsBarra) DibujarBarra(o, c);
+                else DibujarSelector(o, c);
+            }
+            GUI.EndScrollView();
+            if (!algunaResaltada && (resaltada == null || !lista.Contains(resaltada))) resaltada = lista[0];
+
+            // ayuda de la opción
+            var ayuda = new Rect(panel.x + panel.width * 0.63f, zona.y, panel.width * 0.37f - m, zona.height);
+            GUI.DrawTexture(new Rect(ayuda.x - m * 0.5f, ayuda.y, 1, ayuda.height), tBarra);
+            if (resaltada != null)
+            {
+                GUI.Label(new Rect(ayuda.x, ayuda.y, ayuda.width, H * 0.05f), resaltada.nombre, sAyudaTitulo);
+                float alto = sAyuda.CalcHeight(new GUIContent(resaltada.ayuda), ayuda.width);
+                GUI.Label(new Rect(ayuda.x, ayuda.y + H * 0.06f, ayuda.width, alto), resaltada.ayuda, sAyuda);
+                if (!string.IsNullOrEmpty(resaltada.coste))
+                    GUI.Label(new Rect(ayuda.x, ayuda.y + H * 0.07f + alto, ayuda.width, H * 0.04f), "Impacto en el rendimiento: " + resaltada.coste, sCoste);
+            }
+
+            // botones de abajo
+            float bw = panel.width * 0.17f, bh = H * 0.055f, by = panel.yMax - bh - m * 0.6f;
+            if (GUI.Button(new Rect(panel.x + m, by, bw, bh), "Restablecer", sBoton)) Restablecer();
+            GUI.enabled = HayCambios;
+            if (GUI.Button(new Rect(panel.xMax - m - bw * 3 - m, by, bw, bh), "Descartar", sBoton)) editando = AjustesJuego.Actual.Copia();
+            if (GUI.Button(new Rect(panel.xMax - m - bw * 2 - m * 0.5f, by, bw, bh), "Aplicar", sBoton)) Aplicar();
+            GUI.enabled = true;
+            if (GUI.Button(new Rect(panel.xMax - m - bw, by, bw, bh), "Volver (Esc)", sBoton)) Volver();
+            if (HayCambios) GUI.Label(new Rect(panel.x + m + bw + m, by, panel.width * 0.25f, bh), "Hay cambios sin aplicar", sCoste);
+
+            if (preguntarSalir) DibujarPreguntaSalir();
+        }
+
+        private void DibujarSelector(Opcion o, Rect c)
+        {
+            var lista = o.valores(editando);
+            int i = Mathf.Clamp(o.leer(editando), 0, lista.Length - 1);
+            float a = c.height;
+            if (GUI.Button(new Rect(c.x, c.y, a, a), "◀", sFlecha)) Cambiar(o, -1);
+            if (GUI.Button(new Rect(c.x + a, c.y, c.width - 2 * a, a), lista[i], sValor)) Cambiar(o, 1);
+            if (GUI.Button(new Rect(c.xMax - a, c.y, a, a), "▶", sFlecha)) Cambiar(o, 1);
+            // puntos: cuántos valores hay y cuál está puesto (con muchos, como las resoluciones, no)
+            if (lista.Length > 8) return;
+            float pw = Mathf.Min(10f, (c.width - 2 * a) / lista.Length - 3f), px = c.center.x - lista.Length * (pw + 3f) / 2f;
+            for (int k = 0; k < lista.Length; k++)
+                GUI.DrawTexture(new Rect(px + k * (pw + 3f), c.yMax - 3, pw, 2), k == i ? tOro : tBarra);
+        }
+
+        private void DibujarBarra(Opcion o, Rect c)
+        {
+            float v = o.leerF(editando), tw = c.width * 0.22f;
+            var barra = new Rect(c.x, c.center.y - 3, c.width - tw - 8, 6);
+            GUI.DrawTexture(barra, tBarra);
+            float t = Mathf.InverseLerp(o.min, o.max, v);
+            GUI.DrawTexture(new Rect(barra.x, barra.y, barra.width * t, barra.height), tBarraLlena);
+            GUI.DrawTexture(new Rect(barra.x + barra.width * t - 4, barra.y - 6, 8, 18), tOro);
+            var e = Event.current;
+            var zona = new Rect(barra.x - 6, c.y, barra.width + 12, c.height);
+            if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag) && e.button == 0 && zona.Contains(e.mousePosition))
+            {
+                o.escribirF(editando, Mathf.Lerp(o.min, o.max, Mathf.InverseLerp(barra.x, barra.xMax, e.mousePosition.x)));
+                e.Use();
+            }
+            GUI.Label(new Rect(c.xMax - tw, c.y, tw, c.height), o.formato(v), sValor);
+        }
+
+        private Rect Dialogo(float w, float h)
+        {
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), tFondo);
+            var r = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
+            GUI.DrawTexture(r, tPanel);
+            GUI.DrawTexture(new Rect(r.x, r.y, r.width, 2), tOro);
+            return r;
+        }
+
+        private void DibujarPreguntaSalir()
+        {
+            float H = Screen.height;
+            var r = Dialogo(Screen.width * 0.4f, H * 0.24f);
+            GUI.Label(new Rect(r.x + 20, r.y + 15, r.width - 40, H * 0.08f), "Hay cambios sin aplicar. ¿Qué quieres hacer?", sAyudaTitulo);
+            float bw = (r.width - 80) / 3f, bh = H * 0.055f, by = r.yMax - bh - 20;
+            if (GUI.Button(new Rect(r.x + 20, by, bw, bh), "Aplicar", sBoton)) { Aplicar(); if (pantallaAnterior == null) Cerrar(); else preguntarSalir = false; }
+            if (GUI.Button(new Rect(r.x + 40 + bw, by, bw, bh), "Descartar", sBoton)) { editando = AjustesJuego.Actual.Copia(); Cerrar(); }
+            if (GUI.Button(new Rect(r.x + 60 + 2 * bw, by, bw, bh), "Seguir editando", sBoton)) preguntarSalir = false;
+        }
+
+        private void DibujarConfirmarPantalla()
+        {
+            float H = Screen.height;
+            var r = Dialogo(Screen.width * 0.4f, H * 0.24f);
+            int s = Mathf.CeilToInt(confirmarHasta - Time.unscaledTime);
+            GUI.Label(new Rect(r.x + 20, r.y + 15, r.width - 40, H * 0.1f), $"¿Mantener esta configuración de pantalla?\nSe volverá a la anterior en {s} s.", sAyudaTitulo);
+            float bw = (r.width - 60) / 2f, bh = H * 0.055f, by = r.yMax - bh - 20;
+            if (GUI.Button(new Rect(r.x + 20, by, bw, bh), "Mantener", sBoton)) pantallaAnterior = null;
+            if (GUI.Button(new Rect(r.x + 40 + bw, by, bw, bh), "Volver a la anterior", sBoton)) confirmarHasta = 0f;
+        }
+    }
+}

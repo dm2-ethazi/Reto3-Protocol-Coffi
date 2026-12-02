@@ -15,7 +15,7 @@ namespace Anuario.Herramientas
     ///    a la superficie donde se apoya (muro, suelo o techo). Lanza rayos desde los vértices más traseros
     ///    (o más bajos/altos) de sus mallas y guarda el hueco en Herramientas/apoyos_medidos.json.
     ///    Herramientas/modular.py usa ese archivo para pegar cada objeto (hueco 0) al regenerar.
-    ///  - Medir rendimiento (en Play): recorre las salas con la cámara del jugador en el nivel de calidad Clase,
+    ///  - Medir rendimiento (en Play): recorre las salas con la cámara del jugador con el preajuste Media,
     ///    apunta triángulos, batches y FPS desde varios puntos y direcciones, y guarda informe y capturas en _capturas.
     /// </summary>
     public static class ComprobacionesSala
@@ -30,7 +30,7 @@ namespace Anuario.Herramientas
         private static readonly string[] Pared = { "Antorcha", "Retrato", "Estandarte", "Emblema", "Tapiz", "Estanteria", "Estante" };
         private static readonly string[] Techo = { "Cadenas" };
         private static readonly string[] ParedYSuelo = { "Estanteria", "Estante", "Armero", "Alacena" };   // muebles de pie contra el muro
-        private static readonly string[] SinMedir = { "Candelabro_Central", "Candelabro_Torre", "Reja", "Fuego", "Chimenea", "Armero", "Utensilios", "Emblema", "Sello", "Escombros_Rompibles", "Raices", "Marco_Gotico" };   // cuelgan de una cadena / va en su hueco / sin malla / chimenea y armero: su base hueca da lecturas falsas (comprobados a mano) / utensilios: colgados del muro
+        private static readonly string[] SinMedir = { "Candelabro_Central", "Candelabro_Torre", "Reja", "Fuego", "Chimenea", "Armero", "Utensilios", "Emblema", "Sello", "Escombros_Rompibles", "Raices", "Marco_Gotico", "Alacena", "Estante_Venenos", "Llave_", "Jaula_", "Elfo", "Salida_Cripta" };   // cuelgan de una cadena / va en su hueco / sin malla / chimenea y armero: su base hueca da lecturas falsas / alacena y estante de venenos: la mediana mezcla zócalo y muro (comprobados a mano) / utensilios: colgados del muro
 
         private enum Apoyo { Suelo, Pared, Techo }
 
@@ -246,7 +246,7 @@ namespace Anuario.Herramientas
         private static ControladorPrimeraPersona jugador;
         private static CharacterController cc;
         private static Transform camara;
-        private static int calidadAnterior;
+        private static Anuario.Juego.AjustesJuego.Valores calidadAnterior;
         private static bool fondoAnterior;
         private static readonly Dictionary<string, (int maxTri, string donde, float peorFps, float sumaFps, int nFps, float sumaGpu, float peorGpu)> resumen = new();
 
@@ -258,11 +258,13 @@ namespace Anuario.Herramientas
             if (jugador == null || Camera.main == null) { Debug.LogError("[Rendimiento] No encuentro el Jugador o la cámara principal."); return; }
             cc = jugador.GetComponent<CharacterController>(); camara = Camera.main.transform;
             jugador.Bloqueado = true; cc.enabled = false;
-            calidadAnterior = QualitySettings.GetQualityLevel();
+            calidadAnterior = Anuario.Juego.AjustesJuego.Actual.Copia();
             // sin esto el juego se pausa cuando Unity no tiene el foco (Run In Background está desactivado en el proyecto)
             fondoAnterior = Application.runInBackground; Application.runInBackground = true;
-            int clase = System.Array.IndexOf(QualitySettings.names, "Clase");
-            if (clase >= 0) QualitySettings.SetQualityLevel(clase, true);
+            // se mide con el preajuste Media (el de los PCs del aula), sin guardarlo en los ajustes del jugador
+            var media = Anuario.Juego.AjustesJuego.DePreajuste(Anuario.Juego.AjustesJuego.Preajuste.Media, Anuario.Juego.AjustesJuego.Actual);
+            media.vsync = false; media.limiteFps = Anuario.Juego.AjustesJuego.LimitesFps.Length - 1;   // sin límite de FPS: si no, todo sale a 60
+            Anuario.Juego.AjustesJuego.Aplicar(media, guardar: false);
 
             muestras = new List<Muestra>();
             foreach (var sonda in Object.FindObjectsByType<ReflectionProbe>(FindObjectsSortMode.None).OrderBy(s => s.name + s.transform.position.x))
@@ -291,7 +293,7 @@ namespace Anuario.Herramientas
             resumen.Clear();
             paso = -1; Siguiente();
             EditorApplication.update += Avanzar;
-            Debug.Log($"[Rendimiento] {muestras.Count} vistas en calidad {QualitySettings.names[QualitySettings.GetQualityLevel()]}…");
+            Debug.Log($"[Rendimiento] {muestras.Count} vistas con gráficos {Anuario.Juego.AjustesJuego.Actual.preajuste}…");
         }
 
         private static void Siguiente()
@@ -335,12 +337,12 @@ namespace Anuario.Herramientas
         private static void Terminar()
         {
             EditorApplication.update -= Avanzar;
-            var txt = new StringBuilder($"Calidad: {QualitySettings.names[QualitySettings.GetQualityLevel()]}  ({muestras.Count} vistas)\n");
+            var txt = new StringBuilder($"Gráficos: {Anuario.Juego.AjustesJuego.Actual.preajuste}  ({muestras.Count} vistas)\n");
             foreach (var kv in resumen.OrderBy(k => k.Key))
                 txt.AppendLine($"{kv.Key}: máx {kv.Value.maxTri:N0} triángulos en {kv.Value.donde}; FPS medio {(kv.Value.nFps > 0 ? kv.Value.sumaFps / kv.Value.nFps : 0):0} (peor dirección {kv.Value.peorFps:0}); GPU medio {(kv.Value.nFps > 0 ? kv.Value.sumaGpu / kv.Value.nFps : 0):0.0} ms (peor {kv.Value.peorGpu:0.0} ms)");
             File.WriteAllText(Path.Combine(carpeta, "rendimiento.csv"), csv.ToString());
             File.WriteAllText(Path.Combine(carpeta, "resumen.txt"), txt.ToString());
-            QualitySettings.SetQualityLevel(calidadAnterior, true);
+            Anuario.Juego.AjustesJuego.Aplicar(calidadAnterior, guardar: false);
             Application.runInBackground = fondoAnterior;
             cc.enabled = true; jugador.Bloqueado = false;
             Debug.Log("[Rendimiento] Terminado: " + carpeta + "\n" + txt);

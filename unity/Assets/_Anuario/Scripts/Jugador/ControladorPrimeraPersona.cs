@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Anuario.Jugador
@@ -46,7 +46,17 @@ namespace Anuario.Jugador
             if (camara == null && Camera.main != null) camara = Camera.main.transform;
         }
 
-        private void Start() => BloquearCursor(true);
+        private void Start()
+        {
+            BloquearCursor(true);
+            AlCambiarAjustes();
+            Anuario.Juego.AjustesJuego.Cambiado += AlCambiarAjustes;
+        }
+
+        private void OnDestroy() => Anuario.Juego.AjustesJuego.Cambiado -= AlCambiarAjustes;
+
+        // campo de visión y antialiasing de la cámara del jugador (menú de ajustes)
+        private void AlCambiarAjustes() => Anuario.Juego.AjustesJuego.AplicarCamara(camara != null ? camara.GetComponent<Camera>() : Camera.main, Anuario.Juego.AjustesJuego.Actual);
 
         private void Update()
         {
@@ -63,8 +73,10 @@ namespace Anuario.Jugador
 
         private void Mirar(Vector2 delta)
         {
-            transform.Rotate(Vector3.up, delta.x * sensibilidadRaton);
-            pitch = Mathf.Clamp(pitch - delta.y * sensibilidadRaton, -limiteVertical, limiteVertical);
+            var a = Anuario.Juego.AjustesJuego.Actual;
+            float s = sensibilidadRaton * a.sensibilidad;
+            transform.Rotate(Vector3.up, delta.x * s);
+            pitch = Mathf.Clamp(pitch - delta.y * s * (a.invertirY ? -1f : 1f), -limiteVertical, limiteVertical);
             if (camara != null) camara.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 

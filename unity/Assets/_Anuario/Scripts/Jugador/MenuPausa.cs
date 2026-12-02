@@ -1,57 +1,49 @@
+using Anuario.Juego;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Anuario.Jugador
 {
     /// <summary>
-    /// Menú de pausa (Esc) con el selector de calidad gráfica, y F1 para cambiarla en cualquier momento.
-    /// Niveles (Project Settings > Quality): "Alta" para PCs con gráfica y "Clase" para los equipos
-    /// del aula (render al 85 %, sin SSAO, sombras más pequeñas, texturas a 1K y menos partículas).
-    /// La elección se guarda en PlayerPrefs y se recupera al arrancar.
+    /// Menú de pausa (Esc): Continuar, Ajustes (<see cref="MenuAjustes"/>: pantalla, gráficos, controles y sonido)
+    /// y Salir. F1 cambia el preajuste de gráficos en cualquier momento (Baja, Media, Alta, Ultra).
+    /// Los ajustes los guarda y aplica <see cref="AjustesJuego"/>.
     /// </summary>
     [DefaultExecutionOrder(50)]
     [RequireComponent(typeof(ControladorPrimeraPersona))]
     public class MenuPausa : MonoBehaviour
     {
-        public const string NivelAlto = "Alta";
-        public const string NivelClase = "Clase";
-        private const string Clave = "Anuario.Calidad";
-
         private ControladorPrimeraPersona control;
+        private MenuAjustes ajustes;
         private bool abierto;
         private float avisoHasta;
         private GUIStyle titulo, texto, boton;
+        private int altoEstilos;
 
         private void Awake()
         {
             control = GetComponent<ControladorPrimeraPersona>();
-            string guardado = PlayerPrefs.GetString(Clave, "");
-            if (guardado != "") Aplicar(guardado, false);
+            ajustes = GetComponent<MenuAjustes>();
+            if (ajustes == null) ajustes = gameObject.AddComponent<MenuAjustes>();
         }
 
-        public static string NivelActual => QualitySettings.names[QualitySettings.GetQualityLevel()];
-
-        /// <summary>Cambia de nivel por nombre (si existe) y lo recuerda.</summary>
-        public void Aplicar(string nombre, bool avisar = true)
+        /// <summary>F1: siguiente preajuste (Personalizada pasa a Baja).</summary>
+        private void SiguientePreajuste()
         {
-            int i = System.Array.IndexOf(QualitySettings.names, nombre);
-            if (i < 0) return;
-            QualitySettings.SetQualityLevel(i, true);
-            PlayerPrefs.SetString(Clave, nombre);
-            PlayerPrefs.Save();
-            if (avisar) avisoHasta = Time.unscaledTime + 2f;
+            var p = AjustesJuego.Actual.preajuste;
+            AjustesJuego.AplicarPreajuste(p >= AjustesJuego.Preajuste.Ultra ? AjustesJuego.Preajuste.Baja : p + 1);
+            avisoHasta = Time.unscaledTime + 2f;
         }
-
-        private void Alternar() => Aplicar(NivelActual == NivelClase ? NivelAlto : NivelClase);
 
         private void Update()
         {
             var teclado = Keyboard.current;
             if (teclado == null) return;
 
-            if (teclado.f1Key.wasPressedThisFrame) Alternar();
+            if (teclado.f1Key.wasPressedThisFrame && !ajustes.Abierto) SiguientePreajuste();
 
-            if (teclado.escapeKey.wasPressedThisFrame)
+            // con los ajustes abiertos, Esc es suyo (vuelve a la pausa)
+            if (teclado.escapeKey.wasPressedThisFrame && !ajustes.Abierto && ajustes.FrameCierre != Time.frameCount)
             {
                 if (abierto) Cerrar();
                 else if (!control.Bloqueado) Abrir();   // si está mirando un retrato, Esc es para salir de él
@@ -74,8 +66,9 @@ namespace Anuario.Jugador
 
         private void Estilos()
         {
-            if (titulo != null) return;
             int h = Screen.height;
+            if (titulo != null && altoEstilos == h) return;
+            altoEstilos = h;
             titulo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.05f), fontStyle = FontStyle.Bold };
             titulo.normal.textColor = new Color(0.93f, 0.86f, 0.7f);
             texto = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.022f) };
@@ -87,12 +80,14 @@ namespace Anuario.Jugador
         {
             Estilos();
             float w = Screen.width, h = Screen.height;
+            string preajuste = AjustesJuego.NombresPreajuste[(int)AjustesJuego.Actual.preajuste];
             if (!abierto)
             {
                 if (Time.unscaledTime < avisoHasta)
-                    GUI.Label(new Rect(0, h * 0.06f, w, h * 0.05f), "Calidad: " + NivelActual + "   (F1 para cambiar)", texto);
+                    GUI.Label(new Rect(0, h * 0.06f, w, h * 0.05f), "Gráficos: " + preajuste + "   (F1 para cambiar)", texto);
                 return;
             }
+            if (ajustes.Abierto) return;
 
             GUI.color = new Color(0, 0, 0, 0.72f);
             GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
@@ -102,10 +97,9 @@ namespace Anuario.Jugador
             GUI.Label(new Rect(0, y - h * 0.1f, w, h * 0.08f), "Pausa", titulo);
             if (GUI.Button(new Rect(x, y, bw, bh), "Continuar", boton)) Cerrar();
             y += bh * 1.3f;
-            if (GUI.Button(new Rect(x, y, bw, bh), "Calidad: " + NivelActual, boton)) Alternar();
+            if (GUI.Button(new Rect(x, y, bw, bh), "Ajustes", boton)) ajustes.Abrir(null);
             y += bh * 1.05f;
-            GUI.Label(new Rect(0, y, w, bh * 0.8f), NivelActual == NivelClase
-                ? "Clase: para ordenadores sin tarjeta gráfica (60 FPS)" : "Alta: sombras, oclusión ambiental y texturas a tope", texto);
+            GUI.Label(new Rect(0, y, w, bh * 0.8f), "Gráficos: " + preajuste, texto);
             y += bh * 1.1f;
             if (GUI.Button(new Rect(x, y, bw, bh), "Salir", boton))
             {
@@ -115,7 +109,7 @@ namespace Anuario.Jugador
                 Application.Quit();
 #endif
             }
-            GUI.Label(new Rect(0, h * 0.86f, w, h * 0.05f), "Esc: volver   ·   F1: cambiar calidad   ·   E: usar", texto);
+            GUI.Label(new Rect(0, h * 0.86f, w, h * 0.05f), "Esc: volver   ·   F1: cambiar gráficos   ·   E: usar", texto);
         }
     }
 }

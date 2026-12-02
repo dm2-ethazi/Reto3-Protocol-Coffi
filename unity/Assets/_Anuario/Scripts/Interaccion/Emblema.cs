@@ -9,7 +9,8 @@ namespace Anuario.Interaccion
     /// Según dónde esté:
     ///  - dentro de un cofre (a menos de 1 m): aparece flotando encima cuando el cofre se abre;
     ///  - junto a un sello (a menos de 2,5 m): aparece cuando el sello se rompe;
-    ///  - el de Ravenclaw está escrito con tinta invisible: solo se ve (y se puede coger) con Lumos encendido y cerca.
+    ///  - el de Ravenclaw está escrito con tinta invisible: solo se ve (y se puede coger) con Lumos encendido y cerca;
+    ///  - dentro de una jaula (a menos de 1,5 m): aparece cuando la jaula sube (al derribar las llaves aladas de su casa).
     /// </summary>
     public class Emblema : Interactuable
     {
@@ -19,6 +20,7 @@ namespace Anuario.Interaccion
         private bool soloLumos;
         private Cofre cofre;
         private Sello sello;
+        private JaulaEmblema jaula;
         private Renderer[] renders;
         private Collider[] colisiones;
         private Light brillo;
@@ -32,7 +34,8 @@ namespace Anuario.Interaccion
             !Progreso.Encontrado(casa)
             && (cofre == null || cofre.Abierto)
             && (sello == null || sello.Roto)
-            && (!soloLumos || (Hechizos.LumosActivo && Vector3.Distance(Hechizos.PosicionVarita, transform.position) < distanciaLumos));
+            && (jaula == null || jaula.Abierta)
+            && (jaula != null || !soloLumos || (Hechizos.LumosActivo && Vector3.Distance(Hechizos.PosicionVarita, transform.position) < distanciaLumos));
 
         private void Start()
         {
@@ -41,7 +44,10 @@ namespace Anuario.Interaccion
             soloLumos = casa == Casa.Ravenclaw;
             cofre = Cercano<Cofre>(1.0f);
             sello = Cercano<Sello>(2.5f);
-            renders = GetComponentsInChildren<Renderer>();
+            jaula = Cercano<JaulaEmblema>(1.5f);
+            if (jaula != null) { cofre = null; sello = null; soloLumos = false; }   // dentro de su jaula: lo abren las llaves aladas
+            // sin la caja "Colision" (su render está apagado: si se encendiera, el emblema saldría dentro de un cubo)
+            renders = System.Array.FindAll(GetComponentsInChildren<Renderer>(), r => r.name != "Colision");
             colisiones = GetComponentsInChildren<Collider>();
             foreach (var c in colisiones) c.isTrigger = true;          // no estorba el paso; el rayo de E lo encuentra igual
             basePos = transform.position;

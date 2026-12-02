@@ -436,7 +436,9 @@ def crear():
     alb, nor = ladrillo()
     piedra_alb = re.search(r'guid: (\w+)', open(TEX + '/T_Piedra_Albedo.png.meta').read()).group(1)
     piedra_nor = re.search(r'guid: (\w+)', open(TEX + '/T_Piedra_Normal.png.meta').read()).group(1)
-    G = {n: guid_mat('M_' + n) for n in ('Madera', 'Terciopelo')}
+    G = {n: guid_mat('M_' + n) for n in ('Madera',)}
+    # terciopelo rojo real (Poly Haven velour_velvet, 28 cm): cortina de los retratos y cojines; sin relieve (es tela)
+    G['Terciopelo'] = mat_pbr('M_Terciopelo', 'velour_velvet', 0.284, tinte=(0.5, 0.42, 0.42), suavidad=0.22, relieve=0.0)   # oscuro y mate: si no parece plastico
     # texturas reales CC0 (Poly Haven) para la piedra, bovedas, suelos, ladrillo, cripta y roca
     G['Piedra'] = mat_pbr('M_Piedra', 'stone_wall_04', 1.7, tinte=(0.82, 0.8, 0.76), relieve=0.014)        # sillería vieja de juntas hundidas
     G['Sillar'] = mat_pbr('M_Sillar', 'medieval_blocks_03', 2.0, tinte=(0.8, 0.78, 0.74), relieve=0.008)    # pilares, nervios, molduras

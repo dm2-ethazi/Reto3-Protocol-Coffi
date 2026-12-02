@@ -344,7 +344,8 @@ def sello_anuario_sitio():
 PIEZAS = {
     'SM_Marco_Gotico': marco_gotico_sitio, 'SM_Sello_Anuario': sello_anuario_sitio,
     'SM_Cascotes_A': cascotes_a_sitio, 'SM_Cascotes_B': cascotes_b_sitio, 'SM_Losa_Partida': losa_partida_sitio,
-    'SM_Raices_Colgantes': raices_sitio, 'SM_Emblema': emblema_sitio, 'SM_Banco_Piedra': banco_sitio, 'SM_Pozo': pozo_sitio,
+    'SM_Raices_Colgantes': raices_sitio, 'SM_Raices_Boveda': raices_sitio, 'SM_Raices_Muro': raices_sitio, 'SM_Emblema_Hufflepuff': emblema_sitio, 'SM_Emblema': emblema_sitio,
+    'SM_Emblema_Gryffindor': emblema_sitio, 'SM_Emblema_Ravenclaw': emblema_sitio, 'SM_Emblema_Slytherin': emblema_sitio, 'SM_Banco_Piedra': banco_sitio, 'SM_Pozo': pozo_sitio,
     'SM_Urnas': urnas_sitio, 'SM_Mesita': mesita_sitio,
     'SM_Nota': nota,
     'SM_Sillon': sillon_sitio,
