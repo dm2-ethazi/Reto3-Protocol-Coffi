@@ -23,6 +23,9 @@ lee `.env` desde `backend/` o desde la raíz; `.env` está ignorado por Git.
 | GET | `/api/v1/exports/csv/characters` | Sí | CSV de 23 columnas en streaming ([#9](#csv-de-personajes-9)) |
 | POST | `/api/v1/imports/csv?modo=merge` | Sí | `202 {import_id, altas, actualizaciones, …}`: importa el CSV |
 | POST | `/api/v1/snapshots` | Sí | `202 {snapshot_id, modo}`: exporta o restaura ANR1 v2 ([formato](#snapshot-binario-anr1-v2-14)) |
+| GET | `/api/v1/sources/xml/characters[/{slug}]` | Sí | Claves de los documentos, o el XML de uno ([#13](#capa-xml-por-api-y-consultas-q1q6-13)) |
+| POST/PUT/DELETE | `/api/v1/sources/xml/characters[/{slug}]` | Sí | Alta, edición de los seis campos documentales y borrado (Q6) |
+| POST | `/api/v1/sources/xml/query` | Sí | Filas de la consulta Q1–Q6 pedida |
 | GET | `/openapi.json` | No | Esquema OpenAPI |
 | GET | `/docs` | No | Documentación interactiva |
 
@@ -191,6 +194,7 @@ reciben los valores como variables externas: ningún slug ni documento se concat
 | `validar(xml)` | Q5 sin escribir |
 | `borrar(slug)` | Q6 |
 | `claves()` | `(slug, colección, potterdb_id)` de cada documento, para `verify` (#15) |
+| `q1_casa`, `q2_buscar`, `q3_recuento`, `q4_modificar`, `q5_validar` | Catálogo de §4.4 ([#13](#capa-xml-por-api-y-consultas-q1q6-13)) |
 | `documentos()` | Todos los documentos, para el snapshot ANR1 |
 
 Errores: sin conexión, credenciales rechazadas o 5xx → `503 BASEX_UNAVAILABLE`; consulta rechazada
@@ -252,6 +256,93 @@ Compose de la demo (#18) no se publica y la API usa `BASEX_URL=http://basex:8984
 
 Probado contra BaseX 11.9: las dos pruebas de integración pasan y una modificación con
 `replace value of node` sobrevive a reiniciar el servidor (T-24).
+
+## Capa XML por API y consultas Q1–Q6 (#13)
+
+Contrato §3, §4.4 y §4.6 · issue #13. Código: `app/api/v1/routes/sources_xml.py`, los métodos
+`crear`, `editar`, `retirar` y `consultar` de `app/services/xml.py` y el catálogo de
+`app/repositories/basex.py`. Sin `BASEX_PASSWORD` todas estas rutas responden
+`503 BASEX_UNAVAILABLE`.
+
+### Rutas
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/sources/xml/characters` | `[{slug, coleccion, potterdb_id, ruta}]` de cada documento |
+| GET | `/sources/xml/characters/{slug}` | El documento tal y como está en BaseX (`application/xml`, ruta en `X-Ruta`) |
+| POST | `/sources/xml/characters` | `201`: crea la ficha de un personaje vivo que no la tiene |
+| PUT | `/sources/xml/characters/{slug}` | Escribe los campos documentales enviados (PUT parcial) |
+| DELETE | `/sources/xml/characters/{slug}` | `204`: Q6, borra el documento y comprueba que ya no está |
+| POST | `/sources/xml/query` | `{query, variables}` → `{query, descripcion, variables, total, filas}` |
+
+Solo se escriben los seis campos que el documento posee: `resena`, `nacimiento`, `muerte`,
+`familia`, `puestos` y `titulos`. `nombre`, `alias`, `casa`, `slug`, `potterdb_id`, `control` y
+el resto de claves copiadas devuelven `409 XML_FIELD_READ_ONLY`: la identidad y la casa se
+cambian en `/characters`, que ya mueve el documento de colección. Una clave desconocida es
+`400 VALIDATION_ERROR` y un documento que no valida el XSD, `422 XML_VALIDATION_FAILED` sin
+guardar nada.
+
+- **PUT** limpia los valores como la importación (NFC, trim, listas sin vacíos ni duplicados). Un
+  texto vacío, `null` o una lista vacía retiran el campo. Cada campo de fuente escrito queda
+  marcado en `control` en la misma actualización; la reseña no se marca porque siempre es local.
+  Responde `{slug, coleccion, ruta, documento, vivo}` con el documento releído de BaseX.
+- **POST** recibe `{slug, …campos}`. Necesita PostgreSQL (`409 PERSISTENCE_INCOMPLETE` si no
+  hay `DATABASE_URL`) porque copia nombre, alias, casa y `potterdb_id` de la fila del personaje
+  (`404` si no existe o está borrado). Si ya hay ficha, `409 SLUG_ALREADY_EXISTS`.
+- **`vivo`** es la única excepción de §4.6: escribir la muerte la recalcula en PostgreSQL en la
+  misma petición (`false` si hay muerte, `null` si no). Se actualiza la fila sin confirmar, se
+  escribe BaseX y solo entonces se confirma; si BaseX falla o el XML no valida, la fila se revierte.
+  Borrar una ficha con muerte devuelve `vivo` a `null`. Sin PostgreSQL la escritura XML sigue
+  funcionando y `verify` (#15) detecta el desfase.
+
+```bash
+curl -X PUT -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"resena": "El niño que vivió", "familia": ["James Potter", "Lily Potter"]}' \
+  http://127.0.0.1:8000/api/v1/sources/xml/characters/harry-potter
+```
+
+### Catálogo Q1–Q6
+
+El cliente nunca envía XQuery: manda el identificador y sus parámetros como texto, que es lo que
+ya hace la pantalla Capas del escritorio. Las consultas son fijas en el repositorio y los valores
+viajan como variables externas.
+
+| Query | Variables | XQuery | Filas |
+|---|---|---|---|
+| Q1 | `casa` (`Gryffindor`, `gryffindor` o `sin-casa`) | predicado y orden sobre `collection('anuario/' \|\| $casa)` | `slug, nombre, nacimiento, muerte` |
+| Q2 | `texto` | `contains(lower-case(nombre))` o `some $a in alias satisfies …` | `slug, nombre, casa, alias, coincide_en` |
+| Q3 | — | `count(collection('anuario/' \|\| $c)/personaje)` por colección | `casa, total` (las cinco) |
+| Q4 | `slug`, `campo`, `valor` | `copy … modify (replace value of node …)` + marca en `control` + `validate:xsd-report` + `db:put`, y relectura | `slug, coleccion, campo, valor, marcado` |
+| Q5 | `slug` | `validate:xsd-report` del documento guardado | `slug, valido, errores` |
+| Q6 | `slug` | `db:delete('anuario', $ruta)` y relectura | `slug, borrados, quedan` |
+
+En Q4 las listas (`familia`, `puestos`, `titulos`) van como array JSON (`["James", "Lily"]`) o
+separadas por `|`, y un valor vacío retira el campo. Q4 sobre `muerte` y Q6 recalculan `vivo`
+igual que PUT y DELETE. El XSD viaja como variable en cada consulta porque BaseX corre en otro
+contenedor y no tiene `/app/schemas/anuario.xsd`; el efecto es el mismo que
+`validate:xsd(…, '/app/schemas/anuario.xsd')`.
+
+`400 QUERY_NOT_ALLOWED` sin llegar a BaseX (T-19): identificador fuera del catálogo (incluida
+cualquier XQuery), parámetro obligatorio ausente o vacío, o parámetros de más. Un campo de Q4 que
+es clave copiada da `409 XML_FIELD_READ_ONLY`, y un slug sin ficha, `404 CHARACTER_NOT_FOUND`.
+
+```bash
+curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"query": "Q4", "variables": {"slug": "harry-potter", "campo": "resena", "valor": "Buscador"}}' \
+  http://127.0.0.1:8000/api/v1/sources/xml/query
+```
+
+### Pruebas
+
+- `tests/test_xml_consultas.py`: Q1–Q6 con el doble de BaseX, marcas, listas, XML inválido sin
+  guardar, `vivo` y T-19 (ninguna consulta rechazada llega a BaseX).
+- `tests/test_sources_xml_api.py`: rutas con la forma de las peticiones del escritorio,
+  `XML_FIELD_READ_ONLY`, `503` sin BaseX, y confirmación o reversión de PostgreSQL.
+- `tests/test_basex_integracion.py::test_catalogo_q1_q6_contra_basex_real`: el catálogo contra
+  BaseX 11.9 real, incluida una recarga de PotterDB que no pisa la familia marcada ni la reseña.
+
+Probado contra BaseX 11.9: la reseña escrita con Q4 sigue ahí después de parar y arrancar el
+servidor (T-24).
 
 ## Calidad
 
