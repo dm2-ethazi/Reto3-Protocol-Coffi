@@ -18,7 +18,7 @@ lee `.env` desde `backend/` o desde la raíz; `.env` está ignorado por Git.
 
 | Método | Ruta | Token | Respuesta |
 |---|---|---|---|
-| GET | `/health` | No | `{estado, version, capas}` |
+| GET | `/health` | No | `{estado, version, capas}`; `xml` consulta BaseX de verdad |
 | GET | `/api/v1/characters/{slug}/trace` | Sí | Presencia y checksum por capa |
 | GET | `/api/v1/exports/csv/characters` | Sí | CSV de 23 columnas en streaming ([#9](#csv-de-personajes-9)) |
 | POST | `/api/v1/imports/csv?modo=merge` | Sí | `202 {import_id, altas, actualizaciones, …}`: importa el CSV |
@@ -120,9 +120,9 @@ lápida (`borrado_en`) no se resucita.
 El informe (`importacion`) guarda fecha de inicio y fin, páginas, altas, actualizaciones,
 conservados por edición, descartes, lápidas y duración.
 
-Quedan fuera de esta issue, por no ser el JSON de evidencia: la descarga del retrato a
-`data/media` (capa de medios, §4.7) y la regeneración del documento XML, que hace
-`app.cli.narrativa` en #12.
+Queda fuera de esta issue, por no ser el JSON de evidencia, la descarga del retrato a
+`data/media` (capa de medios, §4.7). La regeneración del documento XML la hace la propia
+importación cuando BaseX está configurado (ver [Carga de narrativa](#carga-de-narrativa)).
 
 Pruebas: `tests/test_normalizador.py` (limpieza, NFC, alias, varita, casa, huella),
 `tests/test_importador_potterdb.py` (paginación, evidencia, índice, reintentos y 502),
@@ -217,6 +217,17 @@ Errores: sin conexión, credenciales rechazadas o 5xx → `503 BASEX_UNAVAILABLE
 `family_members`, `jobs`, `titles`, `alias_names`) con la limpieza de §4.2: NFC, trim, vacío a
 NULL y listas sin duplicados. Cuando exista el Normalizador de #8 debería delegar en él.
 
+#### Dentro de la importación
+
+`POST /imports` también regenera los documentos cuando hay `BASEX_PASSWORD`. Después de
+confirmar PostgreSQL, cada fila consolidada (alta, actualización o sin cambios; nunca una lápida)
+carga su narrativa con el **slug local** y la **casa final de la fila**, que ya respeta su marca,
+así que el documento cae en la colección correcta. `vivo` se proyecta desde la muerte del
+documento: `false` si la hay; si no, solo se corrige un `false` que ya no tiene de dónde salir.
+Un fallo de BaseX se registra en el log y no deshace la importación: `verify` lista el documento
+que falte y `reconcile` lo crea (#15). Las
+páginas sin cambios no se reprocesan, igual que en PostgreSQL.
+
 #### CLI
 
 Carga páginas JSON:API ya guardadas como evidencia, sin llamar a PotterDB:
@@ -227,8 +238,7 @@ uv run python -m app.cli.narrativa ../data/raw/potterdb
 
 Imprime `{paginas, alta, actualizacion, sin_cambios, descartes, movidos,
 conservados_por_edicion, errores}`. Repetirla sin cambios da todo en `sin_cambios`. La colección
-sale de la casa de PotterDB; dentro de la importación (#8) debe salir de la casa final de
-PostgreSQL, que respeta la marca de `campos_editados`.
+sale de la casa de PotterDB; dentro de la importación sale de la casa final de PostgreSQL.
 
 ### Servicio en Docker
 
