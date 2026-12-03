@@ -7,9 +7,11 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 /** Mapper JSON compartido y utilidades de presentación. */
 public final class Json {
 
+    /** Mapper único del proceso, con la salida indentada para las vistas de Capas. */
     private static final ObjectMapper MAPPER = new ObjectMapper()
             .enable(SerializationFeature.INDENT_OUTPUT);
 
+    /** Utilidad estática: no se instancia. */
     private Json() {
     }
 

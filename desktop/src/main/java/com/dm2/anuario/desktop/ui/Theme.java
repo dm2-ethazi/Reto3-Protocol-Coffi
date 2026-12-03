@@ -9,6 +9,7 @@ import java.util.Objects;
 /** Tema claro (pergamino) u oscuro (tinta) sobre el mismo CSS (contrato §7.1). */
 public final class Theme {
 
+    /** Utilidad estática: no se instancia. */
     private Theme() {
     }
 

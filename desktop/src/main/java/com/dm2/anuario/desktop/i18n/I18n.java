@@ -8,9 +8,13 @@ import java.util.ResourceBundle;
 /** Traducciones de la interfaz: español e inglés (contrato §6.2). */
 public final class I18n {
 
+    /** Ruta base de los bundles: {@code i18n/messages_es.properties} y {@code _en}. */
     private static final String BUNDLE = "i18n.messages";
 
+    /** Código del idioma activo ({@code es} o {@code en}). */
     private String language;
+
+    /** Bundle cargado para el idioma activo. */
     private ResourceBundle bundle;
 
     /** Carga el bundle del idioma pedido (español si el valor no se reconoce). */

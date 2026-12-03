@@ -36,10 +36,19 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML private Button helpButton;
     @FXML private Button aboutButton;
 
+    /** Pila de rutas visitadas para el botón Atrás. */
     private final Deque<Route> history = new ArrayDeque<>();
+
+    /** Carga FXML e inyecta dependencias en los controladores de cada pantalla. */
     private ViewLoader loader;
+
+    /** Ruta que se está mostrando; empieza en el Anuario. */
     private Route current = Route.anuario();
+
+    /** Controlador de la pantalla actual; se usa para refrescar o lanzar consultas. */
     private Object currentController;
+
+    /** Los atajos de teclado se instalan una sola vez por escena. */
     private boolean shortcutsInstalled;
 
     @FXML
@@ -225,6 +234,7 @@ public final class ShellController extends BaseController implements Navigator {
         }
     }
 
+    /** Ayuda de atajos de teclado en un diálogo de un solo botón. */
     @FXML
     private void showShortcuts() {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);

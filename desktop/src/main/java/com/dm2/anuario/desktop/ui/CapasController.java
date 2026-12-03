@@ -71,6 +71,7 @@ public final class CapasController extends BaseController implements RoutedScree
         readButton.requestFocus();
     }
 
+    /** Sin datos por ruta: la pantalla se abre vacía y la consulta se lanza a mano. */
     @Override
     public void onShown(Route route) {
         // La pantalla no depende de la ruta: se abre vacía y se consulta a mano.

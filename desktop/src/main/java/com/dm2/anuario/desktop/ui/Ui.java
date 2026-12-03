@@ -31,6 +31,7 @@ public final class Ui {
     /** Ancho máximo del texto de un diálogo: más allá, la línea se vuelve incómoda de leer. */
     private static final double DIALOG_TEXT_WIDTH = 548;
 
+    /** Utilidad estática: no se instancia. */
     private Ui() {
     }
 

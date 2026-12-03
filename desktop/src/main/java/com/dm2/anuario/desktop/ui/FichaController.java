@@ -42,6 +42,7 @@ public final class FichaController extends BaseController implements RoutedScree
     @FXML private Button backButton;
     @FXML private Button refreshButton;
 
+    /** Ficha que se está mostrando; {@code null} mientras no llega del servidor. */
     private Character character;
 
     @FXML

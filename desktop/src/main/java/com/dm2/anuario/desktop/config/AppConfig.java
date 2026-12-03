@@ -16,18 +16,30 @@ import java.util.Properties;
  */
 public final class AppConfig {
 
+    /** URL de la API por defecto: el backend local del contrato. */
     public static final String DEFAULT_BASE_URL = "http://localhost:8000/api/v1";
+
+    /** Idioma por defecto del escritorio. */
     public static final String DEFAULT_LANGUAGE = "es";
+
+    /** Tema por defecto: pergamino claro. */
     public static final String DEFAULT_THEME = "light";
 
+    /** Nombre del fichero de configuración dentro del perfil del usuario. */
     private static final String FILE_NAME = "config.properties";
 
+    /** Fichero del que se lee y en el que se guarda la configuración. */
     private final Path file;
 
     /** Ajustes en memoria; se escriben en disco solo cuando el usuario pulsa Guardar. */
     private String baseUrl = DEFAULT_BASE_URL;
+    /** Token Bearer de las peticiones; vacío si no hay autenticación configurada. */
     private String token = "";
+
+    /** Idioma activo: {@code es} o {@code en}. */
     private String language = DEFAULT_LANGUAGE;
+
+    /** Tema activo: {@code light} o {@code dark}. */
     private String theme = DEFAULT_THEME;
 
     /** Configuración del perfil del usuario ({@code ~/.anuario-desktop/config.properties}). */
