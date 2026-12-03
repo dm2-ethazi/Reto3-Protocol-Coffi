@@ -84,7 +84,10 @@ public final class AppConfig {
         while (value.endsWith("/")) {
             value = value.substring(0, value.length() - 1);
         }
-        return value;
+        int scheme = value.indexOf("://");
+        String host = scheme >= 0 ? value.substring(scheme + 3) : value;
+        // Si el usuario escribió solo el host, faltan las rutas de negocio: se añade /api/v1.
+        return host.indexOf('/') < 0 ? value + "/api/v1" : value;
     }
 
     public void load() {

@@ -170,6 +170,14 @@ public final class AjustesController extends BaseController implements RoutedScr
             }
             return String.join(", ", values);
         }
+        if (layers.isObject()) {
+            List<String> names = new ArrayList<>();
+            var fields = layers.fieldNames();
+            while (fields.hasNext()) {
+                names.add(fields.next());
+            }
+            return String.join(", ", names);
+        }
         return layers.asText();
     }
 
