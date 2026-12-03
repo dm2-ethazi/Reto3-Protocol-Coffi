@@ -1,3 +1,9 @@
+"""Router de /api/v1: agrupa las rutas de cada área del contrato.
+
+El orden de inclusión no cambia el comportamiento, pero mantiene `/characters` antes que sus
+rutas derivadas (`/trace`), que es el orden en el que aparecen en la documentación.
+"""
+
 from fastapi import APIRouter
 
 from app.api.v1.routes import (

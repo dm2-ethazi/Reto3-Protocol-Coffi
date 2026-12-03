@@ -85,6 +85,8 @@ def _en_transaccion[T](
     responses=_COMUNES,
 )
 def listar_documentos(xml: Xml) -> list[ClaveDocumento]:
+    """Claves de todos los documentos de la base, en orden de ruta."""
+
     return xml.claves()
 
 
@@ -100,6 +102,8 @@ def listar_documentos(xml: Xml) -> list[ClaveDocumento]:
     },
 )
 def ver_documento(slug: SlugPath, xml: Xml) -> Response:
+    """Devuelve el XML tal cual y su ruta en la cabecera `X-Ruta`."""
+
     ruta, documento = xml.crudo(slug)
     return Response(content=documento, media_type="application/xml", headers={"X-Ruta": ruta})
 
@@ -127,6 +131,8 @@ def crear_documento(
     xml: Xml,
     conexion: ConexionOpcional,
 ) -> VistaDocumento:
+    """Copia la identidad de PostgreSQL y crea el documento con los campos enviados."""
+
     if conexion is None:
         raise PersistenceIncompleteError("Crear una ficha necesita la identidad de PostgreSQL")
     identidad = RepositorioPostgres(conexion).detalle(alta.slug)
@@ -152,6 +158,8 @@ def editar_documento(
     xml: Xml,
     conexion: ConexionOpcional,
 ) -> VistaDocumento:
+    """PUT parcial de los seis campos documentales, con `vivo` recalculado en la transacción."""
+
     return _en_transaccion(conexion, lambda p: xml.editar(slug, edicion, p))
 
 
@@ -170,6 +178,8 @@ def editar_documento(
     },
 )
 def borrar_documento(slug: SlugPath, xml: Xml, conexion: ConexionOpcional) -> Response:
+    """Retira el documento de BaseX (Q6); la fila de PostgreSQL se queda como está."""
+
     _en_transaccion(conexion, lambda p: xml.retirar(slug, p))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -187,4 +197,6 @@ def borrar_documento(slug: SlugPath, xml: Xml, conexion: ConexionOpcional) -> Re
     responses=_ESCRITURA,
 )
 def consultar(consulta: ConsultaXml, xml: Xml, conexion: ConexionOpcional) -> ResultadoConsulta:
+    """Ejecuta Q1–Q6 con sus variables; nunca se acepta XQuery libre."""
+
     return _en_transaccion(conexion, lambda p: xml.consultar(consulta, p))

@@ -1,3 +1,9 @@
+"""Sondas de la traza: una por capa con almacenamiento propio (§4.8).
+
+Todas responden con un `LayerTrace`; así la traza no depende de tener BaseX, PostgreSQL o
+ANR1 configurados en el mismo proceso.
+"""
+
 import logging
 from collections.abc import Callable, Mapping
 from typing import Final
@@ -22,6 +28,8 @@ class UnavailableProbe:
     """Capa no configurada: responde ausente sin inventar datos."""
 
     def __init__(self, capa: str) -> None:
+        """Solo guarda el nombre de la capa que se declarará ausente."""
+
         self.capa = capa
 
     def consultar(self, slug: str) -> LayerTrace:
@@ -35,10 +43,14 @@ class FuncionProbe:
     """Adapta una función `slug -> LayerTrace` (por ejemplo ServicioAnr1.traza)."""
 
     def __init__(self, capa: str, consulta: Callable[[str], LayerTrace]) -> None:
+        """Envoltorio de una función de consulta que ya existe (por ejemplo `traza`)."""
+
         self.capa = capa
         self._consulta = consulta
 
     def consultar(self, slug: str) -> LayerTrace:
+        """Delega en la función recibida, sin tocar su resultado."""
+
         return self._consulta(slug)
 
 
@@ -52,10 +64,14 @@ class PostgresProbe:
     capa = "postgresql"
 
     def __init__(self, dsn: str, *, timeout_s: int = 3) -> None:
+        """Guarda DSN y timeout; la conexión se abre y se cierra en cada consulta."""
+
         self._dsn = dsn
         self._timeout_s = timeout_s
 
     def consultar(self, slug: str) -> LayerTrace:
+        """Lee `row_hash` y tamaño de la fila viva; si no hay base, lo dice en vez de negar."""
+
         try:
             with psycopg.connect(
                 self._dsn, row_factory=dict_row, connect_timeout=self._timeout_s

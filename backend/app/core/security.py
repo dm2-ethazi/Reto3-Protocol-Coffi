@@ -1,3 +1,9 @@
+"""Autenticación por Bearer con un token propio por cliente (§3.1).
+
+Los tokens salen de `API_TOKENS` y se comparan con `hmac.compare_digest` para que el tiempo
+de respuesta no delate cuántos caracteres coinciden.
+"""
+
 import hmac
 from dataclasses import dataclass
 from typing import Annotated

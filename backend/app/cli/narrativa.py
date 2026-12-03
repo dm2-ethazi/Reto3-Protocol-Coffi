@@ -22,6 +22,8 @@ from app.services.xml import ServicioXml, ficha_desde_potterdb
 
 
 def _paginas(rutas: Sequence[Path]) -> Iterator[Path]:
+    """Expande la lista de argumentos: un directorio aporta sus `*.json` en orden."""
+
     for ruta in rutas:
         if ruta.is_dir():
             yield from sorted(ruta.glob("*.json"))
@@ -30,6 +32,8 @@ def _paginas(rutas: Sequence[Path]) -> Iterator[Path]:
 
 
 def _personajes(pagina: Path) -> list[dict[str, Any]]:
+    """Saca los personajes de una página JSON:API, tolerando lista suelta u objeto único."""
+
     datos = json.loads(pagina.read_text(encoding="utf-8"))
     contenido = datos.get("data", []) if isinstance(datos, dict) else datos
     if isinstance(contenido, dict):
@@ -71,6 +75,8 @@ def cargar(servicio: ServicioXml, rutas: Sequence[Path]) -> dict[str, Any]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Entrada de consola: 0 si todo fue bien, 1 con incidencias y 2 si falta BaseX."""
+
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("rutas", nargs="+", type=Path, help="Ficheros JSON o directorios")
     args = parser.parse_args(argv)

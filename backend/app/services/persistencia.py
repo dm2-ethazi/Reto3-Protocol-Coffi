@@ -58,15 +58,25 @@ logger = logging.getLogger("anuario.persistencia")
 class FilasPersistencia(Protocol):
     """Lo que el mantenimiento necesita de PostgreSQL (RepositorioPostgres + commit)."""
 
-    def identidades(self) -> list[IdentidadFila]: ...
+    def identidades(self) -> list[IdentidadFila]:
+        """Filas de `personaje`, borradas incluidas, con lo mínimo para comparar."""
+        ...
 
-    def todos_medios(self) -> list[dict[str, Any]]: ...
+    def todos_medios(self) -> list[dict[str, Any]]:
+        """Filas de `medio` con su ruta, huella y tamaño declarados."""
+        ...
 
-    def actualizar_vivo(self, slug: str, vivo: bool | None) -> bool: ...
+    def actualizar_vivo(self, slug: str, vivo: bool | None) -> bool:
+        """Recalcula la proyección `vivo`; devuelve si la fila existía."""
+        ...
 
-    def completar_medio(self, slug: str, tipo: str, *, sha256: str, bytes_: int) -> bool: ...
+    def completar_medio(self, slug: str, tipo: str, *, sha256: str, bytes_: int) -> bool:
+        """Rellena la huella y el tamaño de un medio que no los tenía."""
+        ...
 
-    def commit(self) -> None: ...
+    def commit(self) -> None:
+        """Confirma las correcciones de la ejecución."""
+        ...
 
 
 AbrirPostgres = Callable[[], AbstractContextManager[FilasPersistencia]]
@@ -82,6 +92,8 @@ class _Estado:
 
 
 def _sha256(ruta: Path) -> str:
+    """sha256 de un fichero leído por bloques: un vídeo no se carga en memoria."""
+
     resumen = hashlib.sha256()
     with ruta.open("rb") as fichero:
         while bloque := fichero.read(1024 * 1024):
@@ -102,6 +114,8 @@ class ServicioPersistencia:
         media_dir: Path,
         runs_dir: Path,
     ) -> None:
+        """Guarda las capas y las rutas de trabajo; las conexiones se abren por ejecución."""
+
         self._basex = basex
         self._abrir = abrir_postgres
         self._anr1 = anr1
@@ -122,6 +136,8 @@ class ServicioPersistencia:
     # --- Modos ----------------------------------------------------------------------
 
     def ejecutar(self, modo: ModoPersistencia) -> InformePersistencia:
+        """Despacha al modo pedido: verify informa, reconcile corrige y rebuild indexa."""
+
         self.comprobar(modo)
         if modo == "verify":
             return self.verificar()
@@ -197,12 +213,16 @@ class ServicioPersistencia:
 
     @contextmanager
     def _postgres(self) -> Iterator[FilasPersistencia]:
+        """Conexión propia por ejecución; sin `DATABASE_URL` falla con 409."""
+
         if self._abrir is None:
             raise PersistenceIncompleteError("Falta PostgreSQL (DATABASE_URL)")
         with self._abrir() as pg:
             yield pg
 
     def _leer(self, pg: FilasPersistencia) -> _Estado:
+        """Lee filas, documentos y medios en una sola pasada por los tres almacenes."""
+
         documentos: dict[str, list[tuple[str, DocumentoPersonaje | None]]] = {}
         if self._basex is not None:
             for ruta, xml in self._basex.documentos():
@@ -219,6 +239,8 @@ class ServicioPersistencia:
         )
 
     def _comparar(self, estado: _Estado) -> tuple[Revisados, list[Incidencia]]:
+        """Compara filas, documentos, ficheros y snapshot y devuelve recuento e incidencias."""
+
         incidencias: list[Incidencia] = []
         vivos = {s: f for s, f in estado.filas.items() if not f.borrado}
         revisados = Revisados(
@@ -241,6 +263,8 @@ class ServicioPersistencia:
     def _comparar_documentos(
         self, vivos: dict[str, IdentidadFila], estado: _Estado
     ) -> list[Incidencia]:
+        """Documento ausente, duplicado, ilegible, en la colección equivocada o con otro id."""
+
         incidencias: list[Incidencia] = []
         for slug, fila in vivos.items():
             copias = estado.documentos.get(slug, [])
@@ -321,6 +345,8 @@ class ServicioPersistencia:
         return destino if destino.is_relative_to(raiz) and destino != raiz else None
 
     def _comparar_medios(self, medios: list[dict[str, Any]]) -> tuple[set[Path], list[Incidencia]]:
+        """Comprueba fichero, huella y ubicación de cada medio."""
+
         incidencias: list[Incidencia] = []
         referenciados: set[Path] = set()
         for medio in medios:
@@ -359,6 +385,8 @@ class ServicioPersistencia:
         return referenciados, incidencias
 
     def _ficheros_huerfanos(self, referenciados: set[Path]) -> tuple[int, list[Incidencia]]:
+        """Ficheros de `data/media` que ninguna fila de `medio` referencia."""
+
         if not self._media.is_dir():
             return 0, []
         ficheros = 0
@@ -382,6 +410,8 @@ class ServicioPersistencia:
     def _comparar_snapshot(
         self, medios: list[dict[str, Any]]
     ) -> tuple[str | None, list[Incidencia]]:
+        """Comprueba el último snapshot: integridad de cada entrada y medios sin registro."""
+
         ultimo = self._anr1.ultimo()
         if ultimo is None:
             return None, []
@@ -465,6 +495,8 @@ class ServicioPersistencia:
     # --- Registro de ejecuciones ----------------------------------------------------
 
     def _registrar(self, informe: InformePersistencia) -> None:
+        """Deja en el log un resumen de la ejecución, sin volcar las incidencias enteras."""
+
         logger.info(
             "persistencia_terminada",
             extra={
@@ -476,11 +508,15 @@ class ServicioPersistencia:
         )
 
     def ruta_estado(self, run_id: str) -> Path:
+        """Ruta del JSON de estado; el `run_id` se valida con patrón cerrado, nunca texto libre."""
+
         if not PATRON_ID.fullmatch(run_id):
             raise PersistenceRunNotFoundError(f"run_id no válido: {run_id!r}")
         return self._runs / f"{run_id}.json"
 
     def guardar_estado(self, estado: EstadoRun) -> None:
+        """Escribe el estado de forma atómica: temporal y `os.replace`."""
+
         ruta = self.ruta_estado(estado.run_id)
         ruta.parent.mkdir(parents=True, exist_ok=True)
         temporal = ruta.with_name(f".{ruta.name}.tmp")
@@ -488,6 +524,8 @@ class ServicioPersistencia:
         os.replace(temporal, ruta)
 
     def estado(self, run_id: str) -> EstadoRun:
+        """Lee el estado guardado o falla con 404 si ese run_id no existe."""
+
         ruta = self.ruta_estado(run_id)
         if not ruta.is_file():
             raise PersistenceRunNotFoundError(f"No hay ninguna ejecución con run_id {run_id}")
@@ -517,24 +555,36 @@ class _FilasPsycopg:
     """FilasPersistencia sobre una conexión real: el repositorio de PostgreSQL y su commit."""
 
     def __init__(self, conexion: Any) -> None:
+        """Envuelve la conexión real; psycopg se importa aquí para no cargarlo sin base."""
+
         from app.repositories.postgres import RepositorioPostgres
 
         self._conexion = conexion
         self._repo = RepositorioPostgres(conexion)
 
     def identidades(self) -> list[IdentidadFila]:
+        """Delegación directa en el repositorio de PostgreSQL."""
+
         return self._repo.identidades()
 
     def todos_medios(self) -> list[dict[str, Any]]:
+        """Delegación directa en el repositorio de PostgreSQL."""
+
         return self._repo.todos_medios()
 
     def actualizar_vivo(self, slug: str, vivo: bool | None) -> bool:
+        """Recalcula `vivo` con la misma regla que la capa XML."""
+
         return self._repo.actualizar_vivo(slug, vivo)
 
     def completar_medio(self, slug: str, tipo: str, *, sha256: str, bytes_: int) -> bool:
+        """Rellena huella y tamaño de un medio ya existente."""
+
         return self._repo.completar_medio(slug, tipo, sha256=sha256, bytes_=bytes_)
 
     def commit(self) -> None:
+        """Confirma en la conexión real lo que reconcile ha corregido."""
+
         self._conexion.commit()
 
 
@@ -543,6 +593,8 @@ def abrir_postgres(dsn: str) -> AbrirPostgres:
 
     @contextmanager
     def abrir() -> Iterator[FilasPersistencia]:
+        """Abre y cierra la conexión de una ejecución; revierte lo no confirmado."""
+
         from app.repositories.conexion import conectar
 
         conexion = conectar(dsn)
@@ -558,6 +610,8 @@ def abrir_postgres(dsn: str) -> AbrirPostgres:
 def crear_servicio_persistencia(
     settings: Settings, basex: RepositorioBaseX | None, anr1: ServicioAnr1
 ) -> ServicioPersistencia:
+    """Arma el servicio con la configuración real de la API (rutas de datos y capas)."""
+
     return ServicioPersistencia(
         basex=basex,
         abrir_postgres=abrir_postgres(settings.database_url) if settings.database_url else None,

@@ -59,11 +59,17 @@ class FuenteSnapshot(Protocol):
     nombre: str
     es_medio: bool
 
-    def entradas(self) -> Iterator[EntradaFuente]: ...
+    def entradas(self) -> Iterator[EntradaFuente]:
+        """Entradas que esta capa aporta al snapshot, en orden estable."""
+        ...
 
 
 def _leer_fichero(ruta: Path) -> Callable[[], Iterator[bytes]]:
+    """Devuelve una función que reabre el fichero: el snapshot lo lee una sola vez."""
+
     def bloques() -> Iterator[bytes]:
+        """Trocea el fichero en bloques de 1 MiB al leerlo, sin cargarlo entero."""
+
         with ruta.open("rb") as fichero:
             while bloque := fichero.read(1024 * 1024):
                 yield bloque
@@ -82,9 +88,13 @@ class FuenteMedios:
     es_medio = True
 
     def __init__(self, raiz: Path) -> None:
+        """Guarda la raíz de medios; si no existe, la fuente no aporta entradas."""
+
         self._raiz = raiz
 
     def entradas(self) -> Iterator[EntradaFuente]:
+        """Un `EntradaFuente` por fichero de medios, en orden de ruta."""
+
         if not self._raiz.is_dir():
             return
         for ruta in sorted(self._raiz.rglob("*")):
@@ -101,7 +111,9 @@ class FuenteMedios:
 class CopiaPostgres(Protocol):
     """Lo mínimo para volcar una tabla: COPY … TO STDOUT por bloques."""
 
-    def copiar(self, sentencia: str) -> AbstractContextManager[Iterator[bytes]]: ...
+    def copiar(self, sentencia: str) -> AbstractContextManager[Iterator[bytes]]:
+        """Ejecuta un COPY … TO STDOUT y entrega los bloques mientras se leen."""
+        ...
 
 
 # Orden de carga en una base limpia: primero lo que otros referencian.
@@ -119,6 +131,8 @@ class FuentePostgres:
     es_medio = False
 
     def __init__(self, copia: CopiaPostgres, tablas: Sequence[str] = TABLAS) -> None:
+        """Solo admite las tablas de `TABLAS`: la lista cerrada evita inyectar SQL."""
+
         desconocidas = set(tablas) - set(TABLAS)
         if desconocidas:
             raise ValueError(f"Tablas no permitidas: {sorted(desconocidas)}")
@@ -126,15 +140,21 @@ class FuentePostgres:
         self._tablas = tuple(tablas)
 
     def entradas(self) -> Iterator[EntradaFuente]:
+        """Un CSV por tabla, en el orden de carga de `TABLAS`."""
+
         for tabla in self._tablas:
             yield EntradaFuente(f"csv/{tabla}.csv", TipoEntrada.CSV, self._volcar(tabla))
 
     def _volcar(self, tabla: str) -> Callable[[], Iterator[bytes]]:
+        """Sentencia COPY lista para reintentarse y el flujo que la abre al leerla."""
+
         sentencia = (
             f"COPY {tabla} TO STDOUT WITH (FORMAT csv, HEADER true, NULL '\\N', ENCODING 'UTF8')"
         )
 
         def bloques() -> Iterator[bytes]:
+            """Abre el COPY y entrega sus bloques; el contexto lo cierra todo."""
+
             with self._copia.copiar(sentencia) as flujo:
                 yield from flujo
 
@@ -145,10 +165,14 @@ class CopiaPsycopg:
     """Adaptador real de `CopiaPostgres` sobre psycopg 3."""
 
     def __init__(self, dsn: str) -> None:
+        """Solo guarda el DSN: la conexión se abre al volcar cada tabla."""
+
         self._dsn = dsn
 
     @contextmanager
     def copiar(self, sentencia: str) -> Iterator[Iterator[bytes]]:  # pragma: no cover - BD real
+        """COPY real: conexión, cursor y flujo se cierran juntos al salir del contexto."""
+
         import psycopg
 
         with (
@@ -163,14 +187,20 @@ class _Cerrojo:
     """Escritor único entre hilos y procesos (fcntl en Linux, msvcrt en Windows)."""
 
     def __init__(self, ruta: Path) -> None:
+        """Un cerrojo por proceso más el bloqueo del sistema sobre un fichero."""
+
         self._ruta = ruta
         self._hilos = threading.Lock()
 
     def ocupado(self) -> bool:
+        """Alguien está escribiendo o restaurando en este proceso."""
+
         return self._hilos.locked()
 
     @contextmanager
     def tomar(self) -> Iterator[None]:
+        """Toma el cerrojo o falla con 409: nunca se espera, se rechaza el segundo trabajo."""
+
         if not self._hilos.acquire(blocking=False):
             raise SnapshotInProgressError()
         try:
@@ -189,28 +219,38 @@ if sys.platform == "win32":  # pragma: no cover - el contenedor de la API es Lin
     import msvcrt
 
     def _bloquear(descriptor: int) -> None:
+        """Bloqueo no bloqueante de Windows sobre el fichero de cerrojo."""
+
         try:
             msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
         except OSError as exc:
             raise SnapshotInProgressError() from exc
 
     def _desbloquear(descriptor: int) -> None:
+        """Libera el bloqueo de Windows."""
+
         msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
 
 else:
     import fcntl
 
     def _bloquear(descriptor: int) -> None:
+        """Bloqueo exclusivo no bloqueante con `flock` (Linux)."""
+
         try:
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
             raise SnapshotInProgressError() from exc
 
     def _desbloquear(descriptor: int) -> None:
+        """Libera el bloqueo de `flock`."""
+
         fcntl.flock(descriptor, fcntl.LOCK_UN)
 
 
 def nuevo_id(ahora: datetime | None = None) -> str:
+    """Id ordenable en el tiempo: fecha UTC compacta y seis hex al azar."""
+
     momento = (ahora or datetime.now(UTC)).astimezone(UTC)
     return f"{momento:%Y%m%dT%H%M%SZ}-{secrets.token_hex(3)}"
 
@@ -225,6 +265,8 @@ class ServicioAnr1:
         fuentes: Sequence[FuenteSnapshot],
         version_app: str = "0.0.0",
     ) -> None:
+        """Guarda directorios, fuentes y versión; el cerrojo vive junto a los snapshots."""
+
         self._dir = directorio
         self._restaurados = restaurados
         self._fuentes = tuple(fuentes)
@@ -241,6 +283,8 @@ class ServicioAnr1:
         return self._dir / f"{snapshot_id}{EXTENSION}"
 
     def existente(self, snapshot_id: str) -> Path:
+        """Ruta del snapshot o 404 si no está en disco."""
+
         ruta = self.ruta(snapshot_id)
         if not ruta.is_file():
             raise SnapshotNotFoundError(f"No existe el snapshot '{snapshot_id}'")
@@ -264,15 +308,21 @@ class ServicioAnr1:
         return self._cerrojo.ocupado()
 
     def _ruta_estado(self, snapshot_id: str, modo: str) -> Path:
+        """El estado se guarda al lado del snapshot, con el modo en la extensión."""
+
         return self.ruta(snapshot_id).with_suffix(f".{modo}.json")
 
     def estado(self, snapshot_id: str, modo: str = "export") -> EstadoSnapshot:
+        """Estado persistido de ese snapshot o 404 si no se registró."""
+
         ruta = self._ruta_estado(snapshot_id, modo)
         if not ruta.is_file():
             raise SnapshotNotFoundError(f"No existe el snapshot '{snapshot_id}'")
         return EstadoSnapshot.model_validate_json(ruta.read_text(encoding="utf-8"))
 
     def registrar_estado(self, estado: EstadoSnapshot) -> None:
+        """Escribe el estado de forma atómica para poder consultarlo después."""
+
         ruta = self._ruta_estado(estado.snapshot_id, estado.modo)
         ruta.parent.mkdir(parents=True, exist_ok=True)
         temporal = ruta.with_name(f".{ruta.name}.tmp")
@@ -398,6 +448,8 @@ class ServicioAnr1:
     # --- Auxiliares -----------------------------------------------------------------
 
     def _extraer(self, lector: LectorAnr1, entrada: EntradaIndice, raiz: Path) -> None:
+        """Extrae una entrada sin salirse de `data/restored`: ni `..` ni enlaces simbólicos."""
+
         destino = (raiz / entrada.ruta).resolve()
         raiz_real = raiz.resolve()
         if not destino.is_relative_to(raiz_real) or destino == raiz_real:
@@ -415,6 +467,8 @@ class ServicioAnr1:
     def _resumen(
         self, snapshot_id: str, ruta: Path, entradas: Sequence[EntradaIndice]
     ) -> ResumenSnapshot:
+        """Resumen del snapshot ya escrito: entradas por tipo, bytes y huella del conjunto."""
+
         with LectorAnr1(ruta) as lector:
             manifiesto: dict[str, Any] = lector.manifiesto()
             incluye_medios = lector.cabecera.incluye_medios
@@ -434,6 +488,8 @@ class ServicioAnr1:
 
 
 def _es_del_personaje(ruta: str, slug: str) -> bool:
+    """¿La entrada del snapshot habla de este personaje? (XML, CSV de medios o media/)."""
+
     partes = ruta.split("/")
     if partes[0] == "xml":
         return partes[-1] == f"{slug}.xml"

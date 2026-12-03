@@ -1,3 +1,9 @@
+"""Middleware que da identidad a cada petición (§6.3).
+
+Reutiliza el `X-Request-ID` del cliente si tiene forma válida; si no, genera uno. El id
+viaja en el contexto, en la respuesta y en cada línea de log de esa petición.
+"""
+
 import logging
 import re
 from time import perf_counter
@@ -20,6 +26,8 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         request: Request,
         call_next: RequestResponseEndpoint,
     ) -> Response:
+        """Fija el request_id, mide la petición y la registra al terminar."""
+
         incoming = request.headers.get("X-Request-ID", "").strip()
         request_id = incoming if _REQUEST_ID.fullmatch(incoming) else uuid4().hex
         token = set_request_id(request_id)

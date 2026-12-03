@@ -1,3 +1,9 @@
+"""`request_id` de la petición en un `ContextVar`.
+
+El middleware lo fija al entrar y lo restaura al salir; los logs y el catálogo de errores lo
+leen sin tener que arrastrarlo como parámetro por toda la pila.
+"""
+
 from contextvars import ContextVar, Token
 
 _request_id: ContextVar[str] = ContextVar("request_id", default="-")
