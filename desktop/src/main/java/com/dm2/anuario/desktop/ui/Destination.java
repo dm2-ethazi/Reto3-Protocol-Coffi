@@ -8,18 +8,24 @@ public enum Destination {
     CAPAS("capas", "nav.capas"),
     AJUSTES("ajustes", "nav.ajustes");
 
+    /** Nombre del FXML de la pantalla, sin extensión. */
     private final String fxml;
+
+    /** Clave del título en el bundle de traducciones. */
     private final String titleKey;
 
+    /** @param fxml nombre del FXML en {@code /fxml} @param titleKey clave del título en el bundle */
     Destination(String fxml, String titleKey) {
         this.fxml = fxml;
         this.titleKey = titleKey;
     }
 
+    /** Fichero FXML que hay que cargar para esta pantalla. */
     public String fxml() {
         return fxml + ".fxml";
     }
 
+    /** Clave de traducción del título que se muestra en la cabecera. */
     public String titleKey() {
         return titleKey;
     }

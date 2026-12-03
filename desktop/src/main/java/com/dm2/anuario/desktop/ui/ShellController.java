@@ -36,13 +36,23 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML private Button helpButton;
     @FXML private Button aboutButton;
 
+    /** Pila de rutas visitadas para el botón Atrás. */
     private final Deque<Route> history = new ArrayDeque<>();
+
+    /** Carga FXML e inyecta dependencias en los controladores de cada pantalla. */
     private ViewLoader loader;
+
+    /** Ruta que se está mostrando; empieza en el Anuario. */
     private Route current = Route.anuario();
+
+    /** Controlador de la pantalla actual; se usa para refrescar o lanzar consultas. */
     private Object currentController;
+
+    /** Los atajos de teclado se instalan una sola vez por escena. */
     private boolean shortcutsInstalled;
 
     @FXML
+    /** Prepara navegación, textos y la pantalla inicial (Anuario). */
     private void initialize() {
         loader = new ViewLoader(api, i18n, config, this);
         Ui.icon(navAnuario, "book");
@@ -59,29 +69,34 @@ public final class ShellController extends BaseController implements Navigator {
         render(Route.anuario());
     }
 
+    /** Al abrir la ventana, el foco arranca en el menú lateral para poder navegar con teclado. */
     public void focusInitial() {
         navAnuario.requestFocus();
     }
 
     @FXML
+    /** Anuario: al venir del menú se descarta el historial. */
     private void openAnuario() {
         history.clear();
         render(Route.anuario());
     }
 
     @FXML
+    /** Capas: al venir del menú se descarta el historial. */
     private void openCapas() {
         history.clear();
         render(Route.capas());
     }
 
     @FXML
+    /** Ajustes: al venir del menú se descarta el historial. */
     private void openAjustes() {
         history.clear();
         render(Route.ajustes());
     }
 
     @Override
+    /** Navegación por destino; las pantallas con dato se abren con sus propios métodos. */
     public void show(Destination destination) {
         switch (destination) {
             case ANUARIO -> openAnuario();
@@ -92,6 +107,7 @@ public final class ShellController extends BaseController implements Navigator {
     }
 
     @Override
+    /** Ficha de lectura: guarda la ruta actual para que «Volver» funcione. */
     public void showFicha(String slug) {
         if (slug == null || slug.isBlank()) {
             return;
@@ -101,12 +117,14 @@ public final class ShellController extends BaseController implements Navigator {
     }
 
     @Override
+    /** Editor de un personaje o alta ({@code null}); también apila la ruta actual. */
     public void showEditor(Character character) {
         history.push(current);
         render(Route.editor(character));
     }
 
     @Override
+    /** Vuelve a la ruta anterior; desde el Anuario no hay atrás. */
     public void back() {
         if (current.destination() == Destination.ANUARIO) {
             return;
@@ -119,6 +137,7 @@ public final class ShellController extends BaseController implements Navigator {
     }
 
     @Override
+    /** Reaplica los textos tras cambiar de idioma, incluido el título de la ventana. */
     public void reloadI18n() {
         applyTexts();
         Stage stage = stage();
@@ -129,10 +148,15 @@ public final class ShellController extends BaseController implements Navigator {
     }
 
     @Override
+    /** Cambio de tema: solo se sustituyen las hojas de estilo de la escena. */
     public void themeChanged() {
         Theme.apply(root.getScene(), config.theme());
     }
 
+    /**
+     * Carga la vista de la ruta, avisa al controlador de con qué dato se abre y actualiza
+     * cabecera y resaltado del menú.
+     */
     private void render(Route route) {
         ViewLoader.Loaded loaded = loader.load(route.destination().fxml());
         currentController = loaded.controller();
@@ -147,6 +171,7 @@ public final class ShellController extends BaseController implements Navigator {
         statusLabel.setText(i18n.t("status.ready"));
     }
 
+    /** Atajos de teclado del contrato §6.2; se instalan una sola vez por escena. */
     private void installShortcuts(Scene scene) {
         if (shortcutsInstalled) {
             return;
@@ -179,12 +204,14 @@ public final class ShellController extends BaseController implements Navigator {
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F1), this::showShortcuts);
     }
 
+    /** Ctrl+B: lleva el foco al buscador del Anuario (si es la pantalla actual). */
     private void focusSearch() {
         if (currentController instanceof AnuarioController anuario) {
             anuario.focusSearch();
         }
     }
 
+    /** Ctrl+E: edita lo seleccionado, ya sea desde la ficha o desde la tabla. */
     private void editCurrent() {
         if (currentController instanceof FichaController ficha) {
             ficha.editCharacter();
@@ -193,18 +220,21 @@ public final class ShellController extends BaseController implements Navigator {
         }
     }
 
+    /** Ctrl+S: guarda el formulario si la pantalla actual es el editor. */
     private void saveCurrent() {
         if (currentController instanceof EditorController editor) {
             editor.save();
         }
     }
 
+    /** Ctrl+Enter: lanza la consulta Q1–Q6 cuando se está en Capas. */
     private void runCurrentQuery() {
         if (currentController instanceof CapasController capas) {
             capas.runQuery();
         }
     }
 
+    /** Ayuda de atajos de teclado en un diálogo de un solo botón. */
     @FXML
     private void showShortcuts() {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
@@ -224,6 +254,7 @@ public final class ShellController extends BaseController implements Navigator {
         alert.showAndWait();
     }
 
+    /** Traduce todo lo estático del shell y deja los textos accesibles al día. */
     private void applyTexts() {
         brandLabel.setText(i18n.t("app.brand"));
         brandSubLabel.setText(i18n.t("app.brandSub"));
@@ -257,12 +288,14 @@ public final class ShellController extends BaseController implements Navigator {
         Ui.info(i18n, stage(), i18n.t("about.header"), i18n.t("about.body", i18n.t("app.version")));
     }
 
+    /** Marca en el menú la pantalla activa; el resto pierde la marca. */
     private void highlight(Destination destination) {
         style(navAnuario, destination == Destination.ANUARIO);
         style(navCapas, destination == Destination.CAPAS);
         style(navAjustes, destination == Destination.AJUSTES);
     }
 
+    /** Añade o quita la clase CSS «selected» de un botón del menú. */
     private static void style(Button button, boolean selected) {
         button.getStyleClass().remove("selected");
         if (selected) {
@@ -271,6 +304,7 @@ public final class ShellController extends BaseController implements Navigator {
         }
     }
 
+    /** Ventana de la escena, o {@code null} si la vista aún no está montada. */
     private Stage stage() {
         return root.getScene() != null && root.getScene().getWindow() instanceof Stage stage ? stage : null;
     }

@@ -17,53 +17,116 @@ import java.util.List;
  */
 public final class Character {
 
+    /** Identificador estable de la ficha: clave de la URL y del documento XML. */
     public String slug = "";
+
+    /** Nombre canónico que se muestra en tablas y cabeceras. */
     public String nombre = "";
+
+    /** Nombre original cuando el canónico es una traducción. */
     public String nombreOriginal;
+
+    /** Especie (humano, fantasma, elfo doméstico…). */
     public String especie;
+
+    /** Género tal como lo publica el origen. */
     public String genero;
+
+    /** Casa de Hogwarts; la interfaz la traduce con {@code I18n.house}. */
     public String casa;
+
+    /** Rol narrativo (estudiante, profesor, mortífago…). */
     public String rol;
+
+    /** Descripción libre de la ficha. */
     public String descripcion;
+
+    /** Patronus, si se conoce. */
     public String patronus;
+
+    /** {@code true} vivo, {@code false} fallecido, {@code null} sin dato. */
     public Boolean vivo;
+
+    /** Alias y apodos; llegan como array o como texto separado por «|». */
     public List<String> alias = new ArrayList<>();
 
+    /** Madera de la varita. */
     public String varitaMadera;
+
+    /** Núcleo de la varita. */
     public String varitaNucleo;
+
+    /** Longitud de la varita en centímetros. */
     public Double varitaCm;
 
+    /** Latitud del lugar asociado. */
     public Double latitud;
+
+    /** Longitud del lugar asociado. */
     public Double longitud;
+
+    /** Nombre del lugar asociado. */
     public String nombreLugar;
+
+    /** {@code true} si el lugar asociado es muggle. */
     public Boolean muggle;
 
+    /** Referencia del retrato en el almacén de medios. */
     public String retratoRef;
+
+    /** Referencia del vídeo en el almacén de medios. */
     public String videoRef;
+
+    /** Duración del vídeo en segundos. */
     public Integer videoDuracionS;
 
+    /** Identificador del personaje en PotterDB. */
     public String potterdbId;
+
+    /** Identificador de la importación que creó la fila. */
     public String importId;
+
+    /** Huella de la fila de origen, para detectar cambios en la reimportación. */
     public String rowHash;
+
+    /** Marca de tiempo de la última actualización en el servidor. */
     public String actualizadoEn;
+
+    /** Marca de la lápida: con valor, la ficha está borrada. */
     public String borradoEn;
+
+    /** Campos editados a mano; una reimportación no debe pisarlos (§4.2.2). */
     public List<String> camposEditados = new ArrayList<>();
 
+    /** Fecha de nacimiento del documento. */
     public String nacimiento;
+
+    /** Fecha de muerte del documento. */
     public String muerte;
+
+    /** Familiares del documento. */
     public List<String> familia = new ArrayList<>();
+
+    /** Puestos ocupados según el documento. */
     public List<String> puestos = new ArrayList<>();
+
+    /** Títulos del documento. */
     public List<String> titulos = new ArrayList<>();
+
+    /** Reseña del documento: el único campo documental editable, y por la ruta XML. */
     public String resena;
 
+    /** ¿Ese campo lo ha editado una persona? Entonces una reimportación no debe pisarlo (§4.2.2). */
     public boolean editado(String campo) {
         return camposEditados.contains(campo);
     }
 
+    /** Hay punto en el mapa solo si llegaron latitud y longitud a la vez. */
     public boolean tieneUbicacion() {
         return latitud != null && longitud != null;
     }
 
+    /** Texto de la varita para la ficha (madera · núcleo · longitud), sin huecos ni separadores de más. */
     public String varitaTexto() {
         List<String> partes = new ArrayList<>();
         if (varitaMadera != null && !varitaMadera.isBlank()) {
@@ -78,6 +141,11 @@ public final class Character {
         return String.join(" · ", partes);
     }
 
+    /**
+     * Convierte la ficha JSON en el modelo del escritorio. Es tolerante a propósito: acepta los
+     * nombres snake_case del contrato y su versión camelCase, la varita y la ubicación anidadas o
+     * planas, y los campos documentales dentro de {@code documento} o al mismo nivel.
+     */
     public static Character from(JsonNode node) {
         Character c = new Character();
         if (node == null || !node.isObject()) {
@@ -104,6 +172,7 @@ public final class Character {
         c.borradoEn = text(node, "borrado_en", "borradoEn");
         c.camposEditados = strings(node.get("campos_editados"));
 
+        // Varita y ubicación: el servidor las manda anidadas, pero algunas respuestas las aplanan.
         JsonNode varita = node.get("varita");
         if (varita != null && varita.isObject()) {
             c.varitaMadera = text(varita, "madera", "wood");
@@ -128,6 +197,7 @@ public final class Character {
             c.muggle = bool(node, "lugar_muggle", "muggle");
         }
 
+        // Lo documental viene de BaseX: puede llegar en un subobjeto o mezclado con el resto.
         JsonNode documental = firstObject(node, "documento", "documental", "xml");
         JsonNode origenDocumental = documental != null ? documental : node;
         c.nacimiento = text(origenDocumental, "nacimiento", "born");
@@ -179,16 +249,19 @@ public final class Character {
         return node;
     }
 
+    /** Añade el campo solo si trae texto: mandar vacío podría borrar un dato sin querer. */
     private static void putIfPresent(ObjectNode node, String field, String value) {
         if (value != null && !value.isBlank()) {
             node.put(field, value.trim());
         }
     }
 
+    /** Atajo legible para las comprobaciones de «tiene texto». */
     private static boolean notBlank(String value) {
         return value != null && !value.isBlank();
     }
 
+    /** Primer subobjeto encontrado entre los nombres dados; {@code null} si no hay ninguno. */
     private static JsonNode firstObject(JsonNode node, String... names) {
         for (String name : names) {
             JsonNode value = node.get(name);
@@ -199,6 +272,10 @@ public final class Character {
         return null;
     }
 
+    /**
+     * Primer texto no vacío entre los alias del campo ({@code casa}/{@code house}, …): el contrato
+     * y las distintas capas usan nombres diferentes para la misma columna.
+     */
     private static String text(JsonNode node, String... names) {
         for (String name : names) {
             JsonNode value = node.get(name);
@@ -212,6 +289,7 @@ public final class Character {
         return null;
     }
 
+    /** Booleano tolerante: acepta el tipo JSON y también «true»/«false» en texto. */
     private static Boolean bool(JsonNode node, String... names) {
         for (String name : names) {
             JsonNode value = node.get(name);
@@ -231,6 +309,7 @@ public final class Character {
         return null;
     }
 
+    /** Entero tolerante: número JSON o texto numérico; {@code null} si ninguno sirve. */
     private static Integer integer(JsonNode node, String... names) {
         for (String name : names) {
             JsonNode value = node.get(name);
@@ -248,6 +327,7 @@ public final class Character {
         return null;
     }
 
+    /** Decimal tolerante: admite la coma decimal porque el CSV y el XML no siempre usan punto. */
     private static Double decimal(JsonNode node, String... names) {
         for (String name : names) {
             JsonNode value = node.get(name);
@@ -265,6 +345,10 @@ public final class Character {
         return null;
     }
 
+    /**
+     * Lista de textos desde un array JSON o desde un texto separado por «|» o «;», que es como
+     * llegan alias, familia, puestos y títulos cuando vienen del documento.
+     */
     private static List<String> strings(JsonNode node) {
         List<String> values = new ArrayList<>();
         if (node == null || node.isNull()) {
@@ -332,6 +416,7 @@ public final class Character {
         return c;
     }
 
+    /** Conversión segura desde la celda de una tabla: si el objeto no es una ficha, devuelve una vacía. */
     public static Character fromUnknown(Object value) {
         return value instanceof Character c ? c : new Character();
     }

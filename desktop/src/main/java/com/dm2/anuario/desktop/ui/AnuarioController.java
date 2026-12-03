@@ -25,6 +25,7 @@ import java.util.function.Function;
 /** Anuario: tabla paginada con búsqueda, filtro por casa y rol y orden por columna (§6.2). */
 public final class AnuarioController extends BaseController implements RoutedScreen, Refreshable {
 
+    /** Casas del contrato cuando {@code GET /houses} no responde: el filtro nunca queda vacío. */
     private static final List<String> FALLBACK_HOUSES =
             List.of("Gryffindor", "Slytherin", "Ravenclaw", "Hufflepuff");
 
@@ -52,18 +53,35 @@ public final class AnuarioController extends BaseController implements RoutedScr
     @FXML private Label totalLabel;
     @FXML private ProgressIndicator spinner;
 
+    /** Filas de la página actual, enlazadas a la tabla. */
     private final ObservableList<Character> items = FXCollections.observableArrayList();
+
+    /** Columnas ordenables y redimensionables, para aplicarles la misma política de anchura. */
     private final List<TableColumn<Character, ?>> columns = new ArrayList<>();
 
+    /** Página pedida al servidor; empieza en 1. */
     private int page = 1;
+
+    /** Tamaño de página elegido en el desplegable. */
     private int size = 25;
+
+    /** Total de páginas que informó el servidor. */
     private int pages = 1;
+
+    /** Total de fichas que informó el servidor. */
     private long total;
+
+    /** Hay una petición en curso: los botones y el filtro se bloquean. */
     private boolean busy;
+
+    /** La primera carga ya terminó; hasta entonces no se muestran totales. */
     private boolean ready;
+
+    /** Evita que rellenar los filtros dispare otra búsqueda en cascada. */
     private boolean suppressFilters;
 
     @FXML
+    /** Monta columnas, filtros y tabla; al final carga las casas y la primera página. */
     private void initialize() {
         columns.addAll(List.of(colNombre, colCasa, colRol, colEspecie, colLugar, colActualizado));
         prepareAccessibility();
@@ -120,6 +138,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         load();
     }
 
+    /** Iconos, tooltips y textos accesibles de los controles de la pantalla. */
     private void prepareAccessibility() {
         Ui.icon(searchButton, "search");
         Ui.icon(clearButton, "close");
@@ -156,6 +175,10 @@ public final class AnuarioController extends BaseController implements RoutedScr
         spinner.setAccessibleText(i18n.t("a11y.spinner"));
     }
 
+    /**
+     * Una columna = un campo. Se anula el comparador local para que ordenar no reordene solo la
+     * página visible: el orden lo resuelve el servidor con {@link #serverSort()}.
+     */
     private void bindColumn(TableColumn<Character, String> column, Function<Character, String> value) {
         column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
         column.setComparator(null);
@@ -166,6 +189,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         });
     }
 
+    /** Al cambiar el orden se vuelve a la primera página y se pide al servidor. */
     private void serverSort() {
         if (!ready) {
             return;
@@ -174,6 +198,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         load();
     }
 
+    /** Columna ordenada como {@code columna} o {@code -columna}, que es la convención del §3. */
     private String sortParameter() {
         if (table.getSortOrder().isEmpty()) {
             return null;
@@ -187,12 +212,14 @@ public final class AnuarioController extends BaseController implements RoutedScr
     }
 
     @FXML
+    /** Buscar siempre empieza por la página 1: los resultados cambian por completo. */
     private void search() {
         page = 1;
         load();
     }
 
     @FXML
+    /** Deja la tabla como recién abierta: sin texto, sin casa y sin rol. */
     private void clearFilters() {
         searchField.clear();
         houseFilter.getSelectionModel().selectFirst();
@@ -202,10 +229,12 @@ public final class AnuarioController extends BaseController implements RoutedScr
     }
 
     @FXML
+    /** Alta: el editor se abre sin personaje y con el slug editable. */
     private void newCharacter() {
         nav.showEditor(null);
     }
 
+    /** Recarga la página actual; lo llama el shell al volver a esta pantalla. */
     @Override
     @FXML
     public void refresh() {
@@ -213,6 +242,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
     }
 
     @FXML
+    /** Abre la ficha del seleccionado; con doble clic se llama desde la fila. */
     private void openSelected() {
         Character selected = table.getSelectionModel().getSelectedItem();
         if (selected != null) {
@@ -236,6 +266,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
     }
 
     @FXML
+    /** Borra tras confirmar: el servidor deja la lápida y la tabla se recarga. */
     private void deleteSelected() {
         Character selected = table.getSelectionModel().getSelectedItem();
         if (selected == null) {
@@ -257,6 +288,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
     }
 
     @FXML
+    /** Página anterior, si no estamos en la primera. */
     private void previousPage() {
         if (page > 1) {
             page--;
@@ -265,6 +297,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
     }
 
     @FXML
+    /** Página siguiente, si quedan. */
     private void nextPage() {
         if (page < pages) {
             page++;
@@ -272,11 +305,13 @@ public final class AnuarioController extends BaseController implements RoutedScr
         }
     }
 
+    /** La tabla se recarga al mostrarse: el editor o la ficha pueden haber cambiado datos. */
     @Override
     public void onShown(Route route) {
         // La pantalla se construye de nuevo al volver del editor o de la ficha.
     }
 
+    /** Casas del servidor; si no responde se usan las cuatro del contrato para no bloquear. */
     private void loadHouses() {
         replaceHouses(FXCollections.observableArrayList(""));
         Async.run(api::houses, houses -> {
@@ -297,6 +332,10 @@ public final class AnuarioController extends BaseController implements RoutedScr
         });
     }
 
+    /**
+     * Cambia la lista de casas conservando la elegida. {@code suppressFilters} evita que rellenar
+     * el desplegable dispare una búsqueda.
+     */
     private void replaceHouses(ObservableList<String> values) {
         suppressFilters = true;
         String selected = houseFilter.getValue();
@@ -309,6 +348,10 @@ public final class AnuarioController extends BaseController implements RoutedScr
         suppressFilters = false;
     }
 
+    /**
+     * Pide la página actual con los filtros y el orden vigentes. Una petición simultánea se
+     * ignora para no pisar resultados.
+     */
     private void load() {
         if (busy) {
             return;
@@ -331,6 +374,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         });
     }
 
+    /** Vuelca la página en la tabla y actualiza contadores y botones de paginación. */
     private void apply(CharacterPage result) {
         items.setAll(result.items());
         page = result.page();
@@ -347,6 +391,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         updateActions();
     }
 
+    /** Añade a los roles los que aparecen en la página, sin perder el filtro elegido. */
     private void refreshRoleSuggestions() {
         suppressFilters = true;
         ObservableList<String> values = FXCollections.observableArrayList(roleFilter.getItems());
@@ -368,6 +413,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         suppressFilters = false;
     }
 
+    /** Cambiar un filtro reinicia la paginación (salvo mientras se rellenan las listas). */
     private void filterChanged() {
         if (ready && !suppressFilters) {
             page = 1;
@@ -375,6 +421,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         }
     }
 
+    /** Bloquea la pantalla y muestra el indicador mientras hay una petición en vuelo. */
     private void setBusy(boolean value) {
         spinner.setVisible(value);
         spinner.setManaged(value);
@@ -394,6 +441,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         }
     }
 
+    /** Ver, editar y borrar solo tienen sentido con una fila seleccionada. */
     private void updateActions() {
         boolean empty = table.getSelectionModel().getSelectedItem() == null;
         viewButton.setDisable(empty);
@@ -401,17 +449,21 @@ public final class AnuarioController extends BaseController implements RoutedScr
         deleteButton.setDisable(empty);
     }
 
+    /** Ventana de la tabla, dueña de los diálogos de error. */
     private javafx.stage.Window window() {
         return table.getScene() == null ? null : table.getScene().getWindow();
     }
 
+    /** Convierte el valor vacío en «Todas» al pintar el desplegable. */
     private static StringConverter<String> converter(String allLabel) {
         return new StringConverter<>() {
+            /** Muestra «Todas» cuando el filtro está vacío. */
             @Override
             public String toString(String value) {
                 return value == null || value.isBlank() ? allLabel : value;
             }
 
+            /** Normaliza lo que escribe el usuario; vacío significa «sin filtro». */
             @Override
             public String fromString(String text) {
                 return text == null ? "" : text.trim();

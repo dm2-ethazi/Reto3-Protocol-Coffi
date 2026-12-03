@@ -34,6 +34,7 @@ public final class CapasController extends BaseController implements RoutedScree
     @FXML private Button queryButton;
 
     @FXML
+    /** Prepara capas, consultas y textos; la pantalla se abre sin lanzar peticiones. */
     private void initialize() {
         layerBox.setItems(FXCollections.observableArrayList(
                 "json", "csv", "xml", "binary", "relational"));
@@ -70,17 +71,20 @@ public final class CapasController extends BaseController implements RoutedScree
         readButton.requestFocus();
     }
 
+    /** Sin datos por ruta: la pantalla se abre vacía y la consulta se lanza a mano. */
     @Override
     public void onShown(Route route) {
         // La pantalla no depende de la ruta: se abre vacía y se consulta a mano.
     }
 
+    /** Ajusta la ayuda de la capa y decide cuándo tiene sentido descargar. */
     private void layerChanged(String layer) {
         downloadButton.setDisable(layer == null || "relational".equals(layer) || "binary".equals(layer));
         layerHint.setText(i18n.t("capas.hint." + (layer == null ? "relational" : layer)));
     }
 
     @FXML
+    /** Lee el documento de la capa elegida (slug opcional) y lo muestra formateado. */
     private void read() {
         String layer = layerBox.getValue();
         String slug = slugField.getText();
@@ -96,6 +100,7 @@ public final class CapasController extends BaseController implements RoutedScree
     }
 
     @FXML
+    /** Descarga CSV, JSON o XML con la fecha en el nombre; el binario se consulta, no se guarda. */
     private void download() {
         String layer = layerBox.getValue();
         if (layer == null) {
@@ -117,6 +122,7 @@ public final class CapasController extends BaseController implements RoutedScree
     }
 
     @FXML
+    /** Traza de un slug: de qué almacén sale cada campo (§4.8). */
     private void trace() {
         String slug = slugField.getText();
         if (slug == null || slug.isBlank()) {
@@ -148,6 +154,7 @@ public final class CapasController extends BaseController implements RoutedScree
         });
     }
 
+    /** Lee el bloque «clave = valor» de variables; ignora líneas vacías y las que empiezan por #. */
     private Map<String, String> variables() {
         Map<String, String> values = new LinkedHashMap<>();
         for (String line : varsArea.getText().split("\\R")) {
@@ -164,6 +171,7 @@ public final class CapasController extends BaseController implements RoutedScree
         return values;
     }
 
+    /** Formatea como JSON si la respuesta lo parece; si no, deja el texto tal cual. */
     private String present(ApiClient.Raw raw) {
         String text = raw.text();
         String contentType = raw.contentType() == null ? "" : raw.contentType().toLowerCase();
@@ -180,6 +188,7 @@ public final class CapasController extends BaseController implements RoutedScree
         return text;
     }
 
+    /** Ventana del control, dueña de los diálogos. */
     private javafx.stage.Window window() {
         return resultArea.getScene() == null ? null : resultArea.getScene().getWindow();
     }
