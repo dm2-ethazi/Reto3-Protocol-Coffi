@@ -8,7 +8,10 @@ public enum Destination {
     CAPAS("capas", "nav.capas"),
     AJUSTES("ajustes", "nav.ajustes");
 
+    /** Nombre del FXML de la pantalla, sin extensión. */
     private final String fxml;
+
+    /** Clave del título en el bundle de traducciones. */
     private final String titleKey;
 
     /** @param fxml nombre del FXML en {@code /fxml} @param titleKey clave del título en el bundle */

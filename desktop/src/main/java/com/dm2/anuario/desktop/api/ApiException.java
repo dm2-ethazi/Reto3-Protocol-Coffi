@@ -8,8 +8,13 @@ package com.dm2.anuario.desktop.api;
  */
 public final class ApiException extends RuntimeException {
 
+    /** Código del catálogo (§3.1) o {@code NETWORK_ERROR}/{@code HTTP_nnn}. */
     private final String code;
+
+    /** Código HTTP de la respuesta; 0 cuando la petición no llegó a responder. */
     private final int status;
+
+    /** {@code request_id} del servidor para cruzar con sus logs; puede ser nulo. */
     private final String requestId;
 
     /**

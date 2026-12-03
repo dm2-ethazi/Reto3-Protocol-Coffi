@@ -25,6 +25,7 @@ import java.util.function.Function;
 /** Anuario: tabla paginada con búsqueda, filtro por casa y rol y orden por columna (§6.2). */
 public final class AnuarioController extends BaseController implements RoutedScreen, Refreshable {
 
+    /** Casas del contrato cuando {@code GET /houses} no responde: el filtro nunca queda vacío. */
     private static final List<String> FALLBACK_HOUSES =
             List.of("Gryffindor", "Slytherin", "Ravenclaw", "Hufflepuff");
 
@@ -52,15 +53,31 @@ public final class AnuarioController extends BaseController implements RoutedScr
     @FXML private Label totalLabel;
     @FXML private ProgressIndicator spinner;
 
+    /** Filas de la página actual, enlazadas a la tabla. */
     private final ObservableList<Character> items = FXCollections.observableArrayList();
+
+    /** Columnas ordenables y redimensionables, para aplicarles la misma política de anchura. */
     private final List<TableColumn<Character, ?>> columns = new ArrayList<>();
 
+    /** Página pedida al servidor; empieza en 1. */
     private int page = 1;
+
+    /** Tamaño de página elegido en el desplegable. */
     private int size = 25;
+
+    /** Total de páginas que informó el servidor. */
     private int pages = 1;
+
+    /** Total de fichas que informó el servidor. */
     private long total;
+
+    /** Hay una petición en curso: los botones y el filtro se bloquean. */
     private boolean busy;
+
+    /** La primera carga ya terminó; hasta entonces no se muestran totales. */
     private boolean ready;
+
+    /** Evita que rellenar los filtros dispare otra búsqueda en cascada. */
     private boolean suppressFilters;
 
     @FXML
@@ -217,6 +234,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         nav.showEditor(null);
     }
 
+    /** Recarga la página actual; lo llama el shell al volver a esta pantalla. */
     @Override
     @FXML
     public void refresh() {
@@ -287,6 +305,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         }
     }
 
+    /** La tabla se recarga al mostrarse: el editor o la ficha pueden haber cambiado datos. */
     @Override
     public void onShown(Route route) {
         // La pantalla se construye de nuevo al volver del editor o de la ficha.
@@ -438,11 +457,13 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** Convierte el valor vacío en «Todas» al pintar el desplegable. */
     private static StringConverter<String> converter(String allLabel) {
         return new StringConverter<>() {
+            /** Muestra «Todas» cuando el filtro está vacío. */
             @Override
             public String toString(String value) {
                 return value == null || value.isBlank() ? allLabel : value;
             }
 
+            /** Normaliza lo que escribe el usuario; vacío significa «sin filtro». */
             @Override
             public String fromString(String text) {
                 return text == null ? "" : text.trim();

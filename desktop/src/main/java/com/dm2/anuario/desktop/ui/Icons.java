@@ -14,6 +14,7 @@ import java.util.Map;
  */
 public final class Icons {
 
+    /** Trazados SVG (rejilla de 24 px) indexados por el nombre que usan los controladores. */
     private static final Map<String, String> PATHS = Map.ofEntries(
             Map.entry("search",
                     "M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 "
@@ -73,6 +74,7 @@ public final class Icons {
             Map.entry("chevronRight", "M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z")
     );
 
+    /** Utilidad estática: no se instancia. */
     private Icons() {
     }
 

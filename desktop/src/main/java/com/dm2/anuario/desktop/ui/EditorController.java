@@ -17,8 +17,11 @@ import java.util.List;
 /** Editor: alta, modificación y borrado con validación previa y confirmación (§6.2). */
 public final class EditorController extends BaseController implements RoutedScreen {
 
+    /** Casas del contrato cuando {@code GET /houses} no responde. */
     private static final List<String> FALLBACK_HOUSES =
             List.of("Gryffindor", "Slytherin", "Ravenclaw", "Hufflepuff");
+
+    /** Formato admitido de slug: minúsculas y guiones, sin guion inicial ni final. */
     private static final String SLUG_PATTERN = "[a-z0-9]+(-[a-z0-9]+)*";
 
     @FXML private Label formTitle;
@@ -42,7 +45,10 @@ public final class EditorController extends BaseController implements RoutedScre
     @FXML private Button saveButton;
     @FXML private Button cancelButton;
 
+    /** Ficha que se edita; {@code null} cuando el formulario es un alta. */
     private Character original;
+
+    /** {@code true} si estamos dando de alta una ficha nueva. */
     private boolean creating = true;
 
     @FXML
@@ -71,11 +77,13 @@ public final class EditorController extends BaseController implements RoutedScre
         Ui.accessible(muggleBox, i18n.t("editor.muggle"));
         errorLabel.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
         houseBox.setConverter(new StringConverter<>() {
+            /** Muestra «sin casa» cuando el campo está vacío. */
             @Override
             public String toString(String value) {
                 return value == null || value.isBlank() ? i18n.t("house.none") : value;
             }
 
+            /** Normaliza lo que escribe el usuario; vacío significa «sin casa». */
             @Override
             public String fromString(String text) {
                 return text == null ? "" : text.trim();
