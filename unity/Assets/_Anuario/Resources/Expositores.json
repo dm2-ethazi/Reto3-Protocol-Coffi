@@ -1,0 +1,14 @@
+{
+    "nota": "Slug de cada retrato de la sala, en el orden de sus nombres en la jerarquía. Los datos de la ficha los da la API.",
+    "slugs": [
+        "harry-potter",
+        "hermione-granger",
+        "ronald-weasley",
+        "albus-dumbledore",
+        "severus-snape",
+        "draco-malfoy",
+        "luna-lovegood",
+        "cedric-diggory",
+        "neville-longbottom"
+    ]
+}

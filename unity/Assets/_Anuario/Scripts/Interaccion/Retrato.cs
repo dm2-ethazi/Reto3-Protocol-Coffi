@@ -11,6 +11,9 @@ namespace Anuario.Interaccion
     /// </summary>
     public class Retrato : InteractuableConFoco
     {
+        [Header("Personaje")]
+        [Tooltip("Slug del personaje en la API (p. ej. harry-potter). Vacío: el de Resources/Expositores.json según el orden de los retratos")]
+        [SerializeField] private string slug;
         [SerializeField] private Transform velo;
         [SerializeField] private Transform punto;
         [Tooltip("Foto o cuadro de este retrato. Vacío: se ve el óleo de relleno")]
@@ -23,6 +26,10 @@ namespace Anuario.Interaccion
         [SerializeField] private float recogida = 0.13f;
         [SerializeField] private Color colorLuz = new Color(1f, 0.82f, 0.6f);
         [SerializeField] private float intensidadLuz = 3.5f;
+        [Header("Aviso al apuntarle")]
+        [Tooltip("Luz dorada que enciende el marco mientras el jugador lo apunta")]
+        [SerializeField] private Color colorBrillo = new Color(1f, 0.76f, 0.32f);
+        [SerializeField] private float intensidadBrillo = 1.6f;
         [Header("Retrato vivo")]
         [Tooltip("Shaders/LienzoVivo: el cuadro respira, se balancea y mueve la boca al hablar")]
         [SerializeField] private Shader shaderLienzo;
@@ -30,7 +37,11 @@ namespace Anuario.Interaccion
 
         private Vector3 veloEscala, veloPos;
         private Anuario.Ambiente.CortinaTerciopelo cortina;
-        private Light luz;
+        private Light luz, brillo;
+        private AudioSource campanilla;
+        private bool enfocado;
+        private float ultimaCampanilla = -10f;
+        private static AudioClip sonidoCampanilla;
         private Material lienzoVivo;
         private AudioSource voz;
         private float hablaHasta, proximaFrase, fase;
@@ -74,6 +85,53 @@ namespace Anuario.Interaccion
             luz.shadows = LightShadows.None;
             luz.intensity = 0f;
             luz.enabled = false;
+
+            // brillo dorado del marco al apuntarle (una luz pequeña delante: no depende del material del marco)
+            var gb = new GameObject("Brillo_Marco");
+            gb.transform.SetParent(transform, false);
+            gb.transform.position = punto.position + Salida * 0.45f * Escala;
+            brillo = gb.AddComponent<Light>();
+            brillo.type = LightType.Point;
+            brillo.color = colorBrillo;
+            brillo.range = 1.8f * Escala;
+            brillo.shadows = LightShadows.None;
+            brillo.intensity = 0f;
+            brillo.enabled = false;
+
+            campanilla = gameObject.AddComponent<AudioSource>();
+            campanilla.playOnAwake = false; campanilla.spatialBlend = 0.6f; campanilla.volume = 0.35f;
+            if (sonidoCampanilla == null) sonidoCampanilla = Campanilla();
+            campanilla.clip = sonidoCampanilla;
+        }
+
+        /// <summary>Al apuntarle: el marco brilla en dorado y suena una campanilla (como mucho una vez por segundo).</summary>
+        public override void Enfocado(bool si)
+        {
+            enfocado = si;
+            if (si && !Abierto && Time.time - ultimaCampanilla > 1f && campanilla != null)
+            {
+                ultimaCampanilla = Time.time;
+                campanilla.Play();
+            }
+        }
+
+        private void Start()
+        {
+            // el slug se decide en Start: en Awake aún no están todos los retratos para saber el orden
+            if (string.IsNullOrWhiteSpace(slug)) slug = Anuario.Interaccion.FichaPersonaje.SlugDeExpositor(Indice());
+            if (string.IsNullOrWhiteSpace(slug)) { Debug.LogWarning($"Retrato '{name}': sin slug; abrirá una ficha vacía.", this); return; }
+            FichaPersonaje.Registrar(slug);
+            // carga previa: nombre para lo que dice el cuadro y retrato de la API en el lienzo (si lo hay)
+            Anuario.Api.ClienteApi.PedirFicha(slug, null, null);
+            if (imagen == null) Anuario.Api.ClienteApi.PedirRetrato(slug, tex => { imagen = tex; PonerImagen(tex); FichaPersonaje.RetratoRecibido(slug, tex); });
+        }
+
+        /// <summary>Posición de este retrato entre todos los de la sala, por orden de nombre en la jerarquía.</summary>
+        private int Indice()
+        {
+            var todos = FindObjectsByType<Retrato>(FindObjectsSortMode.None);
+            System.Array.Sort(todos, (x, y) => string.CompareOrdinal(x.name, y.name));
+            return System.Array.IndexOf(todos, this);
         }
 
         /// <summary>Cambia la imagen del lienzo (hijo "Lienzo") sin tocar el material compartido.</summary>
@@ -92,13 +150,29 @@ namespace Anuario.Interaccion
         protected override void AlEmpezar()
         {
             luz.enabled = true;
+            FichaPersonaje.Abrir(slug, imagen);
+            var p = Anuario.Api.ClienteApi.EnMemoria(slug);
             var a = Alumno();
-            string quien = a != null ? $"Retrato de {a.nombre}" : "Retrato";
-            Hablar(quien, a != null ? $"Soy {a.nombre}, de {a.casa}. «{a.frase}»" : "Hace tanto que nadie me mira...");
+            string quien = Quien();
+            if (p != null) Hablar(quien, $"Soy {Anuario.Api.TextoFicha.Campo(p.nombre)}, de {Anuario.Api.TextoFicha.Casa(p.casa)}. Mira mi ficha del anuario.");
+            else Hablar(quien, a != null ? $"Soy {a.nombre}, de {a.casa}. «{a.frase}»" : "Hace tanto que nadie me mira...");
             var obj = Anuario.Juego.Progreso.Objetivo();
             if (!string.IsNullOrEmpty(obj)) Hablar(quien, "Un consejo: " + char.ToLower(obj[0]) + obj.Substring(1) + ".");
         }
-        protected override void AlTerminar() => luz.enabled = false;
+        protected override void AlTerminar()
+        {
+            luz.enabled = false;
+            FichaPersonaje.Cerrar();
+        }
+
+        /// <summary>Quién habla en los subtítulos: el nombre de la API si ya ha llegado; si no, el del anuario local.</summary>
+        private string Quien()
+        {
+            var p = Anuario.Api.ClienteApi.EnMemoria(slug);
+            if (p != null && !string.IsNullOrWhiteSpace(p.nombre)) return "Retrato de " + Anuario.Api.TextoFicha.Limpiar(p.nombre);
+            var a = Alumno();
+            return a != null ? $"Retrato de {a.nombre}" : "Retrato";
+        }
 
         protected override void AlAvanzar(float k)
         {
@@ -120,10 +194,7 @@ namespace Anuario.Interaccion
             if (alumno != null) return alumno;
             var f = Anuario.Juego.DatosAnuario.Fuente;
             if (f == null || !f.Lista || f.Alumnos.Count == 0) return null;
-            var todos = FindObjectsByType<Retrato>(FindObjectsSortMode.None);
-            System.Array.Sort(todos, (x, y) => string.CompareOrdinal(x.name, y.name));
-            int i = System.Array.IndexOf(todos, this);
-            alumno = f.Alumnos[Mathf.Max(0, i) % f.Alumnos.Count];
+            alumno = f.Alumnos[Mathf.Max(0, Indice()) % f.Alumnos.Count];
             if (alumno.foto != null && imagen == null) PonerImagen(alumno.foto);
             return alumno;
         }
@@ -156,14 +227,33 @@ namespace Anuario.Interaccion
         protected override void Update()
         {
             base.Update();
+            if (brillo != null)
+            {
+                float objetivo = enfocado && !Abierto ? intensidadBrillo * (0.85f + 0.15f * Mathf.Sin(Time.time * 4f)) : 0f;
+                brillo.intensity = Mathf.MoveTowards(brillo.intensity, objetivo, Time.deltaTime * intensidadBrillo * 5f);
+                brillo.enabled = brillo.intensity > 0.01f;
+            }
             if (lienzoVivo != null) lienzoVivo.SetFloat("_Habla", Mathf.MoveTowards(lienzoVivo.GetFloat("_Habla"), Time.time < hablaHasta ? 1f : 0f, Time.deltaTime * 4f));
             // al acercarse con la cortina corrida, llama la atención desde dentro (cada 25-40 s como mucho)
             var cam = Camera.main;
             if (cam == null || Abierto || Time.time < proximaFrase || Anuario.Juego.MenuPrincipal.Activo) return;
             if (Vector3.Distance(cam.transform.position, punto.position) > distanciaHablar * Escala) return;
             proximaFrase = Time.time + Random.Range(25f, 40f);
-            var a = Alumno();
-            Hablar(a != null ? $"Retrato de {a.nombre}" : "Retrato", TrasLaCortina[Random.Range(0, TrasLaCortina.Length)]);
+            Hablar(Quien(), TrasLaCortina[Random.Range(0, TrasLaCortina.Length)]);
+        }
+
+        /// <summary>Campanilla corta sintetizada (dos parciales que se apagan), sin archivos de audio.</summary>
+        private static AudioClip Campanilla()
+        {
+            const int fr = 22050; int n = (int)(0.45f * fr);
+            var datos = new float[n];
+            for (int k = 0; k < n; k++)
+            {
+                float t = (float)k / fr, env = Mathf.Exp(-t * 9f) * Mathf.Min(1f, t * 400f);
+                datos[k] = (Mathf.Sin(2 * Mathf.PI * 1318.5f * t) * 0.6f + Mathf.Sin(2 * Mathf.PI * 1975.5f * t) * 0.3f) * env * 0.5f;
+            }
+            var clip = AudioClip.Create("Campanilla", n, 1, fr, false); clip.SetData(datos, 0);
+            return clip;
         }
 
         /// <summary>Murmullo de voz sintetizado (sílabas con tono y vibrato), sin archivos de audio.</summary>

@@ -35,7 +35,9 @@ namespace Anuario.Ambiente
         [SerializeField] private float rigidez = 40f;
         [SerializeField] private float amortiguacion = 7f;
 
-        private const int Columnas = 56, Filas = 18;
+        // 6 columnas por pliegue bastan para la onda; en vertical la tela es casi recta (antes 56 x 18: 4.300 vértices
+        // por cortina, ahora unos 1.500)
+        private const int Columnas = 42, Filas = 8;
         private Mesh malla;
         private Vector3[] vertices;
         private float apertura, aperturaAbajo, velocidadAbajo;

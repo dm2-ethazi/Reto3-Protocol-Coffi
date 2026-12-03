@@ -34,12 +34,12 @@ namespace Anuario.Interaccion
         {
             if (enFoco != null)
             {
-                mirado = null;
+                Mirar(null);
                 if (Anuario.Jugador.Entrada.Usar || Anuario.Jugador.Entrada.Volver) enFoco.Salir();
                 return;
             }
 
-            mirado = Buscar();
+            Mirar(Buscar());
             if (mirado != null && mirado.Disponible && Anuario.Jugador.Entrada.Usar) mirado.Interactuar(this);
         }
 
@@ -64,6 +64,17 @@ namespace Anuario.Interaccion
             }
             return mejor;
         }
+
+        /// <summary>Cambia lo que se mira y avisa a los dos (el que deja de mirarse y el nuevo) para su brillo.</summary>
+        private void Mirar(Interactuable nuevo)
+        {
+            if (nuevo == mirado) return;
+            if (mirado != null) mirado.Enfocado(false);
+            mirado = nuevo;
+            if (mirado != null) mirado.Enfocado(true);
+        }
+
+        private void OnDisable() => Mirar(null);
 
         public void EmpezarFoco(InteractuableConFoco r)
         {

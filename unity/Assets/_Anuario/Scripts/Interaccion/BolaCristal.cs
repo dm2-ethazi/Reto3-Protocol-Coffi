@@ -103,6 +103,9 @@ namespace Anuario.Interaccion
             go.transform.localScale = Vector3.one * radioBola * 1.3f;
             vision = go.GetComponent<Renderer>();
             vision.sharedMaterial = MaterialAditivo(imagen);
+            // la visión con mezcla normal, no aditiva: sobre el cristal iluminado en azul, lo aditivo se perdía
+            vision.sharedMaterial.SetFloat("_Blend", 0f);
+            vision.sharedMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             vision.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             bloque = new MaterialPropertyBlock();
             vision.enabled = false;
@@ -159,15 +162,17 @@ namespace Anuario.Interaccion
             base.Update();
             if (!Abierto) return;
             float pulso = 0.85f + 0.15f * Mathf.Sin(Time.time * 2.3f);
-            luzExtra.intensity = intensidadBrillo * k * pulso;
-            if (luzBola != null) luzBola.intensity = luzBase * (1f + 2f * k * pulso);
+            // con visión, el cristal brilla menos para que se distinga lo de dentro
+            float brillo = vision != null ? 0.5f : 1f;
+            luzExtra.intensity = intensidadBrillo * k * pulso * brillo;
+            if (luzBola != null) luzBola.intensity = luzBase * (1f + 2f * k * pulso * brillo);
             if (vision != null)
             {
                 // la visión flota en la cara del cristal que da a la cámara y aparece poco a poco
                 var haciaCam = (Camera.main.transform.position - Centro).normalized;
                 vision.transform.position = Centro + haciaCam * radioBola * 1.03f * Escala;
                 vision.transform.rotation = Quaternion.LookRotation(vision.transform.position - Camera.main.transform.position);
-                bloque.SetColor("_BaseColor", new Color(1, 1, 1, k * (0.6f + 0.2f * pulso)));
+                bloque.SetColor("_BaseColor", new Color(1, 1, 1, k * (0.8f + 0.2f * pulso)));
                 vision.SetPropertyBlock(bloque);
             }
             if (!Abierto && luzBola != null) luzBola.intensity = luzBase;

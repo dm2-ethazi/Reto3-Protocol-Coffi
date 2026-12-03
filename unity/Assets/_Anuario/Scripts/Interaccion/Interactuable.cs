@@ -16,6 +16,9 @@ namespace Anuario.Interaccion
 
         public abstract void Interactuar(InteraccionJugador jugador);
 
+        /// <summary>El jugador empieza (true) o deja (false) de apuntarle. Para el brillo y el sonido de aviso; por defecto nada.</summary>
+        public virtual void Enfocado(bool enfocado) { }
+
         /// <summary>Volver (E o Esc) en los que acercan la cámara; el resto no hace nada.</summary>
         public virtual void Salir() { }
     }

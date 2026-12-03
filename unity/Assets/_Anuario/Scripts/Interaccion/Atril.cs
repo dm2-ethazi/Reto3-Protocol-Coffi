@@ -24,8 +24,10 @@ namespace Anuario.Interaccion
 
         private Vector3 Libro => transform.position + Vector3.up * alturaLibro * Escala;
         protected override Vector3 PuntoFoco => Libro;
-        // el lector se pone delante (-Z del prefab) y un poco por encima, mirando el libro inclinado
-        protected override Vector3 PosicionCamara => Libro - transform.forward * distanciaFoco * Escala + Vector3.up * 0.55f * Escala;
+        // el lector se pone en el lado del atril desde el que llega el jugador (no siempre el -Z del prefab: hay atriles
+        // girados) y un poco por encima, mirando el libro inclinado
+        private float lado = 1f;
+        protected override Vector3 PosicionCamara => Libro - transform.forward * lado * distanciaFoco * Escala + Vector3.up * 0.55f * Escala;
 
         private void Awake()
         {
@@ -36,7 +38,13 @@ namespace Anuario.Interaccion
         // portada + una página por casa + las páginas sueltas (coleccionables de los cofres)
         private int TotalPaginasLibro => (indice != null ? indice.casas.Count : 0) + 1 + Anuario.Juego.Progreso.TotalPaginas;
 
-        protected override void AlEmpezar() { pagina = 0; Anuario.Juego.Progreso.ColocarEnAtril(); }
+        protected override void AlEmpezar()
+        {
+            pagina = 0;
+            var cam = Camera.main;
+            if (cam != null) lado = Vector3.Dot(cam.transform.position - Libro, -transform.forward) >= 0f ? 1f : -1f;
+            Anuario.Juego.Progreso.ColocarEnAtril();
+        }
         public override string Aviso
         {
             get

@@ -44,6 +44,8 @@ namespace Anuario.Magia
         private Transform camara;
         private AudioSource fuente;
         private Light luzLumos;
+        private const float IntensidadLumos = 5f;
+        private readonly RaycastHit[] golpeLumos = new RaycastHit[1];
         private static Hechizos instancia;
         /// <summary>Lumos encendido: la tinta invisible y la runa del sarcófago solo se ven con él.</summary>
         public static bool LumosActivo => instancia != null && instancia.luzLumos != null && instancia.luzLumos.enabled;
@@ -81,7 +83,7 @@ namespace Anuario.Magia
             luzLumos.type = LightType.Point;
             luzLumos.color = ColorLumos;
             luzLumos.range = 14f;        // alumbra media sala: es la linterna del jugador en las zonas oscuras
-            luzLumos.intensity = 5f;
+            luzLumos.intensity = IntensidadLumos;
             luzLumos.shadows = LightShadows.None;
             luzLumos.enabled = false;
             brilloLumos = Brillo(brazo.Punta, ColorLumos, 0.16f, 40f);
@@ -91,7 +93,11 @@ namespace Anuario.Magia
         private void Update()
         {
             // la luz de Lumos va un poco por delante de la punta: pegada a ella deslumbraría la mano
-            if (luzLumos.enabled) luzLumos.transform.position = brazo.Punta.position + camara.forward * 0.3f;
+            if (luzLumos.enabled)
+            {
+                luzLumos.transform.position = brazo.Punta.position + camara.forward * 0.3f;
+                luzLumos.intensity = Mathf.MoveTowards(luzLumos.intensity, IntensidadLumos * FactorLumos(), Time.deltaTime * IntensidadLumos * 3f);
+            }
 
             if (control.Bloqueado || Cursor.lockState != CursorLockMode.Locked) { apuntado = null; resaltado.Marcar(null, Vector3.zero); return; }
 
@@ -169,6 +175,19 @@ namespace Anuario.Magia
         }
 
         // ---------- Lumos
+        /// <summary>
+        /// Cuánto alumbra Lumos ahora (0..1): de cerca baja para no deslumbrar lo que se mira (un retrato, el libro, un
+        /// cofre) y, mientras la cámara está acercada a un objeto, se queda en una luz suave.
+        /// </summary>
+        private float FactorLumos()
+        {
+            float f = 1f;
+            int n = Physics.RaycastNonAlloc(camara.position, camara.forward, golpeLumos, 3f, ~0, QueryTriggerInteraction.Ignore);
+            if (n > 0) f = Mathf.Lerp(0.15f, 1f, Mathf.InverseLerp(0.4f, 3f, golpeLumos[0].distance));
+            if (control.Bloqueado) f = Mathf.Min(f, 0.15f);
+            return f;
+        }
+
         private void AlternarLumos()
         {
             luzLumos.enabled = !luzLumos.enabled;
