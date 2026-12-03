@@ -12,6 +12,10 @@ public abstract class BaseController {
     protected AppConfig config;
     protected Navigator nav;
 
+    /**
+     * Inyecta las dependencias de la aplicación; lo llama {@code ViewLoader} al crear el
+     * controlador, antes de que FXML llame a {@code initialize()}.
+     */
     public void init(ApiClient api, I18n i18n, AppConfig config, Navigator nav) {
         this.api = api;
         this.i18n = i18n;

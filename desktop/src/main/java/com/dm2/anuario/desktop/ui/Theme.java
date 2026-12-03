@@ -12,6 +12,10 @@ public final class Theme {
     private Theme() {
     }
 
+    /**
+     * Aplica el tema: la hoja base siempre y, encima, la oscura. Cambiar de tema es solo
+     * cambiar la lista de hojas, sin reconstruir la escena.
+     */
     public static void apply(Scene scene, String theme) {
         if (scene == null) {
             return;

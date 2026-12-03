@@ -45,6 +45,7 @@ public final class FichaController extends BaseController implements RoutedScree
     private Character character;
 
     @FXML
+    /** Prepara iconos y textos accesibles; los datos se piden en {@link #onShown}. */
     private void initialize() {
         Ui.icon(editButton, "edit");
         Ui.icon(reviewButton, "comment");
@@ -61,6 +62,7 @@ public final class FichaController extends BaseController implements RoutedScree
     }
 
     @Override
+    /** Abre la ficha del slug de la ruta; sin slug (o inválido) vuelve atrás. */
     public void onShown(Route route) {
         if (route.slug() == null || route.slug().isBlank()) {
             nav.back();
@@ -72,18 +74,21 @@ public final class FichaController extends BaseController implements RoutedScree
     }
 
     @Override
+    /** F5 vuelve a pedir la ficha del personaje que ya está en pantalla. */
     public void refresh() {
         if (character != null) {
             load(character.slug);
         }
     }
 
+    /** Pide la ficha y desactiva las acciones hasta tener los datos. */
     private void load(String slug) {
         reviewButton.setDisable(true);
         editButton.setDisable(true);
         Async.run(() -> api.character(slug), this::bind, error -> Ui.error(i18n, window(), error));
     }
 
+    /** Vuelca la ficha en las etiquetas y marca los campos editados a mano (§4.2.2). */
     private void bind(Character value) {
         character = value;
         nameLabel.setText(Ui.orDash(value.nombre));
@@ -115,6 +120,7 @@ public final class FichaController extends BaseController implements RoutedScree
         loadPortrait(value);
     }
 
+    /** Retrato desde la API; si no hay o no se puede leer, el marco desaparece. */
     private void loadPortrait(Character value) {
         portrait.setImage(null);
         boolean hasPortrait = value.retratoRef != null && !value.retratoRef.isBlank();
@@ -141,6 +147,7 @@ public final class FichaController extends BaseController implements RoutedScree
         portraitFrame.setManaged(visible);
     }
 
+    /** Lugar y coordenadas en una línea; sin punto, raya. */
     private String location(Character value) {
         if (!value.tieneUbicacion()) {
             return "—";
@@ -150,6 +157,7 @@ public final class FichaController extends BaseController implements RoutedScree
         return place + " · " + value.latitud + ", " + value.longitud;
     }
 
+    /** Resumen de medios: referencia del retrato, del vídeo y su duración. */
     private String media(Character value) {
         StringBuilder builder = new StringBuilder();
         builder.append(i18n.t("ficha.portrait")).append(": ")
@@ -162,11 +170,13 @@ public final class FichaController extends BaseController implements RoutedScree
         return builder.toString();
     }
 
+    /** Añade la marca de «editado a mano» para que se vea qué no viene de la fuente. */
     private String marked(String value, boolean edited) {
         String text = Ui.orDash(value);
         return edited ? text + "  ✎ " + i18n.t("ficha.edited") : text;
     }
 
+    /** Colorea la etiqueta de casa con la clase CSS de esa casa. */
     private void styleHouse(String house) {
         houseLabel.getStyleClass().removeIf(style -> style.startsWith("house-"));
         houseLabel.getStyleClass().add("house-tag");
@@ -184,6 +194,7 @@ public final class FichaController extends BaseController implements RoutedScree
     }
 
     @FXML
+    /** La reseña es el único campo escribible de la capa documental: se guarda por la ruta XML. */
     private void editReview() {
         if (character == null) {
             return;
@@ -197,10 +208,12 @@ public final class FichaController extends BaseController implements RoutedScree
     }
 
     @FXML
+    /** Volver a la pantalla anterior del historial. */
     private void goBack() {
         nav.back();
     }
 
+    /** Ventana de la ficha, dueña de los diálogos. */
     private javafx.stage.Window window() {
         return nameLabel.getScene() == null ? null : nameLabel.getScene().getWindow();
     }

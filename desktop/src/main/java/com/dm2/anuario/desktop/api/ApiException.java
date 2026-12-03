@@ -12,6 +12,12 @@ public final class ApiException extends RuntimeException {
     private final int status;
     private final String requestId;
 
+    /**
+     * @param code código del catálogo (§3.1) o {@code NETWORK_ERROR}/{@code HTTP_nnn}
+     * @param message detalle para el usuario; nunca lleva tokens ni rutas internas
+     * @param status código HTTP, 0 si la petición no llegó a responder
+     * @param requestId identificador de la petición para poder rastrearla en los logs
+     */
     public ApiException(String code, String message, int status, String requestId) {
         super(message);
         this.code = code;
@@ -19,14 +25,17 @@ public final class ApiException extends RuntimeException {
         this.requestId = requestId;
     }
 
+    /** Código estable del contrato: es lo que la interfaz usa para decidir el mensaje. */
     public String code() {
         return code;
     }
 
+    /** Código HTTP de la respuesta, o 0 cuando el fallo fue de red. */
     public int status() {
         return status;
     }
 
+    /** {@code request_id} del servidor, útil para cruzar con sus logs; puede ser nulo. */
     public String requestId() {
         return requestId;
     }
