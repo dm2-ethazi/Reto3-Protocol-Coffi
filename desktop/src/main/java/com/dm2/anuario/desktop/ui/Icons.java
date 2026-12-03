@@ -81,6 +81,7 @@ public final class Icons {
         return of(name, 16);
     }
 
+    /** Icono al tamaño pedido; el SVG viene en rejilla de 24 px y se escala en grupo. */
     public static Node of(String name, double size) {
         SVGPath path = new SVGPath();
         path.setContent(PATHS.getOrDefault(name, ""));

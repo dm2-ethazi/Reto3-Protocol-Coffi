@@ -30,6 +30,7 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML private Button saveButton;
 
     @FXML
+    /** Rellena los campos con la configuración actual y prepara iconos y textos accesibles. */
     private void initialize() {
         Ui.icon(testButton, "check");
         Ui.icon(saveButton, "save");
@@ -60,6 +61,7 @@ public final class AjustesController extends BaseController implements RoutedScr
     }
 
     @FXML
+    /** Prueba /health con lo escrito en los campos, sin guardar nada todavía. */
     private void testConnection() {
         applyConnection();
         statusLabel.setText(i18n.t("ajustes.testing"));
@@ -80,6 +82,10 @@ public final class AjustesController extends BaseController implements RoutedScr
     }
 
     @FXML
+    /**
+     * Guarda solo si algo cambió; después aplica en caliente idioma y tema y avisa exactamente de
+     * qué se ha guardado.
+     */
     private void save() {
         String url = config.normalizedBaseUrl();
         String token = config.token();
@@ -136,6 +142,7 @@ public final class AjustesController extends BaseController implements RoutedScr
         return i18n.t("ajustes.savedBody", joined(parts));
     }
 
+    /** Une las partes con comas y «y» delante de la última. */
     private String joined(List<String> parts) {
         if (parts.size() <= 1) {
             return parts.isEmpty() ? "" : parts.get(0);
@@ -158,6 +165,7 @@ public final class AjustesController extends BaseController implements RoutedScr
         config.theme(themeBox.getSelectionModel().getSelectedIndex() == 1 ? "dark" : "light");
     }
 
+    /** Capas que el servidor declara en /health; puede venir como array o como texto. */
     private String layers(JsonNode health) {
         JsonNode layers = health.get("capas");
         if (layers == null || layers.isNull()) {
@@ -173,6 +181,7 @@ public final class AjustesController extends BaseController implements RoutedScr
         return layers.asText();
     }
 
+    /** Ventana del control, que es la dueña de los diálogos. */
     private javafx.stage.Window window() {
         return urlField.getScene() == null ? null : urlField.getScene().getWindow();
     }

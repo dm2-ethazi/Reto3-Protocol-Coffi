@@ -11,15 +11,18 @@ public enum Destination {
     private final String fxml;
     private final String titleKey;
 
+    /** @param fxml nombre del FXML en {@code /fxml} @param titleKey clave del título en el bundle */
     Destination(String fxml, String titleKey) {
         this.fxml = fxml;
         this.titleKey = titleKey;
     }
 
+    /** Fichero FXML que hay que cargar para esta pantalla. */
     public String fxml() {
         return fxml + ".fxml";
     }
 
+    /** Clave de traducción del título que se muestra en la cabecera. */
     public String titleKey() {
         return titleKey;
     }

@@ -17,6 +17,7 @@ public final class ViewLoader {
     private final AppConfig config;
     private final Navigator nav;
 
+    /** Guarda lo que hay que inyectar en cada controlador; {@code nav} puede ser nulo (shell). */
     public ViewLoader(ApiClient api, I18n i18n, AppConfig config, Navigator nav) {
         this.api = api;
         this.i18n = i18n;
@@ -24,9 +25,14 @@ public final class ViewLoader {
         this.nav = nav;
     }
 
+    /** Resultado de cargar una vista: el árbol ya montado y el controlador que lo maneja. */
     public record Loaded(Parent root, Object controller) {
     }
 
+    /**
+     * Carga el FXML con el bundle del idioma activo, crea su controlador por reflexión, le inyecta
+     * las dependencias y deja los botones protegidos contra doble pulsación.
+     */
     public Loaded load(String fxmlName) {
         URL resource = ViewLoader.class.getResource("/fxml/" + fxmlName);
         if (resource == null) {
