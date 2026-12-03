@@ -137,14 +137,6 @@ public final class ApiClient {
         return put("/sources/xml/characters/" + segment(slug), body);
     }
 
-    /** {@code PUT /characters/{slug}/portrait}: los bytes van tal cual y el servidor los valida. */
-    public JsonNode uploadPortrait(String slug, byte[] content, String contentType) {
-        return sendJson(request("/characters/" + segment(slug) + "/portrait", Map.of())
-                .header("Content-Type", contentType)
-                .PUT(HttpRequest.BodyPublishers.ofByteArray(content))
-                .build());
-    }
-
     /** XML: la reseña se edita por la ruta del documento. */
     public JsonNode updateResena(String slug, String resena) {
         ObjectNode body = Json.mapper().createObjectNode();
