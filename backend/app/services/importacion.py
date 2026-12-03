@@ -47,6 +47,8 @@ class ServicioImportacion:
         normalizador: Normalizador,
         xml: ServicioXml | None = None,
     ) -> None:
+        """Recibe el importador, el normalizador y, si hay BaseX, el servicio para la narrativa."""
+
         self._importador = importador
         self._normalizador = normalizador
         self._xml = xml

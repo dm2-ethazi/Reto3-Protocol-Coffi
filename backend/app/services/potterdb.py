@@ -50,14 +50,20 @@ class EvidenciaCruda:
     """
 
     def __init__(self, directorio: Path) -> None:
+        """Guarda el directorio de evidencia y deja vacía la lista de páginas pendientes."""
+
         self._directorio = directorio
         self._pendientes: dict[str, dict[str, str]] = {}
 
     @property
     def directorio(self) -> Path:
+        """Raíz de `data/raw/potterdb`, donde vive cada ejecución en su carpeta."""
+
         return self._directorio
 
     def _indice(self) -> dict[str, dict[str, str]]:
+        """Índice de la última copia de cada página; un fichero ilegible se trata como vacío."""
+
         ruta = self._directorio / INDICE
         if not ruta.exists():
             return {}
@@ -119,6 +125,8 @@ class ImportadorPotterDb:
         reintentos: int = 3,
         espera_s: float = 0.5,
     ) -> None:
+        """Guarda cliente, evidencia y política de reintentos (siempre al menos uno)."""
+
         self._cliente = cliente
         self._evidencia = evidencia
         self._reintentos = max(reintentos, 1)
@@ -149,6 +157,8 @@ class ImportadorPotterDb:
         self._evidencia.confirmar()
 
     def cerrar(self) -> None:
+        """Cierra el cliente HTTP; lo llama la ruta al terminar la importación."""
+
         self._cliente.close()
 
     def _ultima(self, numero: int, datos: Mapping[str, Any]) -> bool:

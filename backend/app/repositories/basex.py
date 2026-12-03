@@ -238,6 +238,8 @@ def _errores(informe: str) -> list[str]:
 
 
 def _lista_json(crudo: str) -> list[dict[str, Any]]:
+    """JSON de BaseX → lista de diccionarios, tolerando respuesta vacía o sucia."""
+
     datos = json.loads(crudo or "[]")
     return [dict(fila) for fila in datos if isinstance(fila, dict)]
 
@@ -246,6 +248,8 @@ class RepositorioBaseX:
     """Acceso a la base `anuario`: un documento por personaje en <casa>/<slug>.xml."""
 
     def __init__(self, cliente: httpx.Client, xsd: str) -> None:
+        """Guarda cliente y XSD; la base se asegura en la primera consulta, no aquí."""
+
         self._cliente = cliente
         self._xsd = xsd
         self._asegurada = False
@@ -276,6 +280,8 @@ class RepositorioBaseX:
         return respuesta.text
 
     def disponible(self) -> bool:
+        """True si BaseX responde a la consulta más simple; nunca lanza excepción."""
+
         try:
             return self.consultar("1").strip() == "1"
         except (BaseXUnavailableError, XmlUpdateFailedError):

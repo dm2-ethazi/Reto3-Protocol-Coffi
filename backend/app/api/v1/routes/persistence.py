@@ -56,6 +56,9 @@ def lanzar(
     servicio: Servicio,
     cliente: Annotated[ClientIdentity, Depends(get_current_client)],
 ) -> RunAceptado:
+    """Deja el estado escrito como `en_curso` y encola el trabajo en segundo plano."""
+
+    # Comprobar antes de aceptar: si falta una capa, el cliente recibe 409 y no un 202 vacío.
     servicio.comprobar(peticion.modo)
     estado = EstadoRun(
         run_id=nuevo_id(),
@@ -87,4 +90,6 @@ def consultar(
     run_id: Annotated[str, Path(max_length=40, description="Id devuelto por POST")],
     servicio: Servicio,
 ) -> EstadoRun:
+    """Devuelve el estado guardado de esa ejecución o 404 si el run_id no existe."""
+
     return servicio.estado(run_id)

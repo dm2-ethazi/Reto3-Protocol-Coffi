@@ -68,6 +68,8 @@ class TipoEntrada(IntEnum):
 
 @dataclass(frozen=True)
 class Cabecera:
+    """Campos fijos de los 32 B iniciales, sin el CRC que se comprueba al leer."""
+
     version: int
     flags: int
     record_count: int
@@ -76,6 +78,8 @@ class Cabecera:
 
     @property
     def incluye_medios(self) -> bool:
+        """Bit 0 de `flags`: el snapshot lleva (o no) retratos y vídeos."""
+
         return bool(self.flags & FLAG_MEDIOS)
 
 
@@ -120,6 +124,8 @@ def sha256_conjunto(entradas: Iterable[EntradaIndice]) -> str:
 
 
 def _empaquetar_cabecera(cabecera: Cabecera) -> bytes:
+    """Empaqueta los 28 B de la cabecera y les añade su CRC32 al final."""
+
     cuerpo = _CABECERA.pack(
         MAGIC,
         cabecera.version,
@@ -133,6 +139,8 @@ def _empaquetar_cabecera(cabecera: Cabecera) -> bytes:
 
 
 def _empaquetar_indice(entradas: list[EntradaIndice]) -> bytes:
+    """Empaqueta las entradas ya ordenadas y cierra el índice con su CRC32."""
+
     partes: list[bytes] = []
     for entrada in entradas:
         ruta = entrada.ruta.encode("utf-8")
@@ -164,6 +172,8 @@ class EscritorAnr1:
     """
 
     def __init__(self, destino: Path, *, incluye_medios: bool) -> None:
+        """Solo guarda destino y flags; el temporal se abre dentro del `with`."""
+
         self._destino = destino
         self._flags = FLAG_MEDIOS if incluye_medios else 0
         self._entradas: list[EntradaIndice] = []
@@ -173,6 +183,8 @@ class EscritorAnr1:
         self._publicado = False
 
     def __enter__(self) -> EscritorAnr1:
+        """Abre el temporal junto al destino y deja reservado el hueco de la cabecera."""
+
         self._destino.parent.mkdir(parents=True, exist_ok=True)
         descriptor, nombre = tempfile.mkstemp(
             prefix=f".{self._destino.name}.", suffix=".tmp", dir=self._destino.parent
@@ -183,6 +195,8 @@ class EscritorAnr1:
         return self
 
     def __exit__(self, *exc_info: object) -> None:
+        """Cierra el fichero y borra el temporal si no se llegó a publicar el snapshot."""
+
         if self._fichero is not None and not self._fichero.closed:
             self._fichero.close()
         if not self._publicado and self._temporal is not None:
@@ -190,6 +204,8 @@ class EscritorAnr1:
 
     @property
     def entradas(self) -> list[EntradaIndice]:
+        """Copia de las entradas registradas hasta el momento."""
+
         return list(self._entradas)
 
     def agregar(self, ruta: str, tipo: TipoEntrada, flujo: BinaryIO | Iterable[bytes]) -> None:
@@ -229,6 +245,8 @@ class EscritorAnr1:
         return entradas
 
     def _registrar(self, ruta: str, tipo: TipoEntrada, bloques: Iterable[bytes]) -> None:
+        """Escribe una entrada calculando CRC32, sha256 y longitud al vuelo, sin buffer."""
+
         validar_ruta(ruta)
         if ruta in self._rutas:
             raise ValueError(f"Ruta repetida en el snapshot: {ruta}")
@@ -246,12 +264,16 @@ class EscritorAnr1:
         self._entradas.append(EntradaIndice(ruta, tipo, offset, longitud, crc, resumen.hexdigest()))
 
     def _abierto(self) -> IO[bytes]:
+        """Devuelve el fichero abierto o falla si se usa fuera del `with`."""
+
         if self._fichero is None or self._fichero.closed:
             raise RuntimeError("El escritor no está abierto")
         return self._fichero
 
 
 def _bloques(flujo: BinaryIO | Iterable[bytes]) -> Iterator[bytes]:
+    """Normaliza el origen: un flujo con `read` o un iterable de bytes ya troceados."""
+
     if hasattr(flujo, "read"):
         lector: BinaryIO = flujo  # type: ignore[assignment]
         while bloque := lector.read(BLOQUE):
@@ -264,6 +286,8 @@ class LectorAnr1:
     """Lee un snapshot comprobando cabecera, índice y huella de cada entrada."""
 
     def __init__(self, ruta: Path) -> None:
+        """Abre el fichero y valida cabecera e índice antes de entregar un solo byte."""
+
         self._ruta = ruta
         self._fichero: BinaryIO = ruta.open("rb")
         try:
@@ -276,18 +300,28 @@ class LectorAnr1:
         self._por_ruta = {entrada.ruta: entrada for entrada in self.entradas}
 
     def __enter__(self) -> LectorAnr1:
+        """El lector ya está abierto: el `with` solo garantiza el cierre."""
+
         return self
 
     def __exit__(self, *exc_info: object) -> None:
+        """Cierra el fichero al salir del `with`."""
+
         self.cerrar()
 
     def cerrar(self) -> None:
+        """Cierra el descriptor del snapshot."""
+
         self._fichero.close()
 
     def entrada(self, ruta: str) -> EntradaIndice | None:
+        """Entrada del índice con esa ruta, o `None` si el snapshot no la lleva."""
+
         return self._por_ruta.get(ruta)
 
     def manifiesto(self) -> dict[str, Any]:
+        """Manifiesto JSON del snapshot, leído y verificado como una entrada más."""
+
         entrada = self._por_ruta.get(RUTA_MANIFIESTO)
         if entrada is None or entrada.tipo is not TipoEntrada.MANIFIESTO:
             raise BinaryCorruptedError("El snapshot no tiene manifiesto")
@@ -315,6 +349,8 @@ class LectorAnr1:
         yield from self._trozos(entrada)
 
     def verificar_entrada(self, entrada: EntradaIndice) -> None:
+        """Relee la entrada y compara CRC32 y sha256 con lo que dice el índice."""
+
         crc = 0
         resumen = hashlib.sha256()
         for bloque in self._trozos(entrada):
@@ -339,6 +375,8 @@ class LectorAnr1:
         return erroneas
 
     def _trozos(self, entrada: EntradaIndice) -> Iterator[bytes]:
+        """Bloques de la entrada a partir de su offset; si se acaba el fichero, error."""
+
         self._fichero.seek(entrada.offset)
         pendiente = entrada.longitud
         while pendiente > 0:
@@ -349,6 +387,8 @@ class LectorAnr1:
             yield bloque
 
     def _leer_cabecera(self) -> Cabecera:
+        """Lee los 32 B y comprueba magic, CRC, versión, bits reservados y offsets."""
+
         crudo = self._fichero.read(TAM_CABECERA)
         if len(crudo) < TAM_CABECERA:
             raise BinaryCorruptedError("Cabecera ANR1 incompleta")
@@ -369,6 +409,8 @@ class LectorAnr1:
         return Cabecera(version, flags, count, index_offset, manifest_offset)
 
     def _leer_indice(self) -> list[EntradaIndice]:
+        """Lee el índice, valida su CRC y comprueba que cada entrada cae en la zona de datos."""
+
         cab = self.cabecera
         self._fichero.seek(cab.index_offset)
         crudo = self._fichero.read(self.tamano - cab.index_offset)

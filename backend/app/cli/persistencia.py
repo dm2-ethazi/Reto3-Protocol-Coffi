@@ -23,6 +23,8 @@ from app.services.xml import FuenteBaseX
 
 
 def crear_servicio() -> ServicioPersistencia:  # pragma: no cover - configuración real
+    """Arma el servicio con la configuración real: BaseX y el último snapshot disponible."""
+
     settings = get_settings()
     basex = crear_repositorio_basex(settings)
     anr1 = crear_servicio_anr1(settings, [FuenteBaseX(basex)] if basex is not None else [])
@@ -30,6 +32,8 @@ def crear_servicio() -> ServicioPersistencia:  # pragma: no cover - configuraci�
 
 
 def main(argv: Sequence[str] | None = None, servicio: ServicioPersistencia | None = None) -> int:
+    """Ejecuta el modo pedido y devuelve 0 sin incidencias, 1 con ellas y 2 si falla."""
+
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     grupo = parser.add_mutually_exclusive_group(required=True)
     grupo.add_argument("--verify", action="store_const", const="verify", dest="modo")

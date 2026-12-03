@@ -74,6 +74,8 @@ class InformePersistencia(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def por_tipo(self) -> dict[str, int]:
+        """Incidencias agrupadas por tipo: el resumen que se lee de un vistazo."""
+
         conteo: dict[str, int] = {}
         for incidencia in self.incidencias:
             conteo[incidencia.tipo] = conteo.get(incidencia.tipo, 0) + 1

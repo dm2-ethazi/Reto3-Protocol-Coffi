@@ -1,3 +1,5 @@
+"""Modelos de /health: estado global y estado de cada capa de persistencia."""
+
 from typing import Literal
 
 from pydantic import BaseModel, Field

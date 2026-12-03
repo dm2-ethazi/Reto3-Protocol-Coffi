@@ -1,3 +1,5 @@
+"""Modelos de los snapshots ANR1 v2: petición, aceptación, resúmenes y estado (§4.5)."""
+
 from datetime import datetime
 from typing import Literal
 

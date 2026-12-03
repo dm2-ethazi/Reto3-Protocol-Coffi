@@ -1,3 +1,10 @@
+"""Catálogo de errores de la API (contrato §3.1).
+
+Cada error de negocio hereda de `AnuarioError` y lleva su `code` estable y su estado HTTP.
+Los manejadores registrados aquí traducen todo —errores de negocio, validaciones de pydantic
+y fallos no previstos— al mismo JSON `{code, message, request_id}`.
+"""
+
 import logging
 from collections.abc import Sequence
 from enum import StrEnum
@@ -108,16 +115,21 @@ class AnuarioError(Exception):
     status_code: int = 500
 
     def __init__(self, message: str | None = None) -> None:
+        """Usa el mensaje recibido o el del catálogo para su propio código."""
         self.message = message or DEFAULT_MESSAGES.get(self.code, "Error interno")
         super().__init__(self.message)
 
 
 class UnauthorizedError(AnuarioError):
+    """Token ausente, incorrecto o revocado (401)."""
+
     code = ErrorCode.UNAUTHORIZED
     status_code = 401
 
 
 class CharacterNotFoundError(AnuarioError):
+    """El slug no existe o está borrado: 404, no una lista vacía."""
+
     code = ErrorCode.CHARACTER_NOT_FOUND
     status_code = 404
 
@@ -137,6 +149,8 @@ class SlugAlreadyExistsError(AnuarioError):
 
 
 class SourceNotImportedError(AnuarioError):
+    """Se pide algo que depende de una importación que aún no se ha hecho."""
+
     code = ErrorCode.SOURCE_NOT_IMPORTED
     status_code = 409
 
@@ -163,6 +177,8 @@ class PotterDbUnavailableError(AnuarioError):
 
 
 class LayerReadOnlyError(AnuarioError):
+    """Escritura en una capa que solo se importa (CSV, ANR1), no se edita a mano."""
+
     code = ErrorCode.LAYER_READ_ONLY
     status_code = 409
 
@@ -182,6 +198,8 @@ class ValidationFailedError(AnuarioError):
 
 
 class HouseNotFoundError(AnuarioError):
+    """Casa que no está entre las cuatro del dominio: 404."""
+
     code = ErrorCode.HOUSE_NOT_FOUND
     status_code = 404
 
@@ -194,6 +212,8 @@ class XmlValidationFailedError(AnuarioError):
 
 
 class XmlUpdateFailedError(AnuarioError):
+    """BaseX respondió, pero el documento no quedó como se pidió."""
+
     code = ErrorCode.XML_UPDATE_FAILED
     status_code = 500
 
@@ -213,6 +233,8 @@ class BinaryCorruptedError(AnuarioError):
 
 
 class SnapshotNotFoundError(AnuarioError):
+    """No hay ningún snapshot con ese id en `data/anr1`."""
+
     code = ErrorCode.SNAPSHOT_NOT_FOUND
     status_code = 404
 
@@ -246,6 +268,7 @@ class PersistenceRunNotFoundError(AnuarioError):
 
 
 def _payload(code: ErrorCode, message: str) -> dict[str, str]:
+    """Cuerpo JSON común de todos los errores, con el request_id de la petición."""
     return {
         "code": code.value,
         "message": message,
@@ -258,6 +281,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(AnuarioError)
     async def _handle_anuario(_: Request, exc: AnuarioError) -> JSONResponse:
+        """Error de negocio: se registra con su código y se devuelve tal cual."""
         logger.warning(
             "api_error",
             extra={
@@ -270,6 +294,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _handle_validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+        """Validación de pydantic: 400 con el campo culpable, no el 422 por defecto."""
         errors: Sequence[Any] = exc.errors()
         first: dict[str, Any] = dict(errors[0]) if errors else {}
         location = ".".join(str(part) for part in first.get("loc", []))
@@ -285,6 +310,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def _handle_http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        """Errores del propio framework (404, 405…) con el catálogo de la API."""
         mapping = {
             400: ErrorCode.VALIDATION_ERROR,
             401: ErrorCode.UNAUTHORIZED,
@@ -302,6 +328,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def _handle_unexpected(_: Request, exc: Exception) -> JSONResponse:
+        """Red de seguridad: nunca se filtra un mensaje interno al cliente."""
         logger.exception(
             "unhandled_error",
             extra={"code": ErrorCode.INTERNAL_ERROR.value},

@@ -1,3 +1,9 @@
+"""Logs en JSON, una línea por evento, con el `request_id` siempre presente (§6.3).
+
+Todo pasa por `RedactionFilter`: las claves sensibles se enmascaran y los valores de tokens o
+contraseñas se sustituyen por `***` antes de escribir en consola o en el fichero rotado.
+"""
+
 import json
 import logging
 import os
@@ -52,6 +58,7 @@ _RESERVED = frozenset(
 
 
 def _redact_text(value: str, secrets: Sequence[str]) -> str:
+    """Sustituye por `***` cualquier secreto conocido que aparezca dentro de un texto."""
     redacted = value
     for secret in secrets:
         if secret:
@@ -63,10 +70,12 @@ class RedactionFilter(logging.Filter):
     """Enmascara claves sensibles y valores de tokens o contraseñas."""
 
     def __init__(self, secrets: Sequence[str] = ()) -> None:
+        """Ignora secretos de menos de 4 caracteres: enmascararlos destrozaría el mensaje."""
         super().__init__()
         self._secrets = tuple(secret for secret in secrets if secret and len(secret) >= 4)
 
     def _redact_value(self, key: str, value: Any) -> Any:
+        """Enmascara por nombre de clave y, si es texto, también por contenido."""
         if key.lower() in SENSITIVE_KEYS:
             return "***"
         if isinstance(value, str):
@@ -74,6 +83,7 @@ class RedactionFilter(logging.Filter):
         return value
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Limpia mensaje, argumentos y campos `extra` del registro; nunca descarta eventos."""
         record.msg = _redact_text(str(record.msg), self._secrets)
         if isinstance(record.args, Mapping):
             record.args = {
@@ -94,6 +104,7 @@ class JsonFormatter(logging.Formatter):
     """Una línea JSON por evento, con request_id siempre presente."""
 
     def format(self, record: logging.LogRecord) -> str:
+        """Serializa el evento a una línea JSON añadiendo los campos de `extra`."""
         payload: dict[str, Any] = {
             "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
             "level": record.levelname,

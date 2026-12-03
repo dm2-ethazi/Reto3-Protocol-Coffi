@@ -24,6 +24,12 @@ router = APIRouter(tags=["snapshots"])
 
 
 def _ejecutar(servicio: ServicioAnr1, estado: EstadoSnapshot, incluir_medios: bool) -> None:
+    """Trabajo de fondo: exporta o restaura y deja el resultado en el estado del snapshot.
+
+    Un error del dominio se guarda con su código; uno inesperado, como INTERNAL_ERROR. En
+    ambos casos el estado se registra, para que la consulta posterior no quede «en_curso».
+    """
+
     try:
         if estado.modo == "export":
             resumen = servicio.exportar(estado.snapshot_id, incluir_medios=incluir_medios)
@@ -68,8 +74,11 @@ def crear_snapshot(
     cliente: Annotated[ClientIdentity, Depends(get_current_client)],
     servicio: Annotated[ServicioAnr1, Depends(get_snapshot_service)],
 ) -> SnapshotAceptado:
+    """Valida la petición, registra el estado y lanza el trabajo en segundo plano (202)."""
+
     if servicio.ocupado():
         raise SnapshotInProgressError()
+    # Un snapshot a la vez: el segundo se rechaza con 409 en vez de encolarse.
     if peticion.modo == "restore":
         if peticion.snapshot_id is None:
             raise ValidationFailedError("restore necesita snapshot_id")

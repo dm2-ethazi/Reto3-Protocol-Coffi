@@ -1,3 +1,9 @@
+"""Fábrica de la aplicación: cablea configuración, servicios, middleware y routers.
+
+`create_app` permite inyectar una configuración distinta en las pruebas sin tocar el
+proceso; `app` es la instancia que arranca uvicorn.
+"""
+
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager

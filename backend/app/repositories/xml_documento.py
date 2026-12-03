@@ -54,10 +54,14 @@ def ruta_documento(coleccion: str, slug: str) -> str:
 
 
 def _fecha(valor: datetime) -> str:
+    """Fecha ISO 8601 con sufijo `Z`, que es la forma que describe el XSD."""
+
     return valor.isoformat().replace("+00:00", "Z")
 
 
 def _texto(padre: ET.Element, etiqueta: str, valor: str | None) -> None:
+    """Añade el elemento solo si hay valor: el XML no lleva nodos vacíos."""
+
     if valor is not None:
         ET.SubElement(padre, etiqueta).text = valor
 
@@ -109,10 +113,14 @@ def desde_xml(texto: str) -> DocumentoPersonaje:
         raise XmlValidationFailedError("El elemento raíz debe ser personaje")
 
     def texto_de(etiqueta: str) -> str | None:
+        """Texto del primer hijo con ese nombre, o `None` si no existe."""
+
         nodo = raiz.find(etiqueta)
         return nodo.text if nodo is not None and nodo.text is not None else None
 
     def lista_de(contenedor: str, item: str) -> list[str]:
+        """Textos de los hijos `contenedor/item` (familia, puestos, títulos)."""
+
         return [n.text or "" for n in raiz.findall(f"{contenedor}/{item}")]
 
     import_id = raiz.get("import-id")

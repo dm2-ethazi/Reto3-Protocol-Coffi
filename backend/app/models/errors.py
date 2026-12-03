@@ -1,3 +1,5 @@
+"""Modelo del cuerpo de error común, el que documenta OpenAPI en todas las rutas."""
+
 from pydantic import BaseModel, Field
 
 
