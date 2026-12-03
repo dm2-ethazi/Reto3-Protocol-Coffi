@@ -375,6 +375,8 @@ def _marcas(valor: Any) -> list[CampoEditado]:
 
 
 def _varita(fila: Mapping[str, Any]) -> Varita | None:
+    """Recompone el compuesto `varita`; si las tres columnas son nulas, no hay varita."""
+
     madera = fila.get("varita_madera")
     nucleo = fila.get("varita_nucleo")
     longitud = _numero(fila.get("varita_longitud_cm"))
@@ -384,6 +386,8 @@ def _varita(fila: Mapping[str, Any]) -> Varita | None:
 
 
 def _ubicacion(fila: Mapping[str, Any]) -> Ubicacion | None:
+    """Recompone el compuesto `ubicacion`; exige latitud, longitud y lugar a la vez."""
+
     latitud = _numero(fila.get("latitud"))
     longitud = _numero(fila.get("longitud"))
     nombre_lugar = fila.get("nombre_lugar")
@@ -438,6 +442,8 @@ def _marcas_json(
 
 
 def _campos_editados(fila: Mapping[str, Any] | None) -> tuple[str, ...]:
+    """Nombres de los campos marcados como editados a mano en la fila (o tupla vacía)."""
+
     if fila is None:
         return ()
     return tuple(marca.campo for marca in _marcas(fila.get("campos_editados")))
@@ -567,6 +573,8 @@ class RepositorioPostgres:
     """Acceso a PostgreSQL 16 con SQL explícito y tipos compuestos."""
 
     def __init__(self, conexion: Conexion) -> None:
+        """Usa la conexión de la petición: el repositorio no abre ni confirma transacciones."""
+
         self._conexion = conexion
 
     # -- lectura ------------------------------------------------------------
@@ -968,6 +976,8 @@ class RepositorioPostgres:
         editados: Sequence[str],
         import_id: UUID | None,
     ) -> dict[str, Any]:
+        """Ficha de la fuente → parámetros de la sentencia, con los compuestos aplanados."""
+
         varita = ficha.varita
         ubicacion = ficha.ubicacion
         return {
@@ -1002,6 +1012,8 @@ class RepositorioPostgres:
         consulta: str,
         parametros: Parametros = None,
     ) -> list[Mapping[str, Any]]:
+        """Consulta que devuelve filas; una violación de integridad se traduce a 409."""
+
         cursor = self._conexion.cursor()
         try:
             cursor.execute(consulta, parametros)
@@ -1019,6 +1031,8 @@ class RepositorioPostgres:
         consulta: str,
         parametros: Parametros = None,
     ) -> Mapping[str, Any] | None:
+        """Consulta de una sola fila; `None` si no hay resultado."""
+
         cursor = self._conexion.cursor()
         try:
             cursor.execute(consulta, parametros)

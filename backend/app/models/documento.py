@@ -47,6 +47,8 @@ class DocumentoPersonaje(BaseModel):
     control: list[CampoControl] = Field(default_factory=list)
 
     def editados(self) -> set[str]:
+        """Campos documentales que llevan marca de edición manual en `control`."""
+
         return {campo.nombre for campo in self.control if campo.editado}
 
 

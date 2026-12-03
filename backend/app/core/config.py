@@ -1,3 +1,9 @@
+"""Configuración de la API leída de variables de entorno y del `.env` (§6.1).
+
+Todo lo que cambia entre máquinas se define aquí; los secretos van como `SecretStr` para que
+no se impriman por accidente, y las rutas de datos cuelgan siempre de `data_dir`.
+"""
+
 from functools import lru_cache
 from pathlib import Path
 
@@ -41,6 +47,8 @@ class Settings(BaseSettings):
 
     @property
     def media_dir(self) -> Path:
+        """Retratos y vídeos; las referencias guardadas son relativas a `data_dir`."""
+
         return self.data_dir / "media"
 
     @property

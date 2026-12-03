@@ -67,10 +67,14 @@ def _celdas(personaje: Personaje) -> list[str]:
 
 
 def _texto(valor: str) -> str | None:
+    """Celda `\\N` → `None`; cualquier otro texto se respeta tal cual."""
+
     return None if valor == NULO else valor
 
 
 def _json(valor: str, campo: str) -> Any:
+    """Celda JSON → objeto de Python; el error siempre nombra el campo culpable."""
+
     if valor == NULO:
         return None
     try:
@@ -80,6 +84,8 @@ def _json(valor: str, campo: str) -> Any:
 
 
 def _alias(valor: str) -> list[str]:
+    """`alias` es un array JSON de textos; `\\N` se lee como lista vacía."""
+
     datos = _json(valor, "alias")
     if datos is None:
         return []
@@ -89,6 +95,8 @@ def _alias(valor: str) -> list[str]:
 
 
 def _varita(valor: str) -> Varita | None:
+    """`varita` es un objeto JSON con madera, núcleo y longitud."""
+
     datos = _json(valor, "varita")
     if datos is None:
         return None
@@ -98,6 +106,8 @@ def _varita(valor: str) -> Varita | None:
 
 
 def _ubicacion(valor: str) -> Ubicacion | None:
+    """`ubicacion` es un objeto JSON con latitud, longitud y nombre del lugar."""
+
     datos = _json(valor, "ubicacion")
     if datos is None:
         return None
@@ -107,6 +117,8 @@ def _ubicacion(valor: str) -> Ubicacion | None:
 
 
 def _marcas(valor: str) -> list[CampoEditado]:
+    """`campos_editados` admite objetos completos o solo el nombre del campo."""
+
     datos = _json(valor, "campos_editados")
     if datos is None:
         return []
@@ -124,6 +136,8 @@ def _marcas(valor: str) -> list[CampoEditado]:
 
 
 def _booleano(valor: str) -> bool | None:
+    """`vivo` solo acepta `true`/`false` (o 1/0); un vacío es error, no `None`."""
+
     if valor == NULO:
         return None
     limpio = valor.strip().lower()
@@ -135,6 +149,8 @@ def _booleano(valor: str) -> bool | None:
 
 
 def _entero(valor: str) -> int | None:
+    """`video_duracion_s` en segundos; vacío → `None`."""
+
     if valor == NULO:
         return None
     try:
@@ -144,6 +160,8 @@ def _entero(valor: str) -> int | None:
 
 
 def _fecha(valor: str) -> datetime | None:
+    """ISO 8601 con zona; una fecha sin zona se interpreta como UTC."""
+
     if valor == NULO or not valor.strip():
         return None
     try:
@@ -154,6 +172,8 @@ def _fecha(valor: str) -> datetime | None:
 
 
 def _uuid(valor: str) -> UUID | None:
+    """`import_id` del fichero se acepta tal cual, para que la ida y vuelta lo conserve."""
+
     if valor == NULO or not valor.strip():
         return None
     try:
@@ -173,6 +193,8 @@ def _indices(cabecera: Sequence[str]) -> dict[str, int]:
 
 
 def _mensaje(error: ValidationError) -> str:
+    """Primer error de pydantic, resumido como «campo no es válido»."""
+
     primero = error.errors()[0]
     campo = ".".join(str(parte) for parte in primero["loc"]) or "fila"
     return f"«{campo}» no es válido"
@@ -239,6 +261,8 @@ class ServicioCsv:
     """Exporta e importa el CSV de personajes; no conoce HTTP ni confirma transacciones."""
 
     def __init__(self, repositorio: RepositorioPostgres) -> None:
+        """Recibe el repositorio; la transacción la decide quien llama, no el servicio."""
+
         self._repo = repositorio
 
     # -- exportación --------------------------------------------------------

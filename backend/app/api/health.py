@@ -1,3 +1,5 @@
+"""Ruta pública /health: versión de la API y estado de cada capa, sin pedir token."""
+
 from fastapi import APIRouter, Request
 
 from app.api.deps import get_app_settings, get_xml_service

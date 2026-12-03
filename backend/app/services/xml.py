@@ -71,7 +71,9 @@ _LISTAS: Final[frozenset[str]] = frozenset({"familia", "puestos", "titulos"})
 class ProyeccionVivo(Protocol):
     """Quien guarda `vivo` (PostgreSQL): la escritura XML solo recalcula esa columna."""
 
-    def actualizar_vivo(self, slug: str, vivo: bool | None) -> bool: ...
+    def actualizar_vivo(self, slug: str, vivo: bool | None) -> bool:
+        """Recalcula la columna `vivo` de la fila; devuelve si existía."""
+        ...
 
 
 def vivo_de(muerte: str | None) -> bool | None:
@@ -81,6 +83,8 @@ def vivo_de(muerte: str | None) -> bool | None:
 
 
 def _slug(valor: str) -> str:
+    """Slug limpio y validado: es la única entrada que llega a una ruta de BaseX."""
+
     slug = valor.strip()
     if not PATRON_SLUG.fullmatch(slug) or len(slug) > 120:
         raise ValidationFailedError(f"Slug no válido: {valor!r}")
@@ -152,6 +156,8 @@ class ServicioXml:
     """Orquesta el repositorio de BaseX; no conoce HTTP ni XQuery."""
 
     def __init__(self, repositorio: RepositorioBaseX) -> None:
+        """Recibe el repositorio: el servicio no abre conexiones ni transacciones."""
+
         self._repo = repositorio
 
     def disponible(self) -> bool:
@@ -410,6 +416,8 @@ class ServicioXml:
         proyeccion: ProyeccionVivo | None,
         ahora: datetime | None,
     ) -> list[dict[str, Any]]:
+        """Reparte cada identificador del catálogo a su consulta fija; nada de XQuery libre."""
+
         if identificador == "Q1":
             casa = variables["casa"].strip()
             coleccion = COLECCION_SIN_CASA if casa.lower() == COLECCION_SIN_CASA else None
@@ -440,6 +448,8 @@ class ServicioXml:
         proyeccion: ProyeccionVivo | None,
         ahora: datetime | None,
     ) -> dict[str, Any]:
+        """Q4: limpia el valor, mueve `vivo` si se toca la muerte y relee lo guardado."""
+
         campo = campo.strip()
         if campo in CAMPOS_SOLO_LECTURA_XML:
             raise XmlFieldReadOnlyError(f"'{campo}' no se escribe desde la capa XML")
@@ -470,6 +480,8 @@ class ServicioXml:
         }
 
     def _releer(self, slug: str, vivo: bool | None) -> VistaDocumento:
+        """Devuelve el documento tal y como ha quedado en BaseX, no lo que se envió."""
+
         ruta, xml = self.crudo(slug)
         return VistaDocumento(
             slug=slug,
@@ -480,6 +492,8 @@ class ServicioXml:
         )
 
     def traza(self, slug: str) -> LayerTrace:
+        """Huella sha256 y tamaño del documento para /trace (§4.8)."""
+
         encontrado = self._repo.buscar(slug)
         if encontrado is None:
             return LayerTrace(capa="basex", presente=False)
@@ -499,14 +513,20 @@ class FuenteBaseX:
     es_medio = False
 
     def __init__(self, repositorio: RepositorioBaseX) -> None:
+        """Guarda el repositorio de BaseX del que salen los documentos."""
+
         self._repo = repositorio
 
     def entradas(self) -> Iterator[EntradaFuente]:
+        """Un `EntradaFuente` por documento, con la ruta relativa de su colección."""
+
         for ruta, xml in self._repo.documentos():
             yield EntradaFuente(f"xml/{ruta}", TipoEntrada.XML, _bloques(xml.encode("utf-8")))
 
 
 def _bloques(datos: bytes) -> Callable[[], Iterator[bytes]]:
+    """Un único bloque: el documento ya está entero en memoria."""
+
     return lambda: iter([datos])
 
 

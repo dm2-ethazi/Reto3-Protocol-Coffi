@@ -1,3 +1,9 @@
+"""Dependencias de FastAPI: configuración, conexión por petición y servicios.
+
+Compartir una sola conexión entre la ruta y el repositorio es lo que permite confirmar o
+revertir la transacción en la ruta (§4.2.2), en lugar de esconderla dentro del repositorio.
+"""
+
 from collections.abc import Iterator
 from typing import Annotated, cast
 

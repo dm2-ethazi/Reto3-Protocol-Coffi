@@ -1,3 +1,5 @@
+"""GET /characters/{slug}/trace: en qué capas está el personaje y con qué huella (§4.8)."""
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path

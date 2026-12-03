@@ -1,3 +1,10 @@
+"""Traza de un personaje en PostgreSQL, BaseX y ANR1 (§4.8).
+
+Cada capa se consulta a través de un `LayerProbe`, así la traza funciona igual con el almacén
+real que con un doble de pruebas, y una capa sin configurar responde «ausente» en vez de
+romper la respuesta entera.
+"""
+
 from collections.abc import Sequence
 from typing import Protocol
 
@@ -22,6 +29,7 @@ class TraceService:
     """Orquesta las tres capas con almacenamiento propio."""
 
     def __init__(self, probes: Sequence[LayerProbe]) -> None:
+        """Recibe las sondas en el orden en que quieren presentarse en la respuesta."""
         self._probes = tuple(probes)
 
     def trace(self, slug: str) -> list[LayerTrace]:

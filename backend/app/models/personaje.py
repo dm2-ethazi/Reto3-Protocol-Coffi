@@ -1,3 +1,9 @@
+"""Modelos de persona, casa y peticiones de /characters (contrato §3 y §4.2.2).
+
+Aquí solo hay datos y validaciones: ni SQL ni HTTP. Los tipos compuestos del modelo
+relacional (`varita`, `ubicacion`) se representan como objetos anidados.
+"""
+
 from datetime import datetime
 from typing import Literal
 from uuid import UUID

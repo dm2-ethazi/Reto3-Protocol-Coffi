@@ -1,3 +1,8 @@
+"""Modelos de la traza de un personaje entre capas (§4.8).
+
+La traza dice en qué almacenes está el personaje y con qué huella, sin exponer rutas internas.
+"""
+
 from pydantic import BaseModel, Field
 
 
