@@ -13,12 +13,14 @@ import java.util.function.Consumer;
  */
 public final class Async {
 
+    /** Pool de 4 hilos daemon: no impide cerrar la aplicación y no bloquea el hilo de JavaFX. */
     private static final ExecutorService POOL = Executors.newFixedThreadPool(4, runnable -> {
         Thread thread = new Thread(runnable, "anuario-api");
         thread.setDaemon(true);
         return thread;
     });
 
+    /** Utilidad estática: no se instancia. */
     private Async() {
     }
 
@@ -32,6 +34,7 @@ public final class Async {
      */
     public static <T> void run(Callable<T> work, Consumer<T> onSuccess, Consumer<Throwable> onFailure) {
         Task<T> task = new Task<>() {
+            /** Ejecuta la petición bloqueante en el hilo del pool. */
             @Override
             protected T call() throws Exception {
                 return work.call();

@@ -15,14 +15,22 @@ import javafx.stage.Stage;
 /** Arranque del cliente de escritorio: configuración local, idioma, API y shell. */
 public final class App extends Application {
 
-    /** Tamaño mínimo del pliego/contrato: 1024 × 700 (§6.2). La ventana no se aplasta por debajo. */
+    /** Ancho mínimo del pliego/contrato: 1024 × 700 (§6.2). La ventana no se aplasta por debajo. */
     private static final double MIN_WIDTH = 1024;
+
+    /** Alto mínimo del pliego/contrato (§6.2). */
     private static final double MIN_HEIGHT = 700;
 
+    /** Configuración local: URL de la API, token, idioma y tema. */
     private AppConfig config;
+
+    /** Bundle de textos del idioma activo. */
     private I18n i18n;
+
+    /** Cliente HTTP que consume el contrato de la API. */
     private ApiClient api;
 
+    /** Monta configuración, idioma, cliente, shell y escena, y muestra la ventana principal. */
     @Override
     public void start(Stage stage) {
         config = new AppConfig();
@@ -48,6 +56,7 @@ public final class App extends Application {
         shell.focusInitial();
     }
 
+    /** Punto de entrada del ciclo de vida de JavaFX. */
     public static void main(String[] args) {
         launch(args);
     }

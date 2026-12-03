@@ -55,6 +55,7 @@ public final class AjustesController extends BaseController implements RoutedScr
 
     }
 
+    /** Sin datos por ruta: los campos ya se rellenaron en {@code initialize}. */
     @Override
     public void onShown(Route route) {
         // Los valores ya se cargan en initialize.

@@ -7,9 +7,16 @@ import com.dm2.anuario.desktop.i18n.I18n;
 /** Dependencias compartidas por los controladores FXML. */
 public abstract class BaseController {
 
+    /** Cliente HTTP del contrato. */
     protected ApiClient api;
+
+    /** Traducciones del idioma activo. */
     protected I18n i18n;
+
+    /** Configuración local (URL, token, idioma y tema). */
     protected AppConfig config;
+
+    /** Navegación entre pantallas; nulo en el propio shell. */
     protected Navigator nav;
 
     /**

@@ -26,11 +26,19 @@ import java.util.Map;
  */
 public final class ApiClient {
 
+    /** Tiempo máximo para abrir la conexión con la API. */
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+
+    /** Tiempo máximo de la petición completa; el CSV y los documentos grandes caben de sobra. */
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(20);
+
+    /** {@code Content-Type}/{@code Accept} de todo lo que viaja como JSON. */
     private static final String JSON = "application/json";
 
+    /** Configuración local de la que se leen la URL base y el token en cada petición. */
     private final AppConfig config;
+
+    /** Cliente HTTP compartido: reutiliza conexiones y sigue las redirecciones normales. */
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(CONNECT_TIMEOUT)
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -180,6 +188,7 @@ public final class ApiClient {
                 .build());
     }
 
+    /** DELETE con respuesta JSON; {@link #delete(String)} usa la variante sin cuerpo. */
     private JsonNode deleteJson(String path) {
         return sendJson(request(path, Map.of()).DELETE().build());
     }

@@ -12,6 +12,7 @@ package com.dm2.anuario.desktop;
  */
 public final class Launcher {
 
+    /** Clase de arranque: solo expone {@code main}, no se instancia. */
     private Launcher() {
     }
 

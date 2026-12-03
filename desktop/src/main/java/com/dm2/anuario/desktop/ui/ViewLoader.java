@@ -12,9 +12,16 @@ import java.net.URL;
 /** Carga FXML con el bundle del idioma activo e inyecta las dependencias del controlador. */
 public final class ViewLoader {
 
+    /** Cliente HTTP que recibe cada controlador. */
     private final ApiClient api;
+
+    /** Bundle del idioma activo, también para los textos del FXML. */
     private final I18n i18n;
+
+    /** Configuración local que recibe cada controlador. */
     private final AppConfig config;
+
+    /** Navegación que recibe cada controlador; nula cuando el que carga es el shell. */
     private final Navigator nav;
 
     /** Guarda lo que hay que inyectar en cada controlador; {@code nav} puede ser nulo (shell). */

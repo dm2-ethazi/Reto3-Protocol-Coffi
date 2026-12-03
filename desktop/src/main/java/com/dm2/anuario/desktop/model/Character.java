@@ -17,43 +17,103 @@ import java.util.List;
  */
 public final class Character {
 
+    /** Identificador estable de la ficha: clave de la URL y del documento XML. */
     public String slug = "";
+
+    /** Nombre canónico que se muestra en tablas y cabeceras. */
     public String nombre = "";
+
+    /** Nombre original cuando el canónico es una traducción. */
     public String nombreOriginal;
+
+    /** Especie (humano, fantasma, elfo doméstico…). */
     public String especie;
+
+    /** Género tal como lo publica el origen. */
     public String genero;
+
+    /** Casa de Hogwarts; la interfaz la traduce con {@code I18n.house}. */
     public String casa;
+
+    /** Rol narrativo (estudiante, profesor, mortífago…). */
     public String rol;
+
+    /** Descripción libre de la ficha. */
     public String descripcion;
+
+    /** Patronus, si se conoce. */
     public String patronus;
+
+    /** {@code true} vivo, {@code false} fallecido, {@code null} sin dato. */
     public Boolean vivo;
+
+    /** Alias y apodos; llegan como array o como texto separado por «|». */
     public List<String> alias = new ArrayList<>();
 
+    /** Madera de la varita. */
     public String varitaMadera;
+
+    /** Núcleo de la varita. */
     public String varitaNucleo;
+
+    /** Longitud de la varita en centímetros. */
     public Double varitaCm;
 
+    /** Latitud del lugar asociado. */
     public Double latitud;
+
+    /** Longitud del lugar asociado. */
     public Double longitud;
+
+    /** Nombre del lugar asociado. */
     public String nombreLugar;
+
+    /** {@code true} si el lugar asociado es muggle. */
     public Boolean muggle;
 
+    /** Referencia del retrato en el almacén de medios. */
     public String retratoRef;
+
+    /** Referencia del vídeo en el almacén de medios. */
     public String videoRef;
+
+    /** Duración del vídeo en segundos. */
     public Integer videoDuracionS;
 
+    /** Identificador del personaje en PotterDB. */
     public String potterdbId;
+
+    /** Identificador de la importación que creó la fila. */
     public String importId;
+
+    /** Huella de la fila de origen, para detectar cambios en la reimportación. */
     public String rowHash;
+
+    /** Marca de tiempo de la última actualización en el servidor. */
     public String actualizadoEn;
+
+    /** Marca de la lápida: con valor, la ficha está borrada. */
     public String borradoEn;
+
+    /** Campos editados a mano; una reimportación no debe pisarlos (§4.2.2). */
     public List<String> camposEditados = new ArrayList<>();
 
+    /** Fecha de nacimiento del documento. */
     public String nacimiento;
+
+    /** Fecha de muerte del documento. */
     public String muerte;
+
+    /** Familiares del documento. */
     public List<String> familia = new ArrayList<>();
+
+    /** Puestos ocupados según el documento. */
     public List<String> puestos = new ArrayList<>();
+
+    /** Títulos del documento. */
     public List<String> titulos = new ArrayList<>();
+
+    /** Reseña del documento: el único campo documental editable, y por la ruta XML. */
     public String resena;
 
     /** ¿Ese campo lo ha editado una persona? Entonces una reimportación no debe pisarlo (§4.2.2). */
