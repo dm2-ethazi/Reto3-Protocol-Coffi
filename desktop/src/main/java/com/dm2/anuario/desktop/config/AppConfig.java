@@ -16,64 +16,89 @@ import java.util.Properties;
  */
 public final class AppConfig {
 
+    /** URL de la API por defecto: el backend local del contrato. */
     public static final String DEFAULT_BASE_URL = "http://localhost:8000/api/v1";
+
+    /** Idioma por defecto del escritorio. */
     public static final String DEFAULT_LANGUAGE = "es";
+
+    /** Tema por defecto: pergamino claro. */
     public static final String DEFAULT_THEME = "light";
 
+    /** Nombre del fichero de configuración dentro del perfil del usuario. */
     private static final String FILE_NAME = "config.properties";
 
+    /** Fichero del que se lee y en el que se guarda la configuración. */
     private final Path file;
 
+    /** Ajustes en memoria; se escriben en disco solo cuando el usuario pulsa Guardar. */
     private String baseUrl = DEFAULT_BASE_URL;
+    /** Token Bearer de las peticiones; vacío si no hay autenticación configurada. */
     private String token = "";
+
+    /** Idioma activo: {@code es} o {@code en}. */
     private String language = DEFAULT_LANGUAGE;
+
+    /** Tema activo: {@code light} o {@code dark}. */
     private String theme = DEFAULT_THEME;
 
+    /** Configuración del perfil del usuario ({@code ~/.anuario-desktop/config.properties}). */
     public AppConfig() {
         this(defaultFile());
     }
 
+    /** Permite apuntar a otro fichero: pruebas y perfiles alternativos. */
     public AppConfig(Path file) {
         this.file = file;
         load();
     }
 
+    /** Ruta del fichero de configuración dentro del perfil del usuario. */
     public static Path defaultFile() {
         return Path.of(System.getProperty("user.home"), ".anuario-desktop", FILE_NAME);
     }
 
+    /** Fichero del que se lee y en el que se guarda. */
     public Path file() {
         return file;
     }
 
+    /** URL base tal cual la escribió el usuario (ver {@link #normalizedBaseUrl()} para usarla). */
     public String baseUrl() {
         return baseUrl;
     }
 
+    /** Un valor vacío vuelve a la URL por defecto del contrato. */
     public void baseUrl(String value) {
         this.baseUrl = value == null || value.isBlank() ? DEFAULT_BASE_URL : value.trim();
     }
 
+    /** Token Bearer de las peticiones; nunca se muestra en la interfaz ni se registra en logs. */
     public String token() {
         return token;
     }
 
+    /** Guarda el token sin espacios accidentales; {@code null} se trata como cadena vacía. */
     public void token(String value) {
         this.token = value == null ? "" : value.trim();
     }
 
+    /** Idioma activo: {@code es} o {@code en}. */
     public String language() {
         return language;
     }
 
+    /** Cualquier valor que no sea inglés cae a español. */
     public void language(String value) {
         this.language = "en".equalsIgnoreCase(value) ? "en" : DEFAULT_LANGUAGE;
     }
 
+    /** Tema activo: {@code light} (pergamino) o {@code dark} (tinta). */
     public String theme() {
         return theme;
     }
 
+    /** Cualquier valor que no sea oscuro cae al tema claro. */
     public void theme(String value) {
         this.theme = "dark".equalsIgnoreCase(value) ? "dark" : DEFAULT_THEME;
     }
@@ -87,6 +112,7 @@ public final class AppConfig {
         return value;
     }
 
+    /** Lee el fichero si existe; si falla, se queda con los valores por defecto. */
     public void load() {
         if (!Files.isRegularFile(file)) {
             return;
@@ -103,6 +129,10 @@ public final class AppConfig {
         theme(properties.getProperty("theme"));
     }
 
+    /**
+     * Escribe primero un temporal y lo mueve encima al final: si el proceso muere a mitad, no
+     * queda un fichero a medias ni se pierden token y URL.
+     */
     public void save() throws IOException {
         Path parent = file.getParent();
         if (parent != null) {
