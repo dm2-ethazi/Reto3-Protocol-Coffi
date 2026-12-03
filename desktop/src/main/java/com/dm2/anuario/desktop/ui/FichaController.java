@@ -18,12 +18,8 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.FileChooser;
 
 import java.io.ByteArrayInputStream;
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,9 +28,6 @@ import java.util.Optional;
 
 /** Ficha completa del personaje, servida por la API al abrirla (§6.2). */
 public final class FichaController extends BaseController implements RoutedScreen, Refreshable {
-
-    /** El contrato acepta retratos de hasta 8 MB; el servidor vuelve a comprobarlo. */
-    private static final long MAX_PORTRAIT_BYTES = 8L * 1024 * 1024;
 
     @FXML private Label nameLabel;
     @FXML private Label houseLabel;
@@ -62,7 +55,6 @@ public final class FichaController extends BaseController implements RoutedScree
     @FXML private Button editButton;
     @FXML private Button reviewButton;
     @FXML private Button documentalButton;
-    @FXML private Button portraitButton;
     @FXML private Button backButton;
     @FXML private Button refreshButton;
 
@@ -73,19 +65,16 @@ public final class FichaController extends BaseController implements RoutedScree
         Ui.icon(editButton, "edit");
         Ui.icon(reviewButton, "comment");
         Ui.icon(documentalButton, "edit");
-        Ui.icon(portraitButton, "save");
         Ui.icon(refreshButton, "refresh");
         Ui.icon(backButton, "back");
         Ui.tooltip(editButton, i18n, "tip.edit");
         Ui.tooltip(reviewButton, i18n, "tip.review");
         Ui.tooltip(documentalButton, i18n, "tip.editDocumental");
-        Ui.tooltip(portraitButton, i18n, "tip.uploadPortrait");
         Ui.tooltip(refreshButton, i18n, "tip.refresh");
         Ui.tooltip(backButton, i18n, "tip.back");
         Ui.accessible(editButton, i18n.t("action.edit") + " (Ctrl+E)");
         Ui.accessible(reviewButton, i18n.t("ficha.editReview"));
         Ui.accessible(documentalButton, i18n.t("ficha.editDocumental"));
-        Ui.accessible(portraitButton, i18n.t("ficha.uploadPortrait"));
         reviewArea.setAccessibleText(i18n.t("ficha.review"));
         portrait.setAccessibleText(i18n.t("ficha.portraitA11y"));
     }
@@ -99,7 +88,6 @@ public final class FichaController extends BaseController implements RoutedScree
         reviewButton.setDisable(true);
         editButton.setDisable(true);
         documentalButton.setDisable(true);
-        portraitButton.setDisable(true);
         load(route.slug());
     }
 
@@ -114,7 +102,6 @@ public final class FichaController extends BaseController implements RoutedScree
         reviewButton.setDisable(true);
         editButton.setDisable(true);
         documentalButton.setDisable(true);
-        portraitButton.setDisable(true);
         Async.run(() -> api.character(slug), this::bind, error -> Ui.error(i18n, window(), error));
     }
 
@@ -141,7 +128,6 @@ public final class FichaController extends BaseController implements RoutedScree
         reviewButton.setDisable(false);
         editButton.setDisable(false);
         documentalButton.setDisable(false);
-        portraitButton.setDisable(false);
         loadPortrait(value);
         loadDocumental(value.slug);
     }
@@ -375,43 +361,6 @@ public final class FichaController extends BaseController implements RoutedScree
             }
         }
         return values;
-    }
-
-    /** El retrato se sube en un PUT con los bytes; el servidor valida MIME y tamaño. */
-    @FXML
-    private void uploadPortrait() {
-        if (character == null) {
-            return;
-        }
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle(i18n.t("ficha.uploadTitle"));
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(
-                i18n.t("ficha.uploadFilter"), "*.jpg", "*.jpeg", "*.png"));
-        File file = chooser.showOpenDialog(window());
-        if (file == null) {
-            return;
-        }
-        byte[] content;
-        try {
-            content = Files.readAllBytes(file.toPath());
-        } catch (IOException exception) {
-            Ui.error(i18n, window(), exception);
-            return;
-        }
-        if (content.length > MAX_PORTRAIT_BYTES) {
-            Ui.info(i18n, window(), i18n.t("ficha.uploadTitle"), i18n.t("ficha.uploadTooLarge"));
-            return;
-        }
-        String type = file.getName().toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
-        portraitButton.setDisable(true);
-        Async.run(() -> api.uploadPortrait(character.slug, content, type), saved -> {
-            portraitButton.setDisable(false);
-            load(character.slug);
-            Ui.info(i18n, window(), i18n.t("ficha.uploadedHeader"), i18n.t("ficha.uploadedBody"));
-        }, error -> {
-            portraitButton.setDisable(false);
-            Ui.error(i18n, window(), error);
-        });
     }
 
     @FXML
