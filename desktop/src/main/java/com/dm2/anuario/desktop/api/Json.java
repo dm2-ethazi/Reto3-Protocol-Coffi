@@ -13,10 +13,12 @@ public final class Json {
     private Json() {
     }
 
+    /** Mapper único del proceso: crear uno por petición sería caro y rompería el formato. */
     public static ObjectMapper mapper() {
         return MAPPER;
     }
 
+    /** JSON indentado para las vistas de Capas; si falla, se conforma con el toString. */
     public static String pretty(JsonNode node) {
         try {
             return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(node);

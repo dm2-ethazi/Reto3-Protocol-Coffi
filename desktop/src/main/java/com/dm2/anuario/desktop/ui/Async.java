@@ -22,6 +22,14 @@ public final class Async {
     private Async() {
     }
 
+    /**
+     * Ejecuta la llamada en el pool y entrega el resultado o el error ya en el hilo de JavaFX,
+     * que es lo único que puede tocar los controles.
+     *
+     * @param work petición bloqueante (por ejemplo, una llamada a {@code ApiClient})
+     * @param onSuccess se ejecuta en el hilo de la interfaz con el resultado
+     * @param onFailure se ejecuta en el hilo de la interfaz con la excepción original
+     */
     public static <T> void run(Callable<T> work, Consumer<T> onSuccess, Consumer<Throwable> onFailure) {
         Task<T> task = new Task<>() {
             @Override

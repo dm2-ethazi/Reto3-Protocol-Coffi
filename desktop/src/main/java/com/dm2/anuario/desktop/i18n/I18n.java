@@ -13,23 +13,31 @@ public final class I18n {
     private String language;
     private ResourceBundle bundle;
 
+    /** Carga el bundle del idioma pedido (español si el valor no se reconoce). */
     public I18n(String language) {
         setLanguage(language);
     }
 
+    /** Código del idioma activo. */
     public String language() {
         return language;
     }
 
+    /** Cambia de bundle en caliente: Ajustes lo aplica sin reiniciar la aplicación. */
     public void setLanguage(String value) {
         this.language = "en".equalsIgnoreCase(value) ? "en" : "es";
         this.bundle = ResourceBundle.getBundle(BUNDLE, Locale.of(this.language));
     }
 
+    /** Bundle activo, que es el que recibe el {@code FXMLLoader} para los textos de los FXML. */
     public ResourceBundle bundle() {
         return bundle;
     }
 
+    /**
+     * Traduce una clave. Si la clave falta se devuelve la propia clave: en la pantalla se ve qué
+     * texto falta, en vez de romperse la vista.
+     */
     public String t(String key, Object... arguments) {
         String pattern;
         try {
@@ -50,6 +58,7 @@ public final class I18n {
         }
     }
 
+    /** Nombre de casa, o el texto «sin casa» cuando el campo llega vacío. */
     public String house(String house) {
         if (house == null || house.isBlank()) {
             return t("house.none");
