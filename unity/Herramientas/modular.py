@@ -376,10 +376,12 @@ marco.root.scripts.append((SI['Retrato'],{'shaderLienzo':'{fileID: 4800000, guid
 # marco tallado de nogal de TRELLIS (variante D, elegida por Ivan): hueco pasante de 0,53 x 0,56 de su tamano con el centro
 # a 0,446 de alto; a escala 2,3 el hueco mide 0,86 x 1,29 m y queda centrado en el origen del prefab. El lienzo va dentro
 # del marco, a media profundidad, y la cortina (velo.py) a 27 cm del muro.
-_MS=2.3
-PI(OBJ('marco_tallado','Modelos/Decoracion/marco_tallado'),'Marco',marco.root,(0,round(-0.446*_MS,3),round(-0.047*_MS,3)),180,_MS)
+# marco dorado barroco de Sketchfab (Fancy Picture Frame 02 de mohamedhussien, CC-BY; Ivan, dic. 2026): mide 0,66 x 0,77 con
+# un hueco de 0,392 x 0,5 centrado a 0,3855 de alto; a escala 2,58 el hueco mide 1,01 x 1,29 m y queda centrado en el origen
+_MS=2.58
+PI(OBJ('marco_barroco','Modelos/Decoracion/marco_barroco'),'Marco',marco.root,(0,round(-0.3855*_MS,3),round(-0.045*_MS,3)),180,_MS)
 GO('Punto_Retrato',marco.root,(0,0,-0.15),static=False)
-geo.guardar_obj(_pz.lienzo(0.9,1.33),f'{BASE}/{rutas.carpeta_pieza("SM_Lienzo")}/SM_Lienzo.obj')
+geo.guardar_obj(_pz.lienzo(1.04,1.32),f'{BASE}/{rutas.carpeta_pieza("SM_Lienzo")}/SM_Lienzo.obj')
 PI(OBJ('SM_Lienzo',rutas.carpeta_pieza('SM_Lienzo')),'Lienzo',marco.root,(0,0,-0.09))   # oleo de relleno; la foto real va en Retrato.imagen
 PI(O['SM_Velo'],'Velo',marco.root)   # barra y soportes; la tela es CortinaTerciopelo (dos panos que se recogen)
 _MT=re.search(r'guid: (\w+)',open(BASE+'/Materiales/Kit/M_Terciopelo.mat.meta').read()).group(1)

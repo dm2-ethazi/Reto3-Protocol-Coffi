@@ -319,6 +319,8 @@ def preparar(nombre):
 CREDITOS_EXTRA = {
     'raices_escaneo': dict(titulo='Tree Roots', autor='Andre.Zakhya', uid='cb3a7847f11444679196ca156972bb0b', licencia='CC-BY 4.0',
                            nota='escaneo de raices de secuoya; malla a 30.000 caras y textura a 2048 px'),
+    'marco_barroco': dict(titulo='Fancy Picture Frame 02 4k', autor='mohamedhussien', uid='da2233e783d747ae8a87d52358e46465', licencia='CC-BY 4.0',
+                          nota='marco de los retratos; sin el lienzo, malla a 24.000 caras y texturas a 2048 px'),
 }
 
 def creditos():

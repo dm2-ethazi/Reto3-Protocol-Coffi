@@ -19,14 +19,13 @@ CATEGORIA = {
     'piedra': ['altar', 'estatua_caballero', 'sarcofago_abierto', 'serpiente', 'chimenea', 'cristales_a', 'cristales_b', 'trono',
                'hongos_a', 'hongos_b', 'huesos_a', 'huesos_b', 'cascotes_a', 'cascotes_b',
                'banco_piedra', 'pozo', 'urnas', 'marco_gotico'],
-    'metal': ['armadura', 'antorcha', 'esfera_armilar', 'emblema_casa', 'bola_cristal', 'velas_a', 'velas_b', 'velas_c', 'marco_tallado', 'sello_anuario'],
+    'metal': ['armadura', 'antorcha', 'esfera_armilar', 'emblema_casa', 'bola_cristal', 'velas_a', 'velas_b', 'velas_c', 'sello_anuario'],
 }
 
 def carpetas_trellis():
     out = {}
     for sm, (cat, *_r) in modelos_trellis.MODELOS.items():
         out[sm[3:].lower()] = f'{rutas.MODELOS}/{cat}/{sm[3:].lower()}'
-    out['marco_tallado'] = f'{rutas.MODELOS}/Decoracion/marco_tallado'
     hecha_reset = None
     for n, (cat, origen) in rutas.MODELO.items():
         if origen == rutas.TRELLIS or origen.startswith(rutas.TRELLIS): out[n] = f'{rutas.MODELOS}/{cat}/{n}'

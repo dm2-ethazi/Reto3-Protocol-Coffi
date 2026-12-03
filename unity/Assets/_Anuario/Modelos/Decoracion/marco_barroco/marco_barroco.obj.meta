@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: fca8ec882fbddb94b96469c31189236b
+guid: af099d7dc79428a46a44c2e9ed39fee1
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
@@ -8,9 +8,9 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: defaultMat
-    second: {fileID: 2100000, guid: 45b3212a0964ca045b5b76d0b5892f37, type: 2}
+    second: {fileID: 2100000, guid: 4c5e9af75316eaf45af8cd8221fb77a6, type: 2}
   materials:
-    materialImportMode: 1
+    materialImportMode: 2
     materialName: 0
     materialSearch: 1
     materialLocation: 1
