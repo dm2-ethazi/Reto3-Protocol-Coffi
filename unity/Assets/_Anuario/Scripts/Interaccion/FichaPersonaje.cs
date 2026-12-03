@@ -34,6 +34,9 @@ namespace Anuario.Interaccion
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reiniciar() { expositores.Clear(); descubiertos.Clear(); slugsSala = null; instancia = null; }
 
+        /// <summary>Partida nueva: vuelve a 0 retratos descubiertos.</summary>
+        public static void ReiniciarContador() => descubiertos.Clear();
+
         private static FichaPersonaje Instancia
         {
             get
@@ -110,18 +113,22 @@ namespace Anuario.Interaccion
             if (Anuario.Juego.MenuPrincipal.Activo) return;
             Estilos();
 
-            // contador de retratos descubiertos, siempre visible en la sala
-            if (Total > 0)
+            // contador de retratos descubiertos, debajo de las casas de arriba a la derecha (Progreso); se oculta mientras
+            // se mira otro objeto de cerca (libro, nota) para no tapar la página
+            if (Total > 0 && (estado != Estado.Cerrada || !InteraccionJugador.MirandoObjeto))
             {
-                var rc = new Rect(Screen.width - 320, 16, 300, tamBase * 1.6f);
-                Panel(new Rect(rc.x + 120, rc.y - 4, rc.width - 112, rc.height + 8));
-                GUI.Label(rc, $"Retratos {Mathf.Min(Descubiertos, Total)}/{Total}", contador);
+                string t = $"Retratos {Mathf.Min(Descubiertos, Total)}/{Total}";
+                float ancho = contador.CalcSize(new GUIContent(t)).x + 24, alto = tamBase * 1.6f;
+                var rc = new Rect(Screen.width - 16 - ancho, 16 + Screen.height * 0.045f + 12, ancho, alto);
+                Panel(rc);
+                GUI.Label(new Rect(rc.x, rc.y + (alto - tamBase * 1.3f) / 2f, rc.width - 12, alto), t, contador);
             }
             if (estado == Estado.Cerrada) return;
 
             // panel opaco a la derecha (el cuadro queda a la vista en el centro)
-            float w = Mathf.Min(Screen.width * 0.34f, 560f), x = Screen.width - w - 32, y = Screen.height * 0.12f;
-            float h = Screen.height * 0.66f;
+            // debajo del contador y por encima de "Volver" (abajo a la derecha)
+            float w = Mathf.Min(Screen.width * 0.34f, 560f), x = Screen.width - w - 32, y = Screen.height * 0.16f;
+            float h = Screen.height * 0.72f;
             var marco = new Rect(x, y, w, h);
             Panel(marco);
             GUILayout.BeginArea(new Rect(x + 24, y + 20, w - 48, h - 40));
@@ -152,6 +159,7 @@ namespace Anuario.Interaccion
                 var r = GUILayoutUtility.GetRect(lado, lado, GUILayout.Width(lado), GUILayout.Height(lado));
                 GUI.DrawTexture(r, retrato, ScaleMode.ScaleAndCrop);
             }
+            else GUILayout.Label("Sin retrato en el anuario", etiqueta);
             Fila("Casa", TextoFicha.Casa(p.casa));
             Fila("Rol", TextoFicha.Campo(p.rol));
             if (p.alias != null && p.alias.Length > 0) Fila("Alias", TextoFicha.Limpiar(string.Join(", ", p.alias)));

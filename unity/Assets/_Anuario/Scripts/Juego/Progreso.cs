@@ -79,6 +79,8 @@ namespace Anuario.Juego
         /// <summary>Cada llave se apunta al arrancar (así cada casa puede tener las que quiera).</summary>
         public static void RegistrarLlave(Casa c) => llavesTotal[(int)c]++;
         public static void OlvidarLlave(Casa c) => llavesTotal[(int)c] = Mathf.Max(0, llavesTotal[(int)c] - 1);
+        /// <summary>Antes de recargar la sala: las llaves se vuelven a apuntar al arrancar y si no se contarían dos veces.</summary>
+        public static void OlvidarLlaves() => System.Array.Clear(llavesTotal, 0, llavesTotal.Length);
 
         public static void LlaveDerribada(Casa c)
         {
@@ -246,7 +248,9 @@ namespace Anuario.Juego
             }
             float s = h * 0.045f, x0 = Screen.width - 4 * (s + 6) - 16, y0 = 16;
             var col = GUI.color;
-            for (int i = 0; i < 4; i++)
+            // mirando un objeto de cerca (libro, nota, retrato) solo quedan los avisos: casas y objetivo taparían la página
+            bool hud = !Anuario.Interaccion.InteraccionJugador.MirandoObjeto;
+            for (int i = 0; i < 4 && hud; i++)
             {
                 var c = Progreso.Orden[i];
                 var r = new Rect(x0 + i * (s + 6), y0, s, s);
@@ -260,7 +264,7 @@ namespace Anuario.Juego
                 GUI.Label(r, c.ToString().Substring(0, 1), letra);
             }
             // objetivo actual, arriba a la izquierda (debajo del contador de FPS si está)
-            var obj = Progreso.Objetivo();
+            var obj = hud ? Progreso.Objetivo() : null;
             if (!string.IsNullOrEmpty(obj))
             {
                 objetivo ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(h * 0.021f * esc), wordWrap = true, richText = true };
@@ -272,7 +276,8 @@ namespace Anuario.Juego
             }
             if (!string.IsNullOrEmpty(actual))
             {
-                var r = new Rect(Screen.width * 0.2f, h * 0.12f, Screen.width * 0.6f, h * 0.07f);
+                // por debajo del recuadro del objetivo (arriba a la izquierda), que antes quedaba tapado
+                var r = new Rect(Screen.width * 0.2f, h * 0.2f, Screen.width * 0.6f, h * 0.07f);
                 GUI.color = new Color(0, 0, 0, 0.5f); GUI.DrawTexture(r, Texture2D.whiteTexture);
                 GUI.color = Color.white; GUI.Label(r, actual, estilo);
             }

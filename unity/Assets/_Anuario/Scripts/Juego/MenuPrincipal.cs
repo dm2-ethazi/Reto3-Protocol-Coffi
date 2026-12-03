@@ -1,5 +1,6 @@
 using Anuario.Jugador;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Anuario.Juego
 {
@@ -35,9 +36,30 @@ namespace Anuario.Juego
             Activo = false;
             var c = FindAnyObjectByType<ControladorPrimeraPersona>();
             if (c == null || FindAnyObjectByType<Anuario.Interaccion.Atril>() == null) return;
-            if (SaltarLaProximaVez) { SaltarLaProximaVez = false; return; }   // IntroCaida ya se crea sola (progreso borrado)
+            if (SaltarLaProximaVez)
+            {
+                // partida nueva tras recargar la sala: directamente a la caída, sin menú
+                SaltarLaProximaVez = false;
+                if (!Progreso.IntroVista && c.GetComponent<IntroCaida>() == null) c.gameObject.AddComponent<IntroCaida>();
+                return;
+            }
+            if (c.GetComponent<MenuPrincipal>() != null) return;
             Activo = true;
             c.gameObject.AddComponent<MenuPrincipal>();
+        }
+
+        // AfterSceneLoad solo se llama al arrancar el juego: al recargar la sala (Nueva partida, Jugar otra vez) se
+        // vuelve a montar el menú o la intro desde aquí
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void EscucharCargas()
+        {
+            SceneManager.sceneLoaded -= AlCargarEscena;
+            SceneManager.sceneLoaded += AlCargarEscena;
+        }
+
+        private static void AlCargarEscena(Scene escena, LoadSceneMode modo)
+        {
+            if (modo == LoadSceneMode.Single && Time.frameCount > 1) Crear();
         }
 
         private void Start()
@@ -103,6 +125,17 @@ namespace Anuario.Juego
             Activo = false;
             if (camJugador != null) camJugador.enabled = true;
             Destroy(camMenu.gameObject);
+            if (nueva) Anuario.Interaccion.FichaPersonaje.ReiniciarContador();
+            if (nueva && HayPartida)
+            {
+                // la sala ya tiene aplicada la partida guardada (jaulas abiertas, emblemas...): se recarga limpia
+                Progreso.Borrar();
+                Progreso.OlvidarLlaves();
+                SaltarLaProximaVez = true;
+                Destroy(this);
+                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                return;
+            }
             if (nueva) { Progreso.Borrar(); gameObject.AddComponent<IntroCaida>(); }
             else { control.Bloqueado = false; control.BloquearCursor(true); }
             Destroy(this);
@@ -139,7 +172,8 @@ namespace Anuario.Juego
             GUI.Label(new Rect(x, y + H * 0.09f, W * 0.6f, H * 0.05f), "Escapa de la cripta con el anuario de la promoción", subtitulo);
             y += H * 0.22f;
             var ops = Opciones;
-            for (int i = 0; i < ops.Length; i++)
+            // con la confirmación abierta no se dibujan los botones del menú: quedaban debajo y se pulsaban a la vez
+            for (int i = 0; i < ops.Length && !confirmarNueva; i++)
             {
                 bool activa = i != 0 || HayPartida;
                 var r = new Rect(x, y + i * H * 0.075f, W * 0.3f, H * 0.065f);
@@ -151,10 +185,18 @@ namespace Anuario.Juego
             GUI.Label(new Rect(x, H * 0.9f, W * 0.8f, H * 0.05f), Entrada.UsandoMando ? "Cruceta: elegir   ·   A: aceptar" : "Ratón o flechas: elegir   ·   Intro: aceptar", pie);
             if (confirmarNueva)
             {
-                GUI.color = new Color(0, 0, 0, 0.8f); GUI.DrawTexture(new Rect(0, 0, W, H), Texture2D.whiteTexture); GUI.color = col;
-                GUI.Label(new Rect(x, H * 0.4f, W * 0.8f, H * 0.08f), "¿Empezar de nuevo? Se perderá la partida guardada.", subtitulo);
-                if (GUI.Button(new Rect(x, H * 0.5f, W * 0.2f, H * 0.06f), Entrada.UsandoMando ? "(A) Sí, empezar" : "Sí, empezar", botonFoco)) Empezar(true);
-                if (GUI.Button(new Rect(x + W * 0.22f, H * 0.5f, W * 0.2f, H * 0.06f), Entrada.UsandoMando ? "(B) No" : "No", boton)) confirmarNueva = false;
+                GUI.color = new Color(0, 0, 0, 0.85f); GUI.DrawTexture(new Rect(0, 0, W, H), Texture2D.whiteTexture);
+                var panel = new Rect(W * 0.3f, H * 0.36f, W * 0.4f, H * 0.26f);
+                GUI.color = new Color(0.72f, 0.56f, 0.25f); GUI.DrawTexture(new Rect(panel.x - 2, panel.y - 2, panel.width + 4, panel.height + 4), Texture2D.whiteTexture);
+                GUI.color = new Color(0.106f, 0.137f, 0.25f); GUI.DrawTexture(panel, Texture2D.whiteTexture);
+                GUI.color = col;
+                var centrado = new GUIStyle(subtitulo) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontStyle = FontStyle.Normal };
+                GUI.Label(new Rect(panel.x + 20, panel.y + H * 0.03f, panel.width - 40, H * 0.09f), "¿Empezar de nuevo?\nSe perderá la partida guardada.", centrado);
+                var bSi = new GUIStyle(botonFoco) { alignment = TextAnchor.MiddleCenter };
+                var bNo = new GUIStyle(boton) { alignment = TextAnchor.MiddleCenter };
+                float bw = panel.width * 0.4f, bh = H * 0.065f, by = panel.yMax - bh - H * 0.03f;
+                if (GUI.Button(new Rect(panel.x + panel.width * 0.07f, by, bw, bh), Entrada.UsandoMando ? "(A) Sí, empezar" : "Sí, empezar (Intro)", bSi)) Empezar(true);
+                if (GUI.Button(new Rect(panel.xMax - panel.width * 0.07f - bw, by, bw, bh), Entrada.UsandoMando ? "(B) No" : "No (Esc)", bNo)) confirmarNueva = false;
             }
         }
     }

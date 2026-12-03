@@ -89,6 +89,7 @@ namespace Anuario.Juego
             if (GUI.Button(new Rect(w / 2 - bw - 10, h * 0.6f, bw, bh), "Jugar otra vez", boton))
             {
                 Progreso.Borrar();
+                Progreso.OlvidarLlaves();
                 MenuPrincipal.SaltarLaProximaVez = true;   // directamente a la caída, sin el menú
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             }

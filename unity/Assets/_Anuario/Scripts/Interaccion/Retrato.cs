@@ -16,8 +16,9 @@ namespace Anuario.Interaccion
         [SerializeField] private string slug;
         [SerializeField] private Transform velo;
         [SerializeField] private Transform punto;
-        [Tooltip("Foto o cuadro de este retrato. Vacío: se ve el óleo de relleno")]
-        [SerializeField] private Texture imagen;
+        // la imagen del cuadro solo llega de la API (GET /characters/{slug}/media/retrato); sin ella, lienzo en blanco
+        private Texture imagen;
+        private static Texture2D lienzoVacio;
         [Tooltip("Distancia de la cámara al cuadro, en metros")]
         [SerializeField] private float distanciaFoco = 1.25f;
         [Tooltip("Media anchura de la cortina en su espacio local")]
@@ -67,7 +68,7 @@ namespace Anuario.Interaccion
             if (cortina != null) velo = null;   // la barra (Velo) se queda quieta: lo que se mueve es la tela
             fase = Random.value * 20f;
             HacerVivo();
-            if (imagen != null) PonerImagen(imagen);
+            PintarLienzo(LienzoVacio());
 
             CrearVolumen(new Vector3(0f, 0f, -0.25f), new Vector3(1.9f, 1.9f, 0.5f));
 
@@ -123,7 +124,7 @@ namespace Anuario.Interaccion
             FichaPersonaje.Registrar(slug);
             // carga previa: nombre para lo que dice el cuadro y retrato de la API en el lienzo (si lo hay)
             Anuario.Api.ClienteApi.PedirFicha(slug, null, null);
-            if (imagen == null) Anuario.Api.ClienteApi.PedirRetrato(slug, tex => { imagen = tex; PonerImagen(tex); FichaPersonaje.RetratoRecibido(slug, tex); });
+            Anuario.Api.ClienteApi.PedirRetrato(slug, tex => { PonerImagen(tex); FichaPersonaje.RetratoRecibido(slug, tex); });
         }
 
         /// <summary>Posición de este retrato entre todos los de la sala, por orden de nombre en la jerarquía.</summary>
@@ -134,10 +135,28 @@ namespace Anuario.Interaccion
             return System.Array.IndexOf(todos, this);
         }
 
-        /// <summary>Cambia la imagen del lienzo (hijo "Lienzo") sin tocar el material compartido.</summary>
+        /// <summary>Pone la foto de la API en el lienzo.</summary>
         public void PonerImagen(Texture tex)
         {
+            if (tex == null) return;
             imagen = tex;
+            PintarLienzo(tex);
+        }
+
+        /// <summary>Lienzo sin pintar (color de tela preparada) para los personajes que no tienen retrato en la API.</summary>
+        private static Texture2D LienzoVacio()
+        {
+            if (lienzoVacio != null) return lienzoVacio;
+            lienzoVacio = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = "Lienzo_Vacio" };
+            var c = new Color(0.20f, 0.17f, 0.13f);
+            lienzoVacio.SetPixels(new[] { c, c, c, c });
+            lienzoVacio.Apply();
+            return lienzoVacio;
+        }
+
+        /// <summary>Cambia la textura del lienzo (hijo "Lienzo") sin tocar el material compartido.</summary>
+        private void PintarLienzo(Texture tex)
+        {
             var lienzo = transform.Find("Lienzo");
             var r = lienzo != null ? lienzo.GetComponentInChildren<Renderer>() : null;
             if (r == null) return;
@@ -195,7 +214,6 @@ namespace Anuario.Interaccion
             var f = Anuario.Juego.DatosAnuario.Fuente;
             if (f == null || !f.Lista || f.Alumnos.Count == 0) return null;
             alumno = f.Alumnos[Mathf.Max(0, Indice()) % f.Alumnos.Count];
-            if (alumno.foto != null && imagen == null) PonerImagen(alumno.foto);
             return alumno;
         }
 
@@ -206,8 +224,7 @@ namespace Anuario.Interaccion
             var lienzo = transform.Find("Lienzo"); var r = lienzo != null ? lienzo.GetComponentInChildren<Renderer>() : null;
             if (r == null) return;
             lienzoVivo = new Material(shaderLienzo);
-            var tex = r.sharedMaterial != null && r.sharedMaterial.HasProperty("_BaseMap") ? r.sharedMaterial.GetTexture("_BaseMap") : null;
-            if (tex != null) lienzoVivo.SetTexture("_BaseMap", tex);
+            lienzoVivo.SetTexture("_BaseMap", LienzoVacio());   // el óleo de relleno ya no se usa: la imagen es la de la API
             lienzoVivo.SetFloat("_Fase", fase);
             r.sharedMaterial = lienzoVivo;
             voz = gameObject.AddComponent<AudioSource>();

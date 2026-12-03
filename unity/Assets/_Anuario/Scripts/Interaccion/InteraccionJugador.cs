@@ -23,6 +23,8 @@ namespace Anuario.Interaccion
         private readonly RaycastHit[] impactos = new RaycastHit[16];
 
         public Transform Camara => camara;
+        /// <summary>Verdadero mientras la cámara está acercada a un objeto (retrato, atril, nota...): el HUD de juego se aparta.</summary>
+        public static bool MirandoObjeto { get; private set; }
 
         private void Awake()
         {
@@ -74,11 +76,12 @@ namespace Anuario.Interaccion
             if (mirado != null) mirado.Enfocado(true);
         }
 
-        private void OnDisable() => Mirar(null);
+        private void OnDisable() { Mirar(null); MirandoObjeto = false; }
 
         public void EmpezarFoco(InteractuableConFoco r)
         {
             enFoco = r;
+            MirandoObjeto = true;
             control.Bloqueado = true;
         }
 
@@ -86,6 +89,7 @@ namespace Anuario.Interaccion
         {
             if (enFoco != r) return;
             enFoco = null;
+            MirandoObjeto = false;
             control.Bloqueado = false;
         }
 
@@ -98,7 +102,9 @@ namespace Anuario.Interaccion
             int f = Mathf.RoundToInt(Screen.height * 0.028f * Anuario.Juego.AjustesJuego.EscalaTexto);
             if (estilo == null || estilo.fontSize != f)
                 estilo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = f, normal = { textColor = new Color(0.93f, 0.88f, 0.76f) } };
-            var zona = new Rect(0, Screen.height * 0.78f, Screen.width, Screen.height * 0.06f);
+            // mirando un objeto, "Volver" va abajo a la derecha: en el centro tapaba el libro del atril y las notas
+            var zona = enFoco != null ? new Rect(Screen.width * 0.76f, Screen.height * 0.92f, Screen.width * 0.22f, Screen.height * 0.06f)
+                                      : new Rect(0, Screen.height * 0.78f, Screen.width, Screen.height * 0.06f);
             // los avisos dicen "E - algo": la E se cambia por el icono de la tecla o del botón del mando
             if (enFoco != null) Anuario.Jugador.Botones.Aviso(zona, Anuario.Jugador.Botones.Accion.Volver, texto, estilo);
             else if (texto.StartsWith("E - ")) Anuario.Jugador.Botones.Aviso(zona, Anuario.Jugador.Botones.Accion.Usar, texto.Substring(4), estilo);
