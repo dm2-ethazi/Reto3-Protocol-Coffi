@@ -53,7 +53,7 @@ AudioImporter:
   serializedVersion: 8
   defaultSettings:
     serializedVersion: 2
-    loadType: 0
+    loadType: {2 if nombre.startswith('Musica') else 0}
     sampleRateSetting: 0
     sampleRateOverride: 44100
     compressionFormat: 1
@@ -235,6 +235,60 @@ def hechizos(G):
                  ('Hechizo_Apagar', hechizo_apagar), ('Hechizo_Abrir', hechizo_abrir), ('Hechizo_Cambio', hechizo_cambio)):
         G[n] = guardar(n, f(), 0.75)
 
+# ---------------------------------------------------------------- musica de fondo (MusicaTension.cs mezcla las tres)
+def nota(n): return 440.0 * 2 ** ((n - 69) / 12)   # n = numero MIDI
+
+def pad(seg, notas, brillo=900, deriva=0.003, lfo=0.05):
+    """Colchon de sierras desafinadas, filtrado y respirando despacio."""
+    t = t_(seg); x = np.zeros_like(t)
+    for n in notas:
+        for d in (-1, 0, 1):
+            f = nota(n) * (1 + d * deriva); fase = rng.uniform(0, 1)
+            x += 2 * (((f * t + fase) % 1) - 0.5) / len(notas)
+    x = filtro(x, 40, brillo)
+    return x * (0.75 + 0.25 * np.sin(2 * np.pi * lfo * t + rng.uniform(0, 6)))
+
+def campana(f, seg=6.0):
+    return modos(seg, [(f, 1.0, 2.2), (f * 2.76, 0.4, 1.1), (f * 5.4, 0.2, 0.5), (f * 8.93, 0.08, 0.3)])
+
+def musica_calma(seg=40.0):
+    """Re menor oscuro: colchon grave que cambia de acorde cada 10 s y campanas lejanas."""
+    x = np.zeros(int(seg * SR)); trozo = int(10 * SR)
+    for k, ac in enumerate([(38, 45, 53), (38, 46, 53), (36, 43, 51), (38, 45, 50)]):
+        p = pad(10.0 + 3.0, ac, brillo=700)
+        a, b = k * trozo, min(len(x), k * trozo + len(p))
+        x[a:b] += (p * np.minimum(1, np.minimum(np.arange(len(p)) / (2 * SR), (len(p) - np.arange(len(p))) / (3 * SR))))[:b - a]
+    for s in np.arange(3.0, seg - 6, 7.5):
+        i = int(s * SR); c = campana(nota(int(rng.choice([62, 65, 69, 74]))), 6.0) * 0.18
+        x[i:i + len(c)] += c[:len(x) - i]
+    return bucle(eco(x, 0.21, 0.4, 6), 3.0)
+
+def musica_tension(seg=40.0, bpm=96):
+    """Pulso grave de cuerdas a corcheas, latido y un trémolo agudo que inquieta."""
+    t = t_(seg); x = 0.6 * pad(seg, (38, 41, 44), brillo=500, lfo=0.11)
+    corchea = 60.0 / bpm / 2
+    for k in range(int(seg / corchea)):
+        i = int(k * corchea * SR); n = 26 if (k // 8) % 2 == 0 else 27
+        g = modos(corchea * 1.2, [(nota(n), 0.9, 0.09), (nota(n) * 2, 0.35, 0.06), (nota(n) * 3, 0.15, 0.04)])
+        x[i:i + len(g)] += g[:len(x) - i] * (0.55 if k % 2 == 0 else 0.35)
+    for k in range(int(seg / (corchea * 4))):                       # latido: dos golpes sordos
+        for dd, a in ((0.0, 1.0), (0.18, 0.7)):
+            i = int((k * corchea * 4 + dd) * SR); g = modos(0.25, [(55, a, 0.08), (85, a * 0.5, 0.05)])
+            x[i:i + len(g)] += g[:len(x) - i] * 0.8
+    trem = filtro(rng.normal(size=len(t)), 2500, 6000) * (0.5 + 0.5 * np.sin(2 * np.pi * 9 * t)) * 0.12
+    return bucle(x + trem, 2.0)
+
+def musica_final(seg=40.0):
+    """Re mayor que sube: el elfo es libre y la salida esta abierta."""
+    x = np.zeros(int(seg * SR)); trozo = int(10 * SR)
+    for k, ac in enumerate([(50, 54, 57, 62), (47, 50, 54, 59), (43, 50, 55, 59), (45, 49, 52, 57)]):
+        p = pad(13.0, ac, brillo=1800, deriva=0.004)
+        a, b = k * trozo, min(len(x), k * trozo + len(p))
+        x[a:b] += (p * np.minimum(1, np.minimum(np.arange(len(p)) / (1.5 * SR), (len(p) - np.arange(len(p))) / (3 * SR))))[:b - a]
+    for s in np.arange(1.0, seg - 4, 2.5):
+        i = int(s * SR); c = campana(nota(int(rng.choice([74, 78, 81, 86]))), 4.0) * 0.12
+        x[i:i + len(c)] += c[:len(x) - i]
+    return bucle(eco(x, 0.18, 0.35, 5), 3.0)
 if __name__ == '__main__':
     G = {}
     for k in range(5):
@@ -252,6 +306,9 @@ if __name__ == '__main__':
     G['Viento_Galeria'] = guardar('Viento_Galeria', viento(), 0.6)
     G['Viento_Cripta'] = guardar('Viento_Cripta', viento(30, 40, 260, 0.04), 0.6)    # mas grave y lento bajo tierra
     hechizos(G)
+    G['Musica_Calma'] = guardar('Musica_Calma', musica_calma(), 0.6)
+    G['Musica_Tension'] = guardar('Musica_Tension', musica_tension(), 0.6)
+    G['Musica_Final'] = guardar('Musica_Final', musica_final(), 0.6)
     open(os.path.join(SAL, 'LEEME.txt'), 'w', encoding='utf-8').write(
         "Sonidos de la Sala: todos sintetizados con Herramientas/sonidos.py (numpy), sin grabaciones de terceros.\n"
         "Se pueden regenerar o cambiar ahi. Pasos: piedra, madera y charco (5 variantes de cada).\n"

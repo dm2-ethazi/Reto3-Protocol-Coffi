@@ -47,6 +47,11 @@ namespace Anuario.Juego
             public bool invertirY;
             // ---- sonido
             public float volumen = 1f;
+            public float musica = 0.6f;
+            // ---- accesibilidad
+            public bool subtitulos = true;
+            public bool fondoSubtitulos = true;
+            public int tamTexto = 1;            // 0 pequeño, 1 normal, 2 grande, 3 muy grande
 
             public Valores Copia() => (Valores)MemberwiseClone();
             public bool Igual(Valores o) => JsonUtility.ToJson(this) == JsonUtility.ToJson(o);
@@ -200,6 +205,9 @@ namespace Anuario.Juego
                                : v.antialias == 1 ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.None;
             datos.antialiasingQuality = AntialiasingQuality.High;
         }
+
+        /// <summary>Multiplica el tamaño de letra de subtítulos, avisos, objetivo y atril.</summary>
+        public static float EscalaTexto => new[] { 0.85f, 1f, 1.25f, 1.5f }[Mathf.Clamp(Actual.tamTexto, 0, 3)];
 
         /// <summary>Luces de punto con sombra a la vez según la calidad de sombras (-1 sin límite).</summary>
         public static int LucesConSombra => Sombras[Mathf.Clamp(Actual.sombras, 0, Sombras.Length - 1)].luces;

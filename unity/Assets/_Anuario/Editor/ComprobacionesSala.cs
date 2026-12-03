@@ -30,7 +30,7 @@ namespace Anuario.Herramientas
         private static readonly string[] Pared = { "Antorcha", "Retrato", "Estandarte", "Emblema", "Tapiz", "Estanteria", "Estante" };
         private static readonly string[] Techo = { "Cadenas" };
         private static readonly string[] ParedYSuelo = { "Estanteria", "Estante", "Armero", "Alacena" };   // muebles de pie contra el muro
-        private static readonly string[] SinMedir = { "Candelabro_Central", "Candelabro_Torre", "Reja", "Fuego", "Chimenea", "Armero", "Utensilios", "Emblema", "Sello", "Escombros_Rompibles", "Raices", "Marco_Gotico", "Alacena", "Estante_Venenos", "Llave_", "Jaula_", "Elfo", "Salida_Cripta" };   // cuelgan de una cadena / va en su hueco / sin malla / chimenea y armero: su base hueca da lecturas falsas / alacena y estante de venenos: la mediana mezcla zócalo y muro (comprobados a mano) / utensilios: colgados del muro
+        private static readonly string[] SinMedir = { "Candelabro_Central", "Candelabro_Torre", "Reja", "Fuego", "Chimenea", "Armero", "Utensilios", "Emblema", "Sello", "Escombros_Rompibles", "Raices", "Marco_Gotico", "Alacena", "Estante_Venenos", "Llave_", "Jaula_", "Elfo", "Salida_Cripta", "Pagina_" };   // cuelgan de una cadena / va en su hueco / sin malla / chimenea y armero: su base hueca da lecturas falsas / alacena y estante de venenos: la mediana mezcla zócalo y muro (comprobados a mano) / utensilios: colgados del muro
 
         private enum Apoyo { Suelo, Pared, Techo }
 

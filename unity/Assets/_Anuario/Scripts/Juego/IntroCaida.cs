@@ -29,6 +29,7 @@ namespace Anuario.Juego
 
         private void Start()
         {
+            if (MenuPrincipal.Activo) { Destroy(this); return; }   // con el menú delante: la caída empieza al elegir Nueva partida
             control = GetComponent<ControladorPrimeraPersona>();
             camara = Camera.main != null ? Camera.main.transform : GetComponentInChildren<Camera>().transform;
             var cc = GetComponent<CharacterController>();

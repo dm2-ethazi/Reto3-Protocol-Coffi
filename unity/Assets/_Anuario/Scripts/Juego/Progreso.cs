@@ -17,7 +17,7 @@ namespace Anuario.Juego
     public static class Progreso
     {
         private const string Clave = "Anuario.Progreso.v1";
-        private static int encontrados, colocados, jaulas;
+        private static int encontrados, colocados, jaulas, paginas, totalPaginas;
         private static bool introVista, notaLeida, anuarioEncontrado, escapado, cargado;
         // llaves aladas: cuántas hay en cada casa y cuántas se han derribado (no se guarda: al volver a entrar revolotean otra vez)
         private static readonly int[] llavesTotal = new int[4], llavesCaidas = new int[4];
@@ -41,19 +41,20 @@ namespace Anuario.Juego
                 introVista = p[2] == "1"; notaLeida = p[3] == "1"; anuarioEncontrado = p[4] == "1";
             }
             if (p.Length >= 7) { int.TryParse(p[5], out jaulas); escapado = p[6] == "1"; }
+            if (p.Length >= 8) int.TryParse(p[7], out paginas);
         }
 
         public static void Guardar()
         {
             Cargar();
-            PlayerPrefs.SetString(Clave, $"{encontrados};{colocados};{(introVista ? 1 : 0)};{(notaLeida ? 1 : 0)};{(anuarioEncontrado ? 1 : 0)};{jaulas};{(escapado ? 1 : 0)}");
+            PlayerPrefs.SetString(Clave, $"{encontrados};{colocados};{(introVista ? 1 : 0)};{(notaLeida ? 1 : 0)};{(anuarioEncontrado ? 1 : 0)};{jaulas};{(escapado ? 1 : 0)};{paginas}");
             PlayerPrefs.Save();
         }
 
         public static void Borrar()
         {
             PlayerPrefs.DeleteKey(Clave);
-            encontrados = colocados = jaulas = 0; introVista = notaLeida = anuarioEncontrado = escapado = false; cargado = true;
+            encontrados = colocados = jaulas = paginas = 0; introVista = notaLeida = anuarioEncontrado = escapado = false; cargado = true;
             System.Array.Clear(llavesCaidas, 0, 4);
             Cambio?.Invoke();
         }
@@ -88,6 +89,21 @@ namespace Anuario.Juego
             if (quedan > 0) { Avisar(quedan == 1 ? $"Queda una llave de {c}" : $"Quedan {quedan} llaves de {c}"); Cambio?.Invoke(); return; }
             jaulas |= Bit(c); Guardar();
             Avisar($"Las llaves de {c} abren su jaula: el emblema es tuyo");
+            Cambio?.Invoke();
+        }
+
+        // ------------------------------------------------------------------ páginas sueltas del anuario (coleccionables)
+        public static void RegistrarPagina(int n) => totalPaginas = Mathf.Max(totalPaginas, n + 1);
+        public static int TotalPaginas => totalPaginas;
+        public static bool PaginaEncontrada(int n) { Cargar(); return (paginas & (1 << n)) != 0; }
+        public static int NumPaginas { get { Cargar(); int c = 0; for (int i = 0; i < 31; i++) if ((paginas & (1 << i)) != 0) c++; return c; } }
+
+        public static void EncontrarPagina(int n)
+        {
+            Cargar();
+            if (PaginaEncontrada(n)) return;
+            paginas |= 1 << n; Guardar();
+            Avisar($"Página suelta del anuario ({NumPaginas}/{Mathf.Max(totalPaginas, NumPaginas)}): ábrela en el atril");
             Cambio?.Invoke();
         }
 
@@ -217,11 +233,13 @@ namespace Anuario.Juego
 
         private void OnGUI()
         {
-            if (!Progreso.NotaLeida && !Progreso.IntroVista) return;
+            if (MenuPrincipal.Activo || (!Progreso.NotaLeida && !Progreso.IntroVista)) return;
             int h = Screen.height;
+            float esc = AjustesJuego.EscalaTexto;   // tamaño del texto (accesibilidad)
+            if (estilo != null && estilo.fontSize != Mathf.RoundToInt(h * 0.026f * esc)) { estilo = null; objetivo = null; }
             if (estilo == null)
             {
-                estilo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.026f), wordWrap = true };
+                estilo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.026f * esc), wordWrap = true };
                 estilo.normal.textColor = new Color(1f, 0.9f, 0.7f);
                 letra = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.022f), fontStyle = FontStyle.Bold };
                 letra.normal.textColor = new Color(1f, 0.95f, 0.85f);
@@ -245,7 +263,7 @@ namespace Anuario.Juego
             var obj = Progreso.Objetivo();
             if (!string.IsNullOrEmpty(obj))
             {
-                objetivo ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(h * 0.021f), wordWrap = true, richText = true };
+                objetivo ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(h * 0.021f * esc), wordWrap = true, richText = true };
                 objetivo.normal.textColor = new Color(0.95f, 0.88f, 0.7f);
                 var ro = new Rect(16, h * 0.06f, Screen.width * 0.32f, h * 0.1f);
                 float alto = objetivo.CalcHeight(new GUIContent("Objetivo: " + obj), ro.width);

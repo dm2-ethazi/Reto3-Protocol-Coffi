@@ -327,12 +327,12 @@ def FBX_IA(n):
     o.ext=(e[0],e[2],e[1]); return o
 for _n in IA_USAR:
     if os.path.exists(BASE+f'/{rutas.carpeta(_n)}/{_n}.obj.meta'): F[_n]=FBX_IA(_n)
-SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','AmbienteMagico','TintePorCasa','ZonaNiebla','NieblaPorZonas','FuegoParticulas','SonidoAmbiente','HazPolvo','Escombros','SombrasPorCalidad','AguasVivas','CortinaTerciopelo')}
+SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','AmbienteMagico','TintePorCasa','ZonaNiebla','NieblaPorZonas','FuegoParticulas','SonidoAmbiente','HazPolvo','Escombros','SombrasPorCalidad','AguasVivas','CortinaTerciopelo','MusicaTension')}
 # sonidos sintetizados (Herramientas/sonidos.py): referencia a un AudioClip y lista de clips para los campos de los scripts
 AU={os.path.basename(f)[:-9]:re.search(r'guid: (\w+)',open(f).read()).group(1) for f in glob.glob(BASE+'/Audio/*.wav.meta')}
 CLIP=lambda n: f'{{fileID: 8300000, guid: {AU[n]}, type: 3}}'
 CLIPS=lambda pre: '\n'+'\n'.join(f'  - {CLIP(n)}' for n in sorted(AU) if n.startswith(pre))
-SI={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Interaccion/{n}.cs.meta').read()).group(1) for n in ('InteraccionJugador','Retrato','Reja','Atril','Cofre','BolaCristal','Emblema','Nota','Sello','Rompible')}
+SI={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Interaccion/{n}.cs.meta').read()).group(1) for n in ('InteraccionJugador','Retrato','Reja','Atril','Cofre','BolaCristal','Emblema','Nota','Sello','Rompible','PaginaAnuario')}
 # decals de URP: el script DecalProjector esta en el paquete (guid fijo de URP) y el material de grietas en Materiales/Decals
 DECAL='0777d029ed3dffa4692f417d4aba19ca'
 MAT_GRIETA='{fileID: 2100000, guid: %s, type: 2}'%re.search(r'guid: (\w+)',open(BASE+'/Materiales/Decals/M_Grieta_Decal.mat.meta').read()).group(1)
@@ -372,7 +372,7 @@ GO('Luz',ant.root,(0,_fy+0.11,_fz),static=False,light=(TORCH,2.5,6),scripts=[FLA
 GO('Fuego',ant.root,(0,_fy,_fz),static=False,scripts=[(SC['FuegoParticulas'],{'tamano':0.6,'frio':0,'chispas':1,'humo':1,'sonido':CLIP('Fuego_Bucle')})])
 ant.save()
 marco=Prefab(KIT,'KIT_Marco_Retrato'); marco.root.static=False
-marco.root.scripts.append((SI['Retrato'],{},next(ids)))   # E - Ver retrato
+marco.root.scripts.append((SI['Retrato'],{'shaderLienzo':'{fileID: 4800000, guid: %s, type: 3}'%re.search(r'guid: (\w+)',open(BASE+'/Shaders/LienzoVivo.shader.meta').read()).group(1)},next(ids)))   # E - Ver retrato
 # marco tallado de nogal de TRELLIS (variante D, elegida por Ivan): hueco pasante de 0,53 x 0,56 de su tamano con el centro
 # a 0,446 de alto; a escala 2,3 el hueco mide 0,86 x 1,29 m y queda centrado en el origen del prefab. El lienzo va dentro
 # del marco, a media profundidad, y la cortina (velo.py) a 27 cm del muro.
@@ -476,6 +476,8 @@ if os.path.exists(BASE+'/Modelos/Decoracion/elfo/elfo.obj.meta'):
     PI(OBJ('elfo','Modelos/Decoracion/elfo'),'Modelo',_el.root,(0,0,0),180,0.9)   # elfo de TRELLIS (variante D), 90 cm; TRELLIS mira a +Z: girado hacia la sala (-Z)
 else: cube(_el.root,'Provisional',(0,0.45,0),(0.35,0.9,0.25),'Madera')
 _el.save(); PREF['elfo']=_el
+_pg=Prefab(KIT,'KIT_Pagina_Anuario'); _pg.root.static=False   # pagina suelta en un cofre; la hoja la hace PaginaAnuario.cs
+_pg.root.scripts.append((SI['PaginaAnuario'],{},next(ids))); _pg.save(); PREF['pagina']=_pg
 _rx=Prefab(KIT,'KIT_Raices_Escaneo'); _rx.root.static=True   # escaneo de Sketchfab (importar_sketchfab.CREDITOS_EXTRA), unidades a metros con 0,06
 if os.path.exists(BASE+'/Modelos/Decoracion/raices_escaneo/raices_escaneo.obj.meta'):
     PI(OBJ('raices_escaneo','Modelos/Decoracion/raices_escaneo'),'Modelo',_rx.root,(0,-0.03,0),0,0.06)
@@ -634,7 +636,8 @@ head=head[:li]+seg2+head[li+4000:]
 amb=GO('Ambiente',static=False,scripts=[(SC['AmbienteMagico'],{'seguir':'{fileID: 330585546}','maxParticulas':300,'volumen':'{x: 14, y: 5, z: 14}','colorPolvo':'{r: 1, g: 0.82, b: 0.55, a: 0.3}','exposicion':0.15,'bloom':1.2,'vineta':0.5,'filtroColor':'{r: 1, g: 1, b: 1, a: 1}'}),
                                         (SC['NieblaPorZonas'],{'seguir':'{fileID: 330585546}','velocidad':1.5}),
                                         (SC['SombrasPorCalidad'],{'cadaSegundos':0.4}),   # cuantas luces: AjustesJuego (calidad de sombras)
-                                        (SC['AguasVivas'],{'chapoteo':CLIP('Chapoteo'),'shaderAgua':'{fileID: 4800000, guid: %s, type: 3}'%re.search(r'guid: (\w+)',open(BASE+'/Shaders/Agua.shader.meta').read()).group(1)})])
+                                        (SC['AguasVivas'],{'chapoteo':CLIP('Chapoteo'),'shaderAgua':'{fileID: 4800000, guid: %s, type: 3}'%re.search(r'guid: (\w+)',open(BASE+'/Shaders/Agua.shader.meta').read()).group(1)}),
+                                        (SC['MusicaTension'],{'calma':CLIP('Musica_Calma'),'tension':CLIP('Musica_Tension'),'final':CLIP('Musica_Final')})])
 ent=GO('Entorno',static=False)
 for zona,m in modulos.items(): PI(m,zona,ent)
 # ---------- JUGADOR (primera persona): capsula + script, con la camara como hija

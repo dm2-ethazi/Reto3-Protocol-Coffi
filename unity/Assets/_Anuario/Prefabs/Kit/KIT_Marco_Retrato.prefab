@@ -49,6 +49,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1e62fab23fc417dbfbc14a3bc17a2f0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  shaderLienzo: {fileID: 4800000, guid: 2967adad683799d41b25ec088b60af16, type: 3}
 --- !u!1001 &2000000485
 PrefabInstance:
   m_ObjectHideFlags: 0

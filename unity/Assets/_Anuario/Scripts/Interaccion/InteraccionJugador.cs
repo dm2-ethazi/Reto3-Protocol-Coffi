@@ -80,24 +80,24 @@ namespace Anuario.Interaccion
 
         private void OnGUI()
         {
-            bool mando = Anuario.Jugador.Entrada.UsandoMando;
-            string texto = enFoco != null ? (enFoco.Disponible ? (mando ? "X / B - Volver" : "E / Esc - Volver") : null)
+            if (Anuario.Juego.MenuPrincipal.Activo) return;
+            string texto = enFoco != null ? (enFoco.Disponible ? "Volver" : null)
                          : (mirado != null && mirado.Disponible ? mirado.Aviso : null);
             if (string.IsNullOrEmpty(texto)) return;
-            if (mando && texto.StartsWith("E - ")) texto = "X - " + texto.Substring(4);   // los avisos dicen la tecla E
-            estilo ??= new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = Mathf.RoundToInt(Screen.height * 0.028f),
-                normal = { textColor = new Color(0.93f, 0.88f, 0.76f) }
-            };
+            int f = Mathf.RoundToInt(Screen.height * 0.028f * Anuario.Juego.AjustesJuego.EscalaTexto);
+            if (estilo == null || estilo.fontSize != f)
+                estilo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = f, normal = { textColor = new Color(0.93f, 0.88f, 0.76f) } };
             var zona = new Rect(0, Screen.height * 0.78f, Screen.width, Screen.height * 0.06f);
-            var sombra = new Rect(zona.x + 2, zona.y + 2, zona.width, zona.height);
-            var color = estilo.normal.textColor;
-            estilo.normal.textColor = new Color(0, 0, 0, 0.8f);
-            GUI.Label(sombra, texto, estilo);
-            estilo.normal.textColor = color;
-            GUI.Label(zona, texto, estilo);
+            // los avisos dicen "E - algo": la E se cambia por el icono de la tecla o del botón del mando
+            if (enFoco != null) Anuario.Jugador.Botones.Aviso(zona, Anuario.Jugador.Botones.Accion.Volver, texto, estilo);
+            else if (texto.StartsWith("E - ")) Anuario.Jugador.Botones.Aviso(zona, Anuario.Jugador.Botones.Accion.Usar, texto.Substring(4), estilo);
+            else
+            {
+                var sombra = new Rect(zona.x + 2, zona.y + 2, zona.width, zona.height);
+                var color = estilo.normal.textColor;
+                estilo.normal.textColor = new Color(0, 0, 0, 0.8f); GUI.Label(sombra, texto, estilo);
+                estilo.normal.textColor = color; GUI.Label(zona, texto, estilo);
+            }
         }
     }
 }

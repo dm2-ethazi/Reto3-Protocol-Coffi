@@ -23,10 +23,21 @@ namespace Anuario.Interaccion
         [SerializeField] private float recogida = 0.13f;
         [SerializeField] private Color colorLuz = new Color(1f, 0.82f, 0.6f);
         [SerializeField] private float intensidadLuz = 3.5f;
+        [Header("Retrato vivo")]
+        [Tooltip("Shaders/LienzoVivo: el cuadro respira, se balancea y mueve la boca al hablar")]
+        [SerializeField] private Shader shaderLienzo;
+        [SerializeField] private float distanciaHablar = 3.5f;
 
         private Vector3 veloEscala, veloPos;
         private Anuario.Ambiente.CortinaTerciopelo cortina;
         private Light luz;
+        private Material lienzoVivo;
+        private AudioSource voz;
+        private float hablaHasta, proximaFrase, fase;
+        private Anuario.Juego.Alumno alumno;
+        private static readonly string[] TrasLaCortina = {
+            "¡Eh, tú! Corre la cortina, que aquí dentro no se ve nada.", "¿Hay alguien ahí? Hace años que nadie me visita.",
+            "Psst... Ábreme y te cuento cómo salir de aquí.", "¡Por fin unos pasos! Aparta este trapo, anda." };
 
         public override string Aviso => "E - Ver retrato";
 
@@ -43,6 +54,8 @@ namespace Anuario.Interaccion
             if (velo != null) { veloEscala = velo.localScale; veloPos = velo.localPosition; }
             cortina = GetComponentInChildren<Anuario.Ambiente.CortinaTerciopelo>(true);
             if (cortina != null) velo = null;   // la barra (Velo) se queda quieta: lo que se mueve es la tela
+            fase = Random.value * 20f;
+            HacerVivo();
             if (imagen != null) PonerImagen(imagen);
 
             CrearVolumen(new Vector3(0f, 0f, -0.25f), new Vector3(1.9f, 1.9f, 0.5f));
@@ -76,7 +89,15 @@ namespace Anuario.Interaccion
             r.SetPropertyBlock(bloque);
         }
 
-        protected override void AlEmpezar() => luz.enabled = true;
+        protected override void AlEmpezar()
+        {
+            luz.enabled = true;
+            var a = Alumno();
+            string quien = a != null ? $"Retrato de {a.nombre}" : "Retrato";
+            Hablar(quien, a != null ? $"Soy {a.nombre}, de {a.casa}. «{a.frase}»" : "Hace tanto que nadie me mira...");
+            var obj = Anuario.Juego.Progreso.Objetivo();
+            if (!string.IsNullOrEmpty(obj)) Hablar(quien, "Un consejo: " + char.ToLower(obj[0]) + obj.Substring(1) + ".");
+        }
         protected override void AlTerminar() => luz.enabled = false;
 
         protected override void AlAvanzar(float k)
@@ -91,6 +112,81 @@ namespace Anuario.Interaccion
                 velo.localPosition = veloPos + new Vector3(-medioAncho * (1f - s) * veloEscala.x, 0f, 0f);
             }
             luz.intensity = intensidadLuz * k;
+        }
+        // ------------------------------------------------------------------ retrato vivo
+        /// <summary>El alumno de este retrato (de DatosAnuario: hoy local, luego la API), repartidos por orden de nombre.</summary>
+        private Anuario.Juego.Alumno Alumno()
+        {
+            if (alumno != null) return alumno;
+            var f = Anuario.Juego.DatosAnuario.Fuente;
+            if (f == null || !f.Lista || f.Alumnos.Count == 0) return null;
+            var todos = FindObjectsByType<Retrato>(FindObjectsSortMode.None);
+            System.Array.Sort(todos, (x, y) => string.CompareOrdinal(x.name, y.name));
+            int i = System.Array.IndexOf(todos, this);
+            alumno = f.Alumnos[Mathf.Max(0, i) % f.Alumnos.Count];
+            if (alumno.foto != null && imagen == null) PonerImagen(alumno.foto);
+            return alumno;
+        }
+
+        /// <summary>Cambia el material del lienzo por el que se mueve (con la misma imagen).</summary>
+        private void HacerVivo()
+        {
+            if (shaderLienzo == null || !shaderLienzo.isSupported) return;
+            var lienzo = transform.Find("Lienzo"); var r = lienzo != null ? lienzo.GetComponentInChildren<Renderer>() : null;
+            if (r == null) return;
+            lienzoVivo = new Material(shaderLienzo);
+            var tex = r.sharedMaterial != null && r.sharedMaterial.HasProperty("_BaseMap") ? r.sharedMaterial.GetTexture("_BaseMap") : null;
+            if (tex != null) lienzoVivo.SetTexture("_BaseMap", tex);
+            lienzoVivo.SetFloat("_Fase", fase);
+            r.sharedMaterial = lienzoVivo;
+            voz = gameObject.AddComponent<AudioSource>();
+            voz.spatialBlend = 1f; voz.minDistance = 1f; voz.maxDistance = 9f; voz.playOnAwake = false; voz.volume = 0.55f;
+            voz.pitch = 0.85f + (fase % 1f) * 0.4f;
+        }
+
+        /// <summary>Dice algo: subtítulo, murmullo de voz y la boca del cuadro moviéndose mientras dura.</summary>
+        private void Hablar(string quien, string texto)
+        {
+            float dura = Mathf.Clamp(1.2f + texto.Length * 0.055f, 2f, 7f);
+            Anuario.Juego.Subtitulos.Decir(quien, texto, dura);
+            hablaHasta = Mathf.Max(hablaHasta, Time.time) + dura;
+            if (voz != null) { voz.clip = Murmullo(texto.Length); voz.Play(); }
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+            if (lienzoVivo != null) lienzoVivo.SetFloat("_Habla", Mathf.MoveTowards(lienzoVivo.GetFloat("_Habla"), Time.time < hablaHasta ? 1f : 0f, Time.deltaTime * 4f));
+            // al acercarse con la cortina corrida, llama la atención desde dentro (cada 25-40 s como mucho)
+            var cam = Camera.main;
+            if (cam == null || Abierto || Time.time < proximaFrase || Anuario.Juego.MenuPrincipal.Activo) return;
+            if (Vector3.Distance(cam.transform.position, punto.position) > distanciaHablar * Escala) return;
+            proximaFrase = Time.time + Random.Range(25f, 40f);
+            var a = Alumno();
+            Hablar(a != null ? $"Retrato de {a.nombre}" : "Retrato", TrasLaCortina[Random.Range(0, TrasLaCortina.Length)]);
+        }
+
+        /// <summary>Murmullo de voz sintetizado (sílabas con tono y vibrato), sin archivos de audio.</summary>
+        private static AudioClip Murmullo(int letras)
+        {
+            const int fr = 22050; int silabas = Mathf.Clamp(letras / 4, 4, 24);
+            var datos = new System.Collections.Generic.List<float>();
+            var r = new System.Random(letras * 7919);
+            for (int s = 0; s < silabas; s++)
+            {
+                float dur = 0.09f + (float)r.NextDouble() * 0.11f, f0 = 150f + (float)r.NextDouble() * 90f, f1 = 500f + (float)r.NextDouble() * 900f;
+                int n = (int)(dur * fr);
+                for (int k = 0; k < n; k++)
+                {
+                    float tt = (float)k / fr, env = Mathf.Sin(Mathf.PI * k / n);
+                    float f = f0 * (1f + 0.03f * Mathf.Sin(tt * 30f));
+                    float v = Mathf.Sin(2 * Mathf.PI * f * tt) * 0.5f + Mathf.Sin(2 * Mathf.PI * f * 2 * tt) * 0.25f + Mathf.Sin(2 * Mathf.PI * f1 * tt) * 0.08f;
+                    datos.Add(v * env * env * 0.35f);
+                }
+                int pausa = (int)((0.02f + (float)r.NextDouble() * 0.06f) * fr); for (int k = 0; k < pausa; k++) datos.Add(0f);
+            }
+            var clip = AudioClip.Create("Murmullo", datos.Count, 1, fr, false); clip.SetData(datos.ToArray(), 0);
+            return clip;
         }
     }
 }

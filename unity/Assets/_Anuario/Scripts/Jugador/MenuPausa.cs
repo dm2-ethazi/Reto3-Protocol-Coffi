@@ -44,7 +44,7 @@ namespace Anuario.Jugador
             // con los ajustes abiertos, Esc es suyo (vuelve a la pausa)
             // Esc o Start abren y cierran la pausa; B también la cierra
             bool pausa = Entrada.Pausa || (abierto && Entrada.Volver);
-            if (pausa && !ajustes.Abierto && ajustes.FrameCierre != Time.frameCount)
+            if (pausa && !ajustes.Abierto && ajustes.FrameCierre != Time.frameCount && !Anuario.Juego.MenuPrincipal.Activo)
             {
                 if (abierto) Cerrar();
                 else if (!control.Bloqueado) Abrir();   // si está mirando un retrato, Esc es para salir de él

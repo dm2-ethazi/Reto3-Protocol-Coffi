@@ -16,8 +16,8 @@ namespace Anuario.Jugador
     /// </summary>
     public class MenuAjustes : MonoBehaviour
     {
-        private enum Pestana { Pantalla, Graficos, Controles, Sonido }
-        private static readonly string[] NombresPestana = { "Pantalla", "Gráficos", "Controles", "Sonido" };
+        private enum Pestana { Pantalla, Graficos, Controles, Sonido, Accesibilidad }
+        private static readonly string[] NombresPestana = { "Pantalla", "Gráficos", "Controles", "Sonido", "Accesibilidad" };
 
         /// <summary>Una fila del menú: cómo se lee y se cambia, y su ayuda.</summary>
         private class Opcion
@@ -114,8 +114,8 @@ namespace Anuario.Jugador
                 return;
             }
             if (Entrada.Volver) { Volver(); return; }
-            if (Entrada.PestanaAnterior) { pestana = (Pestana)(((int)pestana + 3) % 4); foco = 0; scroll = Vector2.zero; }
-            if (Entrada.PestanaSiguiente) { pestana = (Pestana)(((int)pestana + 1) % 4); foco = 0; scroll = Vector2.zero; }
+            if (Entrada.PestanaAnterior) { pestana = (Pestana)(((int)pestana + 4) % 5); foco = 0; scroll = Vector2.zero; }
+            if (Entrada.PestanaSiguiente) { pestana = (Pestana)(((int)pestana + 1) % 5); foco = 0; scroll = Vector2.zero; }
             if (Entrada.BotonAplicar && HayCambios) Aplicar();
             if (Entrada.BotonRestablecer) Restablecer();
             // filas con la cruceta o el stick: arriba/abajo elige, izquierda/derecha cambia el valor
@@ -206,6 +206,17 @@ namespace Anuario.Jugador
                 {
                     Barra("Volumen general", "Volumen de todo el juego.", "Ninguno",
                         0f, 1f, f => Mathf.RoundToInt(f * 100f) + " %", v => v.volumen, (v, f) => v.volumen = Mathf.Round(f * 100f) / 100f),
+                    Barra("Música", "Volumen de la música de fondo (cambia con la tensión: llaves cerca, el final).", "Ninguno",
+                        0f, 1f, f => Mathf.RoundToInt(f * 100f) + " %", v => v.musica, (v, f) => v.musica = Mathf.Round(f * 100f) / 100f),
+                },
+                [Pestana.Accesibilidad] = new List<Opcion>
+                {
+                    Selector("Subtítulos", "Lo que dicen los retratos, el elfo y las voces, escrito abajo con el nombre de quien habla.", "Ninguno",
+                        v => SiNo, v => v.subtitulos ? 1 : 0, (v, i) => v.subtitulos = i == 1),
+                    Selector("Fondo de los subtítulos", "Una franja oscura detrás de los subtítulos para leerlos mejor sobre zonas claras.", "Ninguno",
+                        v => SiNo, v => v.fondoSubtitulos ? 1 : 0, (v, i) => v.fondoSubtitulos = i == 1),
+                    Selector("Tamaño del texto", "Tamaño de los subtítulos, los avisos, el objetivo y el libro del atril.", "Ninguno",
+                        v => new[] { "Pequeño", "Normal", "Grande", "Muy grande" }, v => v.tamTexto, (v, i) => v.tamTexto = i),
                 },
             };
         }
@@ -228,7 +239,8 @@ namespace Anuario.Jugador
                     editando.limiteFps = def.limiteFps; editando.campoVision = def.campoVision; editando.brillo = def.brillo; editando.mostrarFps = def.mostrarFps; break;
                 case Pestana.Graficos: CopiarGraficos(AjustesJuego.DePreajuste(AjustesJuego.Preajuste.Alta), editando); break;
                 case Pestana.Controles: editando.sensibilidad = def.sensibilidad; editando.invertirY = def.invertirY; break;
-                case Pestana.Sonido: editando.volumen = def.volumen; break;
+                case Pestana.Sonido: editando.volumen = def.volumen; editando.musica = def.musica; break;
+            case Pestana.Accesibilidad: editando.subtitulos = def.subtitulos; editando.tamTexto = def.tamTexto; editando.fondoSubtitulos = def.fondoSubtitulos; break;
             }
         }
 
@@ -292,16 +304,16 @@ namespace Anuario.Jugador
 
             GUI.Label(new Rect(panel.x + m, panel.y + m * 0.5f, panel.width * 0.3f, H * 0.07f), "AJUSTES", sTitulo);
             // pestañas
-            float tw = panel.width * 0.13f, tx = panel.x + panel.width * 0.3f, ty = panel.y + m * 0.6f, th = H * 0.06f;
+            float tw = panel.width * 0.11f, tx = panel.x + panel.width * 0.3f, ty = panel.y + m * 0.6f, th = H * 0.06f;
             GUI.Label(new Rect(tx - tw * 0.35f, ty, tw * 0.3f, th), Entrada.UsandoMando ? "LB" : "Q", sPestana);
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 var r = new Rect(tx + i * tw, ty, tw, th);
                 bool sel = (int)pestana == i;
                 if (GUI.Button(r, NombresPestana[i], sel ? sPestanaSel : sPestana)) { pestana = (Pestana)i; scroll = Vector2.zero; }
                 if (sel) GUI.DrawTexture(new Rect(r.x + r.width * 0.15f, r.yMax - 3, r.width * 0.7f, 3), tOro);
             }
-            GUI.Label(new Rect(tx + 4 * tw + tw * 0.05f, ty, tw * 0.3f, th), Entrada.UsandoMando ? "RB" : "E", sPestana);
+            GUI.Label(new Rect(tx + 5 * tw + tw * 0.05f, ty, tw * 0.3f, th), Entrada.UsandoMando ? "RB" : "E", sPestana);
 
             // filas
             var lista = opciones[pestana];

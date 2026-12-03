@@ -559,6 +559,7 @@ def vestibulo():
     ruina(m, rng, 8.6, 7.9, y, 0.8, 9, losas=1)               # cascotes del rincon NE (antes el monton de Tripo)
     ruina(m, rng, 8.9, -7.4, y, 0.6, 5)
     z.d('cofre', 'Cofre_SE', (7.4, y, -8.9), ry_hacia(0, 1) + 15)
+    z.d('pagina', 'Pagina_0', (7.4, y + 0.35, -8.9), 0)   # pagina suelta del anuario (coleccionable)
     return z
 
 # ---------------------------------------------------------------- Gryffindor: capilla en ruinas
@@ -634,6 +635,7 @@ def gryffindor():
     losas_rotas(m, rng, -6.5, 6.5, 22.5, 37.5, y, 16, evita=(agujero,))
     ruina(m, rng, 6.0, 22.9, y, 0.6, 6)          # junto a los cristales (el muro oeste tiene la puerta de la sala comun)
     z.d('cofre', 'Cofre_Ofrendas', (-6.1, y, 36.0), ry_hacia(1, 0) + 10)
+    z.d('pagina', 'Pagina_1', (-6.1, y + 0.35, 36.0), 0)
     # progreso: el Rayo rompe los escombros que tapan el cofre, y dentro hay una llave alada; el emblema esta en su jaula
     z.d('escombros_rompibles', 'Escombros_Rompibles_Gryffindor', (-5.9, y, 36.0), 30, esc=1.15)
     llaves(z, 'Gryffindor', 3, escondidas=[(-6.1, y + 0.35, 36.0)])
@@ -704,6 +706,7 @@ def hufflepuff():
     z.d('cajas', 'Cajas_Despensa', (21.4, y, 4.9), ry_hacia(1, 0) - 8)
     pos, ry = z.en_muro(mu['N'], 8.75, y, sep=ZOCALO); z.d('alacena_despensa', 'Alacena', pos, ry, pared=False)
     z.d('cofre', 'Cofre_Sellado_Hufflepuff', (22.7, y, 7.95), ry_hacia(0, -1) + 12)   # progreso: solo se abre con el hechizo Abrir
+    z.d('pagina', 'Pagina_2', (22.7, y + 0.35, 7.95), 0)
     llaves(z, 'Hufflepuff', 3, escondidas=[(22.7, y + 0.35, 7.95)])   # una llave dentro del cofre sellado (hechizo Abrir)
     jaula(z, 'Hufflepuff', 30.5, 0.5, y)
     z.d('candelabro_pie', 'Candelabro_Bodega', (33.2, y, -1.9), 0)
@@ -1089,6 +1092,7 @@ def sala_comun():
     librerias(z, mu['E'], u_de('E', x0, x1, z0, z1, 28.8), 2.6, y, 'SalaComun_N')
     z.d('candelabro_pie', 'Candelabro_Sala_Comun', (-13.0, y, 30.0), 0)
     z.d('cofre', 'Cofre_Sala_Comun', (-23.2, y, 29.9), ry_hacia(1, -0.4))
+    z.d('pagina', 'Pagina_3', (-23.2, y + 0.35, 29.9), 0)
     antorchas_muro(z, mu['S'], (u_de('S', x0, x1, z0, z1, -21.5), u_de('S', x0, x1, z0, z1, -14.5)), y, 2.4, 'SalaComun_S')
     z.sondas.append(((-18, y + 2.2, 24.5), (12.5, 5.5, 13.5)))
     # progreso: el elfo encadenado (ElfoEncadenado.cs); cada emblema colocado en el atril rompe una de sus cadenas

@@ -72,7 +72,7 @@ namespace Anuario.Juego
                 siguiente == Casa.Hufflepuff ? "Una llave de Hufflepuff está encerrada en un cofre sellado: ábrelo con el hechizo Abrir (tecla 3)." :
                 siguiente == Casa.Slytherin ? "Una llave de Slytherin duerme bajo el sello del sarcófago. Rómpelo con el Rayo." :
                 $"Derriba con el Rayo (tecla 1) las llaves aladas de {siguiente}: abren la jaula de su emblema.";
-            Progreso.Avisar(quedan == 4 ? $"«Cuatro cadenas atan a este pobre elfo... una por casa. {pista}»" : $"«Quedan {quedan} cadenas. {pista}»");
+            Subtitulos.Decir("Elfo", quedan == 4 ? $"Cuatro cadenas atan a este pobre elfo... una por casa. {pista}" : $"Quedan {quedan} cadenas. {pista}", 0f, new Color(0.7f, 0.85f, 0.6f));
         }
 
         private void Update()
@@ -86,7 +86,7 @@ namespace Anuario.Juego
                 else
                 {
                     tDespedida += Time.deltaTime;
-                    if (tDespedida < 0.1f) Progreso.Avisar("«¡Libre! ¡El elfo es libre! Gracias... La salida de las criptas ya está abierta.»");
+                    if (tDespedida < 0.1f) Subtitulos.Decir("Elfo", "¡Libre! ¡El elfo es libre! Gracias... La salida de las criptas ya está abierta.", 0f, new Color(0.7f, 0.85f, 0.6f));
                     modelo.localRotation = Quaternion.Euler(Mathf.Min(tDespedida, 1.2f) * 30f, 0f, 0f) * giroModelo;   // reverencia
                     if (tDespedida > 3f) Desaparecer();
                 }
