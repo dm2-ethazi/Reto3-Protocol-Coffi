@@ -5,6 +5,7 @@ import com.dm2.anuario.desktop.model.Character;
 import com.dm2.anuario.desktop.model.CharacterPage;
 import com.dm2.anuario.desktop.model.House;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
@@ -29,6 +30,8 @@ public final class ApiClient {
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(20);
     private static final String JSON = "application/json";
+    /** Prefijo de las rutas de negocio; /health cuelga de la raíz del servicio (§3). */
+    private static final String PREFIX = "/api/v1";
 
     private final AppConfig config;
     private final HttpClient http = HttpClient.newBuilder()
@@ -104,10 +107,45 @@ public final class ApiClient {
     }
 
     public byte[] csv() {
-        return bytes("/sources/csv/characters", "text/csv");
+        return bytes("/exports/csv/characters", "text/csv");
     }
 
-    /** XML: la reseña es el único campo escribible de la ficha documental. */
+    /** Documento de BaseX tal cual: el XML del personaje con sus seis campos documentales. */
+    public Raw xmlDocument(String slug) {
+        return raw("/sources/xml/characters/" + segment(slug));
+    }
+
+    /**
+     * {@code PUT /sources/xml/characters/{slug}} con solo los campos que cambian. El contrato
+     * admite los seis campos documentales; nombre, alias y casa responden XML_FIELD_READ_ONLY.
+     */
+    public JsonNode updateDocumental(String slug, Map<String, Object> campos) {
+        ObjectNode body = Json.mapper().createObjectNode();
+        for (Map.Entry<String, Object> entry : campos.entrySet()) {
+            Object value = entry.getValue();
+            if (value instanceof List<?> list) {
+                ArrayNode array = body.putArray(entry.getKey());
+                for (Object item : list) {
+                    if (item != null && !String.valueOf(item).isBlank()) {
+                        array.add(String.valueOf(item).trim());
+                    }
+                }
+            } else if (value != null) {
+                body.put(entry.getKey(), String.valueOf(value));
+            }
+        }
+        return put("/sources/xml/characters/" + segment(slug), body);
+    }
+
+    /** {@code PUT /characters/{slug}/portrait}: los bytes van tal cual y el servidor los valida. */
+    public JsonNode uploadPortrait(String slug, byte[] content, String contentType) {
+        return sendJson(request("/characters/" + segment(slug) + "/portrait", Map.of())
+                .header("Content-Type", contentType)
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(content))
+                .build());
+    }
+
+    /** XML: la reseña se edita por la ruta del documento. */
     public JsonNode updateResena(String slug, String resena) {
         ObjectNode body = Json.mapper().createObjectNode();
         body.put("resena", resena == null ? "" : resena);
@@ -133,7 +171,11 @@ public final class ApiClient {
     }
 
     public JsonNode health() {
-        return get("/health", Map.of());
+        return sendJson(HttpRequest.newBuilder(URI.create(serviceRoot() + "/health"))
+                .timeout(REQUEST_TIMEOUT)
+                .header("Accept", JSON)
+                .GET()
+                .build());
     }
 
     // --- Transporte ---------------------------------------------------------------------
@@ -267,6 +309,12 @@ public final class ApiClient {
         if (value != null && !value.isBlank()) {
             query.put(key, value.trim());
         }
+    }
+
+    /** Raíz del servicio sin el prefijo de negocio: /health, /docs y /openapi.json (§3). */
+    private String serviceRoot() {
+        String base = config.normalizedBaseUrl();
+        return base.endsWith(PREFIX) ? base.substring(0, base.length() - PREFIX.length()) : base;
     }
 
     private static String segment(String value) {

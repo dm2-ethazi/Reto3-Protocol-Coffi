@@ -39,6 +39,7 @@
                 <HBox spacing="8">
                     <Button fx:id="editButton" text="%action.edit" onAction="#editCharacter" styleClass="primary"/>
                     <Button fx:id="reviewButton" text="%ficha.editReview" onAction="#editReview"/>
+                    <Button fx:id="portraitButton" text="%ficha.uploadPortrait" onAction="#uploadPortrait"/>
                     <Button fx:id="refreshButton" text="%action.refresh" onAction="#refresh"/>
                     <Region HBox.hgrow="ALWAYS"/>
                     <Button fx:id="backButton" text="%action.back" onAction="#goBack"/>
@@ -81,7 +82,11 @@
             <Label fx:id="sourceValue" styleClass="value" wrapText="true" GridPane.columnIndex="3" GridPane.rowIndex="5"/>
         </GridPane>
 
-        <Label text="%ficha.documental" styleClass="section-title"/>
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label text="%ficha.documental" styleClass="section-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="documentalButton" text="%ficha.editDocumental" onAction="#editDocumental"/>
+        </HBox>
         <GridPane hgap="14" vgap="9">
             <columnConstraints>
                 <ColumnConstraints minWidth="118" prefWidth="130"/>
