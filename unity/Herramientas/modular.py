@@ -646,7 +646,6 @@ for zona,m in modulos.items(): PI(m,zona,ent)
 SCRIPT_GUID=re.search(r'guid: (\w+)',open(BASE+'/Scripts/Jugador/ControladorPrimeraPersona.cs.meta').read()).group(1)
 PG,PT,PC,PS,PI_,PP_,PM_=2100000001,2100000002,2100000003,2100000004,2100000005,2100000006,2100000007
 MENU_GUID=re.search(r'guid: (\w+)',open(BASE+'/Scripts/Jugador/MenuPausa.cs.meta').read()).group(1)
-PASOS_GUID=re.search(r'guid: (\w+)',open(BASE+'/Scripts/Jugador/PasosJugador.cs.meta').read()).group(1)
 # brazo con la varita (modelo TRELLIS de la IA local) y hechizos: Scripts/Magia
 BRAZO_GUID=re.search(r'guid: (\w+)',open(BASE+'/Scripts/Magia/BrazoVarita.cs.meta').read()).group(1)
 HECH_GUID=re.search(r'guid: (\w+)',open(BASE+'/Scripts/Magia/Hechizos.cs.meta').read()).group(1)
@@ -667,7 +666,6 @@ GameObject:
   - component: {{fileID: {PC}}}
   - component: {{fileID: {PS}}}
   - component: {{fileID: {PI_}}}
-  - component: {{fileID: {PP_}}}
   - component: {{fileID: {PM_}}}
   - component: {{fileID: {PB_}}}
   - component: {{fileID: {PH_}}}
@@ -751,24 +749,7 @@ MonoBehaviour:
   m_Script: {{fileID: 11500000, guid: {SI['InteraccionJugador']}, type: 3}}
   m_Name:
   m_EditorClassIdentifier:
-  alcance: 2.6
---- !u!114 &{PP_}
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {{fileID: 0}}
-  m_PrefabInstance: {{fileID: 0}}
-  m_PrefabAsset: {{fileID: 0}}
-  m_GameObject: {{fileID: {PG}}}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {{fileID: 11500000, guid: {PASOS_GUID}, type: 3}}
-  m_Name:
-  m_EditorClassIdentifier:
-  piedra: {CLIPS('Paso_Piedra')}
-  madera: {CLIPS('Paso_Madera')}
-  agua: {CLIPS('Paso_Agua')}
-  zancada: 0.75
-  volumen: 0.45
+  alcance: 3
 --- !u!114 &{PM_}
 MonoBehaviour:
   m_ObjectHideFlags: 0

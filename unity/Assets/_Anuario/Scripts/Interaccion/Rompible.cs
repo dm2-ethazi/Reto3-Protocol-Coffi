@@ -13,6 +13,8 @@ namespace Anuario.Interaccion
         // al mirarlos dicen qué hacer (antes no decían nada y parecía que el cofre de debajo no se podía abrir)
         public override string Aviso => roto ? "" : "Los escombros tapan algo: rómpelos con el Rayo";
         public override bool Disponible => !roto;
+        /// <summary>Sigue entero y tapando lo que haya debajo (el cofre de Gryffindor).</summary>
+        public bool Tapando => !roto && isActiveAndEnabled;
         public override void Interactuar(InteraccionJugador jugador) =>
             Progreso.Avisar(Anuario.Jugador.Entrada.UsandoMando ? "Con las manos no se mueven: elige el Rayo (RB) y dispara (RT)" : "Con las manos no se mueven: elige el Rayo (1) y haz clic");
 

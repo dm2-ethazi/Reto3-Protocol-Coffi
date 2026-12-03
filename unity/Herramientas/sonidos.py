@@ -291,11 +291,7 @@ def musica_final(seg=40.0):
     return bucle(eco(x, 0.18, 0.35, 5), 3.0)
 if __name__ == '__main__':
     G = {}
-    for k in range(5):
-        G[f'Paso_Piedra_{k}'] = guardar(f'Paso_Piedra_{k}', golpe_pie(0.3, 70, 0.025, (900, 6000), 0.25), 0.8)
-        G[f'Paso_Madera_{k}'] = guardar(f'Paso_Madera_{k}', golpe_pie(0.35, 160, 0.06, (300, 2500), 0.05)
-                                         + 0.4 * modos(0.35, [(rng.uniform(380, 460), 0.5, 0.07), (rng.uniform(740, 820), 0.3, 0.04)]), 0.8)
-        G[f'Paso_Agua_{k}'] = guardar(f'Paso_Agua_{k}', charco(), 0.8)
+    # sin pasos: Ivan los quitó del juego (2026-12-03)
     G['Chapoteo'] = guardar('Chapoteo', chapoteo(), 0.85)
     G['Reja_Subir'] = guardar('Reja_Subir', reja_subir())
     G['Reja_Golpe'] = guardar('Reja_Golpe', reja_golpe())

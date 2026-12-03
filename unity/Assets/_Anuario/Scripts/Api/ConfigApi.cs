@@ -5,9 +5,9 @@ using UnityEngine;
 namespace Anuario.Api
 {
     /// <summary>
-    /// Dirección de la API y token del cliente Unity. Orden: lo guardado en Ajustes (PlayerPrefs) y, si no hay,
-    /// el fichero api.local.json junto al proyecto (en el editor, carpeta unity/) o junto al .exe (en la build).
-    /// Ese fichero no se sube al repositorio: el token es revocable y propio de cada equipo de la demo.
+    /// Dirección de la API y token del cliente Unity. Orden: lo guardado en Ajustes (PlayerPrefs); si no hay, el
+    /// fichero api.local.json junto al .exe (o en la carpeta unity/ en el editor) para cambiarlo sin recompilar; y si
+    /// tampoco, Resources/ApiAnuario.json, que va dentro de la build (token del cliente Unity, revocable).
     /// Formato: {"url": "https://...", "token": "..."}
     /// </summary>
     public static class ConfigApi
@@ -57,6 +57,16 @@ namespace Anuario.Api
                     }
                 }
                 catch (Exception e) { Debug.LogWarning($"ConfigApi: no se pudo leer {ruta}: {e.Message}"); }
+            }
+            if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(token))
+            {
+                var res = Resources.Load<TextAsset>("ApiAnuario");
+                if (res != null)
+                {
+                    var f = JsonUtility.FromJson<FicheroConfig>(res.text);
+                    if (string.IsNullOrEmpty(url)) url = f.url;
+                    if (string.IsNullOrEmpty(token)) token = f.token;
+                }
             }
             url = (url ?? "").Trim().TrimEnd('/');
             token = (token ?? "").Trim();

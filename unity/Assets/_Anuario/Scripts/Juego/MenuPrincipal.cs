@@ -141,6 +141,21 @@ namespace Anuario.Juego
             Destroy(this);
         }
 
+        private static Texture2D degradado;
+        /// <summary>Negro a la izquierda que se desvanece hacia la derecha, suave (filtrado bilineal y curva).</summary>
+        private static Texture2D Degradado()
+        {
+            if (degradado != null) return degradado;
+            degradado = new Texture2D(256, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            for (int i = 0; i < 256; i++)
+            {
+                float u = i / 255f;
+                degradado.SetPixel(i, 0, new Color(0, 0, 0, 0.8f * Mathf.SmoothStep(1f, 0f, u)));
+            }
+            degradado.Apply();
+            return degradado;
+        }
+
         private void Estilos()
         {
             int h = Screen.height;
@@ -164,7 +179,8 @@ namespace Anuario.Juego
             float W = Screen.width, H = Screen.height;
             var col = GUI.color;
             // degradado oscuro a la izquierda para leer el menú y fundido entre salas
-            for (int k = 0; k < 24; k++) { GUI.color = new Color(0, 0, 0, 0.75f * (1f - k / 24f)); GUI.DrawTexture(new Rect(k * W * 0.025f, 0, W * 0.025f + 1, H), Texture2D.whiteTexture); }
+            // una sola textura con el degradado (antes eran 24 franjas y se veían rayas verticales)
+            GUI.color = Color.white; GUI.DrawTexture(new Rect(0, 0, W * 0.65f, H), Degradado());
             GUI.color = new Color(0, 0, 0, fundido); GUI.DrawTexture(new Rect(0, 0, W, H), Texture2D.whiteTexture);
             GUI.color = col;
             float x = W * 0.08f, y = H * 0.22f;

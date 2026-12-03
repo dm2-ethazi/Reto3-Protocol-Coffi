@@ -24,8 +24,12 @@ namespace Anuario.Interaccion
         // Cofre_Sellado_*: solo se abre con el hechizo Abrir. Cofre_Anuario: guarda el anuario perdido (final del juego)
         private bool sellado;
         public bool Abierto => k > 0.5f;
-        public override string Aviso => sellado && k < 0.5f ? "Sellado con magia" : (k > 0.5f ? "E - Cerrar cofre" : "E - Abrir cofre");
-        public override bool Disponible => sentido == 0;
+        // escombros rompibles encima (cofre oculto): mientras tapan, el cofre no se abre ni con E ni con magia.
+        // Antes se podía abrir a través de las piedras y el emblema salía flotando dentro de ellas.
+        private Rompible escombros;
+        private bool Enterrado => escombros != null && escombros.Tapando;
+        public override string Aviso => Enterrado ? escombros.Aviso : sellado && k < 0.5f ? "Sellado con magia" : (k > 0.5f ? "E - Cerrar cofre" : "E - Abrir cofre");
+        public override bool Disponible => sentido == 0;   // enterrado también: así se ve el aviso de los escombros
 
         private void Awake()
         {
@@ -49,6 +53,9 @@ namespace Anuario.Interaccion
             var frente = new Vector3(0f, min.y, min.z) - bisagra;
             if ((Quaternion.AngleAxis(30f, eje) * frente).y < 0f) eje = -eje;
 
+            foreach (var r in FindObjectsByType<Rompible>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (Vector3.Distance(r.transform.position, transform.position) < 1.2f) escombros = r;
+
             fuente = gameObject.AddComponent<AudioSource>();
             fuente.spatialBlend = 1f; fuente.minDistance = 1.5f; fuente.maxDistance = 12f; fuente.playOnAwake = false;
         }
@@ -66,6 +73,7 @@ namespace Anuario.Interaccion
         /// <summary>Lo llama el hechizo Abrir: rompe el sello y abre.</summary>
         public void AbrirConMagia(InteraccionJugador jugador)
         {
+            if (Enterrado) { Anuario.Juego.Progreso.Avisar("Hay escombros encima: rómpelos primero con el Rayo"); return; }
             if (sellado) { sellado = false; Anuario.Juego.Progreso.Avisar("El sello del cofre se deshace"); }
             Interactuar(jugador);
         }
@@ -73,6 +81,7 @@ namespace Anuario.Interaccion
         public override void Interactuar(InteraccionJugador jugador)
         {
             if (sentido != 0) return;
+            if (Enterrado) { escombros.Interactuar(jugador); return; }
             if (sellado && k < 0.5f) { Anuario.Juego.Progreso.Avisar("Está sellado con magia: prueba con el hechizo Abrir"); return; }
             if (k < 0.5f && name.Contains("Anuario")) Anuario.Juego.Progreso.EncontrarAnuario();
             sentido = k > 0.5f ? -1 : 1;
