@@ -349,8 +349,6 @@ PIEZAS_CASAS = {
     'SM_Esfera_Armilar': esfera_armilar,
     'SM_Telescopio': telescopio,
     'SM_Mesa_Pergaminos': lambda: mesa_pergaminos(3),
-    'SM_Maceta_A': lambda: maceta(7),
-    'SM_Maceta_B': lambda: maceta(8, 0.55),
     'SM_Tarros_Miel': lambda: tarros_miel(4),
     'SM_Utensilios': utensilios,
 }

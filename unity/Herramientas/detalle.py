@@ -15,11 +15,11 @@ HECHA = os.path.join(AQUI, 'nitidez_hecha.json')
 # material de detalle de cada modelo de TRELLIS (por carpeta)
 CATEGORIA = {
     'madera': ['alacena_despensa', 'armero', 'barriles', 'cajas', 'estante_venenos', 'libreria_obra', 'mesa_estudio', 'mesa_frascos_a',
-               'mesa_frascos_b', 'mesa_larga', 'mesa_pergaminos', 'telescopio', 'utensilios', 'sillon', 'troncos', 'rastrillo', 'tapiz', 'mesita', 'raices_colgantes'],
+               'mesa_frascos_b', 'mesa_larga', 'mesa_pergaminos', 'telescopio', 'utensilios', 'sillon', 'troncos', 'rastrillo', 'tapiz', 'mesita'],
     'piedra': ['altar', 'estatua_caballero', 'sarcofago_abierto', 'serpiente', 'chimenea', 'cristales_a', 'cristales_b', 'trono',
-               'hongos_a', 'hongos_b', 'huesos_a', 'huesos_b', 'columna_caida', 'cascotes_a', 'cascotes_b',
-               'losa_partida', 'banco_piedra', 'pozo', 'urnas', 'marco_gotico'],
-    'metal': ['armadura', 'antorcha', 'esfera_armilar', 'emblema_casa', 'bola_cristal', 'velas_a', 'velas_b', 'velas_c', 'emblema', 'marco_tallado', 'sello_anuario'],
+               'hongos_a', 'hongos_b', 'huesos_a', 'huesos_b', 'cascotes_a', 'cascotes_b',
+               'banco_piedra', 'pozo', 'urnas', 'marco_gotico'],
+    'metal': ['armadura', 'antorcha', 'esfera_armilar', 'emblema_casa', 'bola_cristal', 'velas_a', 'velas_b', 'velas_c', 'marco_tallado', 'sello_anuario'],
 }
 
 def carpetas_trellis():

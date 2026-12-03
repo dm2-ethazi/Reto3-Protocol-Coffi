@@ -5,17 +5,13 @@ import numpy as np
 # nombre -> tamano (m) de la dimension mayor, giro extra del modelo, tipo de colocacion
 #   tipo: 'suelo' (contra el muro), 'colgado' (en la pared), 'techo', 'centro'
 CAT={
- 'estanteria_libros': dict(size=2.5, tipo='suelo', alto=True, ry=180),
- 'estante_pociones':  dict(size=1.6, tipo='suelo', y=0.0, luz=((0.55,0.35,1.0),0.7,2.5)),
  'cofre':             dict(size=0.95,tipo='suelo'),
  'barriles':          dict(size=1.35,tipo='suelo', ry=90),
  'cajas':             dict(size=1.6, tipo='suelo'),
- 'escombros':         dict(size=1.5, tipo='suelo'),
  'mesa_libros':       dict(size=1.7, tipo='suelo', luz=((1.0,0.72,0.4),0.8,3), luz_y=1.05),
  'candelabro_pie':    dict(size=1.9, tipo='suelo', alto=True, luz=((1.0,0.7,0.38),1.6,5), luz_y=0.92),
  'caldero':           dict(size=0.95,tipo='centro', luz=((0.35,1.0,0.45),1.4,3.5), luz_y=0.9),
  'bola_cristal':      dict(size=1.25,tipo='centro', luz=((0.4,0.6,1.0),1.5,4), luz_y=0.9),
- 'puerta_madera':     dict(size=2.9, tipo='suelo', alto=True, col=False),
  'estandarte_casa':   dict(size=2.4, tipo='colgado', col=False),
  'emblema_casa':      dict(size=0.9, tipo='colgado', col=False, ry_sf=180),   # ry_sf: el de TRELLIS (Decoracion/emblema_casa) mira a +Z
  'candelabro':        dict(size=2.6, tipo='techo', col=False, luz=((1.0,0.72,0.4),4.0,12), luz_y=0.3),

@@ -229,7 +229,7 @@ def ruina(m, rng, cx, cz, y, radio, n, mat='Piedra', losas=0, apoyo=None):
         if apoyo is not None: return
         z = _ZONA
         z.d('cascotes_a', _nombre(z, 'Cascotes'), (cx, y, cz), rng.uniform(0, 360), esc=round(max(0.35, radio * 2 / 1.6), 3))
-        if losas: z.d('losa_partida', _nombre(z, 'Losa_Partida'), (cx + radio * 1.2, y, cz + radio * 0.4), rng.uniform(0, 360), esc=0.9)
+        if losas: rng.uniform(0, 360)   # sin losa partida (Ivan, dic. 2026); se gasta el mismo numero para no mover la sala
         return
     apoyo = apoyo or Apoyo(y, cono=(cx, cz, radio * 1.4, 0.2 + 0.25 * radio))
     for k in range(n):
@@ -311,7 +311,7 @@ def derrumbe_techo(z, m, rng, cx, cz, rx, rz, y_hueco, y_suelo, nombre):
         a = rng.uniform(0, math.tau)
         z.d('cascotes_a', f'Cascotes_{nombre}_{k}', (cx + r * 1.25 * math.cos(a), y_suelo, cz + r * 1.25 * math.sin(a)), rng.uniform(0, 360), esc=round(r * 0.55, 3))
     a = rng.uniform(0, math.tau)
-    z.d('losa_partida', f'Losa_Partida_{nombre}', (cx + r * 1.6 * math.cos(a), y_suelo, cz + r * 1.6 * math.sin(a)), rng.uniform(0, 360))
+    rng.uniform(0, 360)   # sin losa partida (Ivan, dic. 2026)
 
 GRIETAS_DECAL = 4   # tiras del atlas de grietas.py (T_Grieta_Albedo): cada una 0,55 x 2,2 m, alto = 4 x ancho
 

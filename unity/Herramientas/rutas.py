@@ -19,20 +19,18 @@ PROPIO = 'Hecho por codigo en Herramientas ({}), sin recursos de terceros'
 # nombre de carpeta -> (categoria, origen)
 MODELO = {
     # mobiliario
-    'estanteria_libros': ('Mobiliario', TRIPO), 'estante_pociones': ('Mobiliario', TRIPO), 'puerta_madera': ('Mobiliario', TRIPO),
-    'reja_ala': ('Mobiliario', TRIPO), 'rastrillo': ('Mobiliario', TRELLIS),
+    'rastrillo': ('Mobiliario', TRELLIS),
     'cofre': ('Mobiliario', 'Sketchfab (ver CREDITOS.txt)'), 'atril': ('Mobiliario', 'Sketchfab (ver CREDITOS.txt)'),
     'sarcofago': ('Mobiliario', 'Sketchfab (ver CREDITOS.txt)'),
     'cajas': ('Mobiliario', TRELLIS), 'barriles': ('Mobiliario', TRELLIS), 'trono': ('Mobiliario', TRELLIS),
     # decoracion
-    'estandarte_casa': ('Decoracion', TRIPO), 'escombros': ('Decoracion', TRIPO), 'cadenas': ('Decoracion', TRIPO),
+    'estandarte_casa': ('Decoracion', TRIPO), 'cadenas': ('Decoracion', TRIPO),
     'caldero': ('Decoracion', TRIPO),
     'emblema_casa': ('Decoracion', TRELLIS), 'estatua_caballero': ('Decoracion', TRELLIS),
     'retrato': ('Decoracion', PROPIO.format('piezas.py: marco y lienzo; velo.py: cortina')),
     # iluminacion
     'brasero': ('Iluminacion', TRIPO), 'candelabro': ('Iluminacion', TRIPO), 'candelabro_pie': ('Iluminacion', TRIPO),
     'antorcha': ('Iluminacion', TRELLIS),
-    'columna_caida': ('Decoracion', TRELLIS),
     'fuego': ('Iluminacion', PROPIO.format('piezas.py: llamas (las anima el shader Anuario/LlamaVela y FuegoParticulas)')),
     # jugador
     'brazo_varita': ('Jugador', TRELLIS + '; mano con guante negro y varita (texto en modelos_trellis.MANO)'),

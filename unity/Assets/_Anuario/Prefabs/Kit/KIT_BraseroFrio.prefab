@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &2000008493
+--- !u!1 &2000007415
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,7 +8,7 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2000008504}
+  - component: {fileID: 2000007426}
   m_Layer: 0
   m_Name: KIT_BraseroFrio
   m_TagString: Untagged
@@ -16,72 +16,72 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 4294967295
   m_IsActive: 1
---- !u!4 &2000008504
+--- !u!4 &2000007426
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2000008493}
+  m_GameObject: {fileID: 2000007415}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.0, z: 0, w: 1.0}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2000008526}
-  - {fileID: 2000008559}
+  - {fileID: 2000007448}
+  - {fileID: 2000007481}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &2000008515
+--- !u!1001 &2000007437
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 2000008504}
+    m_TransformParent: {fileID: 2000007426}
     m_Modifications:
-    - target: {fileID: 2000002828, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
+    - target: {fileID: 2000002443, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2000002828, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
+    - target: {fileID: 2000002443, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
       propertyPath: m_LocalPosition.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2000002828, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
+    - target: {fileID: 2000002443, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
       propertyPath: m_LocalPosition.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2000002828, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
+    - target: {fileID: 2000002443, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
       propertyPath: m_LocalRotation.w
       value: 1.0
       objectReference: {fileID: 0}
-    - target: {fileID: 2000002828, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
+    - target: {fileID: 2000002443, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
       propertyPath: m_LocalRotation.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2000002828, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
+    - target: {fileID: 2000002443, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
       propertyPath: m_LocalRotation.y
       value: 0.0
       objectReference: {fileID: 0}
-    - target: {fileID: 2000002828, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
+    - target: {fileID: 2000002443, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
       propertyPath: m_LocalRotation.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2000002828, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
+    - target: {fileID: 2000002443, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2000002828, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
+    - target: {fileID: 2000002443, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2000002828, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
+    - target: {fileID: 2000002443, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2000002817, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
+    - target: {fileID: 2000002432, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
       propertyPath: m_Name
       value: Modelo
       objectReference: {fileID: 0}
@@ -90,12 +90,12 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
---- !u!4 &2000008526 stripped
+--- !u!4 &2000007448 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: 2000002828, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
-  m_PrefabInstance: {fileID: 2000008515}
+  m_CorrespondingSourceObject: {fileID: 2000002443, guid: 2afd9cc519554e8e8cf82bbf13519b97, type: 3}
+  m_PrefabInstance: {fileID: 2000007437}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &2000008548
+--- !u!1 &2000007470
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -103,8 +103,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2000008559}
-  - component: {fileID: 2000008537}
+  - component: {fileID: 2000007481}
+  - component: {fileID: 2000007459}
   m_Layer: 0
   m_Name: Fuego
   m_TagString: Untagged
@@ -112,28 +112,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &2000008559
+--- !u!4 &2000007481
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2000008548}
+  m_GameObject: {fileID: 2000007470}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.0, z: 0, w: 1.0}
   m_LocalPosition: {x: 0, y: 0.893, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 2000008504}
+  m_Father: {fileID: 2000007426}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2000008537
+--- !u!114 &2000007459
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2000008548}
+  m_GameObject: {fileID: 2000007470}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3b18b90f7a854a6ead0d7bbee6d28035, type: 3}

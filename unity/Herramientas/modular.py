@@ -451,7 +451,7 @@ PREF['brasero']=PZ['brasero']   # el brasero de Tripo con sus llamas, no el mode
 for _c in ('Gryffindor','Hufflepuff','Ravenclaw','Slytherin'):
     _e=Prefab(KIT,f'KIT_EmblemaProgreso_{_c}'); _e.root.static=False   # ojo: KIT_Emblema_<Casa> ya es el escudo de pared de props.py
     _e.root.scripts.append((SI['Emblema'],{},next(ids)))            # la casa la saca del nombre del objeto (Emblema_<Casa>)
-    PI(PZ.get(f'emblema_{_c.lower()}',PZ['emblema']),'Modelo',_e.root); cube(_e.root,'Colision',(0,0.15,0),(0.3,0.32,0.12),'Madera'); _e.save()   # emblema de TRELLIS de su casa (animal y colores) si esta generado; si no, el escudo con gema
+    PI(PZ[f'emblema_{_c.lower()}'],'Modelo',_e.root); cube(_e.root,'Colision',(0,0.15,0),(0.3,0.32,0.12),'Madera'); _e.save()   # emblema de TRELLIS de su casa (animal y colores) si esta generado; si no, el escudo con gema
     PREF[f'emblema_{_c}']=_e
 _n=Prefab(KIT,'KIT_Nota'); _n.root.static=False; _n.root.scripts.append((SI['Nota'],{},next(ids)))
 PI(PZ['nota'],'Modelo',_n.root); _n.save(); PREF['nota']=_n

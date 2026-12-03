@@ -1,4 +1,0 @@
-Modelo: raices_muro
-Categoria: Decoracion
-Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
-Texto usado para generarlo: thick gnarled tree roots emerging from a vertical crack in a stone wall and creeping down across the wall surface, flat back, roots only with a little stone, dark brown bark, front view, realistic medieval fantasy style, aged and weathered, muted natural colors, single object, game asset, isolated on plain grey background, PBR

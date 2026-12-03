@@ -30,6 +30,10 @@ namespace Anuario.Juego
         private Vector3 escalaModelo;
         private Quaternion giroModelo;   // el giro que trae del prefab (el modelo de TRELLIS va girado 180°)
         private static Mesh eslabon;
+        private readonly Vector3[] grilleteModelo = new Vector3[4];   // muñecas y tobillos en el espacio del modelo: siguen al cuerpo
+        private readonly Vector3[] argollaMundo = new Vector3[4];
+        private float proximoTiron, tTiron = -1f;
+        private float giroMirada;
 
         public override string Aviso => libre ? "" : "E - Hablar con el elfo";
         public override bool Disponible => !libre && !despidiendose;
@@ -40,6 +44,8 @@ namespace Anuario.Juego
             if (modelo != null) { escalaModelo = modelo.localScale; giroModelo = modelo.localRotation; }
             var caja = gameObject.AddComponent<BoxCollider>();
             caja.isTrigger = true; caja.center = new Vector3(0f, alto * 0.5f, 0f); caja.size = new Vector3(0.8f, alto, 0.6f);
+            DetectarGrilletes();
+            proximoTiron = Time.time + Random.Range(4f, 8f);
             for (int i = 0; i < 4; i++) CrearCadena(i);
             if (Progreso.ElfoLibre) { libre = true; gameObject.SetActive(false); return; }
             for (int i = 0; i < 4; i++) if (Progreso.Colocado(Progreso.Orden[i])) Romper(i, false);
@@ -76,11 +82,7 @@ namespace Anuario.Juego
             {
                 // respira y tiembla un poco; al despedirse se inclina y se desvanece
                 float t = Time.time;
-                if (!despidiendose)
-                {
-                    modelo.localScale = new Vector3(escalaModelo.x, escalaModelo.y * (1f + 0.012f * Mathf.Sin(t * 2.1f)), escalaModelo.z);
-                    modelo.localRotation = Quaternion.Euler(Mathf.Sin(t * 0.8f) * 1.5f, Mathf.Sin(t * 0.5f) * 4f, Mathf.Sin(t * 9f) * 0.25f) * giroModelo;
-                }
+                if (!despidiendose) Animar(t);
                 else
                 {
                     tDespedida += Time.deltaTime;
@@ -90,6 +92,82 @@ namespace Anuario.Juego
                 }
             }
             else if (despidiendose && (tDespedida += Time.deltaTime) > 3f) Desaparecer();
+            ColocarCadenas();
+        }
+
+        /// <summary>No está quieto: respira, cambia el peso de pie, mira al jugador cuando se acerca y de vez en cuando
+        /// da un tirón de las cadenas (se inclina hacia delante, las cadenas se tensan y suenan).</summary>
+        private void Animar(float t)
+        {
+            var cam = Camera.main;
+            float objetivo = 0f;
+            if (cam != null)
+            {
+                var d = transform.InverseTransformPoint(cam.transform.position); d.y = 0;
+                if (d.magnitude < 6f && d.z < 0f) objetivo = Mathf.Clamp(Mathf.Atan2(-d.x, -d.z) * Mathf.Rad2Deg, -35f, 35f);   // el frente mira a -Z
+            }
+            giroMirada = Mathf.MoveTowards(giroMirada, objetivo, 60f * Time.deltaTime);
+            if (tTiron < 0f && Time.time > proximoTiron) { tTiron = 0f; if (sonidoRomper != null) AudioSource.PlayClipAtPoint(sonidoRomper, transform.position, 0.25f); }
+            float tiron = 0f;
+            if (tTiron >= 0f)
+            {
+                tTiron += Time.deltaTime;
+                tiron = Mathf.Sin(Mathf.Clamp01(tTiron / 1.3f) * Mathf.PI);              // sube y baja en 1,3 s
+                if (tTiron > 1.3f) { tTiron = -1f; proximoTiron = Time.time + Random.Range(6f, 11f); }
+            }
+            float respira = Mathf.Sin(t * 2.1f), peso = Mathf.Sin(t * 0.45f);
+            modelo.localScale = new Vector3(escalaModelo.x * (1f + 0.006f * respira), escalaModelo.y * (1f + 0.014f * respira), escalaModelo.z * (1f + 0.01f * respira));
+            modelo.localPosition = new Vector3(peso * 0.025f, 0f, -tiron * 0.05f);
+            modelo.localRotation = Quaternion.Euler(Mathf.Sin(t * 0.8f) * 1.5f + tiron * 9f, giroMirada + Mathf.Sin(t * 0.37f) * 3f, peso * 2.5f + Mathf.Sin(t * 11f) * 0.3f * (1f - tiron)) * giroModelo;
+            tension = Mathf.Max(tiron, 0f);
+        }
+
+        private float tension;
+
+        /// <summary>Muñecas y tobillos sacados de la malla: lo más a los lados a media altura (manos) y lo más bajo de cada pie.</summary>
+        private void DetectarGrilletes()
+        {
+            var mf = modelo != null ? modelo.GetComponentInChildren<MeshFilter>() : null;
+            for (int i = 0; i < 4; i++) grilleteModelo[i] = modelo != null ? modelo.InverseTransformPoint(transform.TransformPoint(grilletes[i] * alto / 0.9f)) : grilletes[i];
+            if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) return;
+            var v = mf.sharedMesh.vertices;
+            Vector3 manoI = Vector3.zero, manoD = Vector3.zero, pieI = Vector3.zero, pieD = Vector3.zero; float xi = 0f, xd = 0f; int ni = 0, nd = 0;
+            var loc = new Vector3[v.Length];
+            for (int k = 0; k < v.Length; k++) loc[k] = transform.InverseTransformPoint(mf.transform.TransformPoint(v[k]));
+            foreach (var p in loc)
+            {
+                if (p.y > alto * 0.3f && p.y < alto * 0.55f) { if (p.x < xi) { xi = p.x; manoI = p; } if (p.x > xd) { xd = p.x; manoD = p; } }
+            }
+            float bajo = float.MaxValue; foreach (var p in loc) bajo = Mathf.Min(bajo, p.y);
+            foreach (var p in loc)
+                if (p.y < bajo + alto * 0.07f) { if (p.x < 0f) { pieI += p; ni++; } else { pieD += p; nd++; } }
+            if (ni > 0) pieI /= ni; if (nd > 0) pieD /= nd;
+            // la muñeca está un poco por encima de la punta de la mano; el tobillo, por encima de la planta
+            Vector3[] w = { manoI + new Vector3(0.015f, alto * 0.06f, 0f), manoD + new Vector3(-0.015f, alto * 0.06f, 0f), pieI + Vector3.up * alto * 0.06f, pieD + Vector3.up * alto * 0.06f };
+            for (int i = 0; i < 4; i++) grilleteModelo[i] = modelo.InverseTransformPoint(transform.TransformPoint(w[i]));
+        }
+
+        /// <summary>Cada eslabón entre la argolla del muro y el grillete (que se mueve con el cuerpo); con el tirón se tensan.</summary>
+        private void ColocarCadenas()
+        {
+            float t = Time.time;
+            for (int i = 0; i < 4; i++)
+            {
+                var lista = cadenas[i]; if (lista.Count == 0) continue;
+                var a = argollaMundo[i]; var b = modelo != null ? modelo.TransformPoint(grilleteModelo[i]) : transform.TransformPoint(grilletes[i]);
+                float largo = Vector3.Distance(a, b);
+                float comba = largo * Mathf.Lerp(0.12f + 0.015f * Mathf.Sin(t * 1.7f + i), 0.02f, tension);
+                int n = lista.Count - 1;
+                for (int k = 0; k <= n; k++)
+                {
+                    float u = (float)k / n, u2 = Mathf.Min(1f, u + 1f / n);
+                    var p = Vector3.Lerp(a, b, u) + Vector3.down * Mathf.Sin(u * Mathf.PI) * comba;
+                    var q = Vector3.Lerp(a, b, u2) + Vector3.down * Mathf.Sin(u2 * Mathf.PI) * comba;
+                    if (k == n) q = p + (b - a).normalized * 0.01f;
+                    lista[k].position = p;
+                    lista[k].rotation = Quaternion.LookRotation(q - p + Vector3.up * 0.0001f) * Quaternion.Euler(0f, 0f, k % 2 == 0 ? 0f : 90f);
+                }
+            }
         }
 
         private void Desaparecer()
@@ -107,7 +185,8 @@ namespace Anuario.Juego
         private void CrearCadena(int i)
         {
             if (eslabon == null) eslabon = Eslabon(0.035f, 0.022f, 0.007f);
-            var a = transform.TransformPoint(argollas[i]); var b = transform.TransformPoint(grilletes[i] * alto / 0.9f);
+            var a = transform.TransformPoint(argollas[i]); argollaMundo[i] = a;
+            var b = modelo != null ? modelo.TransformPoint(grilleteModelo[i]) : transform.TransformPoint(grilletes[i] * alto / 0.9f);
             float largo = Vector3.Distance(a, b);
             int n = Mathf.Max(4, Mathf.CeilToInt(largo / 0.055f));
             for (int k = 0; k <= n; k++)
@@ -145,7 +224,7 @@ namespace Anuario.Juego
             }
             cadenas[i].Clear();
             var luz = new GameObject("Chispa").AddComponent<Light>();
-            luz.transform.position = transform.TransformPoint(grilletes[i]); luz.type = LightType.Point;
+            luz.transform.position = modelo != null ? modelo.TransformPoint(grilleteModelo[i]) : transform.TransformPoint(grilletes[i]); luz.type = LightType.Point;
             luz.color = new Color(1f, 0.85f, 0.5f); luz.range = 3f; luz.intensity = 4f;
             Destroy(luz.gameObject, 0.3f);
         }
