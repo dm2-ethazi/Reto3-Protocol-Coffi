@@ -24,6 +24,7 @@ class ErrorCode(StrEnum):
     """Códigos estables que consume el cliente."""
 
     UNAUTHORIZED = "UNAUTHORIZED"
+    FORBIDDEN = "FORBIDDEN"
     VALIDATION_ERROR = "VALIDATION_ERROR"
     QUERY_NOT_ALLOWED = "QUERY_NOT_ALLOWED"
     LOCATION_OUT_OF_RANGE = "LOCATION_OUT_OF_RANGE"
@@ -56,6 +57,7 @@ class ErrorCode(StrEnum):
 
 ERROR_STATUS: dict[ErrorCode, int] = {
     ErrorCode.UNAUTHORIZED: 401,
+    ErrorCode.FORBIDDEN: 403,
     ErrorCode.VALIDATION_ERROR: 400,
     ErrorCode.QUERY_NOT_ALLOWED: 400,
     ErrorCode.LOCATION_OUT_OF_RANGE: 400,
@@ -88,6 +90,7 @@ ERROR_STATUS: dict[ErrorCode, int] = {
 
 DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.UNAUTHORIZED: "Token ausente, incorrecto o revocado",
+    ErrorCode.FORBIDDEN: "El token de ese cliente no tiene permiso para esta operación",
     ErrorCode.VALIDATION_ERROR: "La petición no es válida",
     ErrorCode.CHARACTER_NOT_FOUND: "El personaje no existe",
     ErrorCode.DB_INTEGRITY_ERROR: "La operación rompe una restricción de la base de datos",
@@ -125,6 +128,16 @@ class UnauthorizedError(AnuarioError):
 
     code = ErrorCode.UNAUTHORIZED
     status_code = 401
+
+
+class ScopeRequiredError(AnuarioError):
+    """Token válido pero sin el permiso que exige la ruta (403 FORBIDDEN)."""
+
+    code = ErrorCode.FORBIDDEN
+    status_code = 403
+
+    def __init__(self, cliente: str, scope: str) -> None:
+        super().__init__(f"El token de {cliente} no tiene el permiso '{scope}' para esta operación")
 
 
 class CharacterNotFoundError(AnuarioError):
@@ -265,6 +278,48 @@ class PersistenceRunNotFoundError(AnuarioError):
 
     code = ErrorCode.NOT_FOUND
     status_code = 404
+
+
+class MediaNotFoundError(AnuarioError):
+    """El personaje no tiene ese medio o el fichero no está en data/media."""
+
+    code = ErrorCode.MEDIA_NOT_FOUND
+    status_code = 404
+
+
+class MediaTooLargeError(AnuarioError):
+    """Retrato de más de 8 MB, vídeo de más de 200 MB o resultado de más de 64 MB."""
+
+    code = ErrorCode.MEDIA_TOO_LARGE
+    status_code = 413
+
+
+class MediaTypeUnsupportedError(AnuarioError):
+    """El contenido real no es JPEG/PNG (retrato) o no es un vídeo legible."""
+
+    code = ErrorCode.MEDIA_TYPE_UNSUPPORTED
+    status_code = 415
+
+
+class VideoTooLongError(AnuarioError):
+    """ffprobe mide más de 60 s: el cliente no es de confianza (§6.1)."""
+
+    code = ErrorCode.VIDEO_TOO_LONG
+    status_code = 422
+
+
+class VideoUnreadableError(AnuarioError):
+    """El fichero no se puede sondear o no tiene pista de vídeo."""
+
+    code = ErrorCode.VIDEO_UNREADABLE
+    status_code = 422
+
+
+class LocationOutOfRangeError(AnuarioError):
+    """Latitud o longitud fuera de rango (§4.6)."""
+
+    code = ErrorCode.LOCATION_OUT_OF_RANGE
+    status_code = 400
 
 
 def _payload(code: ErrorCode, message: str) -> dict[str, str]:

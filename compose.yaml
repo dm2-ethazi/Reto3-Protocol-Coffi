@@ -1,0 +1,86 @@
+# Compose del Anuario Digital de Hogwarts (contrato §3.3 y #18).
+#
+#   docker compose up -d --build
+#
+# Tres servicios en la red interna `anuario-net`: solo `api` publica un puerto
+# (8000, en 127.0.0.1). PostgreSQL y BaseX no se publican: la API los alcanza
+# por `db:5432` y `basex:8984`. `migrator` aplica las migraciones de sql/ y
+# termina; el resto queda con `restart: unless-stopped`.
+name: protocol-coffi
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-anuario}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: ${POSTGRES_DB:-anuario}
+      TZ: Europe/Madrid
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-anuario} -d ${POSTGRES_DB:-anuario}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  basex:
+    build: ./docker/basex
+    environment:
+      BASEX_USER: ${BASEX_USER:-admin}
+      BASEX_PASSWORD: ${BASEX_PASSWORD:?Falta BASEX_PASSWORD en .env}
+    volumes:
+      - basexdata:/srv/basex/data
+    healthcheck:
+      test: ["CMD-SHELL", "basex 'true()' >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Aplica sql/001..006 en orden y se apaga. Idempotente: la segunda vez no
+  # aplica nada (registro en la tabla `migracion`).
+  migrator:
+    image: postgres:16-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-anuario}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-anuario}
+    volumes:
+      - ./sql:/repo:ro
+    entrypoint: ["bash", "/repo/apply.sh"]
+    restart: "no"
+
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+      basex:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+    environment:
+      ENVIRONMENT: demo
+      DATABASE_URL: postgresql://${POSTGRES_USER:-anuario}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-anuario}
+      BASEX_URL: http://basex:8984
+      BASEX_USER: ${BASEX_USER:-admin}
+      BASEX_PASSWORD: ${BASEX_PASSWORD}
+      API_TOKENS: ${API_TOKENS:?Falta API_TOKENS en .env}
+      API_SCOPES: ${API_SCOPES:-}
+      POTTERDB_URL: ${POTTERDB_URL:-https://api.potterdb.com/v1}
+      DATA_DIR: /app/data
+      LOG_DIR: /app/data/logs
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      TZ: Europe/Madrid
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  basexdata:

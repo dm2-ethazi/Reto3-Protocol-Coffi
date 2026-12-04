@@ -10,6 +10,8 @@ se informa como `ok` sin comprobarla, y un fallo deja la capa en `down` sin tumb
 """
 
 import logging
+import os
+import shutil
 from collections.abc import Callable
 
 import psycopg
@@ -56,6 +58,33 @@ def _postgres(settings: Settings, consulta: str, capa: str) -> LayerHealth:
     return LayerHealth(estado="ok")
 
 
+def _json(settings: Settings) -> LayerHealth:
+    """Evidencia cruda de PotterDB (#8): sin páginas guardadas no hay capa JSON."""
+
+    if not settings.potterdb_dir.is_dir() or not any(settings.potterdb_dir.glob("*.json")):
+        return LayerHealth(
+            estado="not_configured", detalle="Sin evidencia de PotterDB importada"
+        )
+    return LayerHealth(estado="ok")
+
+
+def _binaria(settings: Settings) -> LayerHealth:
+    """Capa de medios (#14): ffmpeg/ffprobe instalados y data/media escribible."""
+
+    if shutil.which(settings.ffprobe_bin) is None or shutil.which(settings.ffmpeg_bin) is None:
+        return LayerHealth(
+            estado="not_configured", detalle="ffmpeg/ffprobe no están instalados"
+        )
+    try:
+        settings.media_dir.mkdir(parents=True, exist_ok=True)
+        sonda = settings.media_dir / f".health-{os.getpid()}"
+        sonda.write_bytes(b"ok")
+        sonda.unlink()
+    except OSError:
+        return LayerHealth(estado="down", detalle="data/media no se puede escribir")
+    return LayerHealth(estado="ok")
+
+
 def _basex(disponible: Callable[[], bool] | None) -> LayerHealth:
     """BaseX (#12): una consulta trivial por REST con las credenciales de la API."""
 
@@ -71,12 +100,11 @@ def build_health(
 ) -> HealthResponse:
     """Devuelve el estado comprobado de cada capa, sin inventar `ok`."""
 
-    pendiente = LayerHealth(estado="not_configured", detalle=_PENDIENTE)
     comprobaciones: dict[str, Callable[[], LayerHealth]] = {
-        "json": lambda: pendiente,
+        "json": lambda: _json(settings),
         "csv": lambda: _postgres(settings, _CSV, "csv"),
         "xml": lambda: _basex(xml_disponible),
-        "binary": lambda: pendiente,
+        "binary": lambda: _binaria(settings),
         "relational": lambda: _postgres(settings, _RELACIONAL, "relational"),
     }
     capas = {nombre: _seguro(nombre, comprobaciones[nombre]) for nombre in LAYERS}

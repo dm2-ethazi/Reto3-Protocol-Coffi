@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from typing import Any
 
 import httpx
@@ -12,6 +13,9 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.services.xml import ServicioXml
 from tests.basex_falso import BaseXFalso, repo_con
+
+# La capa binaria depende de ffmpeg/ffprobe en el PATH: si no están, no se inventa `ok`.
+BINARIA = "ok" if shutil.which("ffprobe") and shutil.which("ffmpeg") else "not_configured"
 
 
 class _Cursor:
@@ -38,7 +42,12 @@ def test_health_is_public(client: TestClient) -> None:
     assert body["estado"] == "degraded"
     assert body["version"] == "test"
     assert set(body["capas"]) == {"json", "csv", "xml", "binary", "relational"}
-    assert all(capa["estado"] == "not_configured" for capa in body["capas"].values())
+    assert body["capas"]["binary"]["estado"] == BINARIA
+    assert all(
+        capa["estado"] == "not_configured"
+        for nombre, capa in body["capas"].items()
+        if nombre != "binary"
+    )
 
 
 def test_health_comprueba_postgres(
@@ -53,7 +62,7 @@ def test_health_comprueba_postgres(
     assert body["capas"]["relational"]["estado"] == "ok"
     assert body["capas"]["csv"]["estado"] == "ok"
     assert body["capas"]["xml"]["estado"] == "not_configured"
-    assert body["capas"]["binary"]["estado"] == "not_configured"
+    assert body["capas"]["binary"]["estado"] == BINARIA
 
 
 def test_health_detecta_postgres_caido(

@@ -16,6 +16,7 @@ from app.repositories.conexion import Conexion, conectar
 from app.repositories.postgres import RepositorioPostgres
 from app.services.csv import ServicioCsv
 from app.services.importacion import ServicioImportacion
+from app.services.media import ServicioMedios
 from app.services.normalizador import Normalizador
 from app.services.potterdb import EvidenciaCruda, ImportadorPotterDb
 from app.services.snapshots import ServicioAnr1
@@ -74,6 +75,15 @@ def get_conexion_opcional(request: Request) -> Iterator[Conexion | None]:
         yield conexion
     finally:
         conexion.close()
+
+
+def get_media_service(
+    request: Request,
+    conexion: Annotated[Conexion, Depends(get_conexion)],
+) -> ServicioMedios:
+    """Capa binaria sobre la conexión de la petición: fila y bytes en la misma escritura."""
+
+    return ServicioMedios(get_app_settings(request), RepositorioPostgres(conexion))
 
 
 def get_csv_service(conexion: Annotated[Conexion, Depends(get_conexion)]) -> ServicioCsv:

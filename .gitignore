@@ -19,8 +19,20 @@ data/raw/
 data/anr1/
 data/media/
 data/restored/
+data/uploads/
+data/tunel-url.txt
 *.log
+
+# Binario del túnel (se descarga con scripts/tunel-coffi.ps1)
+tools/
 
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Relevo por WebSocket (secreto y URL generados)
+data/relay-key.txt
+data/relay-public.txt
+data/relay-url.txt
+data/logs/
+relay/metadata.json

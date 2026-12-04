@@ -7,7 +7,7 @@ no se impriman por accidente, y las rutas de datos cuelgan siempre de `data_dir`
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     database_url: str | None = None
     db_timeout_s: int = 3
     api_tokens: dict[str, str] = Field(default_factory=dict)
+    api_scopes: dict[str, list[str]] = Field(default_factory=dict)
     log_level: str = "INFO"
     log_dir: Path = Path("data/logs")
     data_dir: Path = Path("data")
@@ -38,6 +39,32 @@ class Settings(BaseSettings):
     potterdb_timeout_s: float = 10.0
     potterdb_reintentos: int = 3
     potterdb_espera_s: float = 0.5
+    ffmpeg_bin: str = "ffmpeg"
+    ffprobe_bin: str = "ffprobe"
+    media_max_retrato_bytes: int = 8 * 1024 * 1024
+    media_max_video_origen_bytes: int = 200 * 1024 * 1024
+    media_max_video_final_bytes: int = 64 * 1024 * 1024
+    media_max_lado_px: int = 2048
+    video_max_s: int = 60
+    upload_chunk_bytes: int = 5 * 1024 * 1024
+
+    @field_validator("api_scopes", mode="before")
+    @classmethod
+    def _scopes_conocidos(cls, valor: object) -> object:
+        """Rechaza permisos con nombre desconocido y acepta la variable vacía como vacío."""
+
+        if valor is None or valor == "":
+            return {}
+        permitidos = {"read", "write", "admin"}
+        if isinstance(valor, dict):
+            for cliente, scopes in valor.items():
+                desconocidos = set(scopes) - permitidos
+                if desconocidos:
+                    raise ValueError(
+                        f"API_SCOPES de {cliente}: permisos desconocidos "
+                        f"{sorted(desconocidos)}; válidos: read, write, admin"
+                    )
+        return valor
 
     @property
     def anr1_dir(self) -> Path:
@@ -50,6 +77,12 @@ class Settings(BaseSettings):
         """Retratos y vídeos; las referencias guardadas son relativas a `data_dir`."""
 
         return self.data_dir / "media"
+
+    @property
+    def uploads_dir(self) -> Path:
+        """Sesiones de subida por trozos (§4.7); se borran al cerrar la sesión."""
+
+        return self.data_dir / "uploads"
 
     @property
     def persistence_dir(self) -> Path:

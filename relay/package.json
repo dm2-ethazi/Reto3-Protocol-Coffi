@@ -1,0 +1,10 @@
+{
+  "name": "coffi-relay",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Relevo HTTP sobre WebSocket para publicar la API del Anuario desde una red sin puerto 7844",
+  "type": "module",
+  "scripts": {
+    "agente": "bun agent.js"
+  }
+}

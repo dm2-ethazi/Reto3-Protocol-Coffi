@@ -12,7 +12,11 @@ from app.main import create_app
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(
-        api_tokens={"desktop": "test-token"},
+        api_tokens={"desktop": "test-token", "unity": "test-unity"},
+        api_scopes={"unity": ["read"]},
+        # Aísla del .env local (en CI no existe): ni PostgreSQL ni BaseX reales.
+        database_url=None,
+        basex_password=None,
         log_dir=tmp_path / "logs",
         data_dir=tmp_path / "data",
         app_version="test",

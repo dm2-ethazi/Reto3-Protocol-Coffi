@@ -225,6 +225,51 @@ _LAPIDA: Final[str] = (
 
 _BORRAR_MEDIOS: Final[str] = "DELETE FROM medio WHERE slug = %s"
 
+# Publicación de un medio (§4.7): los bytes ya están en data/media; aquí solo la fila.
+_MEDIO_UPSERT: Final[str] = (
+    "INSERT INTO medio AS m ("
+    " slug, tipo, mime, bytes, sha256, ancho, alto, duracion_s, origen, estado, ruta,"
+    " poster, codec, bitrate, actualizado_en)"
+    " VALUES ("
+    " %(slug)s, %(tipo)s, %(mime)s, %(bytes)s, %(sha256)s, %(ancho)s, %(alto)s,"
+    " %(duracion_s)s, %(origen)s, 'publicado', %(ruta)s, %(poster)s, %(codec)s,"
+    " %(bitrate)s, now())"
+    " ON CONFLICT (slug, tipo) DO UPDATE SET"
+    " mime = EXCLUDED.mime, bytes = EXCLUDED.bytes, sha256 = EXCLUDED.sha256,"
+    " ancho = EXCLUDED.ancho, alto = EXCLUDED.alto, duracion_s = EXCLUDED.duracion_s,"
+    " origen = COALESCE(EXCLUDED.origen, m.origen), estado = EXCLUDED.estado,"
+    " ruta = EXCLUDED.ruta, poster = EXCLUDED.poster, codec = EXCLUDED.codec,"
+    " bitrate = EXCLUDED.bitrate, actualizado_en = now()"
+    " RETURNING m.id"
+)
+
+# La ficha apunta al fichero publicado; COALESCE deja intacto lo que no cambia.
+_ACTUALIZAR_REFS: Final[str] = (
+    "UPDATE personaje AS p SET"
+    " retrato_ref = COALESCE(%(retrato_ref)s, p.retrato_ref),"
+    " video_ref = COALESCE(%(video_ref)s, p.video_ref),"
+    " video_duracion_s = COALESCE(%(video_duracion_s)s, p.video_duracion_s),"
+    " actualizado_en = now()"
+    " WHERE p.slug = %(slug)s AND p.borrado_en IS NULL"
+    " RETURNING p.id"
+)
+
+_MEDIO_UNO: Final[str] = f"SELECT {_COLUMNAS_MEDIO} FROM medio m WHERE m.slug = %s AND m.tipo = %s"
+
+_BORRAR_MEDIO: Final[str] = (
+    "DELETE FROM medio m WHERE m.slug = %s AND m.tipo = %s RETURNING m.ruta, m.poster"
+)
+
+_LIMPIAR_RETRATO: Final[str] = (
+    "UPDATE personaje AS p SET retrato_ref = NULL, actualizado_en = now()"
+    " WHERE p.slug = %s AND p.borrado_en IS NULL"
+)
+
+_LIMPIAR_VIDEO: Final[str] = (
+    "UPDATE personaje AS p SET video_ref = NULL, video_duracion_s = NULL,"
+    " actualizado_en = now() WHERE p.slug = %s AND p.borrado_en IS NULL"
+)
+
 # Mantenimiento de §4.6 (#15): verify compara estas filas con BaseX y data/media.
 _IDENTIDADES: Final[str] = (
     "SELECT p.slug, p.casa, p.potterdb_id, p.nombre, p.alias, p.vivo, p.campos_editados,"
@@ -233,7 +278,7 @@ _IDENTIDADES: Final[str] = (
 )
 
 _TODOS_MEDIOS: Final[str] = (
-    "SELECT m.slug, m.tipo, m.ruta, m.sha256, m.bytes FROM medio m ORDER BY m.slug, m.tipo"
+    f"SELECT {_COLUMNAS_MEDIO} FROM medio m ORDER BY m.slug, m.tipo"
 )
 
 # reconcile solo rellena la huella que falta: nunca sustituye un sha256 ya guardado.
@@ -896,9 +941,88 @@ class RepositorioPostgres:
         ]
 
     def todos_medios(self) -> list[dict[str, Any]]:
-        """Metadatos de todos los medios: (slug, tipo, ruta, sha256, bytes)."""
+        """Metadatos de todos los medios (§4.7 y capa binary de /sources)."""
 
         return [dict(fila) for fila in self._filas(_TODOS_MEDIOS)]
+
+    # -- medios (§4.7) ------------------------------------------------------
+
+    def guardar_medio(
+        self,
+        *,
+        slug: str,
+        tipo: str,
+        mime: str,
+        bytes_: int,
+        sha256: str,
+        ancho: int | None,
+        alto: int | None,
+        duracion_s: int | None,
+        origen: str | None,
+        ruta: str,
+        poster: str | None,
+        codec: str | None,
+        bitrate: int | None,
+    ) -> None:
+        """Publica la fila del medio; los bytes ya están en data/media con os.replace."""
+
+        parametros = {
+            "slug": slug,
+            "tipo": tipo,
+            "mime": mime,
+            "bytes": bytes_,
+            "sha256": sha256,
+            "ancho": ancho,
+            "alto": alto,
+            "duracion_s": duracion_s,
+            "origen": origen,
+            "ruta": ruta,
+            "poster": poster,
+            "codec": codec,
+            "bitrate": bitrate,
+        }
+        if self._fila(_MEDIO_UPSERT, parametros) is None:
+            raise DBIntegrityError("La fila del medio no se pudo escribir")
+
+    def actualizar_referencias(
+        self,
+        slug: str,
+        *,
+        retrato_ref: str | None = None,
+        video_ref: str | None = None,
+        video_duracion_s: int | None = None,
+    ) -> bool:
+        """Apunta la ficha al fichero recién publicado (§4.7)."""
+
+        fila = self._fila(
+            _ACTUALIZAR_REFS,
+            {
+                "slug": slug,
+                "retrato_ref": retrato_ref,
+                "video_ref": video_ref,
+                "video_duracion_s": video_duracion_s,
+            },
+        )
+        if fila is None:
+            raise CharacterNotFoundError(f"No hay personaje vivo con slug «{slug}»")
+        return True
+
+    def medio(self, slug: str, tipo: str) -> dict[str, Any] | None:
+        """Fila de `medio` (ruta, mime y sha256) o None si no existe."""
+
+        fila = self._fila(_MEDIO_UNO, [slug, tipo])
+        return None if fila is None else dict(fila)
+
+    def borrar_medio(self, slug: str, tipo: str) -> dict[str, Any] | None:
+        """Elimina la fila y devuelve sus rutas para retirar los ficheros."""
+
+        fila = self._fila(_BORRAR_MEDIO, [slug, tipo])
+        return None if fila is None else dict(fila)
+
+    def limpiar_referencias(self, slug: str, tipo: str) -> None:
+        """Quita de la ficha la referencia del medio borrado."""
+
+        self._ejecutar(_LIMPIAR_VIDEO if tipo == "video" else _LIMPIAR_RETRATO, [slug])
 
     def completar_medio(self, slug: str, tipo: str, *, sha256: str, bytes_: int) -> bool:
         """Rellena sha256 y bytes de un medio que no los tiene; nunca los sustituye."""

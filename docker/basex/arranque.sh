@@ -12,4 +12,5 @@ basex -b "u=${BASEX_USER}" -b "p=${BASEX_PASSWORD}" \
    if (user:exists(\$u)) then user:password(\$u, \$p) else user:create(\$u, \$p, 'admin')" \
   >/dev/null
 
-exec basexhttp "$@"
+# BaseX 11 arranca su HTTP en 8080 por defecto; el contrato fija 8984 (-h).
+exec basexhttp -h"${BASEX_HTTP_PORT:-8984}" "$@"
