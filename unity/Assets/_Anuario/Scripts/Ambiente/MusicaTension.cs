@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Anuario.Ambiente
 {
     /// <summary>
-    /// Música de fondo en tres capas que se mezclan solas (sintetizadas en Herramientas/sonidos.py):
+    /// Música de fondo en tres capas que se mezclan solas (grabaciones CC0, ver Audio/CREDITOS.txt):
     ///  - calma: siempre de base, más baja cuando sube la tensión;
     ///  - tensión: sube cuando hay llaves aladas volando cerca (más cuanto más cerca) o un Rayo en marcha;
     ///  - final: cuando el elfo es libre y queda escapar de la cripta.

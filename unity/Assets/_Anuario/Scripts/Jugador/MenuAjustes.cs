@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Anuario.Interfaz;
 using Anuario.Juego;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -51,11 +52,11 @@ namespace Anuario.Jugador
 
         private Dictionary<Pestana, List<Opcion>> opciones;
         private List<(int w, int h)> resoluciones;
-        private GUIStyle sTitulo, sPestana, sPestanaSel, sFila, sFilaSel, sValor, sFlecha, sAyudaTitulo, sAyuda, sCoste, sBoton, sFps;
-        private Texture2D tFondo, tPanel, tFila, tFilaSel, tOro, tBarra, tBarraLlena;
+        private GUIStyle sAyudaTituloCentro, sCosteCentro, sTablaCab, sTabla, sTitulo, sPestana, sPestanaSel, sFila, sFilaSel, sValor, sFlecha, sAyudaTitulo, sAyuda, sCoste, sBoton, sFps;
+        private Texture2D tFondo, tFila, tFilaSel, tOro, tBarra, tBarraLlena;
         private int altoEstilos;
 
-        private static readonly Color Oro = new Color(0.93f, 0.82f, 0.55f), Texto = new Color(0.86f, 0.83f, 0.76f), Apagado = new Color(0.55f, 0.52f, 0.47f);
+        private static readonly Color Oro = EstiloUI.Oro, Texto = EstiloUI.Tinta, Apagado = EstiloUI.Apagado;
 
         // ------------------------------------------------------------------ abrir y cerrar
         public void Abrir(Action cerrado)
@@ -261,51 +262,57 @@ namespace Anuario.Jugador
             altoEstilos = h;
             if (tFondo == null)
             {
-                tFondo = Color1(new Color(0f, 0f, 0f, 0.78f)); tPanel = Color1(new Color(0.07f, 0.06f, 0.05f, 0.94f));
-                tFila = Color1(new Color(1f, 1f, 1f, 0.03f)); tFilaSel = Color1(new Color(0.93f, 0.82f, 0.55f, 0.13f));
-                tOro = Color1(Oro); tBarra = Color1(new Color(1f, 1f, 1f, 0.12f)); tBarraLlena = Color1(new Color(0.93f, 0.82f, 0.55f, 0.85f));
+                // estilo Brasa: negro cálido, filetes color hueso y lo elegido en color antorcha
+                tFondo = Color1(new Color(0.03f, 0.02f, 0.015f, 0.7f));
+                tFila = Color1(new Color(Texto.r, Texto.g, Texto.b, 0.035f)); tFilaSel = Color1(new Color(Texto.r, Texto.g, Texto.b, 0.14f));
+                tOro = Color1(EstiloUI.OroClaro); tBarra = Color1(new Color(Texto.r, Texto.g, Texto.b, 0.16f)); tBarraLlena = Color1(EstiloUI.Brasa);
             }
             int F(float k) => Mathf.Max(10, Mathf.RoundToInt(h * k));
             GUIStyle Etiqueta(float k, Color c, TextAnchor a, FontStyle f = FontStyle.Normal)
             {
                 var s = new GUIStyle(GUI.skin.label) { fontSize = F(k), alignment = a, fontStyle = f, wordWrap = true, richText = true };
-                s.normal.textColor = c; return s;
+                s.normal.textColor = c; return EstiloUI.SinRaton(s);
             }
-            sTitulo = Etiqueta(0.042f, Oro, TextAnchor.MiddleLeft, FontStyle.Bold);
-            sPestana = Etiqueta(0.024f, Apagado, TextAnchor.MiddleCenter);
-            sPestanaSel = Etiqueta(0.024f, Oro, TextAnchor.MiddleCenter, FontStyle.Bold);
-            sFila = Etiqueta(0.021f, Texto, TextAnchor.MiddleLeft); sFila.padding = new RectOffset(F(0.015f), 0, 0, 0);
-            sFilaSel = new GUIStyle(sFila); sFilaSel.normal.textColor = Color.white;
-            sValor = Etiqueta(0.021f, Color.white, TextAnchor.MiddleCenter);
-            sFlecha = Etiqueta(0.024f, Oro, TextAnchor.MiddleCenter, FontStyle.Bold);
-            sAyudaTitulo = Etiqueta(0.027f, Oro, TextAnchor.UpperLeft, FontStyle.Bold);
-            sAyuda = Etiqueta(0.019f, Texto, TextAnchor.UpperLeft);
-            sCoste = Etiqueta(0.018f, Apagado, TextAnchor.UpperLeft, FontStyle.Italic);
-            sBoton = new GUIStyle(GUI.skin.button) { fontSize = F(0.021f) };
+            sTitulo = Etiqueta(0.046f, Texto, TextAnchor.MiddleLeft); sTitulo.font = EstiloUI.Cinzel;
+            // pestañas en una sola línea ("Accesibilidad" se partía en dos)
+            sPestana = Etiqueta(0.02f, Apagado, TextAnchor.MiddleCenter); sPestana.font = EstiloUI.Cinzel; sPestana.wordWrap = false; sPestana.clipping = TextClipping.Overflow;
+            sPestanaSel = Etiqueta(0.02f, Texto, TextAnchor.MiddleCenter, FontStyle.Bold); sPestanaSel.font = EstiloUI.Cinzel; sPestanaSel.wordWrap = false; sPestanaSel.clipping = TextClipping.Overflow;
+            sTablaCab = Etiqueta(0.019f, Oro, TextAnchor.MiddleLeft, FontStyle.Bold); sTablaCab.font = EstiloUI.Cinzel; sTablaCab.wordWrap = false;
+            sTabla = Etiqueta(0.018f, Texto, TextAnchor.MiddleLeft); sTabla.wordWrap = false; sTabla.clipping = TextClipping.Clip;
+            sAyudaTituloCentro = Etiqueta(0.022f, Oro, TextAnchor.MiddleCenter, FontStyle.Bold); sAyudaTituloCentro.font = EstiloUI.Cinzel; sAyudaTituloCentro.wordWrap = false;
+            sCosteCentro = Etiqueta(0.018f, Apagado, TextAnchor.MiddleCenter, FontStyle.Italic);
+            sFila = Etiqueta(0.024f, Texto, TextAnchor.MiddleLeft); sFila.padding = new RectOffset(F(0.015f), 0, 0, 0);
+            sFilaSel = new GUIStyle(sFila); sFilaSel.normal.textColor = new Color(1f, 0.95f, 0.86f); EstiloUI.SinRaton(sFilaSel);
+            sValor = Etiqueta(0.024f, Texto, TextAnchor.MiddleCenter);
+            sFlecha = Etiqueta(0.019f, Oro, TextAnchor.MiddleCenter); sFlecha.hover.textColor = EstiloUI.OroClaro;
+            sAyudaTitulo = Etiqueta(0.026f, Texto, TextAnchor.UpperLeft); sAyudaTitulo.font = EstiloUI.Cinzel;
+            sAyuda = Etiqueta(0.023f, Texto, TextAnchor.UpperLeft);
+            sCoste = Etiqueta(0.021f, Apagado, TextAnchor.UpperLeft, FontStyle.Italic);
+            sBoton = new GUIStyle(GUI.skin.button) { fontSize = F(0.019f), font = EstiloUI.Cinzel };
             sBoton.normal.textColor = sBoton.hover.textColor = Texto;
             sFps = Etiqueta(0.02f, new Color(0.7f, 1f, 0.7f), TextAnchor.UpperLeft, FontStyle.Bold);
         }
 
         private void OnGUI()
         {
+            EstiloUI.Empezar();
             Estilos();
             if (AjustesJuego.Actual.mostrarFps)
                 GUI.Label(new Rect(12, 8, 400, 40), $"{Mathf.RoundToInt(fpsSuave)} FPS  ·  {msSuave:0.0} ms", sFps);
-            if (pantallaAnterior != null) { DibujarConfirmarPantalla(); return; }
+            if (pantallaAnterior != null) { EstiloUI.Usar(EstiloUI.Estilo.Piedra); DibujarConfirmarPantalla(); EstiloUI.Usar(EstiloUI.Estilo.Brasa); return; }
             if (!Abierto) return;
 
             float W = Screen.width, H = Screen.height;
             GUI.DrawTexture(new Rect(0, 0, W, H), tFondo);
             var panel = new Rect(W * 0.08f, H * 0.08f, W * 0.84f, H * 0.84f);
-            GUI.DrawTexture(panel, tPanel);
-            GUI.DrawTexture(new Rect(panel.x, panel.y, panel.width, 2), tOro);
-            GUI.DrawTexture(new Rect(panel.x, panel.yMax - 2, panel.width, 2), tOro);
+            EstiloUI.Panel(panel);
             float m = H * 0.03f;
+            EstiloUI.Separador(panel.x + m, panel.y + H * 0.11f, panel.width - 2 * m, 0.7f);
 
             GUI.Label(new Rect(panel.x + m, panel.y + m * 0.5f, panel.width * 0.3f, H * 0.07f), "AJUSTES", sTitulo);
             // pestañas
             float tw = panel.width * 0.11f, tx = panel.x + panel.width * 0.3f, ty = panel.y + m * 0.6f, th = H * 0.06f;
-            GUI.Label(new Rect(tx - tw * 0.35f, ty, tw * 0.3f, th), Entrada.UsandoMando ? "LB" : "Q", sPestana);
+            GUI.Label(new Rect(tx - tw * 0.35f, ty, tw * 0.3f, th), Entrada.UsandoMando ? Entrada.Boton("lb") : "Q", sPestana);
             for (int i = 0; i < 5; i++)
             {
                 var r = new Rect(tx + i * tw, ty, tw, th);
@@ -313,11 +320,12 @@ namespace Anuario.Jugador
                 if (GUI.Button(r, NombresPestana[i], sel ? sPestanaSel : sPestana)) { pestana = (Pestana)i; scroll = Vector2.zero; }
                 if (sel) GUI.DrawTexture(new Rect(r.x + r.width * 0.15f, r.yMax - 3, r.width * 0.7f, 3), tOro);
             }
-            GUI.Label(new Rect(tx + 5 * tw + tw * 0.05f, ty, tw * 0.3f, th), Entrada.UsandoMando ? "RB" : "E", sPestana);
+            GUI.Label(new Rect(tx + 5 * tw + tw * 0.05f, ty, tw * 0.3f, th), Entrada.UsandoMando ? Entrada.Boton("rb") : "E", sPestana);
 
             // filas
             var lista = opciones[pestana];
-            var zona = new Rect(panel.x + m, panel.y + H * 0.13f, panel.width * 0.6f - m, panel.height - H * 0.13f - H * 0.1f);
+            bool controles = pestana == Pestana.Controles;   // en Controles, a la derecha va el dibujo del mando en vez de la ayuda
+            var zona = new Rect(panel.x + m, panel.y + H * 0.13f, panel.width * (controles ? 0.45f : 0.6f) - m, panel.height - H * 0.13f - H * 0.1f);
             float fh = Mathf.Min(H * 0.058f, zona.height / lista.Count - 4f);   // sin barra de desplazamiento si caben
             var interior = new Rect(0, 0, zona.width - 20, lista.Count * (fh + 4));
             scroll = GUI.BeginScrollView(zona, scroll, interior, false, false);
@@ -330,17 +338,25 @@ namespace Anuario.Jugador
                 if (Entrada.UsandoMando && i == foco && Event.current.type == EventType.Repaint)   // que la fila elegida se vea
                     scroll.y = Mathf.Clamp(scroll.y, r.yMax - zona.height, r.y);
                 if (sobre) { resaltada = o; algunaResaltada = true; }
-                GUI.DrawTexture(r, sobre || resaltada == o ? tFilaSel : tFila);
-                GUI.Label(new Rect(r.x, r.y, r.width * 0.45f, r.height), o.nombre, sobre ? sFilaSel : sFila);
+                // la fila elegida (con el mando, o la que tiene el ratón encima) brilla como una brasa
+                bool brilla = sobre;
+                if (brilla) EstiloUI.Foco(r);
+                GUI.DrawTexture(new Rect(r.x, r.yMax + 1, r.width, 1), tBarra);
+                GUI.Label(new Rect(r.x, r.y, r.width * 0.45f, r.height), o.nombre, brilla ? sFilaSel : sFila);
                 var c = new Rect(r.x + r.width * 0.46f, r.y + fh * 0.12f, r.width * 0.52f, fh * 0.76f);
                 if (o.EsBarra) DibujarBarra(o, c);
                 else DibujarSelector(o, c);
             }
             GUI.EndScrollView();
+            if (pestana == Pestana.Controles)
+                DibujarControles(new Rect(zona.x, zona.y + lista.Count * (fh + 4) + H * 0.025f, zona.width, zona.yMax - (zona.y + lista.Count * (fh + 4) + H * 0.025f)));
             if (!algunaResaltada && (resaltada == null || !lista.Contains(resaltada))) resaltada = lista[0];
 
+            if (controles) DibujarMando(new Rect(panel.x + panel.width * 0.47f, zona.y, panel.width * 0.53f - m, zona.height));
             // ayuda de la opción
             var ayuda = new Rect(panel.x + panel.width * 0.63f, zona.y, panel.width * 0.37f - m, zona.height);
+            if (!controles)
+            {
             GUI.DrawTexture(new Rect(ayuda.x - m * 0.5f, ayuda.y, 1, ayuda.height), tBarra);
             if (resaltada != null)
             {
@@ -350,18 +366,81 @@ namespace Anuario.Jugador
                 if (!string.IsNullOrEmpty(resaltada.coste))
                     GUI.Label(new Rect(ayuda.x, ayuda.y + H * 0.07f + alto, ayuda.width, H * 0.04f), "Impacto en el rendimiento: " + resaltada.coste, sCoste);
             }
+            }
 
             // botones de abajo
-            float bw = panel.width * 0.17f, bh = H * 0.055f, by = panel.yMax - bh - m * 0.6f;
-            if (GUI.Button(new Rect(panel.x + m, by, bw, bh), Entrada.UsandoMando ? "(X) Restablecer" : "Restablecer", sBoton)) Restablecer();
+            float bw = panel.width * 0.17f, bh = H * 0.055f, by = panel.yMax - bh - m * 1.1f;   // separados de los adornos de las esquinas
+            if (EstiloUI.Boton(new Rect(panel.x + m, by, bw, bh), Entrada.UsandoMando ? $"({Entrada.Boton("oeste")}) Restablecer" : "Restablecer", false, 0.019f)) Restablecer();
             GUI.enabled = HayCambios;
-            if (GUI.Button(new Rect(panel.xMax - m - bw * 3 - m, by, bw, bh), "Descartar", sBoton)) editando = AjustesJuego.Actual.Copia();
-            if (GUI.Button(new Rect(panel.xMax - m - bw * 2 - m * 0.5f, by, bw, bh), Entrada.UsandoMando ? "(Y) Aplicar" : "Aplicar", sBoton)) Aplicar();
+            if (EstiloUI.Boton(new Rect(panel.xMax - m - bw * 3 - m, by, bw, bh), "Descartar", false, 0.019f)) editando = AjustesJuego.Actual.Copia();
+            if (EstiloUI.Boton(new Rect(panel.xMax - m - bw * 2 - m * 0.5f, by, bw, bh), Entrada.UsandoMando ? $"({Entrada.Boton("norte")}) Aplicar" : "Aplicar", false, 0.019f)) Aplicar();
             GUI.enabled = true;
-            if (GUI.Button(new Rect(panel.xMax - m - bw, by, bw, bh), Entrada.UsandoMando ? "(B) Volver" : "Volver (Esc)", sBoton)) Volver();
+            if (EstiloUI.Boton(new Rect(panel.xMax - m - bw, by, bw, bh), Entrada.UsandoMando ? $"({Entrada.Boton("este")}) Volver" : "Volver (Esc)", false, 0.019f)) Volver();
             if (HayCambios) GUI.Label(new Rect(panel.x + m + bw + m, by, panel.width * 0.25f, bh), "Hay cambios sin aplicar", sCoste);
 
-            if (preguntarSalir) DibujarPreguntaSalir();
+            if (preguntarSalir) { EstiloUI.Usar(EstiloUI.Estilo.Piedra); DibujarPreguntaSalir(); EstiloUI.Usar(EstiloUI.Estilo.Brasa); }   // confirmaciones: losa de piedra
+        }
+
+        // acciones que se enseñan en la pestaña Controles: (nombre, mapa, acciones del Input System separadas por comas)
+        private static readonly (string nombre, string mapa, string acciones)[] TablaControles =
+        {
+            ("Moverse", "Jugador", "Move"), ("Mirar", "Jugador", "Look"), ("Correr", "Jugador", "Sprint"),
+            ("Saltar", "Jugador", "Jump"), ("Usar / hablar", "Jugador", "Interact"), ("Lanzar hechizo", "Jugador", "Cast"),
+            ("Cambiar de hechizo", "Jugador", "PreviousSpell,NextSpell"), ("Rayo / Lumos / Abrir", "Jugador", "Spell1,Spell2,Spell3"),
+            ("Pausa", "Jugador", "Pause"), ("Volver / cerrar", "Jugador", "Close"), ("Calidad gráfica", "Jugador", "GraphicsPreset"),
+            ("Navegar por menús", "Menus", "Navigate"), ("Aceptar", "Menus", "Submit"), ("Cambiar de pestaña", "Menus", "PreviousTab,NextTab"),
+        };
+
+        private int vistaMando = -1;   // -1: el mando conectado; si no, la familia elegida con las flechas
+
+        private Entrada.TipoMando FamiliaVista => vistaMando < 0 ? Entrada.Familia : (Entrada.TipoMando)vistaMando;
+
+        /// <summary>Dibujo del mando (ControlesMando) con flechas para ver los otros tipos y qué mando hay conectado.</summary>
+        private void DibujarMando(Rect z)
+        {
+            float H = Screen.height, fila = H * 0.045f;
+            GUI.DrawTexture(new Rect(z.x - H * 0.012f, z.y, 1, z.height), tBarra);
+            var t = FamiliaVista;
+            float a = fila * 0.8f, wn = z.width * 0.6f, x = z.center.x - wn / 2f;
+            if (GUI.Button(new Rect(x - a, z.y, a, fila), "◀", sFlecha)) vistaMando = ((int)t + 2) % 3;
+            GUI.Label(new Rect(x, z.y, wn, fila), "Mando de " + t, sAyudaTituloCentro);   // nombre corto; el largo va debajo
+            if (GUI.Button(new Rect(x + wn, z.y, a, fila), "▶", sFlecha)) vistaMando = ((int)t + 1) % 3;
+            string estado = Entrada.NombreFamilia(t) + " · " + (!Entrada.HayMando ? "no hay ningún mando conectado" :
+                t == Entrada.Familia ? "es el mando conectado" : "conectado: " + Entrada.NombreFamilia(Entrada.Familia));
+            GUI.Label(new Rect(z.x, z.y + fila, z.width, fila * 0.7f), estado, sCosteCentro);
+            ControlesMando.Dibujar(new Rect(z.x, z.y + fila * 1.9f, z.width, z.height - fila * 1.9f), t);
+        }
+
+        /// <summary>Tabla de controles (teclado y ratón, y mando), sacada de las acciones de Anuario.inputactions.</summary>
+        private void DibujarControles(Rect z)
+        {
+            int n = TablaControles.Length + 1;
+            float fila = Mathf.Min(z.height / n, Screen.height * 0.036f);
+            float c0 = z.width * 0.35f, c1 = z.width * 0.36f, c2 = z.width - c0 - c1;
+            GUI.Label(new Rect(z.x + 8, z.y, c0, fila), "Acción", sTablaCab);
+            GUI.Label(new Rect(z.x + c0, z.y, c1, fila), "Teclado y ratón", sTablaCab);
+            GUI.Label(new Rect(z.x + c0 + c1, z.y, c2, fila), "Mando", sTablaCab);
+            EstiloUI.Liso(new Rect(z.x, z.y + fila - 2, z.width, 1), new Color(Oro.r, Oro.g, Oro.b, 0.5f));
+            for (int i = 0; i < TablaControles.Length; i++)
+            {
+                var t = TablaControles[i];
+                float y = z.y + (i + 1) * fila;
+                if (i % 2 == 0) GUI.DrawTexture(new Rect(z.x, y, z.width, fila), tFila);
+                string Teclas(bool mando)
+                {
+                    var partes = new List<string>();
+                    foreach (var a in t.acciones.Split(','))
+                    {
+                        string s = Entrada.Controles(t.mapa, a, mando, FamiliaVista);
+                        if (mando) s = s.Replace("izquierdo", "izq.").Replace("derecho", "der.");   // que quepa en la columna
+                        if (s != "—" && !partes.Contains(s)) partes.Add(s);
+                    }
+                    return partes.Count == 0 ? "—" : string.Join(" / ", partes);
+                }
+                GUI.Label(new Rect(z.x + 8, y, c0 - 8, fila), t.nombre, sTabla);
+                GUI.Label(new Rect(z.x + c0, y, c1 - 6, fila), Teclas(false), sTabla);
+                GUI.Label(new Rect(z.x + c0 + c1, y, c2, fila), Teclas(true), sTabla);
+            }
         }
 
         private void DibujarSelector(Opcion o, Rect c)
@@ -401,8 +480,7 @@ namespace Anuario.Jugador
         {
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), tFondo);
             var r = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
-            GUI.DrawTexture(r, tPanel);
-            GUI.DrawTexture(new Rect(r.x, r.y, r.width, 2), tOro);
+            EstiloUI.Panel(r);
             return r;
         }
 
@@ -410,11 +488,11 @@ namespace Anuario.Jugador
         {
             float H = Screen.height;
             var r = Dialogo(Screen.width * 0.4f, H * 0.24f);
-            GUI.Label(new Rect(r.x + 20, r.y + 15, r.width - 40, H * 0.08f), "Hay cambios sin aplicar. ¿Qué quieres hacer?", sAyudaTitulo);
+            GUI.Label(new Rect(r.x + 20, r.y + 15, r.width - 40, H * 0.08f), "Hay cambios sin aplicar. ¿Qué quieres hacer?", EstiloUI.Titulo(0.024f, TextAnchor.UpperCenter));
             float bw = (r.width - 80) / 3f, bh = H * 0.055f, by = r.yMax - bh - 20;
-            if (GUI.Button(new Rect(r.x + 20, by, bw, bh), "Aplicar", sBoton)) { Aplicar(); if (pantallaAnterior == null) Cerrar(); else preguntarSalir = false; }
-            if (GUI.Button(new Rect(r.x + 40 + bw, by, bw, bh), "Descartar", sBoton)) { editando = AjustesJuego.Actual.Copia(); Cerrar(); }
-            if (GUI.Button(new Rect(r.x + 60 + 2 * bw, by, bw, bh), "Seguir editando", sBoton)) preguntarSalir = false;
+            if (EstiloUI.Boton(new Rect(r.x + 20, by, bw, bh), "Aplicar", false, 0.019f)) { Aplicar(); if (pantallaAnterior == null) Cerrar(); else preguntarSalir = false; }
+            if (EstiloUI.Boton(new Rect(r.x + 40 + bw, by, bw, bh), "Descartar", false, 0.019f)) { editando = AjustesJuego.Actual.Copia(); Cerrar(); }
+            if (EstiloUI.Boton(new Rect(r.x + 60 + 2 * bw, by, bw, bh), "Seguir editando", false, 0.019f)) preguntarSalir = false;
         }
 
         private void DibujarConfirmarPantalla()
@@ -422,10 +500,10 @@ namespace Anuario.Jugador
             float H = Screen.height;
             var r = Dialogo(Screen.width * 0.4f, H * 0.24f);
             int s = Mathf.CeilToInt(confirmarHasta - Time.unscaledTime);
-            GUI.Label(new Rect(r.x + 20, r.y + 15, r.width - 40, H * 0.1f), $"¿Mantener esta configuración de pantalla?\nSe volverá a la anterior en {s} s.", sAyudaTitulo);
+            GUI.Label(new Rect(r.x + 20, r.y + 15, r.width - 40, H * 0.1f), $"¿Mantener esta configuración de pantalla?\nSe volverá a la anterior en {s} s.", EstiloUI.Titulo(0.024f, TextAnchor.UpperCenter));
             float bw = (r.width - 60) / 2f, bh = H * 0.055f, by = r.yMax - bh - 20;
-            if (GUI.Button(new Rect(r.x + 20, by, bw, bh), "Mantener", sBoton)) pantallaAnterior = null;
-            if (GUI.Button(new Rect(r.x + 40 + bw, by, bw, bh), "Volver a la anterior", sBoton)) confirmarHasta = 0f;
+            if (EstiloUI.Boton(new Rect(r.x + 20, by, bw, bh), "Mantener", false, 0.019f)) pantallaAnterior = null;
+            if (EstiloUI.Boton(new Rect(r.x + 40 + bw, by, bw, bh), "Volver a la anterior", false, 0.019f)) confirmarHasta = 0f;
         }
     }
 }

@@ -1,6 +1,7 @@
 """Modelo de TRELLIS (IA local, .glb en Documentos\3d) -> Assets/_Anuario/Modelos/<Categoria>/<nombre>/ (rutas.py / modelos_trellis.py): OBJ con el pivote en el
 centro de la base (Y arriba) y texturas color/normal a 2048 en JPG. modular.py los usa en lugar de los de Tripo (IA_USAR) o de las piezas hechas a mano (modelos_trellis.py).
 Uso: blender -b --python blender_trellis.py -- <glb> <carpeta_salida> <nombre> <caras> [lado_textura=2048]
+(carpeta_salida en ruta ABSOLUTA: con una relativa Blender exporta el OBJ pero no guarda las texturas)
 Luego en Unity: material URP/Lit M_<nombre> con esas texturas (normal como Normal map) y remapeado en el importador del OBJ.
 El brazo con la varita (brazo_varita) se exporto igual pero sin mover el pivote: la varita apunta a +Z."""
 import bpy, sys, os

@@ -29,6 +29,98 @@ namespace Anuario.Jugador
         /// <summary>Lo último que se ha tocado es el mando (para enseñar sus botones en los avisos).</summary>
         public static bool UsandoMando { get; private set; }
 
+        /// <summary>Familias de mando: cambian los nombres e iconos de los botones (y el dibujo de Ajustes).</summary>
+        public enum TipoMando { Xbox, PlayStation, Switch }
+
+        private static InputDevice ultimoMando;
+
+        /// <summary>Tipo del último mando usado (o del conectado). Sin mando, Xbox, que es el que sale en los mandos genéricos.</summary>
+        public static TipoMando Familia => FamiliaDe(ultimoMando != null && ultimoMando.added ? ultimoMando : Gamepad.current);
+
+        /// <summary>Hay algún mando conectado.</summary>
+        public static bool HayMando => Gamepad.all.Count > 0;
+
+        /// <summary>Nombre del mando para enseñarlo ("Mando de PlayStation"...).</summary>
+        public static string NombreFamilia(TipoMando t) => t switch
+        {
+            TipoMando.PlayStation => "PlayStation (DualShock / DualSense)", TipoMando.Switch => "Nintendo Switch Pro", _ => "Xbox (y genéricos)"
+        };
+
+        private static TipoMando FamiliaDe(InputDevice d)
+        {
+            if (d == null) return TipoMando.Xbox;
+            string s = (d.layout + " " + d.GetType().Name + " " + d.description.manufacturer + " " + d.description.product).ToLowerInvariant();
+            if (s.Contains("dualshock") || s.Contains("dualsense") || s.Contains("sony") || s.Contains("playstation")) return TipoMando.PlayStation;
+            if (s.Contains("switch") || s.Contains("nintendo")) return TipoMando.Switch;
+            return TipoMando.Xbox;
+        }
+
+        /// <summary>
+        /// Nombre del botón en la familia de mando dada. Claves (por posición, como el Input System): sur, este, oeste, norte,
+        /// start, select, lb, rb, lt, rt, stick_l, stick_r, l3, r3, cruceta.
+        /// </summary>
+        public static string Boton(string clave, TipoMando t)
+        {
+            switch (t)
+            {
+                case TipoMando.PlayStation:
+                    switch (clave)
+                    {
+                        case "sur": return "Cruz"; case "este": return "Círculo"; case "oeste": return "Cuadrado"; case "norte": return "Triángulo";
+                        case "start": return "Options"; case "select": return "Create"; case "lb": return "L1"; case "rb": return "R1";
+                        case "lt": return "L2"; case "rt": return "R2"; case "l3": return "L3"; case "r3": return "R3";
+                    }
+                    break;
+                case TipoMando.Switch:
+                    switch (clave)
+                    {
+                        // en Switch la B está abajo y la A a la derecha (al revés que en Xbox)
+                        case "sur": return "B"; case "este": return "A"; case "oeste": return "Y"; case "norte": return "X";
+                        case "start": return "Botón +"; case "select": return "Botón −"; case "lb": return "L"; case "rb": return "R";
+                        case "lt": return "ZL"; case "rt": return "ZR"; case "l3": return "Pulsar stick izquierdo"; case "r3": return "Pulsar stick derecho";
+                    }
+                    break;
+                default:
+                    switch (clave)
+                    {
+                        case "sur": return "A"; case "este": return "B"; case "oeste": return "X"; case "norte": return "Y";
+                        case "start": return "Menú"; case "select": return "Vista"; case "lb": return "LB"; case "rb": return "RB";
+                        case "lt": return "LT"; case "rt": return "RT"; case "l3": return "L3"; case "r3": return "R3";
+                    }
+                    break;
+            }
+            return clave switch { "stick_l" => "Stick izquierdo", "stick_r" => "Stick derecho", "cruceta" => "Cruceta", _ => clave };
+        }
+
+        /// <summary>Nombre del botón en el mando que se está usando.</summary>
+        public static string Boton(string clave) => Boton(clave, Familia);
+
+        /// <summary>Clave de posición de un control del mando ("&lt;Gamepad&gt;/buttonSouth" -> "sur"), o null si no es del mando.</summary>
+        public static string ClaveMando(string ruta) => ruta switch
+        {
+            "<Gamepad>/buttonSouth" => "sur", "<Gamepad>/buttonEast" => "este", "<Gamepad>/buttonWest" => "oeste", "<Gamepad>/buttonNorth" => "norte",
+            "<Gamepad>/start" => "start", "<Gamepad>/select" => "select", "<Gamepad>/leftShoulder" => "lb", "<Gamepad>/rightShoulder" => "rb",
+            "<Gamepad>/leftTrigger" => "lt", "<Gamepad>/rightTrigger" => "rt", "<Gamepad>/leftStick" => "stick_l", "<Gamepad>/rightStick" => "stick_r",
+            "<Gamepad>/leftStickPress" => "l3", "<Gamepad>/rightStickPress" => "r3", "<Gamepad>/dpad" => "cruceta", _ => null
+        };
+
+        /// <summary>Acciones (nombre del Input System) que usan cada botón del mando, para el dibujo de Ajustes: clave -> acciones.</summary>
+        public static System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<(string mapa, string accion)>> AccionesDelMando()
+        {
+            var r = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<(string, string)>>();
+            if (!Listo()) return r;
+            foreach (var mapa in acciones.actionMaps)
+                foreach (var a in mapa.actions)
+                    foreach (var b in a.bindings)
+                    {
+                        var k = ClaveMando(b.effectivePath);
+                        if (k == null) continue;
+                        if (!r.TryGetValue(k, out var l)) r[k] = l = new System.Collections.Generic.List<(string, string)>();
+                        if (!l.Contains((mapa.name, a.name))) l.Add((mapa.name, a.name));
+                    }
+            return r;
+        }
+
         private static int frameVisto = -1;
         private static Vector2 navAnterior;
         private static float repetirEn;
@@ -46,6 +138,7 @@ namespace Anuario.Jugador
             InputSystem.onActionChange -= AlCambiarAccion;
             acciones = null;
             UsandoMando = false;
+            ultimoMando = null;
             frameVisto = -1;
         }
 
@@ -91,8 +184,83 @@ namespace Anuario.Jugador
         {
             if (cambio != InputActionChange.ActionPerformed || obj is not InputAction a || a.activeControl == null) return;
             var d = a.activeControl.device;
-            if (d is Gamepad) UsandoMando = true;
+            if (d is Gamepad) { UsandoMando = true; ultimoMando = d; }
             else if (d is Keyboard || d is Mouse) UsandoMando = false;
+        }
+
+        /// <summary>
+        /// Teclas o botones de una acción, leídos de Anuario.inputactions (así la lista de controles de Ajustes no se
+        /// desfasa si se cambian): "WASD / Flechas", "Clic izquierdo", "A"... mando = solo los del mando.
+        /// </summary>
+        public static string Controles(string mapa, string accion, bool mando) => Controles(mapa, accion, mando, Familia);
+
+        /// <summary>Igual, con los nombres de los botones de una familia de mando concreta.</summary>
+        public static string Controles(string mapa, string accion, bool mando, TipoMando familia)
+        {
+            if (!Listo()) return "";
+            var a = acciones.FindActionMap(mapa)?.FindAction(accion);
+            if (a == null) return "";
+            var nombres = new System.Collections.Generic.List<string>();
+            var b = a.bindings;
+            for (int i = 0; i < b.Count; i++)
+            {
+                string n;
+                if (b[i].isComposite)
+                {
+                    // compuesto (WASD o flechas): se nombra entero con sus partes
+                    var partes = new System.Collections.Generic.List<string>();
+                    int k = i + 1;
+                    for (; k < b.Count && b[k].isPartOfComposite; k++) partes.Add(b[k].effectivePath);
+                    i = k - 1;
+                    if (partes.Count == 0 || partes[0].StartsWith("<Gamepad>") != mando) continue;
+                    n = partes[0].EndsWith("Arrow") ? "Flechas" : string.Concat(partes.ConvertAll(p => p.Substring(p.LastIndexOf('/') + 1).ToUpperInvariant()));
+                    if (n.Length == 4 && n.Contains('W') && n.Contains('A') && n.Contains('S') && n.Contains('D')) n = "WASD";   // el compuesto va arriba, abajo, izquierda, derecha
+                }
+                else
+                {
+                    string p = b[i].effectivePath;
+                    if (p.StartsWith("<Gamepad>") != mando) continue;
+                    n = ClaveMando(p) is string k ? Boton(k, familia) : NombreControl(p);
+                }
+                if (!nombres.Contains(n)) nombres.Add(n);
+            }
+            return nombres.Count == 0 ? "—" : string.Join(" / ", nombres);
+        }
+
+        /// <summary>Nombre corto en castellano de un control (botones con el nombre de Xbox, como en los avisos).</summary>
+        private static string NombreControl(string p)
+        {
+            switch (p)
+            {
+                case "<Gamepad>/buttonSouth": return "A";
+                case "<Gamepad>/buttonEast": return "B";
+                case "<Gamepad>/buttonWest": return "X";
+                case "<Gamepad>/buttonNorth": return "Y";
+                case "<Gamepad>/start": return "Start";
+                case "<Gamepad>/select": return "Select";
+                case "<Gamepad>/leftShoulder": return "LB";
+                case "<Gamepad>/rightShoulder": return "RB";
+                case "<Gamepad>/leftTrigger": return "LT";
+                case "<Gamepad>/rightTrigger": return "RT";
+                case "<Gamepad>/leftStick": return "Stick izquierdo";
+                case "<Gamepad>/rightStick": return "Stick derecho";
+                case "<Gamepad>/leftStickPress": return "Pulsar stick izquierdo (L3)";
+                case "<Gamepad>/rightStickPress": return "Pulsar stick derecho (R3)";
+                case "<Gamepad>/dpad": return "Cruceta";
+                case "<Mouse>/delta": return "Ratón";
+                case "<Mouse>/leftButton": return "Clic izquierdo";
+                case "<Mouse>/rightButton": return "Clic derecho";
+                case "<Mouse>/scroll/up":
+                case "<Mouse>/scroll/down": return "Rueda del ratón";
+                case "<Keyboard>/space": return "Espacio";
+                case "<Keyboard>/leftShift": return "Mayús izquierda";
+                case "<Keyboard>/escape": return "Esc";
+                case "<Keyboard>/enter": return "Intro";
+                case "<Keyboard>/numpadEnter": return "Intro";
+                case "<Keyboard>/tab": return "Tabulador";
+            }
+            string t = p.Substring(p.LastIndexOf('/') + 1);
+            return t.Length <= 3 ? t.ToUpperInvariant() : char.ToUpperInvariant(t[0]) + t.Substring(1);
         }
 
         private static bool Pulsado(InputAction a) => Listo() && a.WasPressedThisFrame();
@@ -170,6 +338,6 @@ namespace Anuario.Jugador
         public static bool BotonRestablecer => Pulsado(resetDefaults);   // X / Cuadrado
 
         /// <summary>El nombre del botón de "Usar" para los avisos ("E" o "X").</summary>
-        public static string TeclaUsar => UsandoMando ? "X" : "E";
+        public static string TeclaUsar => UsandoMando ? Boton("oeste") : "E";
     }
 }

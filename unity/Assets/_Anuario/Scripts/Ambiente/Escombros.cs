@@ -192,6 +192,28 @@ namespace Anuario.Ambiente
             }
         }
 
+        /// <summary>
+        /// Una roca o sillar al azar de los derrumbes de la sala (malla LOD1, legible, y su material), para los pedazos
+        /// que saltan al romper escombros con el Rayo (Rompible). Devuelve false si no hay escombros preparados.
+        /// </summary>
+        public static bool PiedraSuelta(out Mesh malla, out Material mat)
+        {
+            malla = null; mat = null;
+            foreach (var e in FindObjectsByType<Escombros>(FindObjectsSortMode.None))
+            {
+                if (!e.listo || e.piedras.Length == 0) continue;
+                for (int intento = 0; intento < 8; intento++)
+                {
+                    var p = e.piedras[UnityEngine.Random.Range(0, e.piedras.Length)];
+                    if (p.malla < 0 || p.malla >= e.primeraRaiz || p.malla >= e.nMallas || e.mallas1[p.malla] == null) continue;
+                    malla = e.mallas1[p.malla];
+                    mat = e.materiales[Mathf.Clamp(p.mat, 0, e.materiales.Length - 1)];
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>Una sola MeshCollider con todas las piedras en LOD1 (las mallas LOD1 se importan legibles).</summary>
         private void CrearColision()
         {

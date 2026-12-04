@@ -510,7 +510,7 @@ def vestibulo():
     boveda_cruceria(m, xs, zs, y + ys, alz, Rn=1.5, n=10, huecos=(hundido,))
     derrumbe_techo(z, m, rng, -6.7, 5.6, 1.5, 1.5, altura_boveda(xs, zs, y + ys, alz, -6.7, 5.6) - 0.3, y, 'Boveda_NO')
     nervio_caido(m, rng, -8.3, 2.6, y, 20)
-    z.d('nota', 'Nota_Inicio', (-3.6, y, 2.4), 200)      # progreso: el pergamino que explica que hay que buscar
+    z.d('nota', 'Nota_Inicio', (-4.0, y, 2.0), 200)      # progreso: el pergamino que explica que hay que buscar
     for lado, u_, yy in (('N', 4.6, 5.3), ('E', 7.9, 6.3), ('S', 14.8, 4.9), ('N', 16.2, 6.4)):
         grieta(mu[lado], m, rng, u_, y + yy, n=8)
     columna_caida(m, rng, 5.5, -7.8, y, 3.3, 0.24, 270, z=z)

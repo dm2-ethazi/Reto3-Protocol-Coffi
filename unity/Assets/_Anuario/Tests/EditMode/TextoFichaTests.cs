@@ -1,4 +1,4 @@
-using Anuario.Api;
+﻿using Anuario.Api;
 using NUnit.Framework;
 
 namespace Anuario.Tests
@@ -52,6 +52,38 @@ namespace Anuario.Tests
         public void MensajeError_SegunCodigo_MensajeClaro(long http, string codigo, string contiene)
         {
             StringAssert.Contains(contiene, TextoFicha.MensajeError(http, codigo));
+        }
+    
+        [Test]
+        public void Alias_QuitaNotasEntreParentesisYRepetidos()
+        {
+            var a = new[] { "The Boy Who Lived", "Potty (by Peeves and Slytherins)", " potty ", "The Chosen One" };
+            Assert.AreEqual("The Boy Who Lived, Potty, The Chosen One", TextoFicha.Alias(a, 5, out int resto));
+            Assert.AreEqual(0, resto);
+        }
+
+        [Test]
+        public void Alias_MasDeLaCuenta_DiceCuantosQuedanFuera()
+        {
+            var a = new[] { "A", "B", "C", "D", "E" };
+            Assert.AreEqual("A, B, C", TextoFicha.Alias(a, 3, out int resto));
+            Assert.AreEqual(2, resto);
+        }
+
+        [Test]
+        public void Alias_Nulo_Vacio()
+        {
+            Assert.AreEqual("", TextoFicha.Alias(null, 3, out int resto));
+            Assert.AreEqual(0, resto);
+        }
+    
+        [TestCase("Human", "Humano")]
+        [TestCase("  stag ", "Ciervo")]
+        [TestCase("Dragon", "Dragon")]
+        [TestCase(null, "")]
+        public void Traducir_EspecieYPatronus(string api, string esperado)
+        {
+            Assert.AreEqual(esperado, TextoFicha.Traducir(api));
         }
     }
 }

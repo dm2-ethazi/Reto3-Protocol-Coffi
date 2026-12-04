@@ -181,9 +181,12 @@ namespace Anuario.Interaccion
         private void OnGUI()
         {
             if (!Abierto || k < 0.05f || string.IsNullOrEmpty(texto)) return;
+            Anuario.Interfaz.EstiloUI.Empezar();
             estilo ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontStyle = FontStyle.Italic, fontSize = Mathf.RoundToInt(Screen.height * 0.032f) };
             estilo.normal.textColor = new Color(0.75f, 0.88f, 1f, k);
-            GUI.Label(new Rect(Screen.width * 0.15f, Screen.height * 0.08f, Screen.width * 0.7f, Screen.height * 0.12f), texto, estilo);
+            var r = new Rect(Screen.width * 0.15f, Screen.height * 0.08f, Screen.width * 0.7f, Screen.height * 0.12f);
+            Anuario.Interfaz.EstiloUI.Panel(r, k);
+            GUI.Label(new Rect(r.x + 16, r.y, r.width - 32, r.height), texto, estilo);
         }
     }
 }

@@ -19,7 +19,7 @@ PROPIO = 'Hecho por codigo en Herramientas ({}), sin recursos de terceros'
 # nombre de carpeta -> (categoria, origen)
 MODELO = {
     # mobiliario
-    'rastrillo': ('Mobiliario', TRELLIS),
+    'rastrillo': ('Mobiliario', TRELLIS), 'jaula': ('Mobiliario', TRELLIS), 'candado': ('Mobiliario', TRELLIS), 'eslabon': ('Mobiliario', TRELLIS), 'nota': ('Decoracion', TRELLIS), 'losa_salida': ('Mobiliario', TRELLIS),
     'cofre': ('Mobiliario', 'Sketchfab (ver CREDITOS.txt)'), 'atril': ('Mobiliario', 'Sketchfab (ver CREDITOS.txt)'),
     'sarcofago': ('Mobiliario', 'Sketchfab (ver CREDITOS.txt)'),
     'cajas': ('Mobiliario', TRELLIS), 'barriles': ('Mobiliario', TRELLIS), 'trono': ('Mobiliario', TRELLIS),

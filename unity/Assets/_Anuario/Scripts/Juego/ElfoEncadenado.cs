@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Anuario.Interaccion;
 using UnityEngine;
 
@@ -9,11 +9,13 @@ namespace Anuario.Juego
     /// argollas del muro a sus muñecas y tobillos: cada emblema colocado en el atril rompe la suya. Con E habla y da
     /// una pista según lo que falte. Con las cuatro rotas da las gracias, desaparece con un chasquido y abre la salida
     /// de las criptas (eso lo decide <see cref="Progreso.ElfoLibre"/>).
-    /// El prefab mira hacia -Z (la sala) con el muro detrás, en +Z. Las cadenas se hacen por código (eslabones).
+    /// El prefab mira hacia -Z (la sala) con el muro detrás, en +Z. Las cadenas son piezas del modelo de eslabones de TRELLIS
+    /// (Modelos/Mobiliario/eslabon, el mismo de las jaulas) colocadas a lo largo de una curva que cuelga.
     /// </summary>
     public class ElfoEncadenado : Interactuable
     {
-        [SerializeField] private Material hierro;
+        [SerializeField] private GameObject modeloEslabon;   // pieza de dos eslabones (pivote abajo, a lo largo de +Y)
+        [SerializeField] private float largoEslabon = 0.07f;  // lo que mide cada pieza a lo largo de la cadena
         [SerializeField] private float alto = 0.9f;
         [SerializeField] private AudioClip sonidoRomper;
         [SerializeField] private AudioClip sonidoDesaparecer;
@@ -29,7 +31,7 @@ namespace Anuario.Juego
         private float tDespedida;
         private Vector3 escalaModelo;
         private Quaternion giroModelo;   // el giro que trae del prefab (el modelo de TRELLIS va girado 180°)
-        private static Mesh eslabon;
+        private float escalaEslabon = 0.07f;
         private readonly Vector3[] grilleteModelo = new Vector3[4];   // muñecas y tobillos en el espacio del modelo: siguen al cuerpo
         private readonly Vector3[] argollaMundo = new Vector3[4];
         private float proximoTiron, tTiron = -1f;
@@ -164,8 +166,7 @@ namespace Anuario.Juego
                     var p = Vector3.Lerp(a, b, u) + Vector3.down * Mathf.Sin(u * Mathf.PI) * comba;
                     var q = Vector3.Lerp(a, b, u2) + Vector3.down * Mathf.Sin(u2 * Mathf.PI) * comba;
                     if (k == n) q = p + (b - a).normalized * 0.01f;
-                    lista[k].position = p;
-                    lista[k].rotation = Quaternion.LookRotation(q - p + Vector3.up * 0.0001f) * Quaternion.Euler(0f, 0f, k % 2 == 0 ? 0f : 90f);
+                    lista[k].SetPositionAndRotation(p, Pieza(p, q, k));
                 }
             }
         }
@@ -182,31 +183,33 @@ namespace Anuario.Juego
         }
 
         // ------------------------------------------------------------------ cadenas
+        /// <summary>Giro de la pieza que va de p a q: su +Y apunta a q y cada pieza gira 90° respecto a la anterior.</summary>
+        private static Quaternion Pieza(Vector3 p, Vector3 q, int k)
+        {
+            var d = q - p;
+            return Quaternion.FromToRotation(Vector3.up, d.sqrMagnitude < 1e-8f ? Vector3.up : d) * Quaternion.Euler(0f, k % 2 == 0 ? 0f : 90f, 0f);
+        }
+
         private void CrearCadena(int i)
         {
-            if (eslabon == null) eslabon = Eslabon(0.035f, 0.022f, 0.007f);
             var a = transform.TransformPoint(argollas[i]); argollaMundo[i] = a;
+            if (modeloEslabon == null) { Debug.LogWarning($"{name}: falta el modelo del eslabón"); return; }
+            var mf = modeloEslabon.GetComponentInChildren<MeshFilter>();
+            float altoMalla = mf != null && mf.sharedMesh != null ? Mathf.Max(0.01f, mf.sharedMesh.bounds.size.y) : 1f;
+            escalaEslabon = largoEslabon / altoMalla * 1.08f;   // algo más larga para que las piezas se solapen
             var b = modelo != null ? modelo.TransformPoint(grilleteModelo[i]) : transform.TransformPoint(grilletes[i] * alto / 0.9f);
             float largo = Vector3.Distance(a, b);
-            int n = Mathf.Max(4, Mathf.CeilToInt(largo / 0.055f));
+            int n = Mathf.Max(4, Mathf.CeilToInt(largo * 1.06f / largoEslabon));   // la comba alarga un poco la cadena
             for (int k = 0; k <= n; k++)
             {
-                float t = (float)k / n;
-                var p = Vector3.Lerp(a, b, t) + Vector3.down * Mathf.Sin(t * Mathf.PI) * largo * 0.12f;   // cuelga un poco
-                var t2 = Mathf.Min(1f, t + 1f / n);
-                var q = Vector3.Lerp(a, b, t2) + Vector3.down * Mathf.Sin(t2 * Mathf.PI) * largo * 0.12f;
-                var go = new GameObject($"Eslabon_{i}_{k}");
-                go.transform.SetParent(transform, true);
-                go.transform.position = p;
-                go.transform.rotation = Quaternion.LookRotation(q - p + Vector3.up * 0.0001f) * Quaternion.Euler(0f, 0f, k % 2 == 0 ? 0f : 90f);
-                go.AddComponent<MeshFilter>().sharedMesh = eslabon;
-                var mr = go.AddComponent<MeshRenderer>(); if (hierro != null) mr.sharedMaterial = hierro;
-                cadenas[i].Add(go.transform);
+                var e = Instantiate(modeloEslabon, transform).transform;
+                e.name = $"Eslabon_{i}_{k}";
+                e.localScale = Vector3.one * escalaEslabon;
+                cadenas[i].Add(e);
             }
-            // argolla del muro: un eslabón grande
-            var ar = new GameObject($"Argolla_{i}"); ar.transform.SetParent(transform, true); ar.transform.position = a;
-            ar.transform.rotation = transform.rotation; ar.transform.localScale = Vector3.one * 2.2f;
-            ar.AddComponent<MeshFilter>().sharedMesh = eslabon; var mra = ar.AddComponent<MeshRenderer>(); if (hierro != null) mra.sharedMaterial = hierro;
+            // argolla del muro: una pieza más gruesa, de pie contra la pared
+            var ar = Instantiate(modeloEslabon, transform).transform; ar.name = $"Argolla_{i}";
+            ar.position = a + Vector3.down * largoEslabon; ar.rotation = transform.rotation; ar.localScale = Vector3.one * escalaEslabon * 1.6f;
         }
 
         private void Romper(int i, bool animar)
@@ -217,7 +220,7 @@ namespace Anuario.Juego
             foreach (var e in cadenas[i])
             {
                 e.SetParent(null, true);
-                var col = e.gameObject.AddComponent<BoxCollider>(); col.size = new Vector3(0.03f, 0.05f, 0.07f);
+                var col = e.gameObject.AddComponent<BoxCollider>(); col.center = new Vector3(0f, 0.48f, 0f); col.size = new Vector3(0.45f, 0.95f, 0.45f);   // en unidades del modelo (va escalado)
                 var rb = e.gameObject.AddComponent<Rigidbody>(); rb.mass = 0.05f;
                 rb.linearVelocity = Random.insideUnitSphere * 1.5f + Vector3.up; rb.angularVelocity = Random.insideUnitSphere * 10f;
                 Destroy(e.gameObject, 5f + Random.value * 2f);
@@ -227,34 +230,6 @@ namespace Anuario.Juego
             luz.transform.position = modelo != null ? modelo.TransformPoint(grilleteModelo[i]) : transform.TransformPoint(grilletes[i]); luz.type = LightType.Point;
             luz.color = new Color(1f, 0.85f, 0.5f); luz.range = 3f; luz.intensity = 4f;
             Destroy(luz.gameObject, 0.3f);
-        }
-
-        /// <summary>Eslabón ovalado (toro estirado), con el largo en Z.</summary>
-        private static Mesh Eslabon(float largo, float ancho, float grosor)
-        {
-            const int nu = 16, nv = 6;
-            var v = new List<Vector3>(); var nrm = new List<Vector3>(); var tri = new List<int>();
-            for (int i = 0; i <= nu; i++)
-            {
-                float a = i * Mathf.PI * 2f / nu;
-                var c = new Vector3(Mathf.Cos(a) * ancho, 0f, Mathf.Sin(a) * largo);
-                var radial = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                for (int j = 0; j <= nv; j++)
-                {
-                    float b = j * Mathf.PI * 2f / nv;
-                    var n = radial * Mathf.Cos(b) + Vector3.up * Mathf.Sin(b);
-                    v.Add(c + n * grosor); nrm.Add(n);
-                }
-            }
-            for (int i = 0; i < nu; i++)
-                for (int j = 0; j < nv; j++)
-                {
-                    int a0 = i * (nv + 1) + j, a1 = a0 + nv + 1;
-                    tri.AddRange(new[] { a0, a0 + 1, a1, a1, a0 + 1, a1 + 1 });
-                }
-            var m = new Mesh { name = "Eslabon" };
-            m.SetVertices(v); m.SetNormals(nrm); m.SetTriangles(tri, 0); m.RecalculateBounds();
-            return m;
         }
     }
 }

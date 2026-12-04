@@ -168,7 +168,7 @@ namespace Anuario.Magia
         {
             foreach (var c in Physics.OverlapSphere(p, 0.9f, ~0, QueryTriggerInteraction.Collide))
             {
-                var r = c.GetComponentInParent<Rompible>(); if (r != null) r.Romper();
+                var r = c.GetComponentInParent<Rompible>(); if (r != null) r.Romper(p);
                 var s = c.GetComponentInParent<Sello>(); if (s != null) s.Rayo();
                 var l = c.GetComponentInParent<Anuario.Juego.LlaveAlada>(); if (l != null) l.Derribar();
             }
@@ -341,15 +341,17 @@ namespace Anuario.Magia
         private void OnGUI()
         {
             if (!enabled || control.Bloqueado) return;
+            Anuario.Interfaz.EstiloUI.Empezar();
             float h = Screen.height;
-            estilo ??= new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(h * 0.022f), alignment = TextAnchor.MiddleLeft };
+            estilo ??= new GUIStyle(GUI.skin.label) { font = Anuario.Interfaz.EstiloUI.Cinzel, fontSize = Mathf.Max(18, Mathf.RoundToInt(h * 0.022f)), alignment = TextAnchor.MiddleLeft };
 
-            float y = h * 0.9f, x = h * 0.03f;
+            float y = h * 0.87f, x = h * 0.035f;
+            Anuario.Interfaz.EstiloUI.Panel(new Rect(x - h * 0.014f, y - h * 0.012f, h * 0.2f, Nombres.Length * h * 0.03f + h * 0.024f));
             for (int i = 0; i < Nombres.Length; i++)
             {
                 bool sel = i == (int)actual;
                 string txt = $"{i + 1}  {Nombres[i]}" + (i == (int)Tipo.Lumos && luzLumos != null && luzLumos.enabled ? " *" : "");
-                var c = sel ? new Color(1f, 0.86f, 0.5f) : new Color(0.85f, 0.82f, 0.75f, 0.55f);
+                var c = sel ? Anuario.Interfaz.EstiloUI.OroClaro : new Color(0.85f, 0.82f, 0.75f, 0.6f);
                 Etiqueta(new Rect(x, y, h * 0.3f, h * 0.035f), (sel ? "> " : "   ") + txt, c);
                 y += h * 0.03f;
             }

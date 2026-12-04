@@ -99,9 +99,10 @@ namespace Anuario.Interaccion
             string texto = enFoco != null ? (enFoco.Disponible ? "Volver" : null)
                          : (mirado != null && mirado.Disponible ? mirado.Aviso : null);
             if (string.IsNullOrEmpty(texto)) return;
-            int f = Mathf.RoundToInt(Screen.height * 0.028f * Anuario.Juego.AjustesJuego.EscalaTexto);
+            Anuario.Interfaz.EstiloUI.Empezar();
+            int f = Mathf.Max(18, Mathf.RoundToInt(Screen.height * 0.026f * Anuario.Juego.AjustesJuego.EscalaTexto));
             if (estilo == null || estilo.fontSize != f)
-                estilo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = f, normal = { textColor = new Color(0.93f, 0.88f, 0.76f) } };
+                estilo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = f, normal = { textColor = Anuario.Interfaz.EstiloUI.Tinta } };
             // mirando un objeto, "Volver" va abajo a la derecha: en el centro tapaba el libro del atril y las notas
             var zona = enFoco != null ? new Rect(Screen.width * 0.76f, Screen.height * 0.92f, Screen.width * 0.22f, Screen.height * 0.06f)
                                       : new Rect(0, Screen.height * 0.78f, Screen.width, Screen.height * 0.06f);
@@ -110,10 +111,9 @@ namespace Anuario.Interaccion
             else if (texto.StartsWith("E - ")) Anuario.Jugador.Botones.Aviso(zona, Anuario.Jugador.Botones.Accion.Usar, texto.Substring(4), estilo);
             else
             {
-                var sombra = new Rect(zona.x + 2, zona.y + 2, zona.width, zona.height);
-                var color = estilo.normal.textColor;
-                estilo.normal.textColor = new Color(0, 0, 0, 0.8f); GUI.Label(sombra, texto, estilo);
-                estilo.normal.textColor = color; GUI.Label(zona, texto, estilo);
+                float wt = estilo.CalcSize(new GUIContent(texto)).x + f * 1.6f, alto = f * 1.9f;
+                Anuario.Interfaz.EstiloUI.Panel(new Rect(zona.center.x - wt / 2f, zona.center.y - alto / 2f, wt, alto));
+                GUI.Label(zona, texto, estilo);
             }
         }
     }

@@ -101,6 +101,8 @@ namespace Anuario.Interaccion
 
             campanilla = gameObject.AddComponent<AudioSource>();
             campanilla.playOnAwake = false; campanilla.spatialBlend = 0.6f; campanilla.volume = 0.35f;
+            // campanilla grabada (CC0, Resources/Sonidos); si faltara, la sintetizada de siempre
+            if (sonidoCampanilla == null) sonidoCampanilla = Resources.Load<AudioClip>("Sonidos/Retrato_Campanilla");
             if (sonidoCampanilla == null) sonidoCampanilla = Campanilla();
             campanilla.clip = sonidoCampanilla;
         }
@@ -238,7 +240,7 @@ namespace Anuario.Interaccion
             float dura = Mathf.Clamp(1.2f + texto.Length * 0.055f, 2f, 7f);
             Anuario.Juego.Subtitulos.Decir(quien, texto, dura);
             hablaHasta = Mathf.Max(hablaHasta, Time.time) + dura;
-            if (voz != null) { voz.clip = Murmullo(texto.Length); voz.Play(); }
+            if (voz != null && (voz.clip = Murmullo(texto.Length)) != null) voz.Play();
         }
 
         protected override void Update()
@@ -259,7 +261,7 @@ namespace Anuario.Interaccion
             Hablar(Quien(), TrasLaCortina[Random.Range(0, TrasLaCortina.Length)]);
         }
 
-        /// <summary>Campanilla corta sintetizada (dos parciales que se apagan), sin archivos de audio.</summary>
+        /// <summary>Campanilla de reserva sintetizada (dos parciales que se apagan), por si falta la grabada.</summary>
         private static AudioClip Campanilla()
         {
             const int fr = 22050; int n = (int)(0.45f * fr);
@@ -273,27 +275,23 @@ namespace Anuario.Interaccion
             return clip;
         }
 
-        /// <summary>Murmullo de voz sintetizado (sílabas con tono y vibrato), sin archivos de audio.</summary>
+        private static AudioClip[] murmullos;
+
+        /// <summary>
+        /// Voz del cuadro: una frase grabada de Resources/Sonidos/Murmullos (CC0, montadas por Herramientas/sonidos_cc0.py,
+        /// ordenadas de más corta a más larga). Se elige una al azar entre las de duración parecida al texto.
+        /// </summary>
         private static AudioClip Murmullo(int letras)
         {
-            const int fr = 22050; int silabas = Mathf.Clamp(letras / 4, 4, 24);
-            var datos = new System.Collections.Generic.List<float>();
-            var r = new System.Random(letras * 7919);
-            for (int s = 0; s < silabas; s++)
+            if (murmullos == null)
             {
-                float dur = 0.09f + (float)r.NextDouble() * 0.11f, f0 = 150f + (float)r.NextDouble() * 90f, f1 = 500f + (float)r.NextDouble() * 900f;
-                int n = (int)(dur * fr);
-                for (int k = 0; k < n; k++)
-                {
-                    float tt = (float)k / fr, env = Mathf.Sin(Mathf.PI * k / n);
-                    float f = f0 * (1f + 0.03f * Mathf.Sin(tt * 30f));
-                    float v = Mathf.Sin(2 * Mathf.PI * f * tt) * 0.5f + Mathf.Sin(2 * Mathf.PI * f * 2 * tt) * 0.25f + Mathf.Sin(2 * Mathf.PI * f1 * tt) * 0.08f;
-                    datos.Add(v * env * env * 0.35f);
-                }
-                int pausa = (int)((0.02f + (float)r.NextDouble() * 0.06f) * fr); for (int k = 0; k < pausa; k++) datos.Add(0f);
+                murmullos = Resources.LoadAll<AudioClip>("Sonidos/Murmullos");
+                System.Array.Sort(murmullos, (x, y) => string.CompareOrdinal(x.name, y.name));
             }
-            var clip = AudioClip.Create("Murmullo", datos.Count, 1, fr, false); clip.SetData(datos.ToArray(), 0);
-            return clip;
+            if (murmullos.Length == 0) return null;
+            int centro = Mathf.RoundToInt(Mathf.InverseLerp(20f, 140f, letras) * (murmullos.Length - 1));
+            int i = Mathf.Clamp(centro + Random.Range(-2, 3), 0, murmullos.Length - 1);
+            return murmullos[i];
         }
     }
 }

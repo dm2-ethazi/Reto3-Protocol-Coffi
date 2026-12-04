@@ -1,4 +1,5 @@
-"""Sonidos de la Sala sintetizados aqui mismo (sin grabaciones de terceros: no hay licencias que vigilar).
+"""OBSOLETO: los sonidos ya son grabaciones CC0 (ver sonidos_cc0.py); no ejecutar o se pisan.
+Sonidos de la Sala sintetizados aqui mismo (sin grabaciones de terceros: no hay licencias que vigilar).
 Uso:  python sonidos.py   -> Assets/_Anuario/Audio/*.wav (+ .meta y LEEME.txt)
 Pasos (piedra, madera, charco), reja (subir y golpe), fuego, goteo y viento/eco de fondo.
 Los bucles terminan donde empiezan (fundido cruzado) para que no se oiga el corte."""

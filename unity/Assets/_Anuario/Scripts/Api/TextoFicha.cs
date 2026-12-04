@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 
 namespace Anuario.Api
@@ -46,6 +47,57 @@ namespace Anuario.Api
                 case "hufflepuff": return "Hufflepuff";
                 default: return t;
             }
+        }
+
+        // PotterDB da la especie y el patronus en inglés: los más comunes, en castellano; el resto, tal cual
+        private static readonly Dictionary<string, string> Traducciones = new Dictionary<string, string>
+        {
+            ["human"] = "Humano", ["half-giant"] = "Semigigante", ["giant"] = "Gigante", ["house-elf"] = "Elfo doméstico",
+            ["elf"] = "Elfo", ["goblin"] = "Duende", ["ghost"] = "Fantasma", ["centaur"] = "Centauro", ["werewolf"] = "Hombre lobo",
+            ["owl"] = "Lechuza", ["cat"] = "Gato", ["rat"] = "Rata", ["toad"] = "Sapo", ["dog"] = "Perro",
+            ["stag"] = "Ciervo", ["doe"] = "Cierva", ["otter"] = "Nutria", ["jack russell terrier"] = "Terrier",
+            ["phoenix"] = "Fénix", ["hare"] = "Liebre", ["horse"] = "Caballo", ["swan"] = "Cisne", ["lynx"] = "Lince",
+            ["boar"] = "Jabalí", ["wolf"] = "Lobo", ["goat"] = "Cabra", ["weasel"] = "Comadreja", ["non-corporeal"] = "Sin forma",
+        };
+
+        /// <summary>Especie o patronus en castellano si es de los conocidos; si no, el texto limpio (vacío si no hay).</summary>
+        public static string Traducir(string texto)
+        {
+            var t = Limpiar(texto);
+            return Traducciones.TryGetValue(t.ToLowerInvariant(), out var es) ? es : t;
+        }
+
+        /// <summary>
+        /// Los alias para la ficha: limpios, sin las notas entre paréntesis ("(by Peeves)"), sin repetir y como mucho
+        /// max; en resto, cuántos se han quedado fuera. Sin alias: cadena vacía.
+        /// </summary>
+        public static string Alias(string[] alias, int max, out int resto)
+        {
+            resto = 0;
+            if (alias == null) return string.Empty;
+            var lista = new List<string>();
+            foreach (var a in alias)
+            {
+                var t = Limpiar(QuitarParentesis(a));
+                if (t.Length == 0 || lista.Exists(x => string.Equals(x, t, System.StringComparison.OrdinalIgnoreCase))) continue;
+                lista.Add(t);
+            }
+            if (lista.Count > max) { resto = lista.Count - max; lista.RemoveRange(max, resto); }
+            return string.Join(", ", lista);
+        }
+
+        private static string QuitarParentesis(string texto)
+        {
+            if (string.IsNullOrEmpty(texto)) return string.Empty;
+            var sb = new StringBuilder(texto.Length);
+            int nivel = 0;
+            foreach (char c in texto)
+            {
+                if (c == '(') nivel++;
+                else if (c == ')' && nivel > 0) nivel--;
+                else if (nivel == 0) sb.Append(c);
+            }
+            return sb.ToString();
         }
 
         /// <summary>Mensaje claro para el jugador según el código HTTP y el código de error de la API.</summary>

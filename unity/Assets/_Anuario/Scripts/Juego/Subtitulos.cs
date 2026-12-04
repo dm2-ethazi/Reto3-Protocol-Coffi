@@ -33,15 +33,16 @@ namespace Anuario.Juego
         private void OnGUI()
         {
             if (!hay || !AjustesJuego.Actual.subtitulos) return;
+            Anuario.Interfaz.EstiloUI.Empezar();
             int f = Mathf.RoundToInt(Screen.height * 0.027f * AjustesJuego.EscalaTexto);
             if (estilo == null || tam != f) { tam = f; estilo = new GUIStyle(GUI.skin.label) { fontSize = f, alignment = TextAnchor.MiddleCenter, wordWrap = true, richText = true }; }
             string t = $"<color=#{ColorUtility.ToHtmlStringRGB(actual.color)}><b>{actual.quien}:</b></color> {actual.texto}";
             float w = Screen.width * 0.5f, h = estilo.CalcHeight(new GUIContent(t), w);
             var r = new Rect((Screen.width - w) / 2f, Screen.height * 0.955f - h, w, h);   // por debajo de los avisos; entre los hechizos (izquierda) y "Volver" (derecha)
             var col = GUI.color;
-            if (AjustesJuego.Actual.fondoSubtitulos) { GUI.color = new Color(0, 0, 0, 0.6f); GUI.DrawTexture(new Rect(r.x - 14, r.y - 6, r.width + 28, r.height + 12), Texture2D.whiteTexture); }
+            if (AjustesJuego.Actual.fondoSubtitulos) Anuario.Interfaz.EstiloUI.Panel(new Rect(r.x - 16, r.y - 8, r.width + 32, r.height + 16));
             GUI.color = col;
-            estilo.normal.textColor = Color.white;
+            estilo.normal.textColor = Anuario.Interfaz.EstiloUI.Tinta;
             GUI.Label(r, t, estilo);
         }
     }

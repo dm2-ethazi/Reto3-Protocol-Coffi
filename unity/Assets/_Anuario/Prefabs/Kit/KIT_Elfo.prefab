@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &2000008328
+--- !u!1 &2000008405
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,8 +8,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2000008339}
-  - component: {fileID: 2000008350}
+  - component: {fileID: 2000008416}
+  - component: {fileID: 2000008427}
   m_Layer: 0
   m_Name: KIT_Elfo
   m_TagString: Untagged
@@ -17,44 +17,44 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &2000008339
+--- !u!4 &2000008416
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2000008328}
+  m_GameObject: {fileID: 2000008405}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.0, z: 0, w: 1.0}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2000008372}
+  - {fileID: 2000008449}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2000008350
+--- !u!114 &2000008427
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2000008328}
+  m_GameObject: {fileID: 2000008405}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6d349be63fe1d9d49acd74f7c1816ae6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  hierro: {fileID: 2100000, guid: c04db801c5bc47fdad44dc5bb34c801e, type: 2}
+  modeloEslabon: {fileID: 919132149155446097, guid: 65025a24cf9ae524580e317e1649b361, type: 3}
   sonidoRomper: {fileID: 8300000, guid: b5d8dc40f9854ef2b7cd374b1ccffad9, type: 3}
   sonidoDesaparecer: {fileID: 8300000, guid: 743a58f8b0da412586c1c763a9b5d51b, type: 3}
---- !u!1001 &2000008361
+--- !u!1001 &2000008438
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 2000008339}
+    m_TransformParent: {fileID: 2000008416}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 35ecd6ab1758cf644a3152543a4dc0c6, type: 3}
       propertyPath: m_LocalPosition.x
@@ -117,8 +117,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 35ecd6ab1758cf644a3152543a4dc0c6, type: 3}
---- !u!4 &2000008372 stripped
+--- !u!4 &2000008449 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 35ecd6ab1758cf644a3152543a4dc0c6, type: 3}
-  m_PrefabInstance: {fileID: 2000008361}
+  m_PrefabInstance: {fileID: 2000008438}
   m_PrefabAsset: {fileID: 0}

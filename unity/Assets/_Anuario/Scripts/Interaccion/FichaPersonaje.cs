@@ -1,3 +1,4 @@
+﻿using Anuario.Interfaz;
 using System.Collections.Generic;
 using Anuario.Api;
 using UnityEngine;
@@ -72,6 +73,7 @@ namespace Anuario.Interaccion
             f.slug = slugPersonaje;
             f.retrato = imagen;
             f.error = null;
+            f.desplazamiento = Vector2.zero;
             f.personaje = ClienteApi.EnMemoria(slugPersonaje);
             f.estado = f.personaje != null ? Estado.Lista : Estado.Cargando;
             if (!string.IsNullOrEmpty(slugPersonaje)) descubiertos.Add(slugPersonaje);
@@ -95,22 +97,51 @@ namespace Anuario.Interaccion
             if (instancia != null && instancia.slug == slugPersonaje && tex != null) instancia.retrato = tex;
         }
 
+        // colores de las casas (los mismos del indicador de emblemas) para el sello de lacre
+        private static Color ColorCasa(string casa)
+        {
+            switch (TextoFicha.Limpiar(casa).ToLowerInvariant())
+            {
+                case "gryffindor": return new Color(0.62f, 0.12f, 0.1f);
+                case "hufflepuff": return new Color(0.85f, 0.66f, 0.18f);
+                case "ravenclaw": return new Color(0.16f, 0.3f, 0.62f);
+                case "slytherin": return new Color(0.12f, 0.45f, 0.25f);
+                default: return new Color(0.45f, 0.36f, 0.28f);
+            }
+        }
+
+        // tinta de la hoja (estilo Pergamino de EstiloUI)
+        private static readonly Color Tinta = new Color(0.2f, 0.13f, 0.07f), TintaSuave = new Color(0.38f, 0.27f, 0.17f), Sangre = new Color(0.5f, 0.1f, 0.08f);
+        private GUIStyle subtitulo, valor, pie, inicial, nada;
+        private Texture2D sello, papel;
+        private Vector2 desplazamiento;
+
         private void Estilos()
         {
-            int b = Mathf.RoundToInt(Screen.height * 0.022f * Anuario.Juego.AjustesJuego.EscalaTexto);
+            int b = Mathf.RoundToInt(Screen.height * 0.021f * Anuario.Juego.AjustesJuego.EscalaTexto);
             b = Mathf.Max(b, 18);                                    // contrato: mínimo 18 px en el HUD
             if (titulo != null && tamBase == b) return;
             tamBase = b;
-            var tinta = new Color(0.95f, 0.90f, 0.78f);
-            titulo = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(b * 1.5f), fontStyle = FontStyle.Bold, wordWrap = true, normal = { textColor = new Color(1f, 0.83f, 0.45f) } };
-            etiqueta = new GUIStyle(GUI.skin.label) { fontSize = b, fontStyle = FontStyle.Bold, normal = { textColor = new Color(1f, 0.71f, 0.38f) } };
-            texto = new GUIStyle(GUI.skin.label) { fontSize = b, wordWrap = true, richText = false, normal = { textColor = tinta } };
-            contador = new GUIStyle(GUI.skin.label) { fontSize = b, alignment = TextAnchor.UpperRight, normal = { textColor = tinta } };
+            GUIStyle Nuevo(Font f, float k, Color c, TextAnchor a, FontStyle e = FontStyle.Normal, bool partir = true) =>
+                EstiloUI.SinRaton(new GUIStyle(GUI.skin.label) { font = f, fontSize = Mathf.RoundToInt(b * k), fontStyle = e, alignment = a, wordWrap = partir, richText = false, normal = { textColor = c }, padding = new RectOffset(0, 0, 0, 0), margin = new RectOffset(0, 0, 0, 0) });
+            titulo = Nuevo(EstiloUI.Cinzel, 1.55f, new Color(0.24f, 0.14f, 0.07f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            subtitulo = Nuevo(EstiloUI.OpenSans, 0.95f, TintaSuave, TextAnchor.MiddleCenter, FontStyle.Italic);
+            etiqueta = Nuevo(EstiloUI.Cinzel, 0.78f, Sangre, TextAnchor.UpperLeft, FontStyle.Bold, false);
+            valor = Nuevo(EstiloUI.OpenSans, 1f, Tinta, TextAnchor.UpperLeft);
+            texto = Nuevo(EstiloUI.OpenSans, 1f, Tinta, TextAnchor.UpperLeft);
+            pie = Nuevo(EstiloUI.OpenSans, 0.8f, TintaSuave, TextAnchor.MiddleLeft, FontStyle.Italic, false);
+            inicial = Nuevo(EstiloUI.Cinzel, 1.9f, new Color(1f, 0.93f, 0.8f, 0.85f), TextAnchor.MiddleCenter, FontStyle.Bold, false);
+            nada = Nuevo(EstiloUI.OpenSans, 0.85f, TintaSuave, TextAnchor.MiddleCenter, FontStyle.Italic);
+            // el contador es del HUD (estilo Brasa)
+            contador = new GUIStyle(GUI.skin.label) { fontSize = b, alignment = TextAnchor.UpperRight, normal = { textColor = EstiloUI.Tinta } };
+            if (sello == null) sello = Resources.Load<Texture2D>("UI/UI_Sello");
+            if (papel == null) papel = Resources.Load<Texture2D>("UI/UI_Hoja_Ficha");
         }
 
         private void OnGUI()
         {
             if (Anuario.Juego.MenuPrincipal.Activo) return;
+            EstiloUI.Empezar();
             Estilos();
 
             // contador de retratos descubiertos, debajo de las casas de arriba a la derecha (Progreso); se oculta mientras
@@ -120,75 +151,132 @@ namespace Anuario.Interaccion
                 string t = $"Retratos {Mathf.Min(Descubiertos, Total)}/{Total}";
                 float ancho = contador.CalcSize(new GUIContent(t)).x + 24, alto = tamBase * 1.6f;
                 var rc = new Rect(Screen.width - 16 - ancho, 16 + Screen.height * 0.045f + 12, ancho, alto);
-                Panel(rc);
+                EstiloUI.Panel(rc);
                 GUI.Label(new Rect(rc.x, rc.y + (alto - tamBase * 1.3f) / 2f, rc.width - 12, alto), t, contador);
             }
             if (estado == Estado.Cerrada) return;
 
-            // panel opaco a la derecha (el cuadro queda a la vista en el centro)
+            // hoja de pergamino a la derecha (el cuadro queda a la vista en el centro),
             // debajo del contador y por encima de "Volver" (abajo a la derecha)
-            float w = Mathf.Min(Screen.width * 0.34f, 560f), x = Screen.width - w - 32, y = Screen.height * 0.16f;
-            float h = Screen.height * 0.72f;
-            var marco = new Rect(x, y, w, h);
-            Panel(marco);
-            GUILayout.BeginArea(new Rect(x + 24, y + 20, w - 48, h - 40));
+            float H = Screen.height, w = Mathf.Min(Screen.width * 0.36f, H * 0.62f), x = Screen.width - w - H * 0.04f, y = H * 0.15f;
+            var hoja = new Rect(x, y, w, H * 0.76f);
+            EstiloUI.Usar(EstiloUI.Estilo.Pergamino);
+            Papel(hoja);
+            float pad = H * 0.05f;   // que el texto no pise los bordes quemados
+            var zona = new Rect(hoja.x + pad, hoja.y + pad * 0.85f, hoja.width - 2 * pad, hoja.height - 1.7f * pad);
             switch (estado)
             {
-                case Estado.Cargando:
-                    GUILayout.Label("Abriendo el anuario...", titulo);
-                    GUILayout.Label("Pidiendo la ficha al servidor. Puedes volver en cualquier momento.", texto);
-                    break;
-                case Estado.Error:
-                    GUILayout.Label("Ficha no disponible", titulo);
-                    GUILayout.Label(error, texto);
-                    break;
-                case Estado.Lista:
-                    Datos();
-                    break;
+                case Estado.Cargando: Aviso(zona, "Abriendo el anuario...", "Pidiendo la ficha al servidor. Puedes volver en cualquier momento."); break;
+                case Estado.Error: Aviso(zona, "Ficha no disponible", error); break;
+                case Estado.Lista: Datos(hoja, zona); break;
             }
-            GUILayout.EndArea();
         }
 
-        private void Datos()
+        /// <summary>
+        /// La hoja suelta (UI_Hoja_Ficha, de Herramientas/ui_texturas.py) dibujada entera y no en 9 trozos, para que se vean
+        /// la esquina doblada, los pliegues y las manchas. La textura mide 880x1080 con 44 px de margen para la sombra:
+        /// el papel ocupa justo el rectángulo de la hoja. Sin la textura, el panel de pergamino de siempre.
+        /// </summary>
+        private void Papel(Rect hoja)
+        {
+            if (papel == null) { EstiloUI.Panel(hoja); return; }
+            const float margen = 44f;
+            float sx = hoja.width / (papel.width - 2 * margen), sy = hoja.height / (papel.height - 2 * margen);
+            GUI.DrawTexture(new Rect(hoja.x - margen * sx, hoja.y - margen * sy, papel.width * sx, papel.height * sy), papel, ScaleMode.StretchToFill, true);
+        }
+
+        private void Aviso(Rect z, string cabecera, string cuerpo)
+        {
+            float ht = titulo.CalcHeight(new GUIContent(cabecera), z.width);
+            GUI.Label(new Rect(z.x, z.y, z.width, ht), cabecera, titulo);
+            EstiloUI.Separador(z.x, z.y + ht + tamBase * 0.6f, z.width);
+            GUI.Label(new Rect(z.x, z.y + ht + tamBase * 1.4f, z.width, z.height), cuerpo, texto);
+        }
+
+        /// <summary>
+        /// La hoja con los datos: nombre y casa arriba, los datos breves debajo (el retrato no: ya se ve en el cuadro),
+        /// los alias resumidos, la descripción (con rueda del ratón si es larga) y el sello de lacre de la casa.
+        /// </summary>
+        private void Datos(Rect hoja, Rect z)
         {
             var p = personaje;
-            GUILayout.Label(TextoFicha.Campo(p.nombre), titulo);
-            if (retrato != null)
+            float b = tamBase, y = z.y;
+            string nombre = TextoFicha.Campo(p.nombre), casa = TextoFicha.Casa(p.casa), rol = TextoFicha.Campo(p.rol);
+            // cabecera
+            float ht = titulo.CalcHeight(new GUIContent(nombre), z.width);
+            GUI.Label(new Rect(z.x, y, z.width, ht), nombre, titulo);
+            y += ht;
+            string sub = casa == TextoFicha.SinDatos ? rol : rol == TextoFicha.SinDatos ? casa : casa + "  ·  " + rol;
+            GUI.Label(new Rect(z.x, y, z.width, b * 1.5f), sub, subtitulo);
+            y += b * 1.6f;
+            EstiloUI.Separador(z.x, y + b * 0.4f, z.width);
+            y += b * 1.3f;
+
+            // datos breves a lo ancho de la hoja (sin hueco para el retrato: la imagen ya está en el cuadro de al lado)
+            float dx = z.x, dw = z.width, dy = y;
+            void Dato(string nom, string val)
             {
-                float lado = Mathf.Min(tamBase * 7f, 180f);
-                var r = GUILayoutUtility.GetRect(lado, lado, GUILayout.Width(lado), GUILayout.Height(lado));
-                GUI.DrawTexture(r, retrato, ScaleMode.ScaleAndCrop);
+                if (string.IsNullOrEmpty(val) || val == TextoFicha.SinDatos) return;
+                GUI.Label(new Rect(dx, dy, dw, b), nom, etiqueta);
+                dy += b * 1.05f;
+                float hv = valor.CalcHeight(new GUIContent(val), dw);
+                GUI.Label(new Rect(dx, dy, dw, hv), val, valor);
+                dy += hv + b * 0.55f;
             }
-            else GUILayout.Label("Sin retrato en el anuario", etiqueta);
-            Fila("Casa", TextoFicha.Casa(p.casa));
-            Fila("Rol", TextoFicha.Campo(p.rol));
-            if (p.alias != null && p.alias.Length > 0) Fila("Alias", TextoFicha.Limpiar(string.Join(", ", p.alias)));
-            GUILayout.Space(tamBase * 0.5f);
-            GUILayout.Label("Descripción", etiqueta);
-            GUILayout.Label(TextoFicha.Campo(p.descripcion), texto);
-            if (!string.IsNullOrEmpty(error))
+            // la casa ya va debajo del nombre y en el sello
+            Dato("Rol", rol);
+            Dato("Especie", TextoFicha.Traducir(p.especie));
+            Dato("Patronus", TextoFicha.Traducir(p.patronus));
+            if (dy == y) Dato("Casa", casa);
+            y = dy + b * 0.2f;
+
+            // alias (los tres primeros, sin las notas entre paréntesis)
+            string alias = TextoFicha.Alias(p.alias, 3, out int resto);
+            if (alias.Length > 0)
             {
-                GUILayout.Space(tamBase * 0.5f);
-                GUILayout.Label("(Datos guardados de antes: " + error + ")", texto);
+                if (resto > 0) alias += $" y {resto} más";
+                GUI.Label(new Rect(z.x, y, z.width, b), "También llamado", etiqueta);
+                y += b * 1.05f;
+                float ha = valor.CalcHeight(new GUIContent(alias), z.width);
+                GUI.Label(new Rect(z.x, y, z.width, ha), alias, valor);
+                y += ha + b * 0.5f;
+            }
+            EstiloUI.Separador(z.x, y + b * 0.3f, z.width, 0.7f);
+            y += b * 1.1f;
+
+            // descripción: el resto de la hoja; si no cabe, se desplaza con la rueda (sin barra, que afearía la hoja)
+            string desc = TextoFicha.Limpiar(p.descripcion);
+            if (desc.Length == 0) desc = "El anuario no dice nada más de este alumno.";
+            if (!string.IsNullOrEmpty(error)) desc += "\n\n(Datos guardados de antes: " + error + ")";
+            float pieAlto = b * 1.4f;
+            var vista = new Rect(z.x, y, z.width, z.yMax - y - pieAlto);
+            float hd = texto.CalcHeight(new GUIContent(desc), z.width - 8);
+            var e = Event.current;
+            if (e.type == EventType.ScrollWheel && vista.Contains(e.mousePosition))
+            {
+                desplazamiento.y = Mathf.Clamp(desplazamiento.y + e.delta.y * b, 0, Mathf.Max(0, hd - vista.height));
+                e.Use();
+            }
+            desplazamiento.y = Mathf.Clamp(desplazamiento.y, 0, Mathf.Max(0, hd - vista.height));
+            GUI.BeginGroup(vista);
+            GUI.Label(new Rect(0, -desplazamiento.y, z.width - 8, hd), desc, texto);
+            GUI.EndGroup();
+            if (hd > vista.height)
+                GUI.Label(new Rect(z.x, vista.yMax, z.width, pieAlto), desplazamiento.y < hd - vista.height - 1 ? "Rueda del ratón: seguir leyendo" : "", pie);
+
+            // sello de lacre de la casa, sobre la esquina de abajo a la derecha de la hoja
+            if (sello != null)
+            {
+                float s = H * 0.11f;
+                var rs = new Rect(hoja.xMax - s * 0.85f, hoja.yMax - s * 0.85f, s, s);
+                var antes = GUI.color;
+                GUI.color = ColorCasa(p.casa) * 1.25f;
+                GUI.DrawTexture(rs, sello);
+                GUI.color = antes;
+                if (casa != TextoFicha.SinDatos) GUI.Label(rs, casa.Substring(0, 1), inicial);
             }
         }
 
-        private void Fila(string nombre, string valor)
-        {
-            GUILayout.Space(tamBase * 0.3f);
-            GUILayout.Label(nombre, etiqueta);
-            GUILayout.Label(valor, texto);
-        }
-
-        /// <summary>Fondo opaco (contrato: el texto del HUD siempre sobre panel opaco) con filete dorado.</summary>
-        private static void Panel(Rect r)
-        {
-            var c = GUI.color;
-            GUI.color = new Color(0.72f, 0.56f, 0.25f, 1f);
-            GUI.DrawTexture(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), Texture2D.whiteTexture);
-            GUI.color = new Color(0.106f, 0.137f, 0.25f, 1f);       // noche #1B2340
-            GUI.DrawTexture(r, Texture2D.whiteTexture);
-            GUI.color = c;
-        }
+        private float H => Screen.height;
     }
 }

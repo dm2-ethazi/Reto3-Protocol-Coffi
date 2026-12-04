@@ -66,7 +66,7 @@ namespace Anuario.Juego
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
             if (t < 0.35f)
             {
-                if (estilo == null) { estilo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(Screen.height * 0.03f), fontStyle = FontStyle.Italic }; estilo.normal.textColor = new Color(0.85f, 0.8f, 0.7f); }
+                if (estilo == null) { estilo = new GUIStyle(GUI.skin.label) { font = Anuario.Interfaz.EstiloUI.Cinzel, alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(Screen.height * 0.034f) }; estilo.normal.textColor = Anuario.Interfaz.EstiloUI.Tinta; }
                 GUI.color = new Color(1, 1, 1, Mathf.Clamp01(Mathf.Sin(t / 0.35f * Mathf.PI)));
                 GUI.Label(new Rect(0, 0, Screen.width, Screen.height), "El suelo cedió bajo tus pies...", estilo);
             }

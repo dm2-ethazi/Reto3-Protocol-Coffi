@@ -18,7 +18,7 @@ namespace Anuario.Juego
         private Light luzFuera;
         private float abierta, fundido, inicioPartida;
         private bool abriendo, final;
-        private GUIStyle titulo, texto, boton;
+        private GUIStyle titulo, texto;
 
         private bool Puede => Progreso.ElfoLibre && Progreso.AnuarioEncontrado;
 
@@ -69,6 +69,7 @@ namespace Anuario.Juego
         private void OnGUI()
         {
             if (!final) return;
+            Anuario.Interfaz.EstiloUI.Empezar(Anuario.Interfaz.EstiloUI.Estilo.Piedra);   // pantalla final: losa como el menú principal
             float w = Screen.width, h = Screen.height;
             GUI.color = new Color(1f, 0.97f, 0.9f, fundido);
             GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
@@ -76,24 +77,26 @@ namespace Anuario.Juego
             if (fundido < 0.95f) return;
             if (titulo == null)
             {
-                titulo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.06f), fontStyle = FontStyle.Bold };
-                titulo.normal.textColor = new Color(0.25f, 0.18f, 0.1f);
-                texto = new GUIStyle(titulo) { fontSize = Mathf.RoundToInt(h * 0.028f), fontStyle = FontStyle.Normal, wordWrap = true };
-                boton = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(h * 0.028f) };
+                titulo = Anuario.Interfaz.EstiloUI.Titulo(0.05f);
+                texto = Anuario.Interfaz.EstiloUI.Texto(0.028f, TextAnchor.MiddleCenter);
             }
             int seg = Mathf.RoundToInt(Time.time - inicioPartida);
-            GUI.Label(new Rect(0, h * 0.25f, w, h * 0.1f), "Has escapado de la cripta", titulo);
-            GUI.Label(new Rect(w * 0.2f, h * 0.37f, w * 0.6f, h * 0.12f),
+            var panel = new Rect(w * 0.18f, h * 0.2f, w * 0.64f, h * 0.55f);
+            Anuario.Interfaz.EstiloUI.Panel(panel);
+            GUI.Label(new Rect(panel.x, h * 0.25f, panel.width, h * 0.1f), "Has escapado de la cripta", titulo);
+            Anuario.Interfaz.EstiloUI.Separador(panel.x + panel.width * 0.2f, h * 0.355f, panel.width * 0.6f);
+            GUI.Label(new Rect(w * 0.22f, h * 0.38f, w * 0.56f, h * 0.14f),
                 $"Con el anuario perdido bajo el brazo y el elfo libre, sales a la luz.\nTiempo: {seg / 60}:{seg % 60:00}", texto);
             float bw = w * 0.25f, bh = h * 0.07f;
-            if (GUI.Button(new Rect(w / 2 - bw - 10, h * 0.6f, bw, bh), "Jugar otra vez", boton))
+            var rJugar = new Rect(w / 2 - bw - 10, h * 0.58f, bw, bh); var rSalir = new Rect(w / 2 + 10, h * 0.58f, bw, bh);
+            if (Anuario.Interfaz.EstiloUI.Boton(rJugar, "Jugar otra vez"))
             {
                 Progreso.Borrar();
                 Progreso.OlvidarLlaves();
                 MenuPrincipal.SaltarLaProximaVez = true;   // directamente a la caída, sin el menú
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             }
-            if (GUI.Button(new Rect(w / 2 + 10, h * 0.6f, bw, bh), "Salir", boton))
+            if (Anuario.Interfaz.EstiloUI.Boton(rSalir, "Salir"))
             {
 #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying = false;

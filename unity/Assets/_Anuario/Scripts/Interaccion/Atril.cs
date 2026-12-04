@@ -19,7 +19,6 @@ namespace Anuario.Interaccion
         private float aparicion;       // 0..1 para el fundido del libro en pantalla
         private float giroPagina;      // animación al pasar página
         private GUIStyle titulo, cuerpo, pie;
-        private Texture2D papel;
 
 
         private Vector3 Libro => transform.position + Vector3.up * alturaLibro * Escala;
@@ -71,28 +70,18 @@ namespace Anuario.Interaccion
         {
             if (titulo != null) return;
             int h = Screen.height;
-            titulo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontSize = Mathf.RoundToInt(h * 0.042f), fontStyle = FontStyle.Bold, wordWrap = true };
+            titulo = new GUIStyle(GUI.skin.label) { font = Anuario.Interfaz.EstiloUI.Cinzel, alignment = TextAnchor.UpperCenter, fontSize = Mathf.RoundToInt(h * 0.04f), fontStyle = FontStyle.Bold, wordWrap = true };
             cuerpo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(h * 0.024f), wordWrap = true, richText = true };
-            pie = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter, fontSize = Mathf.RoundToInt(h * 0.018f), richText = true, wordWrap = true };
+            pie = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter, fontSize = Mathf.Max(18, Mathf.RoundToInt(h * 0.02f)), richText = true, wordWrap = true };
             titulo.normal.textColor = new Color(0.25f, 0.13f, 0.06f);
             cuerpo.normal.textColor = new Color(0.18f, 0.11f, 0.06f);
             pie.normal.textColor = new Color(0.35f, 0.25f, 0.15f);
-            // papel envejecido procedural (sin texturas extra)
-            papel = new Texture2D(64, 64) { wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < 64; y++)
-                for (int x = 0; x < 64; x++)
-                {
-                    float bx = Mathf.Abs(x - 31.5f) / 32f, by = Mathf.Abs(y - 31.5f) / 32f;
-                    float borde = Mathf.Clamp01(Mathf.Max(bx, by) * 1.3f - 0.55f);
-                    float n = Mathf.PerlinNoise(x * 0.15f, y * 0.15f) * 0.12f;
-                    papel.SetPixel(x, y, Color.Lerp(new Color(0.86f, 0.78f, 0.6f), new Color(0.55f, 0.42f, 0.25f), borde + n));
-                }
-            papel.Apply();
         }
 
         private void OnGUI()
         {
             if (!Abierto || aparicion <= 0.01f || indice == null) return;
+            Anuario.Interfaz.EstiloUI.Empezar(Anuario.Interfaz.EstiloUI.Estilo.Pergamino);   // el libro: pergamino quemado
             Estilos();
             float w = Screen.width, h = Screen.height;
             float pw = Mathf.Min(w * 0.38f, h * 0.62f), ph = h * 0.78f;
@@ -100,7 +89,7 @@ namespace Anuario.Interaccion
             var der = new Rect(w / 2, h * 0.1f, pw, ph);
             var col = GUI.color;
             GUI.color = new Color(1, 1, 1, aparicion);
-            GUI.DrawTexture(izq, papel); GUI.DrawTexture(der, papel);
+            Anuario.Interfaz.EstiloUI.Panel(new Rect(izq.x, izq.y, pw * 2f, ph));   // las dos páginas en una hoja
             GUI.color = new Color(0.2f, 0.12f, 0.05f, 0.6f * aparicion);
             GUI.DrawTexture(new Rect(w / 2 - 2, h * 0.1f, 4, ph), Texture2D.whiteTexture);   // lomo
             GUI.color = new Color(1, 1, 1, aparicion * (1f - giroPagina * 0.8f));

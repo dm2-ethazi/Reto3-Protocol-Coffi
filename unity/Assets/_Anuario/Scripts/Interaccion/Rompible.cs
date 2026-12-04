@@ -1,12 +1,14 @@
 using Anuario.Juego;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Anuario.Interaccion
 {
     /// <summary>
     /// Montón de escombros que tapa algo (el cofre de la capilla de Gryffindor) y que se rompe con el Rayo:
-    /// salta polvo y piedras, se hunde y desaparece. Si su casa ya tiene el emblema encontrado, empieza roto.
-    /// El objeto se llama Escombros_Rompibles_<Casa>.
+    /// el montón revienta en pedazos de roca con física (salen despedidos desde donde pega el rayo, rebotan por el
+    /// suelo y al rato se hunden y desaparecen) y se levanta una nube de polvo. Si su casa ya tiene el emblema
+    /// encontrado, empieza roto. El objeto se llama Escombros_Rompibles_&lt;Casa&gt;.
     /// </summary>
     public class Rompible : Interactuable
     {
@@ -16,51 +18,160 @@ namespace Anuario.Interaccion
         /// <summary>Sigue entero y tapando lo que haya debajo (el cofre de Gryffindor).</summary>
         public bool Tapando => !roto && isActiveAndEnabled;
         public override void Interactuar(InteraccionJugador jugador) =>
-            Progreso.Avisar(Anuario.Jugador.Entrada.UsandoMando ? "Con las manos no se mueven: elige el Rayo (RB) y dispara (RT)" : "Con las manos no se mueven: elige el Rayo (1) y haz clic");
+            Progreso.Avisar(Anuario.Jugador.Entrada.UsandoMando ? $"Con las manos no se mueven: elige el Rayo ({Anuario.Jugador.Entrada.Boton("rb")}) y dispara ({Anuario.Jugador.Entrada.Boton("rt")})" : "Con las manos no se mueven: elige el Rayo (1) y haz clic");
 
-        [SerializeField] private float duracion = 0.8f;
-        private bool roto; private float t;
-        private Vector3 escalaInicial, posInicial;
+        [SerializeField, Tooltip("Pedazos de roca que salen al romperse")] private int pedazos = 16;
+        [SerializeField, Tooltip("Segundos que quedan los pedazos en el suelo antes de hundirse")] private float vidaPedazos = 6f;
+        private bool roto;
 
         private void Start()
         {
-            if (Progreso.TryCasa(name, out var c) && Progreso.Encontrado(c)) { gameObject.SetActive(false); return; }
-            escalaInicial = transform.localScale; posInicial = transform.position;
+            if (Progreso.TryCasa(name, out var c) && Progreso.Encontrado(c)) gameObject.SetActive(false);
         }
 
-        public void Romper()
+        public void Romper() => Romper(transform.position + Vector3.up * 0.3f - transform.forward);
+
+        /// <summary>Revienta el montón; los pedazos salen despedidos alejándose de <paramref name="impacto"/>.</summary>
+        public void Romper(Vector3 impacto)
         {
             if (roto) return;
             roto = true;
+            // caja del montón (de sus mallas) antes de esconderlo
+            var caja = new Bounds(transform.position + Vector3.up * 0.4f, Vector3.one);
+            bool hay = false;
+            foreach (var r in GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled) continue;
+                if (!hay) { caja = r.bounds; hay = true; } else caja.Encapsulate(r.bounds);
+            }
             foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
-            Polvo(transform.position + Vector3.up * 0.4f);
+            foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = false;
+
+            Pedazos(caja, impacto);
+            Polvo(caja);
             Progreso.Avisar("Los escombros saltan en pedazos");
+            gameObject.SetActive(false);
         }
+
+        private void Pedazos(Bounds caja, Vector3 impacto)
+        {
+            // las rocas de los derrumbes de la sala (Escombros.cs); si no hay, trozos de la malla del propio montón
+            var mf = GetComponentInChildren<MeshFilter>(true);
+            var mr = GetComponentInChildren<MeshRenderer>(true);
+            for (int i = 0; i < pedazos; i++)
+            {
+                if (!Anuario.Ambiente.Escombros.PiedraSuelta(out var malla, out var mat))
+                {
+                    if (mf == null || mr == null) return;
+                    malla = mf.sharedMesh; mat = mr.sharedMaterial;
+                }
+                if (malla == null) continue;
+                float tam = Random.Range(0.16f, 0.42f);   // metros, de canto a canto
+                var go = new GameObject("Pedazo_Escombros");
+                go.transform.position = new Vector3(Random.Range(caja.min.x, caja.max.x) * 0.8f + caja.center.x * 0.2f,
+                    Mathf.Lerp(caja.min.y, caja.max.y, Random.Range(0.3f, 0.9f)),
+                    Random.Range(caja.min.z, caja.max.z) * 0.8f + caja.center.z * 0.2f);
+                go.transform.rotation = Random.rotation;
+                go.transform.localScale = Vector3.one * (tam / Mathf.Max(0.01f, malla.bounds.size.magnitude * 0.6f));
+                go.AddComponent<MeshFilter>().sharedMesh = malla;
+                var rend = go.AddComponent<MeshRenderer>(); rend.sharedMaterial = mat;
+                go.AddComponent<BoxCollider>();   // caja: barata y vale para cualquier malla (las convexas piden mallas legibles)
+                var rb = go.AddComponent<Rigidbody>();
+                rb.mass = Mathf.Max(0.3f, tam * tam * tam * 60f);
+                rb.interpolation = RigidbodyInterpolation.Interpolate;
+                rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;   // que no atraviesen el suelo al salir rápido
+                // hacia fuera desde el impacto, hacia arriba y girando
+                var fuera = go.transform.position - impacto; fuera.y = 0f;
+                if (fuera.sqrMagnitude < 0.01f) fuera = Random.insideUnitSphere;
+                fuera.y = 0f;
+                rb.linearVelocity = fuera.normalized * Random.Range(1.5f, 4f) + Vector3.up * Random.Range(1.5f, 3.8f);
+                rb.angularVelocity = Random.insideUnitSphere * 9f;
+                go.AddComponent<Pedazo>().Iniciar(vidaPedazos + Random.Range(0f, 1.5f));
+            }
+        }
+
+        private static Material matPolvo;
+        private static Texture2D texPolvo;
+
+        /// <summary>Nube de polvo marrón que se levanta y se aclara, y gravilla que cae.</summary>
+        private static void Polvo(Bounds caja)
+        {
+            var go = new GameObject("Polvo_Escombros"); go.transform.position = new Vector3(caja.center.x, caja.min.y + 0.3f, caja.center.z);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main; main.loop = false; main.duration = 0.5f; main.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 3.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.6f); main.startSize = new ParticleSystem.MinMaxCurve(0.5f, 1.3f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = -0.02f; main.startColor = new Color(0.42f, 0.36f, 0.3f, 0.55f); main.stopAction = ParticleSystemStopAction.Destroy;
+            main.maxParticles = 80;
+            var em = ps.emission; em.rateOverTime = 0; em.SetBursts(new[] { new ParticleSystem.Burst(0f, 36) });
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Hemisphere; sh.radius = Mathf.Max(0.5f, caja.extents.x);
+            var vel = ps.limitVelocityOverLifetime; vel.enabled = true; vel.limit = 0.6f; vel.dampen = 0.15f;
+            var tam = ps.sizeOverLifetime; tam.enabled = true; tam.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.6f, 1f, 1.8f));
+            var col = ps.colorOverLifetime; col.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                      new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.08f), new GradientAlphaKey(0.6f, 0.5f), new GradientAlphaKey(0f, 1f) });
+            col.color = g;
+            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = MaterialPolvo();
+            ps.Play();
+        }
+
+        /// <summary>Partículas transparentes (mezcla normal, no aditiva) con una mancha redonda y difusa.</summary>
+        private static Material MaterialPolvo()
+        {
+            if (matPolvo != null) return matPolvo;
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
+            matPolvo = new Material(shader);
+            matPolvo.SetFloat("_Surface", 1f);
+            matPolvo.SetFloat("_Blend", 0f);   // alfa
+            matPolvo.SetOverrideTag("RenderType", "Transparent");
+            matPolvo.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            matPolvo.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            matPolvo.SetInt("_ZWrite", 0);
+            matPolvo.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            matPolvo.renderQueue = (int)RenderQueue.Transparent;
+            if (texPolvo == null)
+            {
+                const int n = 64;
+                texPolvo = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                        float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                        // un poco de grumo para que no parezca un círculo perfecto
+                        a *= 0.75f + 0.25f * Mathf.PerlinNoise(x * 0.15f, y * 0.15f);
+                        texPolvo.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
+                    }
+                texPolvo.Apply();
+            }
+            matPolvo.SetTexture("_BaseMap", texPolvo);
+            return matPolvo;
+        }
+    }
+
+    /// <summary>Pedazo de roca suelto: rueda con la física y, pasado un rato, se queda quieto, se hunde y desaparece.</summary>
+    internal class Pedazo : MonoBehaviour
+    {
+        private float vida, t;
+        private bool hundiendo;
+
+        public void Iniciar(float segundos) => vida = segundos;
 
         private void Update()
         {
-            if (!roto) return;
-            t += Time.deltaTime / duracion;
-            float k = Mathf.SmoothStep(0, 1, t);
-            transform.localScale = Vector3.Lerp(escalaInicial, escalaInicial * 0.2f, k);
-            transform.position = posInicial + Vector3.down * 0.4f * k;
-            if (t >= 1f) gameObject.SetActive(false);
-        }
-
-        private static void Polvo(Vector3 p)
-        {
-            var go = new GameObject("Polvo_Escombros"); go.transform.position = p;
-            var ps = go.AddComponent<ParticleSystem>();
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = ps.main; main.loop = false; main.duration = 1f; main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.8f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1f, 3.5f); main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.25f);
-            main.gravityModifier = 0.6f; main.startColor = new Color(0.45f, 0.42f, 0.38f, 0.8f); main.stopAction = ParticleSystemStopAction.Destroy;
-            var em = ps.emission; em.rateOverTime = 0; em.SetBursts(new[] { new ParticleSystem.Burst(0f, 60) });
-            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Hemisphere; sh.radius = 0.6f;
-            var r = go.GetComponent<ParticleSystemRenderer>();
-            var s = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (s != null) r.sharedMaterial = new Material(s);
-            ps.Play();
+            t += Time.deltaTime;
+            if (!hundiendo && t >= vida)
+            {
+                hundiendo = true;
+                var rb = GetComponent<Rigidbody>(); if (rb != null) rb.isKinematic = true;
+                var c = GetComponent<Collider>(); if (c != null) c.enabled = false;
+            }
+            if (!hundiendo) return;
+            transform.position += Vector3.down * 0.25f * Time.deltaTime;
+            if (t >= vida + 1.6f) Destroy(gameObject);
         }
     }
 }

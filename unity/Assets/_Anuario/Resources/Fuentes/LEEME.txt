@@ -1,0 +1,4 @@
+Fuentes de la interfaz (licencia SIL Open Font License 1.1: se pueden usar y distribuir con el juego).
+- Cinzel (títulos y botones): https://github.com/NDISCOVER/Cinzel  -> OFL_Cinzel.txt
+- Open Sans (textos, la del contrato para textos largos): https://github.com/googlefonts/opensans  -> OFL_OpenSans.txt
+Descargadas de github.com/google/fonts (ofl/cinzel y ofl/opensans). Las usa Scripts/Interfaz/EstiloUI.cs.

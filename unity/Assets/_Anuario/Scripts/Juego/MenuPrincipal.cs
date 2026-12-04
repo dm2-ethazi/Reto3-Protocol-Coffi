@@ -1,4 +1,5 @@
-using Anuario.Jugador;
+﻿using Anuario.Jugador;
+using Anuario.Interfaz;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -24,7 +25,7 @@ namespace Anuario.Juego
         private float t, fundido = 1f;
         private int foco;
         private bool confirmarNueva;
-        private GUIStyle titulo, subtitulo, boton, botonFoco, pie;
+        private GUIStyle titulo, subtitulo, pie;
         private int altoEstilos;
 
         private bool HayPartida => PlayerPrefs.HasKey("Anuario.Progreso.v1") && Progreso.IntroVista;
@@ -141,19 +142,17 @@ namespace Anuario.Juego
             Destroy(this);
         }
 
-        private static Texture2D degradado;
-        /// <summary>Negro a la izquierda que se desvanece hacia la derecha, suave (filtrado bilineal y curva).</summary>
-        private static Texture2D Degradado()
+        /// <summary>Texto con una sombra negra difusa (varias copias desplazadas) para leerse sobre la sala sin panel.</summary>
+        private static void ConSombra(Rect r, string t, GUIStyle e)
         {
-            if (degradado != null) return degradado;
-            degradado = new Texture2D(256, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            for (int i = 0; i < 256; i++)
-            {
-                float u = i / 255f;
-                degradado.SetPixel(i, 0, new Color(0, 0, 0, 0.8f * Mathf.SmoothStep(1f, 0f, u)));
-            }
-            degradado.Apply();
-            return degradado;
+            var c = e.normal.textColor;
+            e.normal.textColor = new Color(0, 0, 0, 0.35f); EstiloUI.SinRaton(e);
+            float d = Mathf.Max(1f, Screen.height / 540f);
+            for (int i = -1; i <= 1; i++)
+                for (int j = -1; j <= 1; j++)
+                    GUI.Label(new Rect(r.x + i * d + d, r.y + j * d + d, r.width, r.height), t, e);
+            e.normal.textColor = c; EstiloUI.SinRaton(e);
+            GUI.Label(r, t, e);
         }
 
         private void Estilos()
@@ -161,58 +160,59 @@ namespace Anuario.Juego
             int h = Screen.height;
             if (titulo != null && altoEstilos == h) return;
             altoEstilos = h;
-            titulo = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(h * 0.075f), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
-            titulo.normal.textColor = new Color(0.93f, 0.82f, 0.55f);
-            subtitulo = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(h * 0.024f), fontStyle = FontStyle.Italic, alignment = TextAnchor.MiddleLeft };
-            subtitulo.normal.textColor = new Color(0.8f, 0.76f, 0.68f);
-            boton = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(h * 0.034f), alignment = TextAnchor.MiddleLeft };
-            boton.normal.textColor = new Color(0.78f, 0.74f, 0.66f); boton.hover.textColor = Color.white;
-            botonFoco = new GUIStyle(boton) { fontStyle = FontStyle.Bold }; botonFoco.normal.textColor = new Color(0.98f, 0.88f, 0.6f);
-            pie = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(h * 0.018f), alignment = TextAnchor.LowerLeft };
-            pie.normal.textColor = new Color(0.6f, 0.57f, 0.5f);
+            titulo = new GUIStyle(GUI.skin.label) { font = EstiloUI.Cinzel, fontSize = Mathf.RoundToInt(h * 0.06f), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+            titulo.normal.textColor = EstiloUI.ColTitulo;
+            subtitulo = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(h * 0.026f), fontStyle = FontStyle.Italic, alignment = TextAnchor.MiddleLeft, wordWrap = true };
+            subtitulo.normal.textColor = EstiloUI.ColTexto;
+            pie = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(h * 0.022f), alignment = TextAnchor.MiddleLeft };
+            pie.normal.textColor = EstiloUI.ColApagado;
+            EstiloUI.SinRaton(titulo); EstiloUI.SinRaton(subtitulo); EstiloUI.SinRaton(pie);   // que no se iluminen con el ratón
         }
 
         private void OnGUI()
         {
             if (!Activo || ajustes.Abierto) return;
+            EstiloUI.Empezar();   // menú principal con el mismo estilo que los ajustes (Brasa): la cripta se ve detrás
             Estilos();
             float W = Screen.width, H = Screen.height;
             var col = GUI.color;
-            // degradado oscuro a la izquierda para leer el menú y fundido entre salas
-            // una sola textura con el degradado (antes eran 24 franjas y se veían rayas verticales)
-            GUI.color = Color.white; GUI.DrawTexture(new Rect(0, 0, W * 0.65f, H), Degradado());
+            // sin velo: la sala se ve entera; solo el fundido negro entre salas
             GUI.color = new Color(0, 0, 0, fundido); GUI.DrawTexture(new Rect(0, 0, W, H), Texture2D.whiteTexture);
             GUI.color = col;
-            float x = W * 0.08f, y = H * 0.22f;
-            GUI.Label(new Rect(x, y, W * 0.6f, H * 0.1f), "El Anuario Perdido", titulo);
-            GUI.Label(new Rect(x, y + H * 0.09f, W * 0.6f, H * 0.05f), "Escapa de la cripta con el anuario de la promoción", subtitulo);
-            y += H * 0.22f;
             var ops = Opciones;
+            // sin recuadro: solo el texto sobre la sala, con una sombra suave para que se lea (Ivan no quiere panel)
+            float x = W * 0.07f, y = H * 0.18f, pad = H * 0.045f;
+            float ancho = Mathf.Max(W * 0.3f, titulo.CalcSize(new GUIContent("El Anuario Perdido")).x + 2 * pad);
+            float alto = H * 0.06f, altoBotones = ops.Length * alto * 1.12f;
+            var marco = new Rect(x, y, ancho, pad + H * 0.2f + altoBotones + H * 0.07f + pad * 0.5f);
+            float cx = marco.x + pad, cw = marco.width - 2 * pad, cy = marco.y + pad;
+            ConSombra(new Rect(cx, cy, cw, H * 0.09f), "El Anuario Perdido", titulo);
+            ConSombra(new Rect(cx, cy + H * 0.09f, cw, H * 0.06f), "Escapa de la cripta con el anuario de la promoción", subtitulo);
+            EstiloUI.Separador(cx, cy + H * 0.165f, cw);
+            cy += H * 0.2f;
             // con la confirmación abierta no se dibujan los botones del menú: quedaban debajo y se pulsaban a la vez
             for (int i = 0; i < ops.Length && !confirmarNueva; i++)
             {
                 bool activa = i != 0 || HayPartida;
-                var r = new Rect(x, y + i * H * 0.075f, W * 0.3f, H * 0.065f);
-                if (r.Contains(Event.current.mousePosition) && activa) foco = i;
+                var r = new Rect(cx, cy + i * alto * 1.12f, cw, alto);
+                if (EstiloUI.ZonaBoton(r, ops[i], 0.028f).Contains(Event.current.mousePosition) && activa) foco = i;   // ratón sobre el texto: pasa a ser la elegida
                 GUI.enabled = activa;
-                if (GUI.Button(r, (foco == i ? "›  " : "   ") + ops[i], foco == i ? botonFoco : boton)) Elegir(i);
+                // la opción elegida (ratón, flechas o mando) brilla como una brasa, igual que en pausa y ajustes
+                if (EstiloUI.Boton(r, ops[i], foco == i && activa, 0.028f)) Elegir(i);
                 GUI.enabled = true;
             }
-            GUI.Label(new Rect(x, H * 0.9f, W * 0.8f, H * 0.05f), Entrada.UsandoMando ? "Cruceta: elegir   ·   A: aceptar" : "Ratón o flechas: elegir   ·   Intro: aceptar", pie);
+            ConSombra(new Rect(cx, marco.yMax - pad * 0.5f - H * 0.05f, cw, H * 0.04f), Entrada.UsandoMando ? $"Cruceta: elegir   ·   {Entrada.Boton("sur")}: aceptar" : "Ratón o flechas: elegir   ·   Intro: aceptar", pie);
             if (confirmarNueva)
             {
-                GUI.color = new Color(0, 0, 0, 0.85f); GUI.DrawTexture(new Rect(0, 0, W, H), Texture2D.whiteTexture);
-                var panel = new Rect(W * 0.3f, H * 0.36f, W * 0.4f, H * 0.26f);
-                GUI.color = new Color(0.72f, 0.56f, 0.25f); GUI.DrawTexture(new Rect(panel.x - 2, panel.y - 2, panel.width + 4, panel.height + 4), Texture2D.whiteTexture);
-                GUI.color = new Color(0.106f, 0.137f, 0.25f); GUI.DrawTexture(panel, Texture2D.whiteTexture);
-                GUI.color = col;
-                var centrado = new GUIStyle(subtitulo) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontStyle = FontStyle.Normal };
-                GUI.Label(new Rect(panel.x + 20, panel.y + H * 0.03f, panel.width - 40, H * 0.09f), "¿Empezar de nuevo?\nSe perderá la partida guardada.", centrado);
-                var bSi = new GUIStyle(botonFoco) { alignment = TextAnchor.MiddleCenter };
-                var bNo = new GUIStyle(boton) { alignment = TextAnchor.MiddleCenter };
-                float bw = panel.width * 0.4f, bh = H * 0.065f, by = panel.yMax - bh - H * 0.03f;
-                if (GUI.Button(new Rect(panel.x + panel.width * 0.07f, by, bw, bh), Entrada.UsandoMando ? "(A) Sí, empezar" : "Sí, empezar (Intro)", bSi)) Empezar(true);
-                if (GUI.Button(new Rect(panel.xMax - panel.width * 0.07f - bw, by, bw, bh), Entrada.UsandoMando ? "(B) No" : "No (Esc)", bNo)) confirmarNueva = false;
+                EstiloUI.Velo(0.8f);
+                var panel = new Rect(W * 0.3f, H * 0.34f, W * 0.4f, H * 0.3f);
+                EstiloUI.Panel(panel);
+                GUI.Label(new Rect(panel.x, panel.y + H * 0.03f, panel.width, H * 0.05f), "¿Empezar de nuevo?", EstiloUI.Titulo(0.034f));
+                EstiloUI.Separador(panel.x + panel.width * 0.2f, panel.y + H * 0.09f, panel.width * 0.6f);
+                GUI.Label(new Rect(panel.x + 20, panel.y + H * 0.105f, panel.width - 40, H * 0.05f), "Se perderá la partida guardada.", EstiloUI.Texto(0.026f, TextAnchor.MiddleCenter));
+                float bw = panel.width * 0.4f, bh = H * 0.062f, by = panel.yMax - bh - H * 0.03f;
+                if (EstiloUI.Boton(new Rect(panel.x + panel.width * 0.07f, by, bw, bh), Entrada.UsandoMando ? $"({Entrada.Boton("sur")}) Sí, empezar" : "Sí, empezar", Entrada.UsandoMando, 0.022f)) Empezar(true);   // marcado fijo solo con mando; con ratón, al pasar por encima
+                if (EstiloUI.Boton(new Rect(panel.xMax - panel.width * 0.07f - bw, by, bw, bh), Entrada.UsandoMando ? $"({Entrada.Boton("este")}) No" : "No", false, 0.022f)) confirmarNueva = false;
             }
         }
     }

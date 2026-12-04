@@ -7,10 +7,12 @@ namespace Anuario.Interaccion
     /// Página suelta del anuario (el objeto se llama Pagina_&lt;n&gt;), guardada en un cofre: aparece flotando encima al
     /// abrirlo y con E se recoge. Las encontradas se ven en el libro del atril, con las fotos de la clase que lleva cada una
     /// (<see cref="DatosAnuario"/>; hoy del asset local, luego de la API). Coleccionable: no hace falta para acabar.
-    /// La hoja se hace por código (pergamino curvado que brilla un poco).
+    /// La hoja es el pergamino de TRELLIS de la nota del inicio (Modelos/Decoracion/nota), puesto de pie.
     /// </summary>
     public class PaginaAnuario : Interactuable
     {
+        [SerializeField] private GameObject modeloHoja;   // pergamino tumbado (Y arriba), el mismo de la nota
+        [SerializeField] private float altoHoja = 0.28f;
         private int numero;
         private Cofre cofre;
         private Renderer[] renders;
@@ -66,56 +68,17 @@ namespace Anuario.Interaccion
             gameObject.SetActive(false);
         }
 
-        /// <summary>Hoja de pergamino de 21 x 28 cm algo curvada, con líneas de texto y un recuadro de foto.</summary>
+        /// <summary>Pone de pie el pergamino de TRELLIS: su largo (Z) pasa a ser el alto y flota algo por encima del pivote.</summary>
         private void CrearHoja()
         {
-            const int n = 8; float w = 0.21f, h = 0.28f;
-            var v = new Vector3[(n + 1) * 2 * 2]; var uv = new Vector2[v.Length]; var t = new int[n * 12];
-            for (int cara = 0; cara < 2; cara++)
-                for (int i = 0; i <= n; i++)
-                    for (int j = 0; j < 2; j++)
-                    {
-                        float u = (float)i / n; int k = cara * (n + 1) * 2 + i * 2 + j;
-                        v[k] = new Vector3((u - 0.5f) * w, 0.04f + j * h, Mathf.Sin(u * Mathf.PI) * 0.025f + (cara == 1 ? 0.001f : 0f));
-                        uv[k] = new Vector2(u, j);
-                    }
-            int q = 0;
-            for (int cara = 0; cara < 2; cara++)
-                for (int i = 0; i < n; i++)
-                {
-                    int a = cara * (n + 1) * 2 + i * 2;
-                    if (cara == 0) { t[q++] = a; t[q++] = a + 1; t[q++] = a + 2; t[q++] = a + 2; t[q++] = a + 1; t[q++] = a + 3; }
-                    else { t[q++] = a; t[q++] = a + 2; t[q++] = a + 1; t[q++] = a + 2; t[q++] = a + 3; t[q++] = a + 1; }
-                }
-            var m = new Mesh { name = "Pagina" }; m.vertices = v; m.uv = uv; m.triangles = t; m.RecalculateNormals(); m.RecalculateBounds();
-            var go = new GameObject("Hoja"); go.transform.SetParent(transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = m;
-            var mr = go.AddComponent<MeshRenderer>();
-            var sh = Shader.Find("Universal Render Pipeline/Lit");
-            var mat = new Material(sh); mat.SetTexture("_BaseMap", TexturaHoja()); mat.SetFloat("_Smoothness", 0.1f);
-            mat.SetColor("_EmissionColor", new Color(0.25f, 0.2f, 0.12f)); mat.EnableKeyword("_EMISSION");
-            mr.sharedMaterial = mat;
-        }
-
-        private static Texture2D textura;
-        private static Texture2D TexturaHoja()
-        {
-            if (textura != null) return textura;
-            const int W = 128, H = 170; textura = new Texture2D(W, H);
-            for (int y = 0; y < H; y++)
-                for (int x = 0; x < W; x++)
-                {
-                    float borde = Mathf.Clamp01(Mathf.Max(Mathf.Abs(x - W / 2f) / (W / 2f), Mathf.Abs(y - H / 2f) / (H / 2f)) * 1.4f - 0.85f);
-                    var c = Color.Lerp(new Color(0.88f, 0.8f, 0.62f), new Color(0.55f, 0.42f, 0.25f), borde + Mathf.PerlinNoise(x * 0.1f, y * 0.1f) * 0.1f);
-                    bool foto = x > 18 && x < 58 && y > 95 && y < 145;                    // recuadro de foto
-                    bool linea = x > 66 && x < 112 && (y % 12) < 2 && y > 60 && y < 150;    // renglones
-                    bool linea2 = x > 18 && x < 112 && (y % 12) < 2 && y > 15 && y < 85;
-                    if (foto) c = Color.Lerp(c, new Color(0.35f, 0.28f, 0.2f), 0.6f);
-                    if (linea || linea2) c *= 0.7f;
-                    textura.SetPixel(x, y, c);
-                }
-            textura.Apply();
-            return textura;
+            if (modeloHoja == null) { Debug.LogWarning($"{name}: falta el modelo de la hoja"); return; }
+            var h = Instantiate(modeloHoja, transform).transform; h.name = "Hoja";
+            var mf = h.GetComponentInChildren<MeshFilter>();
+            float largo = mf != null && mf.sharedMesh != null ? Mathf.Max(0.01f, mf.sharedMesh.bounds.size.z) : 1f;
+            float s = altoHoja / largo;
+            h.localScale = Vector3.one * s;
+            h.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            h.localPosition = new Vector3(0f, 0.04f + altoHoja * 0.5f, 0f);
         }
     }
 }

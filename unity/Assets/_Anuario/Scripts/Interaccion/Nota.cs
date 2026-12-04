@@ -22,7 +22,6 @@ namespace Anuario.Interaccion
 
         private float aparicion;
         private GUIStyle estilo;
-        private Texture2D papel;
 
         public override string Aviso => "E - Leer la nota";
         protected override Vector3 PuntoFoco => transform.position;
@@ -35,27 +34,19 @@ namespace Anuario.Interaccion
         private void OnGUI()
         {
             if (!Abierto || aparicion <= 0.01f) return;
+            Anuario.Interfaz.EstiloUI.Empezar(Anuario.Interfaz.EstiloUI.Estilo.Pergamino);   // la nota: pergamino quemado
             int h = Screen.height;
             if (estilo == null)
             {
                 estilo = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(h * 0.026f), wordWrap = true, alignment = TextAnchor.UpperLeft };
                 estilo.normal.textColor = new Color(0.2f, 0.12f, 0.06f);
-                papel = new Texture2D(64, 64) { wrapMode = TextureWrapMode.Clamp };
-                for (int y = 0; y < 64; y++)
-                    for (int x = 0; x < 64; x++)
-                    {
-                        float bx = Mathf.Abs(x - 31.5f) / 32f, by = Mathf.Abs(y - 31.5f) / 32f;
-                        float borde = Mathf.Clamp01(Mathf.Max(bx, by) * 1.4f - 0.6f) + Mathf.PerlinNoise(x * 0.2f, y * 0.2f) * 0.15f;
-                        papel.SetPixel(x, y, Color.Lerp(new Color(0.88f, 0.8f, 0.62f), new Color(0.5f, 0.38f, 0.22f), borde));
-                    }
-                papel.Apply();
             }
             float w = Mathf.Min(Screen.width * 0.5f, h * 0.75f), alto = h * 0.8f;
             var r = new Rect((Screen.width - w) / 2, h * 0.1f, w, alto);
             var col = GUI.color;
             GUI.color = new Color(1, 1, 1, aparicion);
-            GUI.DrawTexture(r, papel);
-            float m = w * 0.09f;
+            Anuario.Interfaz.EstiloUI.Panel(r);
+            float m = w * 0.1f;
             GUI.Label(new Rect(r.x + m, r.y + m, r.width - 2 * m, r.height - 2 * m), texto, estilo);
             GUI.color = col;
         }

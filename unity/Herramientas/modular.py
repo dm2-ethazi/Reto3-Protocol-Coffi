@@ -328,8 +328,8 @@ def FBX_IA(n):
 for _n in IA_USAR:
     if os.path.exists(BASE+f'/{rutas.carpeta(_n)}/{_n}.obj.meta'): F[_n]=FBX_IA(_n)
 SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','AmbienteMagico','TintePorCasa','ZonaNiebla','NieblaPorZonas','FuegoParticulas','SonidoAmbiente','HazPolvo','Escombros','SombrasPorCalidad','AguasVivas','CortinaTerciopelo','MusicaTension')}
-# sonidos sintetizados (Herramientas/sonidos.py): referencia a un AudioClip y lista de clips para los campos de los scripts
-AU={os.path.basename(f)[:-9]:re.search(r'guid: (\w+)',open(f).read()).group(1) for f in glob.glob(BASE+'/Audio/*.wav.meta')}
+# sonidos CC0 (Herramientas/sonidos_cc0.py; .wav los cortos y .ogg los largos): referencia a un AudioClip y lista de clips para los campos de los scripts
+AU={os.path.basename(f)[:-9]:re.search(r'guid: (\w+)',open(f).read()).group(1) for f in glob.glob(BASE+'/Audio/*.wav.meta')+glob.glob(BASE+'/Audio/*.ogg.meta')}
 CLIP=lambda n: f'{{fileID: 8300000, guid: {AU[n]}, type: 3}}'
 CLIPS=lambda pre: '\n'+'\n'.join(f'  - {CLIP(n)}' for n in sorted(AU) if n.startswith(pre))
 SI={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Interaccion/{n}.cs.meta').read()).group(1) for n in ('InteraccionJugador','Retrato','Reja','Atril','Cofre','BolaCristal','Emblema','Nota','Sello','Rompible','PaginaAnuario')}
@@ -470,23 +470,36 @@ _l=Prefab(KIT,'KIT_Llave_Alada'); _l.root.static=False   # llave de TRELLIS (var
 if os.path.exists(BASE+'/Modelos/Decoracion/llave_alada/llave_alada.obj.meta'):
     PI(OBJ('llave_alada','Modelos/Decoracion/llave_alada'),'Modelo',_l.root,(0,-0.2,0),0,0.4)   # 40 cm de ala a ala, centrada en el pivote
 _l.root.scripts.append((SJ['LlaveAlada'],{'sonidoCaida':CLIP('Reja_Golpe')},next(ids))); _l.save(); PREF['llave_alada']=_l
-_j=Prefab(KIT,'KIT_Jaula'); _j.root.static=False         # sin modelo hijo: JaulaEmblema.cs hace los barrotes
-_j.root.scripts.append((SJ['JaulaEmblema'],{'materialBarrotes':_HIERRO,'sonidoCadena':CLIP('Reja_Subir')},next(ids))); _j.save(); PREF['jaula']=_j
+_j=Prefab(KIT,'KIT_Jaula'); _j.root.static=False         # modelo de TRELLIS; la cadena y los candados los pone JaulaEmblema.cs
+if os.path.exists(BASE+'/Modelos/Mobiliario/jaula/jaula.obj.meta'):
+    # jaula de hierro gótica de TRELLIS (opción E que eligió Ivan, dic. 2026): 58 cm de ancho, como la de barrotes de antes
+    _tj=f'{BASE}/Modelos/Mobiliario/jaula/jaula.obj'; _Vj=modelos_trellis.vertices(_tj)
+    PI(OBJ('jaula','Modelos/Mobiliario/jaula'),'Modelo',_j.root,(0,0,0),0,round(0.58/float(np.ptp(_Vj[:,0])),4))
+# cadena (pieza de eslabones) y candados: modelos de TRELLIS que JaulaEmblema.cs instancia (la cadena es una cuerda de Verlet)
+_MOD=lambda n: '{fileID: 919132149155446097, guid: %s, type: 3}'%re.search(r'guid: (\w+)',open(BASE+f'/Modelos/Mobiliario/{n}/{n}.obj.meta').read()).group(1)
+_j.root.scripts.append((SJ['JaulaEmblema'],{'sonidoCadena':CLIP('Reja_Subir'),'modeloEslabon':_MOD('eslabon'),'modeloCandado':_MOD('candado')},next(ids))); _j.save(); PREF['jaula']=_j
 _el=Prefab(KIT,'KIT_Elfo'); _el.root.static=False
-_el.root.scripts.append((SJ['ElfoEncadenado'],{'hierro':_HIERRO,'sonidoRomper':CLIP('Reja_Golpe'),'sonidoDesaparecer':CLIP('Hechizo_Impacto')},next(ids)))
+_el.root.scripts.append((SJ['ElfoEncadenado'],{'modeloEslabon':_MOD('eslabon'),'sonidoRomper':CLIP('Reja_Golpe'),'sonidoDesaparecer':CLIP('Hechizo_Impacto')},next(ids)))
 if os.path.exists(BASE+'/Modelos/Decoracion/elfo/elfo.obj.meta'):
     PI(OBJ('elfo','Modelos/Decoracion/elfo'),'Modelo',_el.root,(0,0,0),180,0.9)   # elfo de TRELLIS (variante D), 90 cm; TRELLIS mira a +Z: girado hacia la sala (-Z)
 else: cube(_el.root,'Provisional',(0,0.45,0),(0.35,0.9,0.25),'Madera')
 _el.save(); PREF['elfo']=_el
-_pg=Prefab(KIT,'KIT_Pagina_Anuario'); _pg.root.static=False   # pagina suelta en un cofre; la hoja la hace PaginaAnuario.cs
-_pg.root.scripts.append((SI['PaginaAnuario'],{},next(ids))); _pg.save(); PREF['pagina']=_pg
+_pg=Prefab(KIT,'KIT_Pagina_Anuario'); _pg.root.static=False   # pagina suelta en un cofre; PaginaAnuario.cs pone de pie el pergamino de la nota
+_pg.root.scripts.append((SI['PaginaAnuario'],{'modeloHoja':'{fileID: 919132149155446097, guid: %s, type: 3}'%re.search(r'guid: (\w+)',open(BASE+'/Modelos/Decoracion/nota/nota.obj.meta').read()).group(1)},next(ids)))   # la hoja: el pergamino de la nota; _pg.save(); PREF['pagina']=_pg
 _rx=Prefab(KIT,'KIT_Raices_Escaneo'); _rx.root.static=True   # escaneo de Sketchfab (importar_sketchfab.CREDITOS_EXTRA), unidades a metros con 0,06
 if os.path.exists(BASE+'/Modelos/Decoracion/raices_escaneo/raices_escaneo.obj.meta'):
     PI(OBJ('raices_escaneo','Modelos/Decoracion/raices_escaneo'),'Modelo',_rx.root,(0,-0.03,0),0,0.06)
 _rx.save(); PREF['raices_escaneo']=_rx
 _sa=Prefab(KIT,'KIT_Salida_Cripta'); _sa.root.static=False   # frente -Z hacia la camara del anuario; el tunel sigue por +Z
 _sa.root.scripts.append((SJ['SalidaCripta'],{'sonidoLosa':CLIP('Reja_Subir')},next(ids)))
-cube(_sa.root,'Losa',(0,1.5,0.15),(2.9,3.1,0.35),'PiedraOscuraKit')
+_tl=f'{BASE}/Modelos/Mobiliario/losa_salida/losa_salida.obj'
+if os.path.exists(_tl+'.meta'):
+    # losa de granito tallado de TRELLIS (Ivan, dic. 2026): a 3,1 m de alto; lo que sobra de ancho y fondo queda en el muro y el túnel
+    _Vl=modelos_trellis.vertices(_tl); _sl=round(3.1/float(np.ptp(_Vl[:,1])),4)
+    _lo=GO('Losa',_sa.root,(0,0,0),static=False)                       # SalidaCripta.cs hunde este objeto
+    PI(OBJ('losa_salida','Modelos/Mobiliario/losa_salida'),'Modelo',_lo,(0,0,round(-0.025+float(np.ptp(_Vl[:,2]))*_sl/2,3)),180,_sl)
+    cube(_lo,'Colision',(0,1.5,0.15),(2.9,3.1,0.35),'PiedraOscuraKit')   # queda dentro del modelo
+else: cube(_sa.root,'Losa',(0,1.5,0.15),(2.9,3.1,0.35),'PiedraOscuraKit')
 GO('Luz_Fuera',_sa.root,(0,3.6,8.5),static=False,light=dict(col=(1.0,0.95,0.82),i=9.0,r=14,tipo='punto',ang=50,sombra=False))
 _sa.save(); PREF['salida_cripta']=_sa
 # ---------- ROCAS, SILLARES Y RAICES para Escombros.cs: un OBJ a detalle completo y otro LOD1 de cada una

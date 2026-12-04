@@ -236,14 +236,15 @@ namespace Anuario.Juego
         private void OnGUI()
         {
             if (MenuPrincipal.Activo || (!Progreso.NotaLeida && !Progreso.IntroVista)) return;
+            Anuario.Interfaz.EstiloUI.Empezar();
             int h = Screen.height;
             float esc = AjustesJuego.EscalaTexto;   // tamaño del texto (accesibilidad)
             if (estilo != null && estilo.fontSize != Mathf.RoundToInt(h * 0.026f * esc)) { estilo = null; objetivo = null; }
             if (estilo == null)
             {
                 estilo = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.026f * esc), wordWrap = true };
-                estilo.normal.textColor = new Color(1f, 0.9f, 0.7f);
-                letra = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(h * 0.022f), fontStyle = FontStyle.Bold };
+                estilo.normal.textColor = Anuario.Interfaz.EstiloUI.Tinta;
+                letra = new GUIStyle(GUI.skin.label) { font = Anuario.Interfaz.EstiloUI.Cinzel, alignment = TextAnchor.MiddleCenter, fontSize = Mathf.Max(18, Mathf.RoundToInt(h * 0.022f)), fontStyle = FontStyle.Bold };
                 letra.normal.textColor = new Color(1f, 0.95f, 0.85f);
             }
             float s = h * 0.045f, x0 = Screen.width - 4 * (s + 6) - 16, y0 = 16;
@@ -254,7 +255,8 @@ namespace Anuario.Juego
             {
                 var c = Progreso.Orden[i];
                 var r = new Rect(x0 + i * (s + 6), y0, s, s);
-                GUI.color = new Color(0, 0, 0, 0.45f); GUI.DrawTexture(r, Texture2D.whiteTexture);
+                Anuario.Interfaz.EstiloUI.Liso(r, Anuario.Interfaz.EstiloUI.FondoPanel);
+                Anuario.Interfaz.EstiloUI.Marco(r, 1f, Anuario.Interfaz.EstiloUI.Oro);
                 if (Progreso.Encontrado(c))
                 {
                     GUI.color = Progreso.Colocado(c) ? Colores[i] : Colores[i] * new Color(1, 1, 1, 0.55f);
@@ -268,18 +270,18 @@ namespace Anuario.Juego
             if (!string.IsNullOrEmpty(obj))
             {
                 objetivo ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(h * 0.021f * esc), wordWrap = true, richText = true };
-                objetivo.normal.textColor = new Color(0.95f, 0.88f, 0.7f);
+                objetivo.normal.textColor = Anuario.Interfaz.EstiloUI.Tinta;
                 var ro = new Rect(16, h * 0.06f, Screen.width * 0.32f, h * 0.1f);
                 float alto = objetivo.CalcHeight(new GUIContent("Objetivo: " + obj), ro.width);
-                GUI.color = new Color(0, 0, 0, 0.45f); GUI.DrawTexture(new Rect(ro.x - 8, ro.y - 4, ro.width + 16, alto + 8), Texture2D.whiteTexture);
-                GUI.color = Color.white; GUI.Label(new Rect(ro.x, ro.y, ro.width, alto), "<b>Objetivo:</b> " + obj, objetivo);
+                Anuario.Interfaz.EstiloUI.Panel(new Rect(ro.x - 12, ro.y - 8, ro.width + 24, alto + 16));
+                GUI.color = Color.white; GUI.Label(new Rect(ro.x, ro.y, ro.width, alto), "<color=#FFB561><b>Objetivo:</b></color> " + obj, objetivo);
             }
             if (!string.IsNullOrEmpty(actual))
             {
                 // por debajo del recuadro del objetivo (arriba a la izquierda), que antes quedaba tapado
                 var r = new Rect(Screen.width * 0.2f, h * 0.2f, Screen.width * 0.6f, h * 0.07f);
-                GUI.color = new Color(0, 0, 0, 0.5f); GUI.DrawTexture(r, Texture2D.whiteTexture);
-                GUI.color = Color.white; GUI.Label(r, actual, estilo);
+                GUI.color = Color.white; Anuario.Interfaz.EstiloUI.Panel(r);
+                GUI.Label(new Rect(r.x + 12, r.y, r.width - 24, r.height), actual, estilo);
             }
             GUI.color = col;
         }
