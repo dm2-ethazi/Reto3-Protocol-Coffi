@@ -26,7 +26,6 @@ public final class FichaController extends BaseController implements RoutedScree
     @FXML private Label locationValue;
     @FXML private Label mediaValue;
     @FXML private Label updatedValue;
-    @FXML private Label sourceValue;
     @FXML private Label birthValue;
     @FXML private Label deathValue;
     @FXML private Label familyValue;
@@ -95,7 +94,7 @@ public final class FichaController extends BaseController implements RoutedScree
         nameLabel.setText(Ui.orDash(value.nombre));
         houseLabel.setText(i18n.house(value.casa));
         styleHouse(value.casa);
-        roleLabel.setText(Ui.orDash(value.rol));
+        roleLabel.setText(value.rol == null || value.rol.isBlank() ? "—" : i18n.role(value.rol));
         vitalLabel.setText(value.vivo == null ? i18n.t("ficha.unknown")
                 : i18n.t(value.vivo ? "ficha.alive" : "ficha.dead"));
 
@@ -107,7 +106,6 @@ public final class FichaController extends BaseController implements RoutedScree
         locationValue.setText(location(value));
         mediaValue.setText(media(value));
         updatedValue.setText(Ui.orDash(value.actualizadoEn));
-        sourceValue.setText(Ui.orDash(value.potterdbId));
         birthValue.setText(Ui.orDash(value.nacimiento));
         deathValue.setText(Ui.orDash(value.muerte));
         familyValue.setText(Ui.list(value.familia));

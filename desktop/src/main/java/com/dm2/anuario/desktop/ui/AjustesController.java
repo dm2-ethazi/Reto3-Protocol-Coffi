@@ -1,6 +1,5 @@
 package com.dm2.anuario.desktop.ui;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -69,8 +68,7 @@ public final class AjustesController extends BaseController implements RoutedScr
         testButton.setDisable(true);
         Async.run(api::health, health -> {
             testButton.setDisable(false);
-            statusLabel.setText(i18n.t("ajustes.testOk",
-                    health.path("version").asText("—"), layers(health)));
+            statusLabel.setText(i18n.t("ajustes.testOk", health.path("version").asText("—")));
             statusLabel.getStyleClass().remove("error-text");
         }, error -> {
             testButton.setDisable(false);
@@ -164,22 +162,6 @@ public final class AjustesController extends BaseController implements RoutedScr
         applyConnection();
         config.language(languageBox.getSelectionModel().getSelectedIndex() == 1 ? "en" : "es");
         config.theme(themeBox.getSelectionModel().getSelectedIndex() == 1 ? "dark" : "light");
-    }
-
-    /** Capas que el servidor declara en /health; puede venir como array o como texto. */
-    private String layers(JsonNode health) {
-        JsonNode layers = health.get("capas");
-        if (layers == null || layers.isNull()) {
-            return "—";
-        }
-        if (layers.isArray()) {
-            List<String> values = new ArrayList<>();
-            for (JsonNode layer : layers) {
-                values.add(layer.asText());
-            }
-            return String.join(", ", values);
-        }
-        return layers.asText();
     }
 
     /** Ventana del control, que es la dueña de los diálogos. */

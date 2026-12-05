@@ -22,8 +22,6 @@
             <Region prefHeight="22"/>
             <Button fx:id="navAnuario" onAction="#openAnuario" styleClass="nav-button"
                     maxWidth="Infinity" mnemonicParsing="false"/>
-            <Button fx:id="navCapas" onAction="#openCapas" styleClass="nav-button"
-                    maxWidth="Infinity" mnemonicParsing="false"/>
             <Button fx:id="navAjustes" onAction="#openAjustes" styleClass="nav-button"
                     maxWidth="Infinity" mnemonicParsing="false"/>
             <Region VBox.vgrow="ALWAYS"/>

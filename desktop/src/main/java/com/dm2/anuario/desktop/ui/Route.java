@@ -10,11 +10,6 @@ public record Route(Destination destination, String slug, Character character) {
         return new Route(Destination.ANUARIO, null, null);
     }
 
-    /** Capas: documentos de BaseX, CSV/ANR1 y consultas XQuery. */
-    public static Route capas() {
-        return new Route(Destination.CAPAS, null, null);
-    }
-
     /** Ajustes: URL del servidor, token, idioma y tema. */
     public static Route ajustes() {
         return new Route(Destination.AJUSTES, null, null);

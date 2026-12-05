@@ -31,7 +31,6 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML private Label statusLabel;
     @FXML private Label versionLabel;
     @FXML private Button navAnuario;
-    @FXML private Button navCapas;
     @FXML private Button navAjustes;
     @FXML private Button helpButton;
     @FXML private Button aboutButton;
@@ -56,7 +55,6 @@ public final class ShellController extends BaseController implements Navigator {
     private void initialize() {
         loader = new ViewLoader(api, i18n, config, this);
         Ui.icon(navAnuario, "book");
-        Ui.icon(navCapas, "layers");
         Ui.icon(navAjustes, "settings");
         Ui.icon(helpButton, "help");
         Ui.icon(aboutButton, "info");
@@ -82,13 +80,6 @@ public final class ShellController extends BaseController implements Navigator {
     }
 
     @FXML
-    /** Capas: al venir del menú se descarta el historial. */
-    private void openCapas() {
-        history.clear();
-        render(Route.capas());
-    }
-
-    @FXML
     /** Ajustes: al venir del menú se descarta el historial. */
     private void openAjustes() {
         history.clear();
@@ -100,7 +91,6 @@ public final class ShellController extends BaseController implements Navigator {
     public void show(Destination destination) {
         switch (destination) {
             case ANUARIO -> openAnuario();
-            case CAPAS -> openCapas();
             case AJUSTES -> openAjustes();
             default -> render(current);
         }
@@ -188,8 +178,6 @@ public final class ShellController extends BaseController implements Navigator {
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.DIGIT1, KeyCombination.CONTROL_DOWN),
                 this::openAnuario);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.DIGIT2, KeyCombination.CONTROL_DOWN),
-                this::openCapas);
-        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.DIGIT3, KeyCombination.CONTROL_DOWN),
                 this::openAjustes);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.COMMA, KeyCombination.CONTROL_DOWN),
                 this::openAjustes);
@@ -199,8 +187,6 @@ public final class ShellController extends BaseController implements Navigator {
                 this::editCurrent);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.S, KeyCombination.CONTROL_DOWN),
                 this::saveCurrent);
-        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.ENTER, KeyCombination.CONTROL_DOWN),
-                this::runCurrentQuery);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F1), this::showShortcuts);
     }
 
@@ -224,13 +210,6 @@ public final class ShellController extends BaseController implements Navigator {
     private void saveCurrent() {
         if (currentController instanceof EditorController editor) {
             editor.save();
-        }
-    }
-
-    /** Ctrl+Enter: lanza la consulta Q1–Q6 cuando se está en Capas. */
-    private void runCurrentQuery() {
-        if (currentController instanceof CapasController capas) {
-            capas.runQuery();
         }
     }
 
@@ -260,7 +239,6 @@ public final class ShellController extends BaseController implements Navigator {
         brandSubLabel.setText(i18n.t("app.brandSub"));
         versionLabel.setText(i18n.t("app.version"));
         navAnuario.setText(i18n.t("nav.anuario"));
-        navCapas.setText(i18n.t("nav.capas"));
         navAjustes.setText(i18n.t("nav.ajustes"));
         apiLabel.setText(config.normalizedBaseUrl());
         apiLabel.setAccessibleText(i18n.t("status.api") + ": " + config.normalizedBaseUrl());
@@ -268,10 +246,8 @@ public final class ShellController extends BaseController implements Navigator {
         statusLabel.setText(i18n.t("status.ready"));
 
         navAnuario.setAccessibleText(i18n.t("nav.anuario") + " (Ctrl+1)");
-        navCapas.setAccessibleText(i18n.t("nav.capas") + " (Ctrl+2)");
-        navAjustes.setAccessibleText(i18n.t("nav.ajustes") + " (Ctrl+3)");
+        navAjustes.setAccessibleText(i18n.t("nav.ajustes") + " (Ctrl+2)");
         Ui.tooltip(navAnuario, i18n, "tip.navAnuario");
-        Ui.tooltip(navCapas, i18n, "tip.navCapas");
         Ui.tooltip(navAjustes, i18n, "tip.navAjustes");
         Ui.accessible(helpButton, i18n.t("a11y.help"));
         Ui.tooltip(helpButton, i18n, "tip.help");
@@ -291,7 +267,6 @@ public final class ShellController extends BaseController implements Navigator {
     /** Marca en el menú la pantalla activa; el resto pierde la marca. */
     private void highlight(Destination destination) {
         style(navAnuario, destination == Destination.ANUARIO);
-        style(navCapas, destination == Destination.CAPAS);
         style(navAjustes, destination == Destination.AJUSTES);
     }
 
