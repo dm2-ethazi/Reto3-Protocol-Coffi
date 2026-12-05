@@ -69,4 +69,14 @@ public final class I18n {
         }
         return house;
     }
+
+    /** Etiqueta del rol canónico; un valor heredado que no esté en la lista se muestra tal cual. */
+    public String role(String role) {
+        if (role == null || role.isBlank()) {
+            return t("role.none");
+        }
+        String key = "role." + role.toLowerCase(Locale.ROOT);
+        String label = t(key);
+        return label.equals(key) ? role : label;
+    }
 }

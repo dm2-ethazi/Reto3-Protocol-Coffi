@@ -2,6 +2,7 @@ package com.dm2.anuario.desktop.ui;
 
 import com.dm2.anuario.desktop.model.Character;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -89,9 +90,29 @@ public final class EditorController extends BaseController implements RoutedScre
                 return text == null ? "" : text.trim();
             }
         });
-        roleBox.setEditable(true);
+        roleBox.setConverter(roleConverter());
+        ObservableList<String> roles = FXCollections.observableArrayList("");
+        roles.addAll(Character.ROLES);
+        roleBox.setItems(roles);
         showError(null);
         loadHouses(null);
+    }
+
+    /** El rol se elige de la lista canónica; el vacío significa «sin rol». */
+    private StringConverter<String> roleConverter() {
+        return new StringConverter<>() {
+            /** «Sin rol» para el vacío y la etiqueta traducida del resto. */
+            @Override
+            public String toString(String value) {
+                return i18n.role(value);
+            }
+
+            /** El desplegable no es editable: el valor ya es el canónico. */
+            @Override
+            public String fromString(String text) {
+                return text == null ? "" : text.trim();
+            }
+        };
     }
 
     @Override

@@ -88,7 +88,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
 
         bindColumn(colNombre, c -> c.nombre);
         bindColumn(colCasa, c -> i18n.house(c.casa));
-        bindColumn(colRol, c -> Ui.orDash(c.rol));
+        bindColumn(colRol, c -> c.rol == null || c.rol.isBlank() ? "—" : i18n.role(c.rol));
         bindColumn(colEspecie, c -> Ui.orDash(c.especie));
         bindColumn(colLugar, c -> Ui.orDash(c.nombreLugar));
         bindColumn(colActualizado, c -> Ui.orDash(c.actualizadoEn));
@@ -119,11 +119,12 @@ public final class AnuarioController extends BaseController implements RoutedScr
         });
 
         houseFilter.setConverter(converter(i18n.t("filter.all")));
-        roleFilter.setConverter(converter(i18n.t("filter.all")));
+        roleFilter.setConverter(roleConverter());
         houseFilter.setOnAction(event -> filterChanged());
         roleFilter.setOnAction(event -> filterChanged());
-        roleFilter.setEditable(true);
-        roleFilter.setItems(FXCollections.observableArrayList(""));
+        ObservableList<String> roles = FXCollections.observableArrayList("");
+        roles.addAll(Character.ROLES);
+        roleFilter.setItems(roles);
         roleFilter.getSelectionModel().selectFirst();
 
         searchField.setOnAction(event -> search());
@@ -387,30 +388,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         prevButton.setDisable(!result.hasPrevious());
         nextButton.setDisable(!result.hasNext());
         table.getSelectionModel().clearSelection();
-        refreshRoleSuggestions();
         updateActions();
-    }
-
-    /** Añade a los roles los que aparecen en la página, sin perder el filtro elegido. */
-    private void refreshRoleSuggestions() {
-        suppressFilters = true;
-        ObservableList<String> values = FXCollections.observableArrayList(roleFilter.getItems());
-        if (values.isEmpty()) {
-            values.add("");
-        }
-        String selected = roleFilter.getValue();
-        for (Character character : items) {
-            if (character.rol != null && !character.rol.isBlank() && !values.contains(character.rol)) {
-                values.add(character.rol);
-            }
-        }
-        roleFilter.setItems(values);
-        if (selected != null) {
-            roleFilter.setValue(selected);
-        } else {
-            roleFilter.getSelectionModel().selectFirst();
-        }
-        suppressFilters = false;
     }
 
     /** Cambiar un filtro reinicia la paginación (salvo mientras se rellenan las listas). */
@@ -452,6 +430,23 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** Ventana de la tabla, dueña de los diálogos de error. */
     private javafx.stage.Window window() {
         return table.getScene() == null ? null : table.getScene().getWindow();
+    }
+
+    /** El rol viaja al servidor con su valor canónico y se muestra traducido. */
+    private StringConverter<String> roleConverter() {
+        return new StringConverter<>() {
+            /** «Todas» para el vacío y la etiqueta traducida del rol. */
+            @Override
+            public String toString(String value) {
+                return value == null || value.isBlank() ? i18n.t("filter.all") : i18n.role(value);
+            }
+
+            /** El desplegable no es editable: el valor ya es el canónico. */
+            @Override
+            public String fromString(String text) {
+                return text == null ? "" : text.trim();
+            }
+        };
     }
 
     /** Convierte el valor vacío en «Todas» al pintar el desplegable. */

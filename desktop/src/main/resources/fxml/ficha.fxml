@@ -77,8 +77,6 @@
 
             <Label text="%ficha.updated" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="5"/>
             <Label fx:id="updatedValue" styleClass="value" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="5"/>
-            <Label text="%ficha.source" styleClass="field-label" GridPane.columnIndex="2" GridPane.rowIndex="5"/>
-            <Label fx:id="sourceValue" styleClass="value" wrapText="true" GridPane.columnIndex="3" GridPane.rowIndex="5"/>
         </GridPane>
 
         <Label text="%ficha.documental" styleClass="section-title"/>

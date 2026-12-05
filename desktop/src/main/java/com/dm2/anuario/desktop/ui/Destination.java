@@ -5,7 +5,6 @@ public enum Destination {
     ANUARIO("anuario", "nav.anuario"),
     FICHA("ficha", "nav.ficha"),
     EDITOR("editor", "nav.editor"),
-    CAPAS("capas", "nav.capas"),
     AJUSTES("ajustes", "nav.ajustes");
 
     /** Nombre del FXML de la pantalla, sin extensión. */

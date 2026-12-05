@@ -17,6 +17,9 @@ import java.util.List;
  */
 public final class Character {
 
+    /** Roles canónicos del anuario: profesorado, alumnado y todo lo demás. */
+    public static final List<String> ROLES = List.of("profesorado", "alumnado", "otros");
+
     /** Identificador estable de la ficha: clave de la URL y del documento XML. */
     public String slug = "";
 
@@ -35,7 +38,7 @@ public final class Character {
     /** Casa de Hogwarts; la interfaz la traduce con {@code I18n.house}. */
     public String casa;
 
-    /** Rol narrativo (estudiante, profesor, mortífago…). */
+    /** Rol canónico del anuario: {@code profesorado}, {@code alumnado} u {@code otros}. */
     public String rol;
 
     /** Descripción libre de la ficha. */
