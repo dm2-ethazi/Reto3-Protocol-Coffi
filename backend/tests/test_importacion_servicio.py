@@ -13,12 +13,7 @@ import pytest
 from app.core.errors import PotterDbUnavailableError
 from app.models.importacion import InformeImportacion, LoteImportacion
 from app.models.personaje import FichaFuente, ResultadoUpsert
-from app.services.importacion import (
-    ServicioImportacion,
-    ejecutar_importacion,
-    soltar_cerrojo,
-    tomar_cerrojo,
-)
+from app.services.importacion import ServicioImportacion, ejecutar_importacion
 from app.services.normalizador import Normalizador
 from app.services.potterdb import PaginaCruda
 
@@ -55,6 +50,7 @@ class RepositorioFalso:
         self.falla_al_marcar = falla_al_marcar
         self.cerrado: dict[str, Any] | None = None
         self.marcado: UUID | None = None
+        self.codigo: str | None = None
 
     def upsert(self, ficha: FichaFuente, *, import_id: UUID) -> ResultadoUpsert:
         accion = self._acciones.pop(0) if self._acciones else "alta"
@@ -71,10 +67,11 @@ class RepositorioFalso:
     def cerrar_importacion(self, _import_id: UUID, **datos: Any) -> None:
         self.cerrado = datos
 
-    def marcar_error(self, import_id: UUID) -> None:
+    def marcar_error(self, import_id: UUID, error: str = "INTERNAL_ERROR") -> None:
         if self.falla_al_marcar:
             raise RuntimeError("la base tampoco responde")
         self.marcado = import_id
+        self.codigo = error
 
     def importacion(self, _import_id: UUID) -> InformeImportacion | None:
         return InformeImportacion(
@@ -151,12 +148,11 @@ def test_consolidar_cuenta_altas_actualizaciones_y_lapidas() -> None:
     assert repo.cerrado["estado"] == "ok"
 
 
-def test_ejecutar_importacion_confirma_y_suelta_el_cerrojo() -> None:
+def test_ejecutar_importacion_confirma_y_cierra_el_informe() -> None:
     importador = ImportadorFalso([pagina(recursos())])
     servicio = ServicioImportacion(importador, Normalizador())
     repo = RepositorioFalso()
     conexion = ConexionFalsa()
-    assert tomar_cerrojo()
 
     informe = ejecutar_importacion(servicio, repo, conexion, IMPORT_ID)
 
@@ -164,8 +160,7 @@ def test_ejecutar_importacion_confirma_y_suelta_el_cerrojo() -> None:
     assert conexion.commits == 1 and conexion.rollbacks == 0
     assert importador.confirmado is True
     assert importador.cerrado is True
-    assert tomar_cerrojo()  # el cerrojo quedó libre
-    soltar_cerrojo()
+    assert repo.codigo is None
 
 
 def test_fallo_de_potterdb_revierte_y_marca_el_informe_en_error() -> None:
@@ -173,18 +168,16 @@ def test_fallo_de_potterdb_revierte_y_marca_el_informe_en_error() -> None:
     servicio = ServicioImportacion(importador, Normalizador())
     repo = RepositorioFalso()
     conexion = ConexionFalsa()
-    assert tomar_cerrojo()
 
     with pytest.raises(PotterDbUnavailableError):
         ejecutar_importacion(servicio, repo, conexion, IMPORT_ID)
 
     assert conexion.rollbacks == 1
     assert repo.marcado == IMPORT_ID
+    assert repo.codigo == "POTTERDB_UNAVAILABLE"
     assert conexion.commits == 1  # el UPDATE que deja el informe en error
     assert importador.confirmado is False
     assert importador.cerrado is True
-    assert tomar_cerrojo()
-    soltar_cerrojo()
 
 
 def test_si_tampoco_se_puede_marcar_el_error_queda_registrado(
@@ -195,23 +188,8 @@ def test_si_tampoco_se_puede_marcar_el_error_queda_registrado(
     repo = RepositorioFalso(falla_al_marcar=True)
     conexion = ConexionFalsa()
     caplog.set_level(logging.ERROR, logger="anuario.importacion")
-    assert tomar_cerrojo()
 
     with pytest.raises(PotterDbUnavailableError):
         ejecutar_importacion(servicio, repo, conexion, IMPORT_ID)
 
     assert "importacion_sin_marcar" in caplog.text
-    assert tomar_cerrojo()
-    soltar_cerrojo()
-
-
-def test_el_cerrojo_admite_un_solo_escritor() -> None:
-    assert tomar_cerrojo()
-    try:
-        assert not tomar_cerrojo()
-    finally:
-        soltar_cerrojo()
-
-    assert tomar_cerrojo()
-    soltar_cerrojo()
-    soltar_cerrojo()  # sin cerrojo no hace nada

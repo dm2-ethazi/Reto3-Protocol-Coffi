@@ -10,9 +10,9 @@ from fastapi.testclient import TestClient
 
 from app.api.deps import get_conexion, get_import_service, get_repositorio
 from app.api.v1.routes import imports
-from app.core.errors import DBIntegrityError
+from app.core.errors import DBIntegrityError, ImportInProgressError
 from app.models.importacion import InformeImportacion
-from app.services.importacion import ServicioImportacion, soltar_cerrojo, tomar_cerrojo
+from app.services.importacion import ServicioImportacion
 from app.services.normalizador import Normalizador
 
 IMPORT_ID = UUID("00000000-0000-4000-8000-0000000000dd")
@@ -37,14 +37,22 @@ class ImportadorFalso:
 class RepositorioFalso:
     """Registra el alta de la importación y devuelve el informe preparado."""
 
-    def __init__(self, informe: InformeImportacion | None = None) -> None:
+    def __init__(
+        self,
+        informe: InformeImportacion | None = None,
+        *,
+        en_curso: bool = False,
+    ) -> None:
         self.informe = informe
         self.iniciada: UUID | None = None
         self.error: Exception | None = None
+        self.en_curso = en_curso
 
     def iniciar_importacion(self, import_id: UUID) -> None:
         if self.error is not None:
             raise self.error
+        if self.en_curso:
+            raise ImportInProgressError()
         self.iniciada = import_id
 
     def importacion(self, _import_id: UUID) -> InformeImportacion | None:
@@ -99,7 +107,6 @@ def test_import_registra_la_pasada_y_lanza_el_trabajo(
 
     def en_segundo_plano(dsn: str, _servicio: ServicioImportacion, import_id: UUID) -> None:
         lanzado.append((dsn, import_id))
-        soltar_cerrojo()
 
     monkeypatch.setattr(imports, "_en_segundo_plano", en_segundo_plano)
 
@@ -113,18 +120,16 @@ def test_import_registra_la_pasada_y_lanza_el_trabajo(
 
 
 def test_import_en_curso_devuelve_409(client: TestClient, auth_headers: dict[str, str]) -> None:
-    preparar(client, RepositorioFalso())
-    assert tomar_cerrojo()
-    try:
-        respuesta = client.post("/api/v1/imports", headers=auth_headers)
-    finally:
-        soltar_cerrojo()
+    # El cerrojo lo impone el índice único de PostgreSQL, no un threading.Lock local.
+    preparar(client, RepositorioFalso(en_curso=True))
+
+    respuesta = client.post("/api/v1/imports", headers=auth_headers)
 
     assert respuesta.status_code == 409
     assert respuesta.json()["code"] == "IMPORT_IN_PROGRESS"
 
 
-def test_import_que_no_se_registra_libera_el_cerrojo(
+def test_import_que_no_se_registra_revierte_la_transaccion(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
     repo = RepositorioFalso()
@@ -135,8 +140,6 @@ def test_import_que_no_se_registra_libera_el_cerrojo(
 
     assert respuesta.status_code == 409
     assert conexion.rollbacks == 1
-    assert tomar_cerrojo()
-    soltar_cerrojo()
 
 
 def test_estado_de_la_importacion(client: TestClient, auth_headers: dict[str, str]) -> None:
@@ -176,3 +179,22 @@ def test_id_que_no_es_uuid_es_400(client: TestClient, auth_headers: dict[str, st
 
     assert respuesta.status_code == 400
     assert respuesta.json()["code"] == "VALIDATION_ERROR"
+
+
+def test_importacion_fallida_expone_el_codigo_en_el_informe(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    informe = InformeImportacion(
+        import_id=IMPORT_ID,
+        estado="error",
+        iniciada_en=datetime(2026, 12, 1, 9, 0, tzinfo=UTC),
+        terminada_en=datetime(2026, 12, 1, 9, 0, 2, tzinfo=UTC),
+        error="POTTERDB_UNAVAILABLE",
+    )
+    preparar(client, RepositorioFalso(informe))
+
+    respuesta = client.get(f"/api/v1/imports/{IMPORT_ID}", headers=auth_headers)
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["estado"] == "error"
+    assert respuesta.json()["error"] == "POTTERDB_UNAVAILABLE"

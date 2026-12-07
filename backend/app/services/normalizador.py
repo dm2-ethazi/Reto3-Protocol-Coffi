@@ -1,38 +1,43 @@
 """Normalizador de personajes de PotterDB (contrato §4.2, issue #8).
 
-Aplica las reglas de limpieza de la fuente: `attributes.wand` se aplana al tipo compuesto,
-los nulos y las cadenas vacías son NULL (nunca el texto «null»), los alias quedan sin
-vacíos ni duplicados, el texto va en NFC con trim, la casa se contrasta con el catálogo y
-`vivo` se deriva de `died` (vacío = desconocido). El nombre de la fuente se conserva en
-`nombre_original`.
+Aplica las reglas de limpieza de la fuente con el módulo compartido `limpieza`: NFC, trim,
+nulos y el texto «null» como NULL, alias sin vacíos ni duplicados, nombres que no sean
+solo números, casa del catálogo y `vivo` derivado de `died`. El slug nunca colisiona: si
+la fuente no trae uno utilizable se deriva del `potterdb_id`, y dos fichas distintas de
+la misma pasada reciben sufijos `-2`, `-3`…
 """
 
 import hashlib
 import json
 import logging
-import re
-import unicodedata
 from collections.abc import Mapping
 from typing import Any, Final
 
+from app.core.limpieza import (
+    CASAS,
+    MAX_MADERA,
+    MAX_NOMBRE,
+    url_imagen,
+)
+from app.core.limpieza import (
+    lista as limpiar_lista,
+)
+from app.core.limpieza import (
+    nombre as limpiar_nombre,
+)
+from app.core.limpieza import (
+    slug as limpiar_slug,
+)
+from app.core.limpieza import (
+    texto as limpiar_texto,
+)
 from app.models.personaje import FichaFuente, Varita
 from app.repositories.postgres import CAMPOS_FUENTE
 
 logger = logging.getLogger("anuario.importacion")
 
 #: Las cuatro casas de la tabla `casa`; una casa desconocida descarta el personaje.
-CASAS: Final[dict[str, str]] = {
-    casa.casefold(): casa for casa in ("Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin")
-}
-
-
-def _texto(valor: Any) -> str | None:
-    """NFC y trim; la cadena vacía y cualquier valor que no sea texto son NULL."""
-
-    if not isinstance(valor, str):
-        return None
-    limpio = unicodedata.normalize("NFC", valor).strip()
-    return limpio or None
+CASAS_FUENTE: Final[dict[str, str]] = CASAS
 
 
 def _numero(valor: Any) -> float | None:
@@ -50,17 +55,11 @@ def _numero(valor: Any) -> float | None:
     return None
 
 
-def _alias(valor: Any) -> list[str]:
-    """Lista limpia, sin vacíos ni duplicados, conservando el orden de la fuente."""
+def _texto_corto(valor: Any) -> str | None:
+    """Texto de la fuente recortado a la longitud real de la columna `varchar(60)`."""
 
-    if not isinstance(valor, list):
-        return []
-    vistos: dict[str, str] = {}
-    for elemento in valor:
-        limpio = _texto(elemento)
-        if limpio is not None:
-            vistos.setdefault(limpio.casefold(), limpio)
-    return list(vistos.values())
+    limpio = limpiar_texto(valor)
+    return None if limpio is None else limpio[:MAX_MADERA].strip() or None
 
 
 def _varita(attributes: Mapping[str, Any]) -> Varita | None:
@@ -69,22 +68,13 @@ def _varita(attributes: Mapping[str, Any]) -> Varita | None:
     datos = attributes.get("wand")
     if not isinstance(datos, Mapping):
         return None
+    longitud = _numero(datos.get("length"))
     varita = Varita(
-        madera=_texto(datos.get("wood")),
-        nucleo=_texto(datos.get("core")),
-        longitud_cm=_numero(datos.get("length")),
+        madera=_texto_corto(datos.get("wood")),
+        nucleo=_texto_corto(datos.get("core")),
+        longitud_cm=longitud if longitud is None or 0 <= longitud <= 999.9 else None,
     )
     return None if varita == Varita() else varita
-
-
-def _slug(valor: Any, nombre: str) -> str:
-    """Slug de la fuente o, si falta, derivado del nombre y sin acentos."""
-
-    texto = _texto(valor) or nombre
-    sin_acentos = (
-        unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode("ascii").lower()
-    )
-    return re.sub(r"[^a-z0-9]+", "-", sin_acentos).strip("-") or "sin-slug"
 
 
 def _huella(ficha: FichaFuente) -> str:
@@ -98,24 +88,44 @@ def _huella(ficha: FichaFuente) -> str:
 class Normalizador:
     """Recurso `character` de PotterDB (JSON:API) → `FichaFuente` de PostgreSQL."""
 
+    def __init__(self) -> None:
+        #: Slugs ya emitidos en esta pasada, para que no choquen entre sí.
+        self._slugs: dict[str, str] = {}
+
+    def _slug_unico(self, base: str, potterdb_id: str) -> str:
+        """Slug libre: el mismo personaje conserva el suyo y otro recibe un sufijo."""
+
+        propietario = self._slugs.get(base)
+        if propietario is None or propietario == potterdb_id:
+            self._slugs[base] = potterdb_id
+            return base
+        numero = 2
+        while True:
+            candidato = f"{base[:114]}-{numero}"
+            dueño = self._slugs.get(candidato)
+            if dueño is None or dueño == potterdb_id:
+                self._slugs[candidato] = potterdb_id
+                return candidato
+            numero += 1
+
     def ficha(self, recurso: Mapping[str, Any]) -> FichaFuente | None:
         """Devuelve la ficha lista para el upsert, o None si el recurso se descarta.
 
-        Se descarta lo que la tabla no puede guardar: sin `potterdb_id`, sin nombre o con
-        una casa que no existe en el catálogo (la FK la rechazaría).
+        Se descarta lo que la tabla no puede guardar: sin `potterdb_id`, sin un nombre con
+        letras, con un nombre que no cabe en el modelo o con una casa fuera del catálogo.
         """
 
         attributes = recurso.get("attributes")
         if not isinstance(attributes, Mapping):
             return None
-        potterdb_id = _texto(recurso.get("id"))
-        nombre = _texto(attributes.get("name"))
-        if potterdb_id is None or nombre is None:
+        potterdb_id = limpiar_texto(recurso.get("id"))
+        nombre = limpiar_nombre(attributes.get("name"))
+        if potterdb_id is None or nombre is None or len(nombre) > MAX_NOMBRE:
             logger.debug("ficha_descartada", extra={"potterdb_id": potterdb_id, "motivo": "nombre"})
             return None
 
         casa = None
-        casa_fuente = _texto(attributes.get("house"))
+        casa_fuente = limpiar_texto(attributes.get("house"))
         if casa_fuente is not None:
             casa = CASAS.get(casa_fuente.casefold())
             if casa is None:
@@ -126,18 +136,21 @@ class Normalizador:
                 return None
 
         original = attributes.get("name")
+        # Orden del slug: el de la fuente, si no el nombre, y si no el potterdb_id.
+        base = limpiar_slug(attributes.get("slug") or nombre, respaldo=potterdb_id)
         ficha = FichaFuente(
             potterdb_id=potterdb_id,
-            slug=_slug(attributes.get("slug"), nombre),
+            slug=self._slug_unico(base, potterdb_id),
             nombre=nombre,
             row_hash="",
             nombre_original=original if isinstance(original, str) else None,
-            especie=_texto(attributes.get("species")),
-            genero=_texto(attributes.get("gender")),
+            especie=limpiar_texto(attributes.get("species")),
+            genero=limpiar_texto(attributes.get("gender")),
             casa=casa,
-            patronus=_texto(attributes.get("patronus")),
-            vivo=False if _texto(attributes.get("died")) is not None else None,
-            alias=_alias(attributes.get("alias_names")),
+            patronus=limpiar_texto(attributes.get("patronus")),
+            vivo=False if limpiar_texto(attributes.get("died")) is not None else None,
+            alias=limpiar_lista(attributes.get("alias_names")),
             varita=_varita(attributes),
+            retrato_url=url_imagen(attributes.get("image")),
         )
         return ficha.model_copy(update={"row_hash": _huella(ficha)})

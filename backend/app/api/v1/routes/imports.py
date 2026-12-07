@@ -20,7 +20,7 @@ from app.api.deps import (
     get_repositorio,
 )
 from app.core.config import Settings
-from app.core.errors import ImportInProgressError, ImportNotFoundError
+from app.core.errors import ImportNotFoundError
 from app.core.security import get_current_client
 from app.models.csv import InformeCsv, ModoCsv
 from app.models.errors import ErrorResponse
@@ -28,12 +28,7 @@ from app.models.importacion import ImportacionIniciada, InformeImportacion
 from app.repositories.conexion import Conexion, conectar
 from app.repositories.postgres import RepositorioPostgres
 from app.services.csv import ServicioCsv
-from app.services.importacion import (
-    ServicioImportacion,
-    ejecutar_importacion,
-    soltar_cerrojo,
-    tomar_cerrojo,
-)
+from app.services.importacion import ServicioImportacion, ejecutar_importacion
 
 logger = logging.getLogger("anuario.csv")
 
@@ -64,18 +59,17 @@ def importar_potterdb(
     conexion: Annotated[Conexion, Depends(get_conexion)],
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> ImportacionIniciada:
-    """Registra la importación y la deja corriendo en segundo plano."""
+    """Registra la importación y la deja corriendo en segundo plano.
 
-    if not tomar_cerrojo():
-        servicio.cerrar()
-        raise ImportInProgressError()
+    El 409 no lo decide este proceso: `iniciar_importacion` choca con el índice único de
+    la fila `en_curso`, así que dos workers o contenedores no pueden importar a la vez.
+    """
 
     import_id = uuid4()
     try:
         repo.iniciar_importacion(import_id)
         conexion.commit()
     except Exception:
-        soltar_cerrojo()
         servicio.cerrar()
         conexion.rollback()
         raise
@@ -89,7 +83,10 @@ def importar_potterdb(
     "/imports/{import_id}",
     response_model=InformeImportacion,
     summary="Estado y contadores de una importación",
-    description="Fecha, páginas, altas, actualizaciones, descartes y lápidas de la pasada.",
+    description=(
+        "Fecha, páginas, altas, actualizaciones, descartes y lápidas de la pasada. Si "
+        "falló, `error` lleva el código estable (POTTERDB_UNAVAILABLE, INTERRUPTED…)."
+    ),
     responses={
         401: {"model": ErrorResponse, "description": "Token ausente o inválido"},
         404: {"model": ErrorResponse, "description": "No hay una importación con ese id"},
@@ -117,6 +114,10 @@ def _en_segundo_plano(  # pragma: no cover - necesita PostgreSQL real
     conexion = conectar(dsn)
     try:
         ejecutar_importacion(servicio, RepositorioPostgres(conexion), conexion, import_id)
+    except Exception:
+        # El informe ya quedó en `error` con su código; aquí solo se registra una vez
+        # para que el trabajo de fondo no reviente el ASGI de la petición original.
+        logger.exception("importacion_fallida", extra={"import_id": str(import_id)})
     finally:
         conexion.close()
 

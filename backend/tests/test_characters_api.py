@@ -91,6 +91,12 @@ class RepositorioFalso:
     def casas(self) -> list[Casa]:
         return [Casa(nombre="Gryffindor", personajes=len(self.personajes))]
 
+    def exigir_casa(self, casa: str) -> None:
+        if casa not in {"Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"}:
+            from app.core.errors import HouseNotFoundError
+
+            raise HouseNotFoundError(f"No existe la casa «{casa}»")
+
     def crear(self, datos: PersonajeNuevo, *, autor: str | None = None) -> Personaje:
         self.detalle(datos.slug)
         raise SlugAlreadyExistsError()
@@ -145,6 +151,17 @@ class XmlFalso:
     def __init__(self) -> None:
         self.borrados: list[str] = []
         self.movidos: list[tuple[str, str | None]] = []
+        self.narrativas: list[object] = []
+
+    def cargar_narrativa(self, ficha: object) -> object:
+        from app.models.documento import ResultadoNarrativa
+
+        self.narrativas.append(ficha)
+        return ResultadoNarrativa(
+            slug=ficha.slug,
+            accion="alta",
+            coleccion="gryffindor",
+        )
 
     def borrar(self, slug: str) -> int:
         self.borrados.append(slug)
@@ -506,3 +523,51 @@ def test_borrado_no_toca_ficheros_fuera_de_media(
 
     assert respuesta.status_code == 204
     assert fuera.exists()
+
+
+# --------------------------------------------------------------------------- #
+# Alta con ficha documental, casa y dominio de rol
+# --------------------------------------------------------------------------- #
+
+
+def test_alta_crea_tambien_su_documento_en_basex(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    xml = XmlFalso()
+    preparar(client, RepositorioQueCrea(), xml)
+
+    respuesta = client.post(
+        "/api/v1/characters",
+        json={"slug": "nymphadora-tonks", "nombre": "Nymphadora Tonks"},
+        headers=auth_headers,
+    )
+
+    assert respuesta.status_code == 201
+    assert len(xml.narrativas) == 1
+    assert xml.narrativas[0].slug == "nymphadora-tonks"
+
+
+def test_alta_con_casa_inexistente_es_404(client: TestClient, auth_headers: dict[str, str]) -> None:
+    conexion = preparar(client, RepositorioFalso(), XmlFalso())
+
+    respuesta = client.post(
+        "/api/v1/characters",
+        json={"slug": "nadie", "nombre": "Nadie", "casa": "Mordor"},
+        headers=auth_headers,
+    )
+
+    assert respuesta.status_code == 404
+    assert respuesta.json()["code"] == "HOUSE_NOT_FOUND"
+    assert conexion.rollbacks == 1
+
+
+def test_listado_normaliza_el_rol_al_dominio_del_anuario(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    repositorio = RepositorioFalso()
+    preparar(client, repositorio)
+
+    respuesta = client.get("/api/v1/characters?role=Estudiante", headers=auth_headers)
+
+    assert respuesta.status_code == 200
+    assert repositorio.filtros["rol"] == "alumnado"

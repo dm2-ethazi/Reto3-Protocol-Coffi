@@ -204,9 +204,27 @@ def test_listar_con_casa_rol_y_busqueda() -> None:
 
     consulta, parametros = conexion.cursores[0].consultas[0]
     assert "p.casa = %s" in consulta
-    assert "p.rol = %s" in consulta
+    assert "lower(p.rol) = ANY(%s)" in consulta
     assert "p.nombre ILIKE %s OR p.slug ILIKE %s" in consulta
-    assert parametros == ["Gryffindor", "Estudiante", "%harr%", "%harr%", 20, 40]
+    assert parametros == [
+        "Gryffindor",
+        [
+            "alumna",
+            "alumnado",
+            "alumnas",
+            "alumno",
+            "alumnos",
+            "estudiante",
+            "estudiantes",
+            "student",
+            "students",
+        ],
+        "%harr%",
+        "%harr%",
+        "%harr%",
+        20,
+        40,
+    ]
 
 
 def test_detalle_no_encontrado() -> None:
@@ -453,7 +471,7 @@ def test_contar_comparte_los_filtros_del_listado() -> None:
     consulta, parametros = conexion.cursores[0].consultas[0]
     assert "count(*) AS total" in consulta
     assert "p.borrado_en IS NULL" in consulta
-    assert parametros == ["Gryffindor", "%harr%", "%harr%"]
+    assert parametros == ["Gryffindor", "%harr%", "%harr%", "%harr%"]
     assert total == 7
 
 
@@ -851,7 +869,17 @@ def test_marcar_error_cierra_la_importacion_en_curso() -> None:
     consulta, parametros = conexion.cursores[0].consultas[0]
     assert "estado = 'error'" in consulta
     assert "estado = 'en_curso'" in consulta
-    assert parametros == {"id": import_id}
+    assert parametros == {"id": import_id, "error": "INTERNAL_ERROR"}
+
+
+def test_marcar_error_guarda_el_codigo_estable() -> None:
+    import_id = UUID("00000000-0000-4000-8000-0000000000b4")
+    conexion = ConexionFalsa()
+
+    RepositorioPostgres(conexion).marcar_error(import_id, "POTTERDB_UNAVAILABLE")
+
+    _, parametros = conexion.cursores[0].consultas[0]
+    assert parametros["error"] == "POTTERDB_UNAVAILABLE"
 
 
 def test_cerrar_importacion_guarda_paginas_descartes_y_lapidas() -> None:
@@ -876,3 +904,32 @@ def test_cerrar_importacion_guarda_paginas_descartes_y_lapidas() -> None:
     assert parametros["paginas"] == 7
     assert parametros["descartes"] == 3
     assert parametros["lapidas"] == 4
+
+
+def test_filtro_resto_encuentra_los_valores_heredados() -> None:
+    conexion = ConexionFalsa(([{"total": 2}], None))
+
+    total = RepositorioPostgres(conexion).contar(rol="resto")
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert "(p.rol IS NOT NULL AND NOT (lower(p.rol) = ANY(%s)))" in consulta
+    assert "estudiante" in parametros[0]
+    assert total == 2
+
+
+def test_upsert_reidentifica_la_fila_emparejada_por_slug() -> None:
+    heredada = fila(potterdb_id="id-anterior")
+    conexion = ConexionFalsa(
+        ([heredada], None),
+        ([{"id": 1}], None),
+        ([fila(potterdb_id="id-nuevo")], None),
+    )
+
+    resultado = RepositorioPostgres(conexion).upsert(ficha(potterdb_id="id-nuevo"))
+
+    consulta, parametros = conexion.cursores[1].consultas[0]
+    assert "SET potterdb_id = %(potterdb_id)s" in consulta
+    assert parametros == {"id": 1, "potterdb_id": "id-nuevo"}
+    assert resultado.accion == "actualizacion"
+    assert resultado.potterdb_id == "id-nuevo"
+    assert resultado.slug == "harry-potter"

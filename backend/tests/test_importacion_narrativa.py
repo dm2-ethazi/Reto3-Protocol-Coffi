@@ -8,7 +8,7 @@ import httpx
 
 from app.core.errors import CharacterNotFoundError
 from app.models.personaje import FichaFuente, ResultadoUpsert
-from app.services.importacion import ServicioImportacion, ejecutar_importacion, tomar_cerrojo
+from app.services.importacion import ServicioImportacion, ejecutar_importacion
 from app.services.normalizador import Normalizador
 from app.services.xml import ServicioXml
 from tests.basex_falso import FIXTURE, BaseXFalso, repo_con
@@ -71,7 +71,6 @@ def test_importacion_carga_la_narrativa_con_slug_local_y_casa_final() -> None:
         {"harry-local": "Hufflepuff", "albus-dumbledore": "Gryffindor"},
         {"albus-dumbledore": False},
     )
-    assert tomar_cerrojo()
     ejecutar_importacion(servicio, repo, ConexionFalsa(), IMPORT_ID)  # type: ignore[arg-type]
 
     assert "hufflepuff/harry-local.xml" in falso.docs
@@ -107,7 +106,6 @@ def test_un_fallo_de_basex_no_deshace_la_importacion() -> None:
     )
     repo = RepositorioConFilas({"harry-local": "Gryffindor"}, {})
     conexion = ConexionFalsa()
-    assert tomar_cerrojo()
     ejecutar_importacion(servicio, repo, conexion, IMPORT_ID)  # type: ignore[arg-type]
     assert repo.cerrado is not None and repo.cerrado["estado"] == "ok"
 
@@ -139,6 +137,5 @@ def test_error_inesperado_tras_confirmar_se_registra(monkeypatch: Any) -> None:
     monkeypatch.setattr(servicio, "cargar_narrativa", roto)
     conexion = ConexionFalsa()
     repo = RepositorioConFilas({}, {})
-    assert tomar_cerrojo()
     ejecutar_importacion(servicio, repo, conexion, IMPORT_ID)  # type: ignore[arg-type]
     assert repo.cerrado is not None

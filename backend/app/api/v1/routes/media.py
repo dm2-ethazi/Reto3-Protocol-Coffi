@@ -123,7 +123,7 @@ async def subir_retrato(
     summary="Publica el vídeo de presentación",
     description=(
         "MP4 de hasta 60 s y 200 MB. Con una sesión de POST /uploads ya subida se envía "
-        "{\"subida_id\"}; también admite el fichero entero. Se valida con ffprobe, se "
+        '{"subida_id"}; también admite el fichero entero. Se valida con ffprobe, se '
         "transcodifica a H.264/AAC y se sirve con Range y ETag."
     ),
     responses={
@@ -147,7 +147,7 @@ async def subir_video(
     if tipo.startswith("application/json"):
         datos = await request.json()
         if not isinstance(datos, dict):
-            raise ValidationFailedError("El cuerpo debe ser {\"subida_id\": \"…\"}")
+            raise ValidationFailedError('El cuerpo debe ser {"subida_id": "…"}')
         cierre = CierreSubida.model_validate(datos)
         resultado = await run_in_threadpool(medios.cerrar_sesion, cierre.subida_id, slug)
         if not isinstance(resultado, ResultadoVideo):
@@ -215,6 +215,27 @@ def servir_medio(
     return _respuesta_rango(ruta, mime, sha256, request)
 
 
+@router.delete(
+    "/characters/{slug}/media/{tipo}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Borra el retrato o el vídeo del personaje",
+    description=(
+        "Retira la fila de `medio`, sus ficheros de data/media y la referencia de la ficha. "
+        "404 MEDIA_NOT_FOUND si el personaje no tiene ese medio."
+    ),
+    responses={**_COMUNES, 204: {"description": "Medio borrado"}},
+)
+def borrar_medio(
+    slug: SlugPath,
+    tipo: TipoPath,
+    medios: Medios,
+    conexion: ConexionDep,
+) -> Response:
+    medios.borrar(slug, tipo)
+    conexion.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post(
     "/uploads",
     status_code=status.HTTP_201_CREATED,
@@ -223,7 +244,7 @@ def servir_medio(
     description=(
         "201 {subida_id, chunk_size}. Los trozos se envían con "
         "PUT /uploads/{subida_id}?offset=N; el vídeo se cierra con "
-        "PUT /characters/{slug}/video y {\"subida_id\"}."
+        'PUT /characters/{slug}/video y {"subida_id"}.'
     ),
     responses={**_COMUNES, 201: {"description": "Sesión creada"}},
 )

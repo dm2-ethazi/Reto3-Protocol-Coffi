@@ -31,6 +31,10 @@ class InformeImportacion(BaseModel):
     descartes: int = Field(default=0, ge=0)
     lapidas: int = Field(default=0, ge=0)
     duracion_ms: int | None = Field(default=None, ge=0)
+    error: str | None = Field(
+        default=None,
+        description="Código estable del fallo (POTTERDB_UNAVAILABLE, INTERRUPTED…)",
+    )
 
 
 class ImportacionIniciada(BaseModel):

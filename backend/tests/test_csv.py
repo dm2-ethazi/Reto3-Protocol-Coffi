@@ -227,18 +227,22 @@ def test_json_invalido_en_la_varita() -> None:
         ServicioCsv(RepositorioFalso()).leer(con_cambios(filas, varita="{roto"))
 
 
-def test_slug_con_formato_invalido() -> None:
+def test_slug_se_normaliza_en_el_csv() -> None:
     _, filas = exportado(personaje())
 
-    with pytest.raises(ValidationFailedError, match="slug"):
-        ServicioCsv(RepositorioFalso()).leer(con_cambios(filas, slug="Harry Potter"))
+    leidas = ServicioCsv(RepositorioFalso()).leer(con_cambios(filas, slug="Harry Potter"))
+
+    assert leidas[0].slug == "harry-potter"
 
 
-def test_alias_con_elemento_vacio() -> None:
+def test_alias_con_elemento_vacio_se_depura() -> None:
     _, filas = exportado(personaje())
 
-    with pytest.raises(ValidationFailedError, match="alias"):
-        ServicioCsv(RepositorioFalso()).leer(con_cambios(filas, alias='[""]'))
+    leidas = ServicioCsv(RepositorioFalso()).leer(
+        con_cambios(filas, alias='["", "  ", "Harry", "harry", "null"]')
+    )
+
+    assert leidas[0].alias == ["Harry"]
 
 
 def test_fecha_fuera_de_iso_8601() -> None:
@@ -340,3 +344,23 @@ def test_dry_run_informa_del_modo_sin_decidir_la_transaccion() -> None:
 
     assert informe.modo == "dry-run"
     assert repo.escritas != []
+
+
+def test_retrato_fuera_de_media_se_rechaza() -> None:
+    _, filas = exportado(personaje())
+
+    with pytest.raises(ValidationFailedError, match="fila 2"):
+        ServicioCsv(RepositorioFalso()).leer(con_cambios(filas, retrato_ref="../fuera.jpg"))
+
+
+def test_retrato_sin_fichero_queda_en_null(tmp_path: object) -> None:
+    from pathlib import Path
+
+    _, filas = exportado(personaje())
+    repo = RepositorioFalso()
+    servicio = ServicioCsv(repo, media_dir=Path(str(tmp_path)) / "media")  # type: ignore[arg-type]
+    leidas = servicio.leer(con_cambios(filas, retrato_ref="media/harry-potter/retrato.jpg"))
+
+    servicio.importar(leidas, modo="merge")
+
+    assert repo.escritas[0][0].retrato_ref is None

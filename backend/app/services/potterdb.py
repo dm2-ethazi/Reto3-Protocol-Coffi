@@ -31,6 +31,9 @@ TAMANO_PAGINA: Final[int] = 100
 #: Nombre del índice que guarda el sha256 y la fecha de la última copia de cada página.
 INDICE: Final[str] = "indice.json"
 
+#: Tope de una imagen de la fuente; el retrato publicado admite 8 MB.
+MAX_IMAGEN_BYTES: Final[int] = 8 * 1024 * 1024
+
 
 @dataclass(frozen=True)
 class PaginaCruda:
@@ -150,6 +153,29 @@ class ImportadorPotterDb:
             if not recursos or self._ultima(numero, datos):
                 return
             numero += 1
+
+    def imagen(self, url: str) -> bytes | None:
+        """Bytes de un retrato de PotterDB, o None si no es una imagen razonable.
+
+        La URL viene de la fuente y se acepta como absoluta; se comprueba el
+        `Content-Type` real y el tamaño antes de devolver nada para que el importador no
+        guarde un HTML de error como si fuera un retrato.
+        """
+
+        try:
+            respuesta = self._cliente.get(url)
+            respuesta.raise_for_status()
+        except httpx.HTTPError as exc:
+            logger.warning("retrato_fuente_error", extra={"motivo": type(exc).__name__})
+            return None
+        tipo = respuesta.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if not tipo.startswith("image/"):
+            logger.warning("retrato_fuente_no_imagen", extra={"content_type": tipo})
+            return None
+        contenido = respuesta.content
+        if not contenido or len(contenido) > MAX_IMAGEN_BYTES:
+            return None
+        return contenido
 
     def confirmar(self) -> None:
         """Marca la evidencia como procesada; lo llama quien ya confirmó la transacción."""

@@ -17,6 +17,9 @@ Parametros = Sequence[Any] | Mapping[str, Any] | None
 class Cursor(Protocol):
     """Lo mínimo de un cursor de psycopg que usa el repositorio."""
 
+    @property
+    def rowcount(self) -> int: ...
+
     def execute(self, consulta: str, parametros: Parametros = None) -> Any:
         """Ejecuta SQL con parámetros enlazados; nunca se concatena texto de usuario."""
         ...

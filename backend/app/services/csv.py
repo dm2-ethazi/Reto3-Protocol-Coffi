@@ -15,6 +15,7 @@ import json
 import time
 from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Final
 from uuid import UUID, uuid4
 
@@ -235,6 +236,27 @@ def _fila(celdas: Sequence[str], indices: Mapping[str, int], ancho: int) -> Fich
         raise ValidationFailedError(_mensaje(exc)) from exc
 
 
+def _con_ficheros(fila: FichaCsv, media_dir: Path | None) -> FichaCsv:
+    """Retira las referencias de medios que no tienen fichero real en data/media.
+
+    Una fila del CSV no puede dejar un `retrato_ref` suelto: verify cuenta como huérfano
+    el fichero sin fila, y una referencia sin fichero dejaría la ficha apuntando a algo
+    que no existe. Si el fichero no está, el campo queda NULL.
+    """
+
+    if media_dir is None:
+        return fila
+    datos = media_dir.parent
+    cambios: dict[str, str | None] = {}
+    for campo in ("retrato_ref", "video_ref"):
+        referencia = getattr(fila, campo)
+        if referencia is None:
+            continue
+        if not (datos / referencia).is_file():
+            cambios[campo] = None
+    return fila.model_copy(update=cambios) if cambios else fila
+
+
 def _respetar_marcas(existente: Personaje | None, fila: FichaCsv) -> tuple[FichaCsv, int]:
     """Conserva los campos de fuente marcados en la fila que ya estaba (§4.2.2).
 
@@ -260,10 +282,15 @@ def _respetar_marcas(existente: Personaje | None, fila: FichaCsv) -> tuple[Ficha
 class ServicioCsv:
     """Exporta e importa el CSV de personajes; no conoce HTTP ni confirma transacciones."""
 
-    def __init__(self, repositorio: RepositorioPostgres) -> None:
+    def __init__(
+        self,
+        repositorio: RepositorioPostgres,
+        media_dir: Path | None = None,
+    ) -> None:
         """Recibe el repositorio; la transacción la decide quien llama, no el servicio."""
 
         self._repo = repositorio
+        self._media = media_dir
 
     # -- exportación --------------------------------------------------------
 
@@ -331,6 +358,7 @@ class ServicioCsv:
         for fila in filas:
             existente = self._repo.buscar_para_csv(fila.slug, fila.potterdb_id)
             escrita, preservados = _respetar_marcas(existente, fila)
+            escrita = _con_ficheros(escrita, self._media)
             if existente is not None and existente.row_hash == escrita.row_hash:
                 sin_cambios += 1
                 continue

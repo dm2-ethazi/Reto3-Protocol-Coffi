@@ -17,7 +17,14 @@ from uuid import UUID
 
 import psycopg
 
-from app.core.errors import CharacterNotFoundError, DBIntegrityError, SlugAlreadyExistsError
+from app.core.errors import (
+    CharacterNotFoundError,
+    DBIntegrityError,
+    HouseNotFoundError,
+    ImportInProgressError,
+    SlugAlreadyExistsError,
+)
+from app.core.limpieza import variantes_rol
 from app.models.csv import FichaCsv
 from app.models.importacion import InformeImportacion
 from app.models.persistencia import IdentidadFila
@@ -73,6 +80,11 @@ _BUSCAR = (
     " WHERE p.potterdb_id = %(potterdb_id)s OR p.slug = %(slug)s"
     " ORDER BY (p.potterdb_id = %(potterdb_id)s) DESC NULLS LAST, p.id"
     " LIMIT 1"
+)
+
+#: La fuente cambió el id del recurso: la fila emparejada por slug conserva su sitio.
+_REIDENTIFICAR = (
+    "UPDATE personaje AS p SET potterdb_id = %(potterdb_id)s WHERE p.id = %(id)s RETURNING p.id"
 )
 
 _ADOPTAR = (
@@ -197,7 +209,7 @@ _MEDIOS: Final[str] = f"SELECT {_COLUMNAS_MEDIO} FROM medio m WHERE m.slug = %s 
 _INSERTAR: Final[str] = (
     "INSERT INTO personaje AS p ("
     " slug, potterdb_id, nombre, nombre_original, especie, genero, casa, rol, descripcion,"
-    " patronus, alias, varita, row_hash, campos_editados)"
+    " patronus, alias, varita, ubicacion, row_hash, campos_editados)"
     " VALUES ("
     " %(slug)s, %(potterdb_id)s, %(nombre)s, %(nombre_original)s, %(especie)s,"
     " %(genero)s, %(casa)s, %(rol)s, %(descripcion)s, %(patronus)s, %(alias)s::text[],"
@@ -207,6 +219,10 @@ _INSERTAR: Final[str] = (
     "      THEN NULL"
     "      ELSE ROW(%(varita_madera)s::varchar, %(varita_nucleo)s::varchar,"
     "               %(varita_longitud)s::numeric)::tipo_varita"
+    " END,"
+    " CASE WHEN %(latitud)s::numeric IS NULL THEN NULL"
+    "      ELSE ROW(%(latitud)s::numeric, %(longitud)s::numeric,"
+    "               %(nombre_lugar)s::varchar)::tipo_ubicacion"
     " END,"
     " %(row_hash)s, %(campos_editados)s::jsonb)"
     " ON CONFLICT (slug) DO NOTHING"
@@ -273,13 +289,11 @@ _LIMPIAR_VIDEO: Final[str] = (
 # Mantenimiento de §4.6 (#15): verify compara estas filas con BaseX y data/media.
 _IDENTIDADES: Final[str] = (
     "SELECT p.slug, p.casa, p.potterdb_id, p.nombre, p.alias, p.vivo, p.campos_editados,"
-    " p.borrado_en IS NOT NULL AS borrado"
+    " p.retrato_ref, p.video_ref, p.borrado_en IS NOT NULL AS borrado"
     " FROM personaje p ORDER BY p.slug"
 )
 
-_TODOS_MEDIOS: Final[str] = (
-    f"SELECT {_COLUMNAS_MEDIO} FROM medio m ORDER BY m.slug, m.tipo"
-)
+_TODOS_MEDIOS: Final[str] = f"SELECT {_COLUMNAS_MEDIO} FROM medio m ORDER BY m.slug, m.tipo"
 
 # reconcile solo rellena la huella que falta: nunca sustituye un sha256 ya guardado.
 _COMPLETAR_MEDIO: Final[str] = (
@@ -377,24 +391,36 @@ _INICIAR_IMPORTACION: Final[str] = (
     "INSERT INTO importacion (id, paginas, estado) VALUES (%(id)s, 0, 'en_curso')"
 )
 
+#: Un único `en_curso` en toda la base, no un cerrojo por proceso (migración 007).
+_ABANDONAR_IMPORTACIONES: Final[str] = (
+    "UPDATE importacion SET estado = 'error', error = 'INTERRUPTED', terminada_en = now()"
+    " WHERE estado = 'en_curso'"
+    " AND iniciada_en < now() - make_interval(mins => %(minutos)s)"
+)
+
+_CASA_EXISTE: Final[str] = "SELECT 1 AS existe FROM casa WHERE nombre = %s"
+
+
 _CERRAR_IMPORTACION: Final[str] = (
     "UPDATE importacion SET terminada_en = now(), paginas = %(paginas)s,"
     " altas = %(altas)s, actualizaciones = %(actualizaciones)s,"
     " conservados_por_edicion = %(conservados)s, descartes = %(descartes)s,"
-    " lapsus = %(lapidas)s, duracion_ms = %(duracion_ms)s, estado = %(estado)s"
+    " lapsus = %(lapidas)s, duracion_ms = %(duracion_ms)s, estado = %(estado)s,"
+    " error = NULL"
     " WHERE id = %(id)s"
 )
 
 # Informe de GET /imports/{id} (§3): los contadores que dejó la última pasada.
 _IMPORTACION: Final[str] = (
     "SELECT id, iniciada_en, terminada_en, paginas, altas, actualizaciones,"
-    " conservados_por_edicion, descartes, lapsus, duracion_ms, estado"
+    " conservados_por_edicion, descartes, lapsus, duracion_ms, estado, error"
     " FROM importacion WHERE id = %s"
 )
 
-# Solo se cierra la que estaba en curso: no se pisa un informe ya terminado.
+# Solo se cierra la que estaba en curso: no se pisa un informe ya terminado. El código
+# de error viaja al informe de GET /imports/{id} sin mensajes con secretos del driver.
 _MARCAR_ERROR: Final[str] = (
-    "UPDATE importacion SET terminada_en = now(), estado = 'error'"
+    "UPDATE importacion SET terminada_en = now(), estado = 'error', error = %(error)s"
     " WHERE id = %(id)s AND estado = 'en_curso'"
 )
 
@@ -549,12 +575,23 @@ def _filtros(
         condiciones.append("p.casa = %s")
         parametros.append(casa)
     if rol is not None:
-        condiciones.append("p.rol = %s")
-        parametros.append(rol)
+        # La columna es texto libre: las filas antiguas guardan «Estudiante» o
+        # «Profesora». Se comparan todas las variantes conocidas sin tocar los datos.
+        if rol.casefold() == "resto":
+            conocidos = variantes_rol("alumnado") + variantes_rol("profesorado")
+            condiciones.append("(p.rol IS NOT NULL AND NOT (lower(p.rol) = ANY(%s)))")
+            parametros.append(conocidos)
+        else:
+            condiciones.append("lower(p.rol) = ANY(%s)")
+            parametros.append(variantes_rol(rol))
     if q is not None:
-        condiciones.append("(p.nombre ILIKE %s OR p.slug ILIKE %s)")
+        # Texto por nombre, alias o slug: el anuario busca igual desde el buscador.
+        condiciones.append(
+            "(p.nombre ILIKE %s OR p.slug ILIKE %s"
+            " OR EXISTS (SELECT 1 FROM unnest(p.alias) AS a WHERE a ILIKE %s))"
+        )
         patron = f"%{q}%"
-        parametros.extend((patron, patron))
+        parametros.extend((patron, patron, patron))
     return condiciones, parametros
 
 
@@ -573,6 +610,7 @@ def a_informe(fila: Mapping[str, Any]) -> InformeImportacion:
         descartes=int(fila.get("descartes") or 0),
         lapidas=int(fila.get("lapsus") or 0),
         duracion_ms=fila.get("duracion_ms"),
+        error=fila.get("error"),
     )
 
 
@@ -594,6 +632,7 @@ def _parametros_alta(
     """Alta manual → parámetros del INSERT, con el compuesto ya descompuesto."""
 
     varita = datos.varita
+    ubicacion = datos.ubicacion
     return {
         "slug": datos.slug,
         "potterdb_id": datos.potterdb_id,
@@ -609,6 +648,9 @@ def _parametros_alta(
         "varita_madera": varita.madera if varita else None,
         "varita_nucleo": varita.nucleo if varita else None,
         "varita_longitud": varita.longitud_cm if varita else None,
+        "latitud": ubicacion.latitud if ubicacion else None,
+        "longitud": ubicacion.longitud if ubicacion else None,
+        "nombre_lugar": ubicacion.nombre_lugar if ubicacion else None,
         "row_hash": row_hash,
         "campos_editados": _marcas_json([], editados, autor),
     }
@@ -660,6 +702,12 @@ class RepositorioPostgres:
             consulta = f"{consulta} AND {' AND '.join(condiciones)}"
         fila = self._fila(consulta, parametros)
         return 0 if fila is None else int(fila["total"])
+
+    def exigir_casa(self, casa: str) -> None:
+        """404 HOUSE_NOT_FOUND si la casa no está en el catálogo (la FK daría 409)."""
+
+        if self._fila(_CASA_EXISTE, [casa]) is None:
+            raise HouseNotFoundError(f"No existe la casa «{casa}»")
 
     def detalle(self, slug: str) -> Personaje:
         """Ficha de un personaje vivo; los borrados no existen para la API."""
@@ -775,6 +823,27 @@ class RepositorioPostgres:
                 parametros[campo] = valor
             nuevos.append(campo)
 
+        # Campos operativos: no son de fuente, así que se escriben sin marca. La fuente
+        # nunca los pisa (`COALESCE(EXCLUDED.rol, p.rol)`), y el PATCH los admite con las
+        # mismas longitudes que POST.
+        for campo in ("rol", "descripcion"):
+            if campo in enviados:
+                asignaciones.append(f"{campo} = %({campo})s")
+                parametros[campo] = enviados[campo]
+        if "ubicacion" in enviados:
+            valor_ubicacion = enviados["ubicacion"]
+            ubicacion = (
+                None if valor_ubicacion is None else Ubicacion.model_validate(valor_ubicacion)
+            )
+            asignaciones.append(
+                "ubicacion = CASE WHEN %(latitud)s::numeric IS NULL THEN NULL"
+                " ELSE ROW(%(latitud)s::numeric, %(longitud)s::numeric,"
+                " %(nombre_lugar)s::varchar)::tipo_ubicacion END"
+            )
+            parametros["latitud"] = ubicacion.latitud if ubicacion else None
+            parametros["longitud"] = ubicacion.longitud if ubicacion else None
+            parametros["nombre_lugar"] = ubicacion.nombre_lugar if ubicacion else None
+
         parametros["campos_editados"] = _marcas_json(actual.campos_editados, nuevos, autor)
         asignaciones.append("campos_editados = %(campos_editados)s::jsonb")
 
@@ -821,10 +890,20 @@ class RepositorioPostgres:
     ) -> ResultadoUpsert:
         """Importa una ficha: empareja por potterdb_id, adopta por slug y no resucita."""
 
+        slug_fuente = ficha.slug
         actual = self._fila(
             _BUSCAR,
             {"potterdb_id": ficha.potterdb_id, "slug": ficha.slug},
         )
+
+        # PotterDB regenera los ids de sus recursos. Si la fila se emparejó por slug y
+        # guarda un `potterdb_id` de otra generación, es el mismo personaje: se
+        # reidentifica en su sitio en vez de duplicarlo con un id nuevo.
+        if actual is not None and actual.get("potterdb_id") not in (None, ficha.potterdb_id):
+            self._fila(
+                _REIDENTIFICAR,
+                {"id": actual["id"], "potterdb_id": ficha.potterdb_id},
+            )
 
         if actual is not None and actual["borrado_en"] is not None:
             return ResultadoUpsert(
@@ -832,8 +911,8 @@ class RepositorioPostgres:
                 id=int(actual["id"]),
                 slug=str(actual["slug"]),
                 potterdb_id=actual.get("potterdb_id"),
-                slug_fuente=ficha.slug,
-                slug_cambia=str(actual["slug"]) != ficha.slug,
+                slug_fuente=slug_fuente,
+                slug_cambia=str(actual["slug"]) != slug_fuente,
             )
 
         editados = _campos_editados(actual)
@@ -851,8 +930,8 @@ class RepositorioPostgres:
                 id=int(actual["id"]),
                 slug=str(actual["slug"]),
                 potterdb_id=ficha.potterdb_id,
-                slug_fuente=ficha.slug,
-                slug_cambia=str(actual["slug"]) != ficha.slug,
+                slug_fuente=slug_fuente,
+                slug_cambia=str(actual["slug"]) != slug_fuente,
                 campos_conservados=conservados,
             )
 
@@ -869,8 +948,8 @@ class RepositorioPostgres:
             id=personaje.id,
             slug=personaje.slug,
             potterdb_id=personaje.potterdb_id,
-            slug_fuente=ficha.slug,
-            slug_cambia=personaje.slug != ficha.slug,
+            slug_fuente=slug_fuente,
+            slug_cambia=personaje.slug != slug_fuente,
             campos_conservados=conservados,
         )
 
@@ -936,6 +1015,8 @@ class RepositorioPostgres:
                 vivo=fila.get("vivo"),
                 campos_editados=[m.campo for m in _marcas(fila.get("campos_editados"))],
                 borrado=bool(fila.get("borrado")),
+                retrato_ref=fila.get("retrato_ref"),
+                video_ref=fila.get("video_ref"),
             )
             for fila in self._filas(_IDENTIDADES)
         ]
@@ -1031,9 +1112,35 @@ class RepositorioPostgres:
         return self._fila(_COMPLETAR_MEDIO, parametros) is not None
 
     def iniciar_importacion(self, import_id: UUID) -> None:
-        """Registra la importación; `personaje.import_id` la referencia."""
+        """Registra la importación; el índice único parcial da el 409 entre procesos.
 
-        self._ejecutar(_INICIAR_IMPORTACION, {"id": import_id})
+        No hay cerrojo en memoria: dos workers o contenedores comparten la misma fila
+        `en_curso`, y el segundo INSERT choca contra el índice y se traduce a 409.
+        """
+
+        cursor = self._conexion.cursor()
+        try:
+            cursor.execute(_INICIAR_IMPORTACION, {"id": import_id})
+        except psycopg.errors.UniqueViolation as exc:
+            raise ImportInProgressError() from exc
+        except psycopg.errors.IntegrityError as exc:
+            raise DBIntegrityError() from exc
+        finally:
+            cursor.close()
+
+    def abandonar_importaciones_colgadas(self, minutos: int = 120) -> int:
+        """Marca en error las importaciones que un reinicio dejó en `en_curso`.
+
+        Sin esto, una importación interrumpida bloquearía toda importación futura con el
+        índice único. Devuelve cuántas se han cerrado.
+        """
+
+        cursor = self._conexion.cursor()
+        try:
+            cursor.execute(_ABANDONAR_IMPORTACIONES, {"minutos": minutos})
+            return int(cursor.rowcount or 0)
+        finally:
+            cursor.close()
 
     def cerrar_importacion(
         self,
@@ -1065,10 +1172,10 @@ class RepositorioPostgres:
             },
         )
 
-    def marcar_error(self, import_id: UUID) -> None:
-        """Deja en `error` una importación que no llegó a cerrarse (§3)."""
+    def marcar_error(self, import_id: UUID, error: str = "INTERNAL_ERROR") -> None:
+        """Deja en `error` el código estable de una importación que no se cerró (§3)."""
 
-        self._ejecutar(_MARCAR_ERROR, {"id": import_id})
+        self._ejecutar(_MARCAR_ERROR, {"id": import_id, "error": error})
 
     def importacion(self, import_id: UUID) -> InformeImportacion | None:
         """Informe de la importación, o None si el id no existe."""

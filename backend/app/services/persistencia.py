@@ -24,7 +24,7 @@ import os
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -253,6 +253,7 @@ class ServicioPersistencia:
             incidencias += self._comparar_documentos(vivos, estado)
         referenciados, medios = self._comparar_medios(estado.medios)
         incidencias += medios
+        incidencias += self._comparar_referencias(vivos, estado.medios)
         ficheros, huerfanos = self._ficheros_huerfanos(referenciados)
         revisados.ficheros = ficheros
         incidencias += huerfanos
@@ -383,6 +384,32 @@ class ServicioPersistencia:
                     )
                 )
         return referenciados, incidencias
+
+    def _comparar_referencias(
+        self, vivos: dict[str, IdentidadFila], medios: list[dict[str, Any]]
+    ) -> list[Incidencia]:
+        """La ficha y la tabla `medio` deben apuntar al mismo fichero.
+
+        Un `retrato_ref` sin fila (o con otra ruta) dejaría un medio servible por bytes
+        pero invisible para verify; se informa con `referencia_sin_medio`.
+        """
+
+        filas = {(str(m["slug"]), str(m["tipo"]), m.get("ruta")) for m in medios}
+        incidencias: list[Incidencia] = []
+        for slug, fila in vivos.items():
+            for tipo, referencia in (
+                ("retrato", fila.retrato_ref),
+                ("video", fila.video_ref),
+            ):
+                if referencia and (slug, tipo, referencia) not in filas:
+                    incidencias.append(
+                        Incidencia(
+                            tipo="referencia_sin_medio",
+                            slug=slug,
+                            detalle=f"{tipo}_ref={referencia} no tiene fila en medio",
+                        )
+                    )
+        return incidencias
 
     def _ficheros_huerfanos(self, referenciados: set[Path]) -> tuple[int, list[Incidencia]]:
         """Ficheros de `data/media` que ninguna fila de `medio` referencia."""
@@ -522,6 +549,43 @@ class ServicioPersistencia:
         temporal = ruta.with_name(f".{ruta.name}.tmp")
         temporal.write_text(estado.model_dump_json(indent=2), encoding="utf-8")
         os.replace(temporal, ruta)
+
+    def abandonar_colgadas(self) -> int:
+        """Marca en error las ejecuciones que un reinicio dejó en `en_curso`.
+
+        El estado vive en data/persistence/<run_id>.json y nadie lo cierra si el proceso
+        muere a mitad: sin esta limpieza, GET /persistence/run/{id} devolvería `en_curso`
+        para siempre y rebuild seguiría contando como pendiente.
+        """
+
+        if not self._runs.is_dir():
+            return 0
+        colgadas = 0
+        limite = datetime.now(UTC) - timedelta(hours=2)
+        for ruta in sorted(self._runs.glob("*.json")):
+            try:
+                estado = EstadoRun.model_validate_json(ruta.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                logger.warning("run_ilegible", extra={"ruta": str(ruta)})
+                continue
+            if estado.estado != "en_curso":
+                continue
+            if estado.iniciado_en > limite:
+                # Otro worker puede estar ejecutándola ahora mismo.
+                continue
+            self.guardar_estado(
+                estado.model_copy(
+                    update={
+                        "estado": "error",
+                        "error": "INTERRUPTED",
+                        "terminado_en": datetime.now(UTC),
+                    }
+                )
+            )
+            colgadas += 1
+        if colgadas:
+            logger.warning("persistencia_colgadas", extra={"cerradas": colgadas})
+        return colgadas
 
     def estado(self, run_id: str) -> EstadoRun:
         """Lee el estado guardado o falla con 404 si ese run_id no existe."""

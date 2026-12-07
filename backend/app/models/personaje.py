@@ -5,26 +5,95 @@ relacional (`varita`, `ubicacion`) se representan como objetos anidados.
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
+
+from app.core.limpieza import (
+    CASAS,
+    MAX_CASA,
+    MAX_DESCRIPCION,
+    MAX_LUGAR,
+    MAX_MADERA,
+    MAX_NOMBRE,
+    MAX_ROL,
+    MAX_SLUG,
+)
+from app.core.limpieza import (
+    lista as limpiar_lista,
+)
+from app.core.limpieza import (
+    nombre as limpiar_nombre,
+)
+from app.core.limpieza import (
+    rol as normalizar_rol,
+)
+from app.core.limpieza import (
+    texto as limpiar_texto,
+)
+
+_SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+
+
+def _texto_antes(valor: object) -> object:
+    """Aplica NFC/trim a cualquier cadena que llegue por el cuerpo."""
+
+    return limpiar_texto(valor) if isinstance(valor, str) else valor
+
+
+def _nombre_antes(valor: object) -> object:
+    return limpiar_nombre(valor) if isinstance(valor, str) else valor
+
+
+def _lista_antes(valor: object) -> object:
+    return limpiar_lista(valor) if isinstance(valor, list) else valor
+
+
+def _rol_antes(valor: object) -> object:
+    return normalizar_rol(valor) if isinstance(valor, str) else valor
+
+
+Texto = Annotated[str, BeforeValidator(_texto_antes)]
+Nombre = Annotated[str, BeforeValidator(_nombre_antes)]
+Alias = Annotated[list[str], BeforeValidator(_lista_antes)]
+Rol = Annotated[str, BeforeValidator(_rol_antes)]
 
 
 class Varita(BaseModel):
-    """Tipo compuesto TIPO_VARITA: no existe sin su dueño."""
+    """Tipo compuesto TIPO_VARITA: no existe sin su dueño.
 
-    madera: str | None = None
-    nucleo: str | None = None
-    longitud_cm: float | None = None
+    Acepta `cm` como nombre heredado de los clientes y `longitud_cm` como nombre de la
+    tabla; ambos escriben la misma columna `numeric(4,1)`, así que su rango es el real
+    del almacén (0 a 999,9 cm) y no un valor inventado por el modelo.
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    madera: Texto | None = Field(default=None, max_length=MAX_MADERA)
+    nucleo: Texto | None = Field(default=None, max_length=MAX_MADERA)
+    longitud_cm: float | None = Field(
+        default=None,
+        ge=0,
+        le=999.9,
+        validation_alias=AliasChoices("longitud_cm", "cm", "longitud"),
+    )
 
 
 class Ubicacion(BaseModel):
     """Tipo compuesto TIPO_UBICACION: valor del personaje, no entidad con JOIN."""
 
-    latitud: float
-    longitud: float
-    nombre_lugar: str
+    latitud: float = Field(ge=-90, le=90)
+    longitud: float = Field(ge=-180, le=180)
+    nombre_lugar: Texto = Field(min_length=1, max_length=MAX_LUGAR)
 
 
 class CampoEditado(BaseModel):
@@ -82,7 +151,8 @@ class FichaFuente(BaseModel):
     """Personaje de PotterDB ya normalizado por el importador (#8).
 
     `row_hash` se calcula solo con los campos de fuente, para que repetir la importación
-    sin cambios informe 0 actualizaciones.
+    sin cambios informe 0 actualizaciones. `retrato_url` no entra en la huella: es la
+    imagen de la fuente y sirve para descargar el retrato una sola vez.
     """
 
     potterdb_id: str
@@ -101,24 +171,44 @@ class FichaFuente(BaseModel):
     varita: Varita | None = None
     ubicacion: Ubicacion | None = None
     retrato_ref: str | None = None
+    retrato_url: str | None = None
     video_ref: str | None = None
     video_duracion_s: int | None = None
 
 
 class PersonajePatch(BaseModel):
-    """Campos de fuente que un PATCH puede escribir; cada uno se marca en campos_editados."""
+    """Campos que un PATCH puede escribir; los de fuente se marcan en campos_editados.
 
-    nombre: str | None = None
-    nombre_original: str | None = None
-    especie: str | None = None
-    genero: str | None = None
-    casa: str | None = None
-    patronus: str | None = None
+    `rol`, `descripcion` y `ubicacion` son operativos (la fuente no los pisa), así que se
+    escriben sin marca. `ubicacion` admite el nombre heredado `muggle` de los clientes.
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    nombre: Nombre | None = Field(default=None, max_length=MAX_NOMBRE)
+    nombre_original: Texto | None = None
+    especie: Texto | None = None
+    genero: Texto | None = None
+    casa: Texto | None = Field(default=None, max_length=MAX_CASA)
+    rol: Rol | None = Field(default=None, max_length=MAX_ROL)
+    descripcion: Texto | None = Field(default=None, max_length=MAX_DESCRIPCION)
+    patronus: Texto | None = None
+    alias: Alias | None = None
     varita: Varita | None = None
-    alias: list[str] | None = None
+    ubicacion: Ubicacion | None = Field(
+        default=None,
+        validation_alias=AliasChoices("ubicacion", "muggle"),
+    )
+
+    @field_validator("casa")
+    @classmethod
+    def _casa_conocida(cls, valor: str | None) -> str | None:
+        if valor is None:
+            return None
+        return CASAS.get(valor.casefold(), valor)
 
 
-SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+SLUG_PATTERN = _SLUG_PATTERN
 
 OrdenPersonajes = Literal[
     "nombre",
@@ -134,21 +224,51 @@ class PersonajeNuevo(BaseModel):
     """Alta manual de §4.3 (POST /characters): identidad y campos de fuente.
 
     No admite `vivo` (se deriva de la muerte del XML) ni `row_hash`, que calcula el
-    servidor con estos mismos campos. `ubicacion` y los medios tienen su propia ruta.
+    servidor con estos mismos campos. Mismas longitudes y reglas que `PersonajePatch`;
+    `ubicacion` acepta también el nombre heredado `muggle`, y el alta crea además su
+    ficha documental en BaseX.
     """
 
-    slug: str = Field(min_length=1, max_length=120, pattern=SLUG_PATTERN)
-    nombre: str = Field(min_length=1, max_length=200)
+    model_config = ConfigDict(populate_by_name=True)
+
+    slug: str = Field(min_length=1, max_length=MAX_SLUG, pattern=_SLUG_PATTERN)
+    nombre: Nombre = Field(min_length=1, max_length=MAX_NOMBRE)
     potterdb_id: str | None = Field(default=None, max_length=120)
-    nombre_original: str | None = None
-    especie: str | None = None
-    genero: str | None = None
-    casa: str | None = Field(default=None, max_length=20)
-    rol: str | None = Field(default=None, max_length=30)
-    descripcion: str | None = None
-    patronus: str | None = None
-    alias: list[str] = Field(default_factory=list)
+    nombre_original: Texto | None = None
+    especie: Texto | None = None
+    genero: Texto | None = None
+    casa: Texto | None = Field(default=None, max_length=MAX_CASA)
+    rol: Rol | None = Field(default=None, max_length=MAX_ROL)
+    descripcion: Texto | None = Field(default=None, max_length=MAX_DESCRIPCION)
+    patronus: Texto | None = None
+    alias: Alias = Field(default_factory=list)
     varita: Varita | None = None
+    ubicacion: Ubicacion | None = Field(
+        default=None,
+        validation_alias=AliasChoices("ubicacion", "muggle"),
+    )
+
+    @field_validator("potterdb_id")
+    @classmethod
+    def _potterdb_no_vacio(cls, valor: str | None) -> str | None:
+        """La columna es UNIQUE y no admite la cadena vacía (migración 006)."""
+
+        if valor is not None and not valor.strip():
+            raise ValueError("potterdb_id no puede estar vacío")
+        return valor
+
+    @field_validator("casa")
+    @classmethod
+    def _casa_conocida(cls, valor: str | None) -> str | None:
+        if valor is None:
+            return None
+        return CASAS.get(valor.casefold(), valor)
+
+    @model_validator(mode="after")
+    def _ubicacion_completa(self) -> Self:
+        if self.ubicacion is not None and not self.ubicacion.nombre_lugar.strip():
+            raise ValueError("el nombre del lugar no puede estar vacío")
+        return self
 
 
 class PaginaPersonajes(BaseModel):

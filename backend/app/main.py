@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from typing import cast
 
 from fastapi import FastAPI
+from starlette.concurrency import run_in_threadpool
 
 from app.api.health import router as health_router
 from app.api.v1.router import router as v1_router
@@ -18,6 +19,8 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.repositories.basex import crear_repositorio_basex
+from app.repositories.conexion import conectar
+from app.repositories.postgres import RepositorioPostgres
 from app.repositories.probes import PostgresProbe
 from app.services.persistencia import crear_servicio_persistencia
 from app.services.snapshots import FuenteSnapshot, crear_servicio_anr1
@@ -40,7 +43,40 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "capas": ["json", "csv", "xml", "binary", "relational"],
         },
     )
+    await run_in_threadpool(_cerrar_colgadas, app)
     yield
+
+
+def _cerrar_colgadas(app: FastAPI) -> None:
+    """Cierra lo que un reinicio dejó a medias, sin tumbar el arranque si falla.
+
+    Las ejecuciones de mantenimiento quedan en `en_curso` en su JSON y las importaciones
+    en su fila; en ambos casos se marcan `error` con el código INTERRUPTED. En la
+    importación además libera el índice único que da el 409 de «importación en curso».
+    """
+
+    settings = cast(Settings, app.state.settings)
+    try:
+        app.state.persistence_service.abandonar_colgadas()
+    except Exception:
+        logger.exception("persistencia_limpieza_fallida")
+    if not settings.database_url:
+        return
+    try:
+        conexion = conectar(settings.database_url)
+    except Exception:
+        logger.exception("importaciones_limpieza_sin_conexion")
+        return
+    try:
+        cerradas = RepositorioPostgres(conexion).abandonar_importaciones_colgadas()
+        conexion.commit()
+        if cerradas:
+            logger.warning("importaciones_colgadas", extra={"cerradas": cerradas})
+    except Exception:
+        conexion.rollback()
+        logger.exception("importaciones_limpieza_fallida")
+    finally:
+        conexion.close()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

@@ -12,7 +12,9 @@ from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from app.api.deps import get_app_settings, get_conexion, get_repositorio, get_xml_service
 from app.core.config import Settings
+from app.core.limpieza import rol as normalizar_rol
 from app.core.security import ClientIdentity, get_current_client
+from app.models.documento import FichaNarrativa
 from app.models.errors import ErrorResponse
 from app.models.personaje import (
     Casa,
@@ -81,15 +83,17 @@ def listar_personajes(
 ) -> PaginaPersonajes:
     """Listado desde PostgreSQL con el total que necesita el paginador del cliente."""
 
+    # El filtro acepta el dominio del anuario y sus sinónimos (estudiante, profesor…).
+    rol = normalizar_rol(role)
     items = repositorio.listar(
         casa=house,
-        rol=role,
+        rol=rol,
         q=q,
         limite=size,
         desde=(page - 1) * size,
         orden=sort,
     )
-    total = repositorio.contar(casa=house, rol=role, q=q)
+    total = repositorio.contar(casa=house, rol=rol, q=q)
     return PaginaPersonajes(items=items, page=page, size=size, total=total)
 
 
@@ -130,10 +134,12 @@ def detalle_personaje(
         },
         400: _INVALIDO,
         401: _SIN_TOKEN,
+        404: {"model": ErrorResponse, "description": "La casa indicada no existe"},
         409: {
             "model": ErrorResponse,
-            "description": "Slug repetido, casa inexistente o PostgreSQL sin configurar",
+            "description": "Slug repetido o PostgreSQL sin configurar",
         },
+        503: {"model": ErrorResponse, "description": "BaseX no está disponible"},
     },
 )
 def crear_personaje(
@@ -142,11 +148,27 @@ def crear_personaje(
     repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
     conexion: Annotated[Conexion, Depends(get_conexion)],
     cliente: Annotated[ClientIdentity, Depends(get_current_client)],
+    xml: Annotated[ServicioXml | None, Depends(get_xml_service)],
 ) -> Personaje:
-    """Escribe la ficha y su marca de edición en la misma transacción (§4.2.2)."""
+    """Escribe la ficha, su marca y su documento XML en la misma transacción (§4.2.2)."""
 
     try:
+        if datos.casa is not None:
+            # La FK daría un 409 genérico; una casa que no existe es un 404 de dominio.
+            repositorio.exigir_casa(datos.casa)
         personaje = repositorio.crear(datos, autor=cliente.name)
+        if xml is not None:
+            # El alta manual también crea su ficha documental: si no, verify la lista
+            # como documento_ausente hasta que alguien lance reconcile.
+            xml.cargar_narrativa(
+                FichaNarrativa(
+                    slug=personaje.slug,
+                    casa=personaje.casa,
+                    potterdb_id=personaje.potterdb_id,
+                    nombre=personaje.nombre,
+                    alias=personaje.alias,
+                )
+            )
     except Exception:
         conexion.rollback()
         raise
@@ -184,6 +206,8 @@ def modificar_personaje(
     """Aplica el PATCH y deja la marca del campo con el nombre del cliente."""
 
     try:
+        if "casa" in cambios.model_fields_set and cambios.casa is not None:
+            repositorio.exigir_casa(cambios.casa)
         personaje = repositorio.parchear(slug, cambios, autor=cliente.name)
         if "casa" in cambios.model_fields_set and xml is not None:
             # La casa es la colección: si BaseX no responde, la petición no se aplica.

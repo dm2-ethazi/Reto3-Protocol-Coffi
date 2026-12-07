@@ -2,40 +2,32 @@
 
 El servicio no conoce ni el transporte HTTP ni la transacción: descarga un lote con el
 importador, lo consolida con el repositorio y deja que `ejecutar_importacion` confirme.
-Una caída de PotterDB revierte la transacción y deja el informe en `error`, sin filas a
-medias (§3: `502 POTTERDB_UNAVAILABLE`).
+Una caída de PotterDB revierte la transacción y deja el informe en `error` con su código
+estable, sin filas a medias (§3: `502 POTTERDB_UNAVAILABLE`).
+
+El escritor único no vive aquí: lo impone PostgreSQL con un índice único parcial sobre
+`importacion.estado = 'en_curso'`, así que vale para varios workers y contenedores.
 """
 
 import logging
-import threading
 import time
+from collections.abc import Callable
 from uuid import UUID
 
 from app.core.errors import AnuarioError, BaseXUnavailableError
 from app.models.importacion import InformeImportacion, LoteImportacion
+from app.models.personaje import FichaFuente
 from app.repositories.conexion import Conexion
 from app.repositories.postgres import RepositorioPostgres
+from app.services.media import ServicioMedios
 from app.services.normalizador import Normalizador
 from app.services.potterdb import ImportadorPotterDb
 from app.services.xml import ServicioXml, ficha_desde_potterdb
 
 logger = logging.getLogger("anuario.importacion")
 
-#: Escritor único: dos importaciones simultáneas no se encolan, la segunda es 409.
-_CERROJO = threading.Lock()
-
-
-def tomar_cerrojo() -> bool:
-    """Reserva la importación; False si ya hay otra en curso en este proceso."""
-
-    return _CERROJO.acquire(blocking=False)
-
-
-def soltar_cerrojo() -> None:
-    """Libera la reserva al terminar el trabajo, haya terminado bien o mal."""
-
-    if _CERROJO.locked():
-        _CERROJO.release()
+#: Cómo construir la capa de medios sobre la conexión del trabajo de fondo.
+FabricaMedios = Callable[[RepositorioPostgres], ServicioMedios]
 
 
 class ServicioImportacion:
@@ -46,12 +38,14 @@ class ServicioImportacion:
         importador: ImportadorPotterDb,
         normalizador: Normalizador,
         xml: ServicioXml | None = None,
+        medios: FabricaMedios | None = None,
     ) -> None:
         """Recibe el importador, el normalizador y, si hay BaseX, el servicio para la narrativa."""
 
         self._importador = importador
         self._normalizador = normalizador
         self._xml = xml
+        self._medios = medios
 
     def descargar(self, import_id: UUID) -> LoteImportacion:
         """Recorre las páginas que cambiaron y normaliza sus fichas."""
@@ -94,7 +88,7 @@ class ServicioImportacion:
         """Escribe las fichas respetando las marcas y cierra el informe de la importación."""
 
         inicio = time.perf_counter()
-        altas = actualizaciones = conservados = lapidas = 0
+        altas = actualizaciones = conservados = lapidas = retratos = 0
         for ficha in lote.fichas:
             resultado = repo.upsert(ficha, import_id=import_id)
             if resultado.accion == "alta":
@@ -105,6 +99,10 @@ class ServicioImportacion:
                 lapidas += 1
             if resultado.accion != "descartado":
                 lote.consolidados.append((resultado.slug, ficha.potterdb_id))
+                if resultado.accion != "sin_cambios" and self._guardar_retrato(
+                    ficha, resultado.slug, repo
+                ):
+                    retratos += 1
             conservados += len(resultado.campos_conservados)
 
         duracion_ms = int((time.perf_counter() - inicio) * 1000)
@@ -127,15 +125,50 @@ class ServicioImportacion:
                 "actualizaciones": actualizaciones,
                 "conservados_por_edicion": conservados,
                 "lapidas": lapidas,
+                "retratos": retratos,
                 "duracion_ms": duracion_ms,
             },
         )
 
-    @property
-    def con_xml(self) -> bool:
-        """Hay capa XML configurada: la importación también regenera los documentos."""
+    def _guardar_retrato(
+        self,
+        ficha: object,
+        slug: str,
+        repo: RepositorioPostgres,
+    ) -> bool:
+        """Baja el retrato de la fuente si la ficha no tiene uno, sin pisar el manual.
 
-        return self._xml is not None
+        Solo se escribe cuando `retrato_ref` está vacío: un retrato añadido o cambiado a
+        mano sobrevive a cualquier reimportación. Un fallo de descarga no tumba la
+        importación; queda como aviso en el log.
+        """
+
+        if self._medios is None:
+            return False
+        if not isinstance(ficha, FichaFuente) or not ficha.retrato_url:
+            return False
+        try:
+            if repo.detalle(slug).retrato_ref:
+                return False
+            datos = self._importador.imagen(ficha.retrato_url)
+            if not datos:
+                return False
+            self._medios(repo).guardar_retrato(slug, datos)
+            return True
+        except AnuarioError as exc:
+            # Un retrato ilegible o grande tumba su fila, no la importación; los errores
+            # de PostgreSQL sí suben: dejarían la transacción abortada.
+            logger.warning(
+                "retrato_de_fuente_fallido",
+                extra={"slug": slug, "code": exc.code.value},
+            )
+            return False
+        except OSError as exc:
+            logger.warning(
+                "retrato_de_fuente_ilegible",
+                extra={"slug": slug, "motivo": type(exc).__name__},
+            )
+            return False
 
     def cargar_narrativa(self, lote: LoteImportacion, repo: RepositorioPostgres) -> dict[str, int]:
         """Paso de BaseX (§4.2.2, #12): regenera el documento de cada fila consolidada.
@@ -173,6 +206,12 @@ class ServicioImportacion:
         logger.info("xml_narrativa_importacion", extra=informe)
         return informe
 
+    @property
+    def con_xml(self) -> bool:
+        """Hay capa XML configurada: la importación también regenera los documentos."""
+
+        return self._xml is not None
+
     def confirmar(self) -> None:
         """Fija la evidencia; solo se llama cuando la transacción ya confirmó."""
 
@@ -197,8 +236,8 @@ def ejecutar_importacion(
             lote = servicio.descargar(import_id)
             servicio.consolidar(lote, import_id, repo)
             conexion.commit()
-        except Exception:
-            _marcar_error(repo, conexion, import_id)
+        except Exception as exc:
+            _marcar_error(repo, conexion, import_id, exc)
             raise
         servicio.confirmar()
         if servicio.con_xml:
@@ -211,15 +250,20 @@ def ejecutar_importacion(
         return repo.importacion(import_id)
     finally:
         servicio.cerrar()
-        soltar_cerrojo()
 
 
-def _marcar_error(repo: RepositorioPostgres, conexion: Conexion, import_id: UUID) -> None:
-    """Deja el informe en `error` aunque la transacción se haya revertido."""
+def _marcar_error(
+    repo: RepositorioPostgres,
+    conexion: Conexion,
+    import_id: UUID,
+    exc: Exception,
+) -> None:
+    """Deja el informe en `error` con su código estable aunque la transacción revierta."""
 
+    codigo = exc.code.value if isinstance(exc, AnuarioError) else "INTERNAL_ERROR"
     try:
         conexion.rollback()
-        repo.marcar_error(import_id)
+        repo.marcar_error(import_id, codigo)
         conexion.commit()
     except Exception:
         logger.exception("importacion_sin_marcar", extra={"import_id": str(import_id)})

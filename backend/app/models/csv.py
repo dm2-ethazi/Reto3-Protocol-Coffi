@@ -5,13 +5,49 @@ RFC 4180, con `\\N` para NULL. Los arrays y los tipos compuestos viajan como JSO
 que una coma, una comilla o un salto de línea no rompan el campo.
 """
 
+import re
 from datetime import datetime
-from typing import Final, Literal, Self
+from typing import Annotated, Final, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    field_validator,
+    model_validator,
+)
 
+from app.core.limpieza import (
+    CASAS,
+    MAX_CASA,
+    MAX_DESCRIPCION,
+    MAX_NOMBRE,
+    MAX_ROL,
+    MAX_SLUG,
+)
+from app.core.limpieza import (
+    lista as limpiar_lista,
+)
+from app.core.limpieza import (
+    nombre as limpiar_nombre,
+)
+from app.core.limpieza import (
+    rol as normalizar_rol,
+)
+from app.core.limpieza import (
+    slug as limpiar_slug,
+)
+from app.core.limpieza import (
+    texto as limpiar_texto,
+)
 from app.models.personaje import CampoEditado, Ubicacion, Varita
+
+#: Ruta de un medio publicada por esta API: `media/<slug>/<fichero>` sin `..` ni rutas
+#: absolutas, para que una fila del CSV no deje referencias sueltas fuera de data/media.
+REF_MEDIA = re.compile(
+    r"^media/(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)/(?P<fichero>[A-Za-z0-9][A-Za-z0-9._-]*)$"
+)
 
 COLUMNAS_CSV: Final[tuple[str, ...]] = (
     "id",
@@ -54,19 +90,29 @@ class FichaCsv(BaseModel):
     `slug` (y, si falta, por `potterdb_id`), como en §4.2.1.
     """
 
-    slug: str = Field(min_length=1, max_length=120, pattern=SLUG_PATTERN)
-    nombre: str = Field(min_length=1)
+    slug: Annotated[str, BeforeValidator(limpiar_slug)] = Field(
+        min_length=1, max_length=MAX_SLUG, pattern=SLUG_PATTERN
+    )
+    nombre: Annotated[str, BeforeValidator(limpiar_nombre)] = Field(
+        min_length=1, max_length=MAX_NOMBRE
+    )
     row_hash: str = Field(min_length=1)
     potterdb_id: str | None = None
     nombre_original: str | None = None
     especie: str | None = None
     genero: str | None = None
-    casa: str | None = Field(default=None, max_length=20)
-    rol: str | None = Field(default=None, max_length=30)
-    descripcion: str | None = None
-    patronus: str | None = None
+    casa: Annotated[str | None, BeforeValidator(limpiar_texto)] = Field(
+        default=None, max_length=MAX_CASA
+    )
+    rol: Annotated[str | None, BeforeValidator(normalizar_rol)] = Field(
+        default=None, max_length=MAX_ROL
+    )
+    descripcion: Annotated[str | None, BeforeValidator(limpiar_texto)] = Field(
+        default=None, max_length=MAX_DESCRIPCION
+    )
+    patronus: Annotated[str | None, BeforeValidator(limpiar_texto)] = None
     vivo: bool | None = None
-    alias: list[str] = Field(default_factory=list)
+    alias: Annotated[list[str], BeforeValidator(limpiar_lista)] = Field(default_factory=list)
     varita: Varita | None = None
     ubicacion: Ubicacion | None = None
     retrato_ref: str | None = None
@@ -85,6 +131,20 @@ class FichaCsv(BaseModel):
         if valor is not None and not valor.strip():
             raise ValueError("potterdb_id no puede estar vacío")
         return valor
+
+    @field_validator("casa")
+    @classmethod
+    def _casa_conocida(cls, valor: str | None) -> str | None:
+        """La FK de `personaje.casa` solo admite las cuatro casas del catálogo."""
+
+        if valor is None:
+            return None
+        casa = CASAS.get(valor.casefold())
+        if casa is None:
+            raise ValueError(
+                f"casa desconocida: {valor!r}; usa Gryffindor, Hufflepuff, Ravenclaw o Slytherin"
+            )
+        return casa
 
     @field_validator("alias")
     @classmethod
@@ -107,6 +167,33 @@ class FichaCsv(BaseModel):
             raise ValueError("la longitud debe estar entre -180 y 180")
         if not self.ubicacion.nombre_lugar.strip():
             raise ValueError("el nombre del lugar no puede estar vacío")
+        return self
+
+    @field_validator("retrato_ref", "video_ref")
+    @classmethod
+    def _referencia_de_media(cls, valor: str | None) -> str | None:
+        """Solo rutas `media/<slug>/<fichero>`: nada de `..`, rutas absolutas ni URLs."""
+
+        if valor is None:
+            return None
+        limpio = valor.strip()
+        if not limpio:
+            return None
+        if REF_MEDIA.fullmatch(limpio) is None:
+            raise ValueError("debe ser una ruta media/<slug>/<fichero> dentro de data/media")
+        return limpio
+
+    @model_validator(mode="after")
+    def _referencias_del_mismo_personaje(self) -> Self:
+        """Un retrato de otro slug no puede colgar de esta fila."""
+
+        for campo in ("retrato_ref", "video_ref"):
+            referencia = getattr(self, campo)
+            if referencia is None:
+                continue
+            coincidencia = REF_MEDIA.fullmatch(referencia)
+            if coincidencia is not None and coincidencia.group("slug") != self.slug:
+                raise ValueError(f"{campo} apunta a otro personaje ({coincidencia.group('slug')})")
         return self
 
 

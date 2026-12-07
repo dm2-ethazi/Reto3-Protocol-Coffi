@@ -272,13 +272,17 @@ def test_ubicacion_valida_y_fuera_de_rango(settings: Settings) -> None:
 
     assert servicio.actualizar_ubicacion("harry-potter", lugar) == lugar
     assert repo.ubicaciones == [lugar]
+    # El modelo ya no deja construir una ubicación inválida desde JSON; el servicio
+    # conserva su comprobación para quien lo llame por dentro (model_construct).
     with pytest.raises(LocationOutOfRangeError):
         servicio.actualizar_ubicacion(
-            "harry-potter", Ubicacion(latitud=120, longitud=0, nombre_lugar="X")
+            "harry-potter",
+            Ubicacion.model_construct(latitud=120, longitud=0, nombre_lugar="X"),
         )
     with pytest.raises(ValidationFailedError):
         servicio.actualizar_ubicacion(
-            "harry-potter", Ubicacion(latitud=0, longitud=0, nombre_lugar="  ")
+            "harry-potter",
+            Ubicacion.model_construct(latitud=0, longitud=0, nombre_lugar="  "),
         )
 
 
@@ -291,9 +295,7 @@ def test_subida_por_trozos_y_cierre(settings: Settings) -> None:
         ejecutar=_ejecutar_falso(b"jpeg"),
     )
 
-    sesion = servicio.abrir_sesion(
-        NuevaSubida(slug="harry-potter", tipo="retrato", bytes_total=8)
-    )
+    sesion = servicio.abrir_sesion(NuevaSubida(slug="harry-potter", tipo="retrato", bytes_total=8))
     primero = servicio.recibir_trozo(sesion.subida_id, 0, b"1234")
     segundo = servicio.recibir_trozo(sesion.subida_id, 4, b"5678")
 
@@ -454,9 +456,41 @@ def test_rutas_de_subida_y_retrato(settings: Settings, app: Any) -> None:
         assert trozo.status_code == 200
         assert trozo.json()["completo"] is True
 
-        assert cliente.get(f"/api/v1/uploads/{subida_id}", headers=cabeceras).json()[
-            "recibido"
-        ] == 4
+        assert (
+            cliente.get(f"/api/v1/uploads/{subida_id}", headers=cabeceras).json()["recibido"] == 4
+        )
         assert cliente.delete(f"/api/v1/uploads/{subida_id}", headers=cabeceras).status_code == 204
 
     assert conexion.commits >= 1
+
+
+def test_borrar_medio_por_http(settings: Settings, app: Any) -> None:
+    repo = RepoFalso()
+    servicio = _servicio(settings, repo)
+    carpeta = settings.media_dir / "harry-potter"
+    carpeta.mkdir(parents=True)
+    (carpeta / "retrato.jpg").write_bytes(b"jpeg")
+    repo.filas[("harry-potter", "retrato")] = {
+        "slug": "harry-potter",
+        "tipo": "retrato",
+        "ruta": "media/harry-potter/retrato.jpg",
+        "poster": None,
+        "mime": "image/jpeg",
+        "sha256": "c" * 64,
+    }
+    app.dependency_overrides[get_media_service] = lambda: servicio
+    app.dependency_overrides[get_conexion] = lambda: ConexionFalsa()
+    cabeceras = {"Authorization": "Bearer test-token"}
+
+    with TestClient(app) as cliente:
+        respuesta = cliente.delete(
+            "/api/v1/characters/harry-potter/media/retrato", headers=cabeceras
+        )
+        assert respuesta.status_code == 204
+        assert not (carpeta / "retrato.jpg").exists()
+
+        otra_vez = cliente.delete(
+            "/api/v1/characters/harry-potter/media/retrato", headers=cabeceras
+        )
+        assert otra_vez.status_code == 404
+        assert otra_vez.json()["code"] == "MEDIA_NOT_FOUND"

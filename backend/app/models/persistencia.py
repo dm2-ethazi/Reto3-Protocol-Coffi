@@ -21,6 +21,7 @@ TipoIncidencia = Literal[
     "medio_sin_huella",
     "medio_checksum_distinto",
     "medio_huerfano",
+    "referencia_sin_medio",
     "snapshot_corrupto",
     "snapshot_medio_sin_registro",
 ]
@@ -37,6 +38,8 @@ class IdentidadFila(BaseModel):
     vivo: bool | None
     campos_editados: list[str] = Field(default_factory=list)
     borrado: bool = False
+    retrato_ref: str | None = None
+    video_ref: str | None = None
 
 
 class Incidencia(BaseModel):

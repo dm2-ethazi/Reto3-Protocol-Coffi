@@ -86,10 +86,14 @@ def get_media_service(
     return ServicioMedios(get_app_settings(request), RepositorioPostgres(conexion))
 
 
-def get_csv_service(conexion: Annotated[Conexion, Depends(get_conexion)]) -> ServicioCsv:
+def get_csv_service(
+    request: Request,
+    conexion: Annotated[Conexion, Depends(get_conexion)],
+) -> ServicioCsv:
     """Servicio CSV sobre la conexión de la petición (FastAPI la cachea por request)."""
 
-    return ServicioCsv(RepositorioPostgres(conexion))
+    settings = get_app_settings(request)
+    return ServicioCsv(RepositorioPostgres(conexion), media_dir=settings.media_dir)
 
 
 def get_repositorio(conexion: Annotated[Conexion, Depends(get_conexion)]) -> RepositorioPostgres:
@@ -131,4 +135,9 @@ def get_import_service(request: Request) -> ServicioImportacion:
         reintentos=settings.potterdb_reintentos,
         espera_s=settings.potterdb_espera_s,
     )
-    return ServicioImportacion(importador, Normalizador(), get_xml_service(request))
+    return ServicioImportacion(
+        importador,
+        Normalizador(),
+        get_xml_service(request),
+        medios=lambda repo: ServicioMedios(settings, repo),
+    )

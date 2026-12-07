@@ -322,13 +322,21 @@ class LocationOutOfRangeError(AnuarioError):
     status_code = 400
 
 
-def _payload(code: ErrorCode, message: str) -> dict[str, str]:
+def _payload(
+    code: ErrorCode,
+    message: str,
+    extra: dict[str, str] | None = None,
+) -> dict[str, str]:
     """Cuerpo JSON común de todos los errores, con el request_id de la petición."""
-    return {
+
+    payload = {
         "code": code.value,
         "message": message,
         "request_id": get_request_id(),
     }
+    if extra:
+        payload.update(extra)
+    return payload
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -353,14 +361,25 @@ def register_exception_handlers(app: FastAPI) -> None:
         errors: Sequence[Any] = exc.errors()
         first: dict[str, Any] = dict(errors[0]) if errors else {}
         location = ".".join(str(part) for part in first.get("loc", []))
-        message = f"Campo inválido: {location}" if location else "Petición inválida"
+        location = location.removeprefix("body.") or location
+        motivo = str(first.get("msg") or "")
+        if location:
+            message = f"Campo inválido: {location}"
+            if motivo:
+                message = f"{message} ({motivo})"
+        else:
+            message = "Petición inválida"
         logger.warning(
             "validation_error",
             extra={"code": ErrorCode.VALIDATION_ERROR.value, "campo": location},
         )
         return JSONResponse(
             status_code=400,
-            content=_payload(ErrorCode.VALIDATION_ERROR, message),
+            content=_payload(
+                ErrorCode.VALIDATION_ERROR,
+                message,
+                {"campo": location} if location else None,
+            ),
         )
 
     @app.exception_handler(StarletteHTTPException)
