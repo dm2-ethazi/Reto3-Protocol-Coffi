@@ -186,6 +186,7 @@ namespace Anuario.Api
         /// <summary>
         /// Prueba una URL y un token sin guardarlos (mitigación del riesgo «Unity no alcanza la API» del contrato):
         /// primero GET /health, que no pide token; después una ficha con el token. Un solo intento de 6 s cada uno.
+        /// El jugador no la ve: se hace sola al arrancar y el resultado va al registro (Player.log).
         /// </summary>
         public static void ProbarConexion(string url, string token, Action<EstadoConexion, string> fin)
         {
@@ -193,6 +194,17 @@ namespace Anuario.Api
             token = (token ?? "").Trim();
             if (url.Length == 0 || token.Length == 0) { fin?.Invoke(EstadoConexion.SinConfigurar, "Falta la dirección o el token."); return; }
             Instancia.StartCoroutine(Instancia.Probar(url, token, fin));
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void ComprobarAlArrancar()
+        {
+            if (!ConfigApi.Configurada) return;
+            ProbarConexion(ConfigApi.Url, ConfigApi.Token, (estado, mensaje) =>
+            {
+                if (estado == EstadoConexion.Conectado) Debug.Log("ClienteApi: " + mensaje);
+                else Debug.LogWarning($"ClienteApi: {estado}: {mensaje}");
+            });
         }
 
         [Serializable] private class Salud { public string estado; public string version; }

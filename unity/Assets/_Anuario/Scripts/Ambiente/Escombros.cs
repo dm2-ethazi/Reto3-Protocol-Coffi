@@ -12,6 +12,8 @@ namespace Anuario.Ambiente
     /// usa la malla LOD1 (~1/3 de caras) a partir de cierta distancia y desaparece de lejos
     /// (antes los montones pequeños). Las distancias las escala la "distancia de detalle" de los ajustes del juego.
     /// Al jugar crea una sola colisión con las mallas LOD1 (las raíces no chocan).
+    /// Todos los montones, grandes y pequeños, se rompen con el Rayo: dejan de dibujarse, se rehace la colisión
+    /// sin ellos y saltan pedazos con física como en <see cref="Anuario.Interaccion.Rompible"/>.
     /// Los datos los escribe Herramientas/modular.py.
     /// </summary>
     [ExecuteAlways]
@@ -64,6 +66,8 @@ namespace Anuario.Ambiente
         private bool listo;
         private float factor = 1f;
         private bool sinSombra;
+        private bool[] roto;                       // montones rotos con el Rayo en esta partida
+        private GameObject colision;
 
         private void OnEnable()
         {
@@ -149,6 +153,7 @@ namespace Anuario.Ambiente
             lotes = new List<Matrix4x4>[2 * nMallas * nMats];
             for (int i = 0; i < lotes.Length; i++) lotes[i] = new List<Matrix4x4>(64);
             cajasLote = new Bounds[lotes.Length];
+            if (roto == null || roto.Length != nm) roto = new bool[nm];
             listo = true;
         }
 
@@ -162,6 +167,7 @@ namespace Anuario.Ambiente
             foreach (var l in lotes) l.Clear();
             for (int k = 0; k < cajas.Length; k++)
             {
+                if (roto[k]) continue;
                 float d = Mathf.Sqrt(cajas[k].SqrDistance(ojo));
                 if (d > (montones[k].radio < radioPequeno ? dPeq : dFin)) continue;
                 if (!GeometryUtility.TestPlanesAABB(planos, cajas[k])) continue;
@@ -222,7 +228,15 @@ namespace Anuario.Ambiente
             foreach (var p in piedras)
             {
                 if (p.malla < 0 || p.malla >= primeraRaiz || p.malla >= nMallas) continue;
+                if (p.monton >= 0 && p.monton < roto.Length && roto[p.monton]) continue;
                 partes.Add(new CombineInstance { mesh = mallas1[p.malla], transform = Matrix4x4.TRS(p.pos, p.rot, Vector3.one * p.esc) });
+            }
+            if (colision != null)
+            {
+                var vieja = colision.GetComponent<MeshCollider>();
+                if (vieja != null && vieja.sharedMesh != null) Destroy(vieja.sharedMesh);
+                Destroy(colision);
+                colision = null;
             }
             if (partes.Count == 0) return;
             var malla = new Mesh { name = "Colision_Escombros", indexFormat = IndexFormat.UInt32 };
@@ -231,6 +245,47 @@ namespace Anuario.Ambiente
             go.transform.SetParent(transform, false);
             go.layer = gameObject.layer;
             go.AddComponent<MeshCollider>().sharedMesh = malla;
+            colision = go;
+        }
+
+        /// <summary>
+        /// Rompe el montón que haya donde ha pegado el Rayo (en cualquier sala). Devuelve true si ha roto alguno.
+        /// Lo llama <see cref="Anuario.Magia.Hechizos"/> en cada impacto del Rayo.
+        /// </summary>
+        public static bool RomperEn(Vector3 impacto, float alcance = 1f)
+        {
+            Escombros mejorE = null; int mejorK = -1; float mejorD = float.MaxValue;
+            foreach (var e in FindObjectsByType<Escombros>(FindObjectsSortMode.None))
+            {
+                if (!e.listo || e.roto == null) continue;
+                for (int k = 0; k < e.cajas.Length; k++)
+                {
+                    if (e.roto[k]) continue;
+                    if (e.cajas[k].SqrDistance(impacto) > alcance * alcance) continue;
+                    float d = (e.cajas[k].center - impacto).sqrMagnitude;
+                    if (d < mejorD) { mejorD = d; mejorE = e; mejorK = k; }
+                }
+            }
+            if (mejorE == null) return false;
+            mejorE.Romper(mejorK, impacto);
+            return true;
+        }
+
+        private void Romper(int k, Vector3 impacto)
+        {
+            // caja real del montón: posiciones de sus piedras (la de cajas[k] es un cubo de lado 2·radio)
+            var mats = matricesMonton[k];
+            var caja = cajas[k];
+            if (mats.Count > 0)
+            {
+                caja = new Bounds(mats[0].GetColumn(3), Vector3.one * 0.3f);
+                for (int i = 1; i < mats.Count; i++) caja.Encapsulate((Vector3)mats[i].GetColumn(3));
+                caja.Expand(0.4f);
+            }
+            roto[k] = true;
+            CrearColision();
+            int n = Mathf.Clamp(Mathf.RoundToInt(montones[k].radio * 12f), 6, 40);
+            Anuario.Interaccion.Rompible.Reventar(caja, impacto, n);
         }
     }
 }

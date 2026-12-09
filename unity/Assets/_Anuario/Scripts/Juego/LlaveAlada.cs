@@ -11,8 +11,9 @@ namespace Anuario.Juego
     ///  - Vuela de un punto a otro de su zona (la caja de la sala), con aleteo, balanceo e inclinación en los giros.
     ///  - Si el jugador se acerca, huye al punto de la zona más lejano a él.
     ///  - Si la apuntan, a veces da un quiebro hacia un lado (no siempre: tiene que poder acertarse).
-    ///  - Algunas empiezan escondidas: dentro de un cofre sellado (salen al abrirlo con el hechizo Abrir) o junto al
-    ///    sello del sarcófago (salen al romperlo); las de Ravenclaw solo se ven con Lumos cerca.
+    ///  - Algunas empiezan escondidas: dentro de un cofre (al abrirlo se queda dentro, brillando, y el jugador la
+    ///    coge con E; antes salía volando y a veces se quedaba atascada en el cofre) o junto al sello del sarcófago
+    ///    (sale volando al romperlo); las de Ravenclaw solo se ven con Lumos cerca.
     /// Las alas se separan de la malla al arrancar (triángulos a los lados del eje) para poder batirlas.
     /// </summary>
     public class LlaveAlada : MonoBehaviour
@@ -41,7 +42,7 @@ namespace Anuario.Juego
         /// <summary>Las llaves en vuelo (para la ayuda a apuntar del Rayo).</summary>
         public static readonly List<LlaveAlada> Activas = new List<LlaveAlada>();
 
-        private enum Estado { Escondida, Volando, Cayendo, Volviendo, Caida }
+        private enum Estado { Escondida, EnCofre, Volando, Cayendo, Volviendo, Caida }
         private JaulaEmblema jaula;       // la jaula de su casa: la rondan y, derribadas, vuelan a abrir uno de sus candados
         private Estado estado = Estado.Volando;
         private Casa casa;
@@ -217,12 +218,14 @@ namespace Anuario.Juego
             switch (estado)
             {
                 case Estado.Escondida:
-                    if ((cofre != null && cofre.Abierto) || (sello != null && sello.Roto))
+                    if (cofre != null && cofre.Abierto) { EnElCofre(); return; }
+                    if (sello != null && sello.Roto)
                     {
                         estado = Estado.Volando; vel = Vector3.up * 2.5f; NuevoDestino(true);
                         Progreso.Avisar($"¡Una llave de {casa} sale volando!");
                     }
                     return;
+                case Estado.EnCofre: Reposar(); return;
                 case Estado.Volando: Volar(); break;
                 case Estado.Cayendo: Caer(); break;
                 case Estado.Volviendo: Volver(); break;
@@ -300,6 +303,50 @@ namespace Anuario.Juego
             if (audioAlas != null) audioAlas.volume = 0.35f * k;
         }
 
+        // ------------------------------------------------------------------ llave dentro del cofre
+        private Vector3 posCofre;
+
+        /// <summary>Al abrir su cofre: aparece tumbada dentro, con las alas plegadas y brillando, para cogerla con E.</summary>
+        private void EnElCofre()
+        {
+            estado = Estado.EnCofre;
+            var caja = new Bounds(cofre.transform.position, Vector3.zero); bool hay = false;
+            foreach (var r in cofre.GetComponentsInChildren<Renderer>())
+            {
+                if (r.transform.name == "Tapa" || r.transform.IsChildOf(transform)) continue;
+                if (!hay) { caja = r.bounds; hay = true; } else caja.Encapsulate(r.bounds);
+            }
+            posCofre = hay ? new Vector3(caja.center.x, caja.min.y + caja.size.y * 0.75f, caja.center.z) : transform.position;
+            transform.position = posCofre;
+            transform.rotation = Quaternion.Euler(0f, cofre.transform.eulerAngles.y + 90f, 0f);
+            if (alaI != null) { alaI.localRotation = Quaternion.Euler(0, 0, 70f); alaD.localRotation = Quaternion.Euler(0, 0, -70f); }
+            if (audioAlas != null) audioAlas.Stop();
+            Mostrar(1f);
+            if (brillo != null) brillo.intensity = 1.8f;
+            if (GetComponent<LlaveEnCofre>() == null) gameObject.AddComponent<LlaveEnCofre>().Iniciar(this, casa);
+            Progreso.Avisar($"Dentro del cofre hay una llave de {casa}: cógela");
+        }
+
+        /// <summary>Quieta dentro del cofre, flotando un poco. Si el cofre se cierra, vuelve a esconderse.</summary>
+        private void Reposar()
+        {
+            if (cofre != null && !cofre.Abierto) { estado = Estado.Escondida; Mostrar(0f); return; }
+            transform.position = posCofre + Vector3.up * (Mathf.Sin(Time.time * 2f + fase) * 0.03f);
+            if (brillo != null) brillo.intensity = 1.5f + 0.4f * Mathf.Sin(Time.time * 3f);
+        }
+
+        /// <summary>El jugador la coge (E): vuela a abrir su candado, o cuenta ya si su casa no tiene jaula.</summary>
+        public void Recoger()
+        {
+            if (estado != Estado.EnCofre) return;
+            var it = GetComponent<LlaveEnCofre>(); if (it != null) Destroy(it);
+            if (sonidoCaida != null) AudioSource.PlayClipAtPoint(sonidoCaida, transform.position, 0.6f);
+            esfera.enabled = false;
+            Progreso.Avisar($"Has cogido una llave de {casa}");
+            if (jaula != null) { estado = Estado.Volviendo; candado = jaula.ReservarCandado(); }
+            else { estado = Estado.Caida; Progreso.LlaveDerribada(casa); Destroy(gameObject); }
+        }
+
         // ------------------------------------------------------------------ derribo
         /// <summary>La golpea el Rayo: cae dando vueltas, se apaga y cuenta para su jaula.</summary>
         public void Derribar()
@@ -359,5 +406,14 @@ namespace Anuario.Juego
             Gizmos.color = new Color(1f, 0.8f, 0.3f, 0.4f);
             Gizmos.DrawWireCube(centroZona == Vector3.zero ? transform.position : centroZona, tamZona);
         }
+    }
+
+    /// <summary>La llave que se queda dentro del cofre: con E se coge (<see cref="LlaveAlada.Recoger"/>).</summary>
+    public class LlaveEnCofre : Interactuable
+    {
+        private LlaveAlada llave; private Casa casa;
+        public void Iniciar(LlaveAlada l, Casa c) { llave = l; casa = c; }
+        public override string Aviso => $"E - Coger la llave de {casa}";
+        public override void Interactuar(InteraccionJugador jugador) { if (llave != null) llave.Recoger(); }
     }
 }

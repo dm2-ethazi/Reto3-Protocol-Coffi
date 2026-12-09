@@ -32,8 +32,8 @@ namespace Anuario.Interaccion
         [Tooltip("Luz dorada que enciende el marco mientras el jugador lo apunta")]
         [SerializeField] private Color colorBrillo = new Color(1f, 0.76f, 0.32f);
         [SerializeField] private float intensidadBrillo = 1.6f;
-        [Header("Retrato vivo")]
-        [Tooltip("Shaders/LienzoVivo: el cuadro respira, se balancea y mueve la boca al hablar")]
+        [Header("Voz")]
+        [Tooltip("Sin uso: el cuadro ya no se mueve. Se deja para no romper los prefabs que lo tienen asignado")]
         [SerializeField] private Shader shaderLienzo;
         [SerializeField] private float distanciaHablar = 3.5f;
 
@@ -44,7 +44,6 @@ namespace Anuario.Interaccion
         private bool enfocado;
         private float ultimaCampanilla = -10f;
         private static AudioClip sonidoCampanilla;
-        private Material lienzoVivo;
         private AudioSource voz;
         private float hablaHasta, proximaFrase, fase;
         private Anuario.Juego.Alumno alumno;
@@ -243,16 +242,10 @@ namespace Anuario.Interaccion
             return alumno;
         }
 
-        /// <summary>Cambia el material del lienzo por el que se mueve (con la misma imagen).</summary>
+        /// <summary>Prepara la voz del cuadro. El lienzo se queda quieto con su material de siempre.</summary>
         private void HacerVivo()
         {
-            if (shaderLienzo == null || !shaderLienzo.isSupported) return;
-            var lienzo = transform.Find("Lienzo"); var r = lienzo != null ? lienzo.GetComponentInChildren<Renderer>() : null;
-            if (r == null) return;
-            lienzoVivo = new Material(shaderLienzo);
-            lienzoVivo.SetTexture("_BaseMap", LienzoVacio());   // el óleo de relleno ya no se usa: la imagen es la de la API
-            lienzoVivo.SetFloat("_Fase", fase);
-            r.sharedMaterial = lienzoVivo;
+            // el cuadro ya no se mueve (sin LienzoVivo: ni respira, ni se balancea, ni mueve la boca); solo conserva la voz
             voz = gameObject.AddComponent<AudioSource>();
             voz.spatialBlend = 1f; voz.minDistance = 1f; voz.maxDistance = 9f; voz.playOnAwake = false; voz.volume = 0.55f;
             voz.pitch = 0.85f + (fase % 1f) * 0.4f;
@@ -276,8 +269,6 @@ namespace Anuario.Interaccion
                 brillo.intensity = Mathf.MoveTowards(brillo.intensity, objetivo, Time.deltaTime * intensidadBrillo * 5f);
                 brillo.enabled = brillo.intensity > 0.01f;
             }
-            // la boca solo se mueve en un retrato de verdad: en el lienzo de repuesto deformaría el escudo
-            if (lienzoVivo != null) lienzoVivo.SetFloat("_Habla", Mathf.MoveTowards(lienzoVivo.GetFloat("_Habla"), imagen != null && Time.time < hablaHasta ? 1f : 0f, Time.deltaTime * 4f));
             // al acercarse con la cortina corrida, llama la atención desde dentro (cada 25-40 s como mucho)
             var cam = Camera.main;
             if (cam == null || Abierto || Time.time < proximaFrase || Anuario.Juego.MenuPrincipal.Activo) return;

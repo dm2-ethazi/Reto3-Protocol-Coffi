@@ -47,23 +47,30 @@ namespace Anuario.Interaccion
             foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
             foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = false;
 
-            Pedazos(caja, impacto);
+            var mf = GetComponentInChildren<MeshFilter>(true);
+            var mr = GetComponentInChildren<MeshRenderer>(true);
+            Pedazos(caja, impacto, pedazos, vidaPedazos, mf != null ? mf.sharedMesh : null, mr != null ? mr.sharedMaterial : null);
             Polvo(caja);
             Progreso.Avisar("Los escombros saltan en pedazos");
             gameObject.SetActive(false);
         }
 
-        private void Pedazos(Bounds caja, Vector3 impacto)
+        /// <summary>Revienta un montón de los derrumbes de la sala (Escombros) con los mismos pedazos y polvo.</summary>
+        public static void Reventar(Bounds caja, Vector3 impacto, int cuantos, float vida = 6f)
+        {
+            Pedazos(caja, impacto, cuantos, vida, null, null);
+            Polvo(caja);
+        }
+
+        private static void Pedazos(Bounds caja, Vector3 impacto, int pedazos, float vidaPedazos, Mesh mallaPropia, Material matPropio)
         {
             // las rocas de los derrumbes de la sala (Escombros.cs); si no hay, trozos de la malla del propio montón
-            var mf = GetComponentInChildren<MeshFilter>(true);
-            var mr = GetComponentInChildren<MeshRenderer>(true);
             for (int i = 0; i < pedazos; i++)
             {
                 if (!Anuario.Ambiente.Escombros.PiedraSuelta(out var malla, out var mat))
                 {
-                    if (mf == null || mr == null) return;
-                    malla = mf.sharedMesh; mat = mr.sharedMaterial;
+                    if (mallaPropia == null || matPropio == null) return;
+                    malla = mallaPropia; mat = matPropio;
                 }
                 if (malla == null) continue;
                 float tam = Random.Range(0.16f, 0.42f);   // metros, de canto a canto

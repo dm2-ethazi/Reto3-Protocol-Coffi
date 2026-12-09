@@ -163,12 +163,15 @@ namespace Anuario.Magia
             Proyectil.Crear(brazo.Punta.position, destino, velocidadRayo, ColorRayo, transform, p => { Estallido(p, ColorRayo, true); Golpear(p); });
         }
 
-        /// <summary>El rayo rompe lo que es rompible (escombros que tapan un paso) y el sello del sarcófago, y derriba las llaves aladas.</summary>
+        /// <summary>El rayo rompe lo que es rompible (escombros del cofre, montones de cascotes y los derrumbes de las salas) y el
+        /// sello del sarcófago, y derriba las llaves aladas.</summary>
         private static void Golpear(Vector3 p)
         {
+            Anuario.Ambiente.Escombros.RomperEn(p);   // montones de los derrumbes de las salas
             foreach (var c in Physics.OverlapSphere(p, 0.9f, ~0, QueryTriggerInteraction.Collide))
             {
                 var r = c.GetComponentInParent<Rompible>(); if (r != null) r.Romper(p);
+                var k = c.GetComponentInParent<CascotesRompibles>(); if (k != null) k.Romper(p);
                 var s = c.GetComponentInParent<Sello>(); if (s != null) s.Rayo();
                 var l = c.GetComponentInParent<Anuario.Juego.LlaveAlada>(); if (l != null) l.Derribar();
             }
