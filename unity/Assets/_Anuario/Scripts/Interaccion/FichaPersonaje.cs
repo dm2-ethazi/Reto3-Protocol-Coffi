@@ -94,7 +94,7 @@ namespace Anuario.Interaccion
         /// <summary>Pone el retrato que llega de la API también en la ficha, si es la que está abierta.</summary>
         public static void RetratoRecibido(string slugPersonaje, Texture tex)
         {
-            if (instancia != null && instancia.slug == slugPersonaje && tex != null) instancia.retrato = tex;
+            if (instancia != null && instancia.slug == slugPersonaje) instancia.retrato = tex;   // null: la API ha quitado el retrato
         }
 
         // colores de las casas (los mismos del indicador de emblemas) para el sello de lacre

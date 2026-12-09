@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Anuario.Interfaz;
 using Anuario.Juego;
+using Anuario.Api;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -13,12 +14,13 @@ namespace Anuario.Jugador
     /// con su selector ◀ valor ▶ o su barra, y a la derecha qué hace la opción y cuánto cuesta. Los cambios se
     /// preparan y se aplican con "Aplicar"; si se sale con cambios pendientes pregunta. Al cambiar la pantalla
     /// (resolución o modo) pide confirmarla en 15 s o vuelve a la anterior.
+    /// La pestaña Conexión cambia la dirección de la API y el token sin recompilar y los prueba (/health y una ficha).
     /// Lo abre <see cref="MenuPausa"/>; también dibuja el contador de FPS si está activado.
     /// </summary>
     public class MenuAjustes : MonoBehaviour
     {
-        private enum Pestana { Pantalla, Graficos, Controles, Sonido, Accesibilidad }
-        private static readonly string[] NombresPestana = { "Pantalla", "Gráficos", "Controles", "Sonido", "Accesibilidad" };
+        private enum Pestana { Pantalla, Graficos, Controles, Sonido, Accesibilidad, Conexion }
+        private static readonly string[] NombresPestana = { "Pantalla", "Gráficos", "Controles", "Sonido", "Accesibilidad", "Conexión" };
 
         /// <summary>Una fila del menú: cómo se lee y se cambia, y su ayuda.</summary>
         private class Opcion
@@ -49,6 +51,10 @@ namespace Anuario.Jugador
         private float confirmarHasta;
         // contador de FPS
         private float fpsSuave, msSuave;
+        // pestaña Conexión
+        private string urlEditada = "", tokenEditado = "", resultadoPrueba;
+        private Color colorPrueba;
+        private bool probando, escribiendo, soltarFoco, verToken;
 
         private Dictionary<Pestana, List<Opcion>> opciones;
         private List<(int w, int h)> resoluciones;
@@ -64,6 +70,7 @@ namespace Anuario.Jugador
             alCerrar = cerrado;
             editando = AjustesJuego.Actual.Copia();
             Abierto = true; preguntarSalir = false; scroll = Vector2.zero;
+            urlEditada = ConfigApi.Url; tokenEditado = ConfigApi.Token; resultadoPrueba = null; verToken = false;
             if (opciones == null) CrearOpciones();
         }
 
@@ -114,9 +121,11 @@ namespace Anuario.Jugador
                 else if (Entrada.Volver) preguntarSalir = false;
                 return;
             }
+            if (escribiendo) { if (Entrada.Volver) soltarFoco = true; return; }   // escribiendo la URL o el token: las teclas son texto
             if (Entrada.Volver) { Volver(); return; }
-            if (Entrada.PestanaAnterior) { pestana = (Pestana)(((int)pestana + 4) % 5); foco = 0; scroll = Vector2.zero; }
-            if (Entrada.PestanaSiguiente) { pestana = (Pestana)(((int)pestana + 1) % 5); foco = 0; scroll = Vector2.zero; }
+            if (Entrada.PestanaAnterior) { pestana = (Pestana)(((int)pestana + 5) % 6); foco = 0; scroll = Vector2.zero; }
+            if (Entrada.PestanaSiguiente) { pestana = (Pestana)(((int)pestana + 1) % 6); foco = 0; scroll = Vector2.zero; }
+            if (pestana == Pestana.Conexion) return;          // sin filas: se maneja con el ratón y el teclado
             if (Entrada.BotonAplicar && HayCambios) Aplicar();
             if (Entrada.BotonRestablecer) Restablecer();
             // filas con la cruceta o el stick: arriba/abajo elige, izquierda/derecha cambia el valor
@@ -210,6 +219,7 @@ namespace Anuario.Jugador
                     Barra("Música", "Volumen de la música de fondo (cambia con la tensión: llaves cerca, el final).", "Ninguno",
                         0f, 1f, f => Mathf.RoundToInt(f * 100f) + " %", v => v.musica, (v, f) => v.musica = Mathf.Round(f * 100f) / 100f),
                 },
+                [Pestana.Conexion] = new List<Opcion>(),
                 [Pestana.Accesibilidad] = new List<Opcion>
                 {
                     Selector("Subtítulos", "Lo que dicen los retratos, el elfo y las voces, escrito abajo con el nombre de quien habla.", "Ninguno",
@@ -311,16 +321,26 @@ namespace Anuario.Jugador
 
             GUI.Label(new Rect(panel.x + m, panel.y + m * 0.5f, panel.width * 0.3f, H * 0.07f), "AJUSTES", sTitulo);
             // pestañas
-            float tw = panel.width * 0.11f, tx = panel.x + panel.width * 0.3f, ty = panel.y + m * 0.6f, th = H * 0.06f;
+            float tw = panel.width * 0.1f, tx = panel.x + panel.width * 0.3f, ty = panel.y + m * 0.6f, th = H * 0.06f;
             GUI.Label(new Rect(tx - tw * 0.35f, ty, tw * 0.3f, th), Entrada.UsandoMando ? Entrada.Boton("lb") : "Q", sPestana);
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 6; i++)
             {
                 var r = new Rect(tx + i * tw, ty, tw, th);
                 bool sel = (int)pestana == i;
                 if (GUI.Button(r, NombresPestana[i], sel ? sPestanaSel : sPestana)) { pestana = (Pestana)i; scroll = Vector2.zero; }
                 if (sel) GUI.DrawTexture(new Rect(r.x + r.width * 0.15f, r.yMax - 3, r.width * 0.7f, 3), tOro);
             }
-            GUI.Label(new Rect(tx + 5 * tw + tw * 0.05f, ty, tw * 0.3f, th), Entrada.UsandoMando ? Entrada.Boton("rb") : "E", sPestana);
+            GUI.Label(new Rect(tx + 6 * tw + tw * 0.05f, ty, tw * 0.3f, th), Entrada.UsandoMando ? Entrada.Boton("rb") : "E", sPestana);
+
+            if (pestana == Pestana.Conexion)
+            {
+                DibujarConexion(new Rect(panel.x + m, panel.y + H * 0.13f, panel.width - 2 * m, panel.height - H * 0.13f - H * 0.1f));
+                float vw = panel.width * 0.17f, vh = H * 0.055f;
+                if (EstiloUI.Boton(new Rect(panel.xMax - m - vw, panel.yMax - vh - m * 1.1f, vw, vh), Entrada.UsandoMando ? $"({Entrada.Boton("este")}) Volver" : "Volver (Esc)", false, 0.019f)) Volver();
+                if (preguntarSalir) { EstiloUI.Usar(EstiloUI.Estilo.Piedra); DibujarPreguntaSalir(); EstiloUI.Usar(EstiloUI.Estilo.Brasa); }
+                return;
+            }
+            escribiendo = false;
 
             // filas
             var lista = opciones[pestana];
@@ -441,6 +461,88 @@ namespace Anuario.Jugador
                 GUI.Label(new Rect(z.x + c0, y, c1 - 6, fila), Teclas(false), sTabla);
                 GUI.Label(new Rect(z.x + c0 + c1, y, c2, fila), Teclas(true), sTabla);
             }
+        }
+
+        /// <summary>
+        /// Pestaña Conexión: dirección de la API y token (se guardan en Ajustes y mandan sobre api.local.json y el
+        /// fichero de la build), prueba de conexión, plan B en localhost y las copias de retratos guardadas en el equipo.
+        /// </summary>
+        private void DibujarConexion(Rect z)
+        {
+            float H = Screen.height, fila = H * 0.058f, et = z.width * 0.24f, campo = z.width * 0.5f;
+            var e = Event.current;
+            if (soltarFoco) { GUI.FocusControl(null); GUIUtility.keyboardControl = 0; soltarFoco = false; }
+            var sCampo = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.Max(10, Mathf.RoundToInt(H * 0.022f)), alignment = TextAnchor.MiddleLeft };
+            sCampo.padding = new RectOffset(8, 8, 0, 0);
+
+            float y = z.y;
+            GUI.Label(new Rect(z.x, y, et, fila), "Dirección de la API", sFila);
+            GUI.SetNextControlName("conexion_url");
+            urlEditada = GUI.TextField(new Rect(z.x + et, y + fila * 0.12f, campo, fila * 0.76f), urlEditada ?? "", 300, sCampo);
+            if (EstiloUI.Boton(new Rect(z.x + et + campo + 10, y + fila * 0.1f, z.width - et - campo - 10, fila * 0.8f), "Usar este PC (localhost:8000)", false, 0.017f))
+                urlEditada = "http://localhost:8000";
+            y += fila + 6;
+            GUI.Label(new Rect(z.x, y, et, fila), "Token del cliente", sFila);
+            GUI.SetNextControlName("conexion_token");
+            var rToken = new Rect(z.x + et, y + fila * 0.12f, campo, fila * 0.76f);
+            tokenEditado = verToken ? GUI.TextField(rToken, tokenEditado ?? "", 300, sCampo) : GUI.PasswordField(rToken, tokenEditado ?? "", '•', 300, sCampo);
+            if (EstiloUI.Boton(new Rect(z.x + et + campo + 10, y + fila * 0.1f, z.width - et - campo - 10, fila * 0.8f), verToken ? "Ocultar" : "Mostrar", false, 0.017f))
+                verToken = !verToken;
+            escribiendo = GUIUtility.keyboardControl != 0 && (GUI.GetNameOfFocusedControl() == "conexion_url" || GUI.GetNameOfFocusedControl() == "conexion_token");
+            if (escribiendo && e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)) soltarFoco = true;
+
+            y += fila + H * 0.02f;
+            float bw = z.width * 0.24f, bh = H * 0.055f;
+            GUI.enabled = !probando;
+            if (EstiloUI.Boton(new Rect(z.x, y, bw, bh), probando ? "Probando..." : "Probar conexión", false, 0.019f)) Probar(false);
+            if (EstiloUI.Boton(new Rect(z.x + bw + 12, y, bw * 1.25f, bh), "Guardar y reconectar", false, 0.019f)) Probar(true);
+            GUI.enabled = true;
+            y += bh + H * 0.02f;
+            if (!string.IsNullOrEmpty(resultadoPrueba))
+            {
+                var s = new GUIStyle(sAyuda); s.normal.textColor = colorPrueba;
+                float alto = s.CalcHeight(new GUIContent(resultadoPrueba), z.width);
+                GUI.Label(new Rect(z.x, y, z.width, alto), resultadoPrueba, s);
+                y += alto + H * 0.015f;
+            }
+
+            EstiloUI.Separador(z.x, y, z.width, 0.5f);
+            y += H * 0.02f;
+            int copias = CacheRetratos.Cuantos();
+            GUI.Label(new Rect(z.x, y, z.width * 0.7f, fila), $"Retratos guardados en este equipo: {copias}", sFila);
+            GUI.enabled = copias > 0;
+            if (EstiloUI.Boton(new Rect(z.xMax - bw, y + fila * 0.1f, bw, fila * 0.8f), "Borrar copias", false, 0.017f)) CacheRetratos.Vaciar();
+            GUI.enabled = true;
+            y += fila + H * 0.01f;
+            const string ayuda = "La ficha se pide siempre a la API al abrirla. Los retratos se guardan en el equipo como copia de emergencia: " +
+                "sin conexión se enseña el último que llegó, y con conexión se pregunta a la API si ha cambiado. Si un personaje no tiene " +
+                "retrato, el cuadro muestra el escudo de su casa y su nombre.\n\nEn la demo, si el túnel se cae, pulsa «Usar este PC» " +
+                "con la API levantada en el mismo ordenador.";
+            GUI.Label(new Rect(z.x, y, z.width, z.yMax - y), ayuda, sCoste);
+        }
+
+        /// <summary>Prueba la URL y el token escritos; con guardar, además los guarda y hace que los retratos vuelvan a pedir.</summary>
+        private void Probar(bool guardar)
+        {
+            soltarFoco = true;
+            probando = true;
+            resultadoPrueba = "Probando la conexión...";
+            colorPrueba = Apagado;
+            string url = urlEditada, token = tokenEditado;
+            ClienteApi.ProbarConexion(url, token, (estado, mensaje) =>
+            {
+                probando = false;
+                bool bien = estado == ClienteApi.EstadoConexion.Conectado || estado == ClienteApi.EstadoConexion.Degradado;
+                colorPrueba = estado == ClienteApi.EstadoConexion.Conectado ? new Color(0.62f, 0.85f, 0.55f)
+                            : estado == ClienteApi.EstadoConexion.Degradado ? EstiloUI.OroClaro : new Color(0.95f, 0.45f, 0.38f);
+                resultadoPrueba = mensaje;
+                if (guardar)
+                {
+                    ConfigApi.Guardar(url, token);
+                    ClienteApi.Reiniciar();
+                    resultadoPrueba += bien ? " Guardado: los retratos se vuelven a cargar." : " Guardado igualmente: se usará al volver la conexión.";
+                }
+            });
         }
 
         private void DibujarSelector(Opcion o, Rect c)

@@ -16,7 +16,8 @@ namespace Anuario.Interaccion
         [SerializeField] private string slug;
         [SerializeField] private Transform velo;
         [SerializeField] private Transform punto;
-        // la imagen del cuadro solo llega de la API (GET /characters/{slug}/media/retrato); sin ella, lienzo en blanco
+        // la imagen del cuadro solo llega de la API (GET /characters/{slug}/media/retrato) o de su copia en disco;
+        // sin ella, el lienzo de repuesto con el escudo de la casa y el nombre (LienzoRepuesto)
         private Texture imagen;
         private static Texture2D lienzoVacio;
         [Tooltip("Distancia de la cámara al cuadro, en metros")]
@@ -124,9 +125,32 @@ namespace Anuario.Interaccion
             if (string.IsNullOrWhiteSpace(slug)) slug = Anuario.Interaccion.FichaPersonaje.SlugDeExpositor(Indice());
             if (string.IsNullOrWhiteSpace(slug)) { Debug.LogWarning($"Retrato '{name}': sin slug; abrirá una ficha vacía.", this); return; }
             FichaPersonaje.Registrar(slug);
-            // carga previa: nombre para lo que dice el cuadro y retrato de la API en el lienzo (si lo hay)
-            Anuario.Api.ClienteApi.PedirFicha(slug, null, null);
-            Anuario.Api.ClienteApi.PedirRetrato(slug, tex => { PonerImagen(tex); FichaPersonaje.RetratoRecibido(slug, tex); });
+            PintarLienzo(Anuario.Interaccion.LienzoRepuesto.Para(slug, null));
+            Anuario.Api.ClienteApi.Reconectar += Cargar;
+            Cargar();
+        }
+
+        private void OnDestroy() => Anuario.Api.ClienteApi.Reconectar -= Cargar;
+
+        /// <summary>Carga previa: ficha (nombre y casa para el lienzo de repuesto y lo que dice el cuadro) y retrato.
+        /// Se repite si en Ajustes se cambia la conexión.</summary>
+        private void Cargar()
+        {
+            if (this == null || string.IsNullOrWhiteSpace(slug)) return;
+            Anuario.Api.ClienteApi.PedirFicha(slug, p => { if (this != null && imagen == null) PonerRepuesto(); }, null);
+            Anuario.Api.ClienteApi.PedirRetrato(slug, tex =>
+            {
+                if (this == null) return;
+                if (tex != null) PonerImagen(tex); else PonerRepuesto();
+                FichaPersonaje.RetratoRecibido(slug, tex);
+            });
+        }
+
+        /// <summary>Sin retrato (o la API lo ha quitado): óleo con el escudo de la casa y el nombre en la placa.</summary>
+        private void PonerRepuesto()
+        {
+            imagen = null;
+            PintarLienzo(Anuario.Interaccion.LienzoRepuesto.Para(slug, Anuario.Api.ClienteApi.EnMemoria(slug)));
         }
 
         /// <summary>Posición de este retrato entre todos los de la sala, por orden de nombre en la jerarquía.</summary>
@@ -252,7 +276,8 @@ namespace Anuario.Interaccion
                 brillo.intensity = Mathf.MoveTowards(brillo.intensity, objetivo, Time.deltaTime * intensidadBrillo * 5f);
                 brillo.enabled = brillo.intensity > 0.01f;
             }
-            if (lienzoVivo != null) lienzoVivo.SetFloat("_Habla", Mathf.MoveTowards(lienzoVivo.GetFloat("_Habla"), Time.time < hablaHasta ? 1f : 0f, Time.deltaTime * 4f));
+            // la boca solo se mueve en un retrato de verdad: en el lienzo de repuesto deformaría el escudo
+            if (lienzoVivo != null) lienzoVivo.SetFloat("_Habla", Mathf.MoveTowards(lienzoVivo.GetFloat("_Habla"), imagen != null && Time.time < hablaHasta ? 1f : 0f, Time.deltaTime * 4f));
             // al acercarse con la cortina corrida, llama la atención desde dentro (cada 25-40 s como mucho)
             var cam = Camera.main;
             if (cam == null || Abierto || Time.time < proximaFrase || Anuario.Juego.MenuPrincipal.Activo) return;
