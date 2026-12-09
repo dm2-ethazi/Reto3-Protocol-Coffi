@@ -175,6 +175,21 @@ def test_error_de_red_es_502(tmp_path: Path) -> None:
         list(importador(tmp_path, manejador).paginas(IMPORT_ID))
 
 
+def test_imagen_pide_con_el_referer_de_potterdb(tmp_path: Path) -> None:
+    vistos: list[httpx.Request] = []
+
+    def manejador(peticion: httpx.Request) -> httpx.Response:
+        vistos.append(peticion)
+        return httpx.Response(200, headers={"content-type": "image/webp"}, content=b"RIFF")
+
+    datos = importador(tmp_path, manejador).imagen(
+        "https://static.wikia.nocookie.net/harrypotter/images/3/34/Hermione_Granger.jpg"
+    )
+
+    assert datos == b"RIFF"
+    assert vistos[0].headers["referer"] == "https://potterdb.com/"
+
+
 def test_indice_ilegible_se_ignora(tmp_path: Path) -> None:
     evidencia = EvidenciaCruda(tmp_path / "raw")
     evidencia.directorio.mkdir(parents=True)

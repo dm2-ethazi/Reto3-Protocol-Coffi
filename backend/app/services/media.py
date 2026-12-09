@@ -50,7 +50,8 @@ from app.repositories.postgres import RepositorioPostgres
 logger = logging.getLogger("anuario.media")
 
 PATRON_SUBIDA: Final[re.Pattern[str]] = re.compile(r"^[0-9a-f]{16}$")
-FORMATOS_RETRATO: Final[frozenset[str]] = frozenset({"mjpeg", "png"})
+#: PotterDB sirve sus imágenes como WebP aunque la URL acabe en `.jpg`.
+FORMATOS_RETRATO: Final[frozenset[str]] = frozenset({"mjpeg", "png", "webp"})
 _CODEC_VIDEO: Final[str] = "h264/aac"
 
 
@@ -184,7 +185,7 @@ class ServicioMedios:
                     "El retrato no es una imagen que se pueda leer"
                 ) from exc
             if not info["video"] or info["codec"] not in FORMATOS_RETRATO:
-                raise MediaTypeUnsupportedError("El retrato debe ser JPEG o PNG")
+                raise MediaTypeUnsupportedError("El retrato debe ser JPEG, PNG o WebP")
             self._reescalar(entrada, salida, info)
             try:
                 final = self._sondear(salida)

@@ -90,7 +90,7 @@ async def _leer_fichero(request: Request) -> bytes:
     response_model=ResultadoRetrato,
     summary="Sube el retrato de un personaje",
     description=(
-        "JPEG o PNG de hasta 8 MB y 2048 px de lado. Se comprueba el contenido real, se "
+        "JPEG, PNG o WebP de hasta 8 MB y 2048 px de lado. Se comprueba el contenido real, se "
         "reescala en el servidor y se publica en data/media con sha256. Acepta el cuerpo "
         "binario directo o multipart/form-data."
     ),

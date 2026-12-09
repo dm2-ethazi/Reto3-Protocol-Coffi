@@ -163,7 +163,9 @@ class ImportadorPotterDb:
         """
 
         try:
-            respuesta = self._cliente.get(url)
+            # Las imágenes llegan de static.wikia.nocookie.net, que exige un Referer de
+            # PotterDB: sin él responde 403 con un reto de Cloudflare.
+            respuesta = self._cliente.get(url, headers={"Referer": "https://potterdb.com/"})
             respuesta.raise_for_status()
         except httpx.HTTPError as exc:
             logger.warning("retrato_fuente_error", extra={"motivo": type(exc).__name__})

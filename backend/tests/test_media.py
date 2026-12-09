@@ -174,6 +174,16 @@ def test_retrato_rechaza_lo_que_no_es_imagen(settings: Settings) -> None:
         servicio.guardar_retrato("harry-potter", b"datos")
 
 
+def test_retrato_acepta_el_webp_de_potterdb(settings: Settings) -> None:
+    repo = RepoFalso()
+    servicio = _servicio(settings, repo, sondas=[_sonda(codec="webp")])
+
+    servicio.guardar_retrato("harry-potter", b"RIFFwebp")
+
+    assert repo.medios_guardados[0]["codec"] == "jpeg"
+    assert repo.medios_guardados[0]["mime"] == "image/jpeg"
+
+
 def test_retrato_demasiado_grande(settings: Settings) -> None:
     ajustes = settings.model_copy(update={"media_max_retrato_bytes": 4})
     servicio = _servicio(ajustes, RepoFalso())

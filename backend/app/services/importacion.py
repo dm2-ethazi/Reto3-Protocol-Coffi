@@ -54,8 +54,9 @@ class ServicioImportacion:
         for pagina in self._importador.paginas(import_id):
             lote.paginas += 1
             if pagina.sin_cambios:
+                # La página se procesa igual: `upsert` la informa como `sin_cambios` sin
+                # tocar la fila, y así una reimportación rellena los retratos que falten.
                 lote.paginas_sin_cambios += 1
-                continue
             for recurso in pagina.recursos:
                 ficha = self._normalizador.ficha(recurso)
                 if ficha is None:
@@ -99,9 +100,9 @@ class ServicioImportacion:
                 lapidas += 1
             if resultado.accion != "descartado":
                 lote.consolidados.append((resultado.slug, ficha.potterdb_id))
-                if resultado.accion != "sin_cambios" and self._guardar_retrato(
-                    ficha, resultado.slug, repo
-                ):
+                # También en `sin_cambios`: una ficha sin retrato puede recibir el suyo
+                # en una reimportación; `_guardar_retrato` no pisa uno ya guardado.
+                if self._guardar_retrato(ficha, resultado.slug, repo):
                     retratos += 1
             conservados += len(resultado.campos_conservados)
 
