@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.dm2.anuario.desktop.ui.InicioController"
+            styleClass="home-root" prefWidth="1280" prefHeight="820">
+    <top>
+        <HBox styleClass="topbar" alignment="CENTER_LEFT" spacing="12">
+            <padding>
+                <Insets top="12" right="20" bottom="12" left="20"/>
+            </padding>
+            <VBox alignment="CENTER_LEFT" spacing="1" styleClass="app-brand">
+                <Label fx:id="brandLabel" styleClass="app-brand-title" wrapText="true"/>
+                <Label fx:id="brandSubLabel" styleClass="app-brand-sub" wrapText="true"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="settingsButton" text="%home.settings" onAction="#onSettings"
+                    styleClass="home-settings" mnemonicParsing="false"/>
+            <Button fx:id="aboutButton" text="%action.about" onAction="#onAbout"
+                    styleClass="home-settings" mnemonicParsing="false"/>
+        </HBox>
+    </top>
+    <center>
+        <StackPane>
+            <VBox alignment="CENTER" prefWidth="560" maxWidth="560" styleClass="home-content">
+                <Button fx:id="yearbookCard" onAction="#onYearbook" styleClass="home-card"
+                        mnemonicParsing="false" maxWidth="Infinity" prefHeight="300"
+                        minHeight="300" maxHeight="300" VBox.vgrow="NEVER">
+                    <graphic>
+                        <VBox alignment="CENTER" spacing="14" prefWidth="400"
+                              maxHeight="-Infinity" styleClass="home-card-body">
+                            <StackPane fx:id="cardIcon" styleClass="home-card-icon"/>
+                            <Label text="%home.card.title" styleClass="home-card-title"
+                                   wrapText="true" textAlignment="CENTER"/>
+                            <Label text="%home.card.action" styleClass="home-card-action"/>
+                        </VBox>
+                    </graphic>
+                </Button>
+            </VBox>
+        </StackPane>
+    </center>
+</BorderPane>

@@ -12,36 +12,25 @@
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.dm2.anuario.desktop.ui.ShellController"
             fx:id="root" styleClass="app-root">
-    <left>
-        <VBox styleClass="sidebar" minWidth="238" prefWidth="238" maxWidth="238" spacing="4">
-            <padding>
-                <Insets top="24" right="14" bottom="18" left="20"/>
-            </padding>
-            <Label fx:id="brandLabel" styleClass="brand" wrapText="true"/>
-            <Label fx:id="brandSubLabel" styleClass="brand-sub" wrapText="true"/>
-            <Region prefHeight="22"/>
-            <Button fx:id="navAnuario" onAction="#openAnuario" styleClass="nav-button"
-                    maxWidth="Infinity" mnemonicParsing="false"/>
-            <Button fx:id="navCapas" onAction="#openCapas" styleClass="nav-button"
-                    maxWidth="Infinity" mnemonicParsing="false"/>
-            <Button fx:id="navAjustes" onAction="#openAjustes" styleClass="nav-button"
-                    maxWidth="Infinity" mnemonicParsing="false"/>
-            <Region VBox.vgrow="ALWAYS"/>
-            <Label fx:id="versionLabel" styleClass="version"/>
-        </VBox>
-    </left>
     <top>
         <HBox styleClass="topbar" alignment="CENTER_LEFT" spacing="12">
             <padding>
                 <Insets top="12" right="20" bottom="12" left="20"/>
             </padding>
-            <Label fx:id="screenTitle" styleClass="screen-title"/>
+            <Button fx:id="homeButton" onAction="#openHome" styleClass="icon-button"
+                    mnemonicParsing="false"/>
+            <VBox alignment="CENTER_LEFT" spacing="1" styleClass="app-brand">
+                <Label fx:id="brandLabel" styleClass="app-brand-title"/>
+                <Label fx:id="brandSubLabel" styleClass="app-brand-sub"/>
+            </VBox>
             <Region HBox.hgrow="ALWAYS"/>
             <Label fx:id="apiLabel" styleClass="api-chip"/>
             <Button fx:id="helpButton" onAction="#showShortcuts" styleClass="icon-button"
                     mnemonicParsing="false"/>
-            <Button fx:id="aboutButton" onAction="#showAbout" styleClass="icon-button"
-                    mnemonicParsing="false"/>
+            <Button fx:id="settingsButton" text="%home.settings" onAction="#openAjustes"
+                    styleClass="home-settings" mnemonicParsing="false"/>
+            <Button fx:id="aboutButton" text="%action.about" onAction="#showAbout"
+                    styleClass="home-settings" mnemonicParsing="false"/>
         </HBox>
     </top>
     <center>
@@ -53,7 +42,6 @@
                 <Insets top="7" right="18" bottom="7" left="20"/>
             </padding>
             <Label fx:id="statusLabel"/>
-            <Region HBox.hgrow="ALWAYS"/>
         </HBox>
     </bottom>
 </BorderPane>

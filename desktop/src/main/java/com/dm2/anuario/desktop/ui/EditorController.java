@@ -2,6 +2,7 @@ package com.dm2.anuario.desktop.ui;
 
 import com.dm2.anuario.desktop.model.Character;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -17,8 +18,11 @@ import java.util.List;
 /** Editor: alta, modificación y borrado con validación previa y confirmación (§6.2). */
 public final class EditorController extends BaseController implements RoutedScreen {
 
+    /** Casas del contrato cuando {@code GET /houses} no responde. */
     private static final List<String> FALLBACK_HOUSES =
             List.of("Gryffindor", "Slytherin", "Ravenclaw", "Hufflepuff");
+
+    /** Formato admitido de slug: minúsculas y guiones, sin guion inicial ni final. */
     private static final String SLUG_PATTERN = "[a-z0-9]+(-[a-z0-9]+)*";
 
     @FXML private Label formTitle;
@@ -42,10 +46,14 @@ public final class EditorController extends BaseController implements RoutedScre
     @FXML private Button saveButton;
     @FXML private Button cancelButton;
 
+    /** Ficha que se edita; {@code null} cuando el formulario es un alta. */
     private Character original;
+
+    /** {@code true} si estamos dando de alta una ficha nueva. */
     private boolean creating = true;
 
     @FXML
+    /** Prepara iconos, textos accesibles y desplegables; los datos llegan en {@link #onShown}. */
     private void initialize() {
         Ui.icon(saveButton, "save");
         Ui.icon(cancelButton, "close");
@@ -70,22 +78,45 @@ public final class EditorController extends BaseController implements RoutedScre
         Ui.accessible(muggleBox, i18n.t("editor.muggle"));
         errorLabel.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
         houseBox.setConverter(new StringConverter<>() {
+            /** Muestra «sin casa» cuando el campo está vacío. */
             @Override
             public String toString(String value) {
                 return value == null || value.isBlank() ? i18n.t("house.none") : value;
             }
 
+            /** Normaliza lo que escribe el usuario; vacío significa «sin casa». */
             @Override
             public String fromString(String text) {
                 return text == null ? "" : text.trim();
             }
         });
-        roleBox.setEditable(true);
+        roleBox.setConverter(roleConverter());
+        ObservableList<String> roles = FXCollections.observableArrayList("");
+        roles.addAll(Character.ROLES);
+        roleBox.setItems(roles);
         showError(null);
         loadHouses(null);
     }
 
+    /** El rol se elige de la lista canónica; el vacío significa «sin rol». */
+    private StringConverter<String> roleConverter() {
+        return new StringConverter<>() {
+            /** «Sin rol» para el vacío y la etiqueta traducida del resto. */
+            @Override
+            public String toString(String value) {
+                return i18n.role(value);
+            }
+
+            /** El desplegable no es editable: el valor ya es el canónico. */
+            @Override
+            public String fromString(String text) {
+                return text == null ? "" : text.trim();
+            }
+        };
+    }
+
     @Override
+    /** Sin personaje en la ruta es un alta; con personaje, el formulario se rellena con su copia. */
     public void onShown(Route route) {
         original = route.character();
         creating = original == null;
@@ -97,6 +128,7 @@ public final class EditorController extends BaseController implements RoutedScre
         }
     }
 
+    /** Casas del servidor con la del personaje delante; si falla, quedan las de respaldo. */
     private void loadHouses(String selected) {
         List<String> fallback = new ArrayList<>();
         fallback.add("");
@@ -119,6 +151,7 @@ public final class EditorController extends BaseController implements RoutedScre
         });
     }
 
+    /** Rellena el desplegable y conserva la casa elegida aunque no venga en la lista. */
     private void setHouses(String selected, List<String> source) {
         javafx.collections.ObservableList<String> values = FXCollections.observableArrayList(source);
         houseBox.setItems(values);
@@ -132,6 +165,7 @@ public final class EditorController extends BaseController implements RoutedScre
         }
     }
 
+    /** Deja el formulario vacío; el slug solo se puede escribir al crear. */
     private void clear() {
         slugField.clear();
         slugField.setDisable(!creating);
@@ -154,6 +188,7 @@ public final class EditorController extends BaseController implements RoutedScre
         nameField.requestFocus();
     }
 
+    /** Vuelca la ficha en los campos; los alias se editan separados por «|». */
     private void populate(Character value) {
         slugField.setText(value.slug);
         nameField.setText(value.nombre);
@@ -218,6 +253,12 @@ public final class EditorController extends BaseController implements RoutedScre
         errorLabel.setManaged(visible);
     }
 
+    /**
+     * Validación previa al envío, con el mismo criterio que el servidor: nombre obligatorio, slug
+     * con formato, números legibles y latitud/longitud siempre en pareja y dentro de rango.
+     *
+     * @return clave de error ya traducida, o {@code null} si el formulario es válido
+     */
     private String validate() {
         if (nameField.getText() == null || nameField.getText().isBlank()) {
             return i18n.t("editor.error.name");
@@ -253,6 +294,7 @@ public final class EditorController extends BaseController implements RoutedScre
     }
 
     @FXML
+    /** Cancelar vuelve a la ficha de origen o al Anuario si era un alta. */
     private void cancel() {
         if (creating) {
             nav.show(Destination.ANUARIO);
@@ -261,10 +303,12 @@ public final class EditorController extends BaseController implements RoutedScre
         }
     }
 
+    /** Ventana del formulario, dueña de los diálogos de error. */
     private javafx.stage.Window window() {
         return formTitle.getScene() == null ? null : formTitle.getScene().getWindow();
     }
 
+    /** Separa los alias por «|» o coma, que es como los escribe el usuario. */
     private static List<String> splitAliases(String text) {
         List<String> values = new ArrayList<>();
         if (text == null || text.isBlank()) {
@@ -278,10 +322,12 @@ public final class EditorController extends BaseController implements RoutedScre
         return values;
     }
 
+    /** Campo vacío → {@code null}: el contrato distingue «sin dato» de cadena vacía. */
     private static String emptyToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    /** Número tolerante a la coma decimal; {@code null} si no se puede leer. */
     private static Double parseNumber(String value) {
         if (value == null || value.isBlank()) {
             return null;

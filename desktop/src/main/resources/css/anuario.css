@@ -76,6 +76,18 @@
     -fx-text-fill: #1E3B2F;
 }
 
+/* Encabezado de la aplicación, con el mismo aire que la cabecera de la portada. */
+.app-brand-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+}
+
+.app-brand-sub {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: #8A7B5C;
+}
+
 .api-chip {
     -fx-background-color: #E8DFC9;
     -fx-background-radius: 10;
@@ -410,4 +422,108 @@
 
 .panel .code-area:focused {
     -fx-border-color: #B08D57;
+}
+
+/* --- Portada ------------------------------------------------------------------ */
+
+.home-root {
+    -fx-background-color: linear-gradient(to bottom right, #F7F1E3, #EDE1C6);
+}
+
+.home-brand {
+    -fx-font-size: 34px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+}
+
+.home-sub {
+    -fx-font-size: 14px;
+    -fx-text-fill: #6B6252;
+}
+
+.home-rule {
+    -fx-background-color: #B08D57;
+    -fx-background-radius: 2;
+}
+
+.home-card {
+    -fx-background-color: #FFFDF7;
+    -fx-background-radius: 12;
+    -fx-border-color: #D6C9AC;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 34 36 34 36;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(30, 59, 47, 0.18), 24, 0.12, 0, 8);
+}
+
+.home-card:hover {
+    -fx-background-color: #FBF7EC;
+    -fx-border-color: #B08D57;
+    -fx-effect: dropshadow(gaussian, rgba(30, 59, 47, 0.26), 28, 0.16, 0, 10);
+}
+
+.home-card:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+.home-card-icon {
+    -fx-background-color: #1E3B2F;
+    -fx-background-radius: 40;
+    -fx-min-width: 76;
+    -fx-min-height: 76;
+    -fx-max-width: 76;
+    -fx-max-height: 76;
+}
+
+.home-card-icon .icon {
+    -fx-fill: #F5EFE1;
+}
+
+.home-card-title {
+    -fx-font-size: 25px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+}
+
+.home-card-text {
+    -fx-font-size: 14px;
+    -fx-text-fill: #5C5443;
+}
+
+.home-card-action {
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #B08D57;
+}
+
+.home-settings {
+    -fx-background-color: transparent;
+    -fx-text-fill: #5C5443;
+    -fx-border-color: #D6C9AC;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 6 12 6 10;
+    -fx-font-size: 12.5px;
+    -fx-cursor: hand;
+}
+
+.home-settings:hover {
+    -fx-background-color: #EFE6D2;
+}
+
+.home-settings .icon {
+    -fx-fill: #5C5443;
+}
+
+.home-version {
+    -fx-font-size: 11px;
+    -fx-text-fill: #8C8474;
+}
+
+/* El acceso a ajustes comparte estilo en la portada y en la barra de estado. */
+.statusbar .home-settings {
+    -fx-padding: 3 10 3 8;
+    -fx-font-size: 12px;
 }
