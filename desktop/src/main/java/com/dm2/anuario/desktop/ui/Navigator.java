@@ -20,4 +20,7 @@ public interface Navigator {
 
     /** Aplica el tema claro u oscuro a la escena. */
     void themeChanged();
+
+    /** Cierra la sesión y vuelve a la portada; es la única salida del shell. */
+    void logout();
 }

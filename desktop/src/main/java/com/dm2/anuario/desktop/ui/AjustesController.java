@@ -1,171 +1,272 @@
 package com.dm2.anuario.desktop.ui;
 
+import com.dm2.anuario.desktop.i18n.I18n;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.PasswordField;
-import javafx.scene.control.TextField;
+import javafx.scene.control.Toggle;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.stage.Stage;
+import javafx.stage.Window;
+import javafx.util.StringConverter;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
 
-/** Ajustes: URL, token, tema e idioma; la configuración no se compila, se guarda (§6.2). */
+/**
+ * Ajustes: idioma y tema con vista previa; los dos se aplican al elegirlos y se guardan en el
+ * perfil (§6.2). Desde el shell ofrece «Cerrar sesión» y «Volver al anuario»; abierto desde la
+ * portada es una ventana pequeña que solo se cierra.
+ */
 public final class AjustesController extends BaseController implements RoutedScreen {
 
-    @FXML private TextField urlField;
-    @FXML private PasswordField tokenField;
-    @FXML private ComboBox<String> languageBox;
-    @FXML private ComboBox<String> themeBox;
-    @FXML private Label statusLabel;
-    @FXML private Label urlLabel;
-    @FXML private Label tokenLabel;
+    @FXML private Label titleLabel;
     @FXML private Label languageLabel;
     @FXML private Label themeLabel;
     @FXML private Label hintLabel;
-    @FXML private Button testButton;
-    @FXML private Button saveButton;
+    @FXML private Label previewTitle;
+    @FXML private Label previewHint;
+    @FXML private Label previewColName;
+    @FXML private Label previewColHouse;
+    @FXML private Label previewColRole;
+    @FXML private Label previewRole1;
+    @FXML private Label previewRole2;
+    @FXML private Label previewRole3;
+    @FXML private ComboBox<String> languageBox;
+    @FXML private ToggleButton lightButton;
+    @FXML private ToggleButton darkButton;
+    @FXML private ToggleGroup themeGroup;
+    @FXML private Button logoutButton;
+    @FXML private Button backButton;
+    @FXML private Button closeButton;
+
+    /** Evita aplicar un cambio mientras el propio formulario se está rellenando. */
+    private boolean filling;
+
+    /** Ventana pequeña abierta desde la portada: sin sesión que cerrar ni anuario al que volver. */
+    private boolean standalone;
+
+    /** Cierre de la ventana pequeña; lo conecta la aplicación. */
+    private Runnable onClose = () -> { };
+
+    /** Aviso de cambio de tema a la ventana principal; lo conecta la aplicación. */
+    private Runnable onThemeChanged = () -> { };
 
     @FXML
-    /** Rellena los campos con la configuración actual y prepara iconos y textos accesibles. */
+    /** Rellena idioma, tema y vista previa con los valores activos. */
     private void initialize() {
-        Ui.icon(testButton, "check");
-        Ui.icon(saveButton, "save");
-        Ui.tooltip(testButton, i18n, "tip.test");
-        Ui.tooltip(saveButton, i18n, "tip.settingsSave");
+        filling = true;
+        Ui.icon(logoutButton, "logout");
+        Ui.icon(backButton, "home");
+        Ui.icon(closeButton, "close");
         Ui.tooltip(languageBox, i18n, "tip.language");
-        Ui.tooltip(themeBox, i18n, "tip.theme");
-        Ui.tooltip(urlField, i18n, "tip.url");
-        Ui.tooltip(tokenField, i18n, "tip.token");
-        Ui.accessible(languageBox, i18n.t("ajustes.language"));
-        Ui.accessible(themeBox, i18n.t("ajustes.theme"));
-        Ui.accessible(urlField, i18n.t("ajustes.url"));
-        urlField.setText(config.normalizedBaseUrl());
-        tokenField.setText(config.token());
-        languageBox.setItems(FXCollections.observableArrayList(i18n.t("lang.es"), i18n.t("lang.en")));
-        languageBox.getSelectionModel().select("en".equals(i18n.language()) ? 1 : 0);
-        themeBox.setItems(FXCollections.observableArrayList(i18n.t("theme.light"), i18n.t("theme.dark")));
-        themeBox.getSelectionModel().select("dark".equals(config.theme()) ? 1 : 0);
-        statusLabel.setText("");
-        tokenField.setAccessibleText(i18n.t("ajustes.token"));
-        statusLabel.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
-
+        Ui.tooltip(lightButton, i18n, "tip.theme");
+        Ui.tooltip(darkButton, i18n, "tip.theme");
+        languageBox.setConverter(languageConverter());
+        fillLanguages();
+        fillTheme();
+        applyTexts();
+        applyMode();
+        filling = false;
     }
 
-    /** Sin datos por ruta: los campos ya se rellenaron en {@code initialize}. */
+    /** Sin datos por ruta: idioma y tema salen de la configuración local. */
     @Override
     public void onShown(Route route) {
-        // Los valores ya se cargan en initialize.
+        // El idioma y el tema salen de la configuración local.
     }
 
-    @FXML
-    /** Prueba /health con lo escrito en los campos, sin guardar nada todavía. */
-    private void testConnection() {
-        applyConnection();
-        statusLabel.setText(i18n.t("ajustes.testing"));
-        testButton.setDisable(true);
-        Async.run(api::health, health -> {
-            testButton.setDisable(false);
-            statusLabel.setText(i18n.t("ajustes.testOk", health.path("version").asText("—")));
-            statusLabel.getStyleClass().remove("error-text");
-        }, error -> {
-            testButton.setDisable(false);
-            statusLabel.setText(i18n.t("ajustes.testFail"));
-            if (!statusLabel.getStyleClass().contains("error-text")) {
-                statusLabel.getStyleClass().add("error-text");
-            }
-            Ui.error(i18n, window(), error);
-        });
+    /** La aplicación marca si la pantalla es la ventana pequeña de la portada. */
+    public void setStandalone(boolean standalone) {
+        this.standalone = standalone;
+        applyMode();
     }
 
-    @FXML
+    /** Conecta el cierre de la ventana pequeña. */
+    public void setOnClose(Runnable onClose) {
+        this.onClose = onClose;
+    }
+
     /**
-     * Guarda solo si algo cambió; después aplica en caliente idioma y tema y avisa exactamente de
-     * qué se ha guardado.
+     * Pinta el fondo de la ventana con el tema activo. En la ventana pequeña de la portada el CSS
+     * del nodo raíz no se recalcula al cambiar de hoja y asomaba el gris de JavaFX; el color se
+     * pone directamente para que toda la ventana quede en el tema elegido.
      */
-    private void save() {
-        String url = config.normalizedBaseUrl();
-        String token = config.token();
-        String language = config.language();
-        String theme = config.theme();
-
-        applyAll();
-
-        boolean connectionChanged = !url.equals(config.normalizedBaseUrl())
-                || !token.equals(config.token());
-        boolean languageChanged = !language.equals(config.language());
-        boolean themeChanged = !theme.equals(config.theme());
-
-        if (!connectionChanged && !languageChanged && !themeChanged) {
-            Ui.info(i18n, window(), i18n.t("ajustes.nothingHeader"), i18n.t("ajustes.savedNothing"));
+    public void paintWindow() {
+        Scene scene = languageBox.getScene();
+        if (scene == null) {
             return;
         }
+        String color = "dark".equals(config.theme()) ? "#161A24" : "#F5EFE1";
+        scene.setFill(javafx.scene.paint.Color.web(color));
+        if (scene.getRoot() instanceof javafx.scene.layout.Region root) {
+            root.setStyle("-fx-background-color: " + color + ";");
+        }
+    }
 
+    /** Conecta el aviso de cambio de tema para la ventana principal. */
+    public void setOnThemeChanged(Runnable onThemeChanged) {
+        this.onThemeChanged = onThemeChanged;
+    }
+
+    /** Muestra u oculta los botones según se abra desde el shell o desde la portada. */
+    private void applyMode() {
+        logoutButton.setVisible(!standalone);
+        logoutButton.setManaged(!standalone);
+        backButton.setVisible(!standalone);
+        backButton.setManaged(!standalone);
+        closeButton.setVisible(standalone);
+        closeButton.setManaged(standalone);
+    }
+
+    @FXML
+    /** Cambia el idioma en el acto: se guarda y toda la interfaz se vuelve a pintar. */
+    private void languageChanged() {
+        if (filling) {
+            return;
+        }
+        String code = languageBox.getValue();
+        if (code == null || code.equals(i18n.language())) {
+            return;
+        }
+        config.language(code);
+        saveQuietly();
+        i18n.setLanguage(code);
+        if (nav != null) {
+            nav.reloadI18n();
+            return;
+        }
+        applyTexts();
+        if (window() instanceof Stage stage) {
+            stage.setTitle(i18n.t("ajustes.title"));
+        }
+    }
+
+    @FXML
+    /** Cambia el tema en el acto: solo se cambian las hojas de estilo de la escena. */
+    private void themeChanged() {
+        if (filling) {
+            return;
+        }
+        Toggle selected = themeGroup.getSelectedToggle();
+        if (selected == null) {
+            // Un grupo de botones permite quedarse sin selección: se restaura la del perfil.
+            fillTheme();
+            return;
+        }
+        String value = selected == darkButton ? "dark" : "light";
+        if (value.equals(config.theme())) {
+            return;
+        }
+        config.theme(value);
+        saveQuietly();
+        if (nav != null) {
+            nav.themeChanged();
+            return;
+        }
+        Theme.apply(languageBox.getScene(), value);
+        paintWindow();
+        onThemeChanged.run();
+    }
+
+    @FXML
+    /** Pregunta antes de cerrar la sesión; si se cancela, no pasa nada. */
+    private void logout() {
+        if (nav == null) {
+            return;
+        }
+        boolean confirmed = Ui.confirm(i18n, window(),
+                i18n.t("logout.header"), i18n.t("logout.body"));
+        if (confirmed) {
+            nav.logout();
+        }
+    }
+
+    @FXML
+    /** Vuelve a la ventana del anuario; solo existe cuando se abre desde el shell. */
+    private void back() {
+        if (nav != null) {
+            nav.show(Destination.ANUARIO);
+        }
+    }
+
+    @FXML
+    /** Cierra la ventana pequeña abierta desde la portada. */
+    private void close() {
+        onClose.run();
+    }
+
+    /** Rellena el desplegable con los doce idiomas y deja seleccionado el activo. */
+    private void fillLanguages() {
+        languageBox.setItems(FXCollections.observableArrayList(I18n.LANGUAGES));
+        languageBox.setValue(i18n.language());
+    }
+
+    /** Marca el botón del tema activo. */
+    private void fillTheme() {
+        boolean dark = "dark".equals(config.theme());
+        lightButton.setSelected(!dark);
+        darkButton.setSelected(dark);
+    }
+
+    /** Traduce todas las etiquetas de la pantalla y de la vista previa. */
+    private void applyTexts() {
+        titleLabel.setText(i18n.t("ajustes.title"));
+        languageLabel.setText(i18n.t("ajustes.language"));
+        themeLabel.setText(i18n.t("ajustes.theme"));
+        hintLabel.setText(i18n.t("ajustes.hint"));
+        previewTitle.setText(i18n.t("ajustes.preview"));
+        previewHint.setText(i18n.t("ajustes.previewHint"));
+        previewColName.setText(i18n.t("anuario.col.name"));
+        previewColHouse.setText(i18n.t("anuario.col.house"));
+        previewColRole.setText(i18n.t("anuario.col.role"));
+        lightButton.setText(i18n.t("theme.light"));
+        darkButton.setText(i18n.t("theme.dark"));
+        logoutButton.setText(i18n.t("ajustes.logout"));
+        backButton.setText(i18n.t("ajustes.back"));
+        closeButton.setText(i18n.t("ajustes.close"));
+        previewRole1.setText(i18n.role("alumnado"));
+        previewRole2.setText(i18n.role("alumnado"));
+        previewRole3.setText(i18n.role("alumnado"));
+
+        Ui.accessible(languageBox, i18n.t("ajustes.language"));
+        Ui.accessible(lightButton, i18n.t("theme.light"));
+        Ui.accessible(darkButton, i18n.t("theme.dark"));
+        Ui.tooltip(logoutButton, i18n, "tip.logout");
+        Ui.tooltip(backButton, i18n, "tip.backAnuario");
+        Ui.tooltip(closeButton, i18n, "tip.closeSettings");
+        fillLanguages();
+    }
+
+    /** El desplegable guarda el código y muestra el nombre del idioma en su propia lengua. */
+    private StringConverter<String> languageConverter() {
+        return new StringConverter<>() {
+            @Override
+            public String toString(String code) {
+                return code == null ? "" : i18n.t("lang." + code);
+            }
+
+            @Override
+            public String fromString(String text) {
+                return text == null ? "" : text.trim();
+            }
+        };
+    }
+
+    /** Guarda el idioma y el tema en el perfil; si falla, avisa sin cortar el cambio. */
+    private void saveQuietly() {
         try {
             config.save();
         } catch (IOException exception) {
             Ui.error(i18n, window(), exception);
-            return;
         }
-
-        javafx.stage.Window owner = window();
-        if (languageChanged) {
-            i18n.setLanguage(config.language());
-        }
-        if (themeChanged) {
-            nav.themeChanged();
-        }
-        if (languageChanged) {
-            nav.reloadI18n();
-        }
-        Ui.info(i18n, owner, i18n.t("ajustes.savedHeader"),
-                savedBody(connectionChanged, languageChanged, themeChanged));
-    }
-
-    /** Aviso ajustado a lo que de verdad cambió. */
-    String savedBody(boolean connection, boolean language, boolean theme) {
-        List<String> parts = new ArrayList<>();
-        if (connection) {
-            parts.add(i18n.t("ajustes.part.connection"));
-        }
-        if (language) {
-            parts.add(i18n.t("ajustes.part.language",
-                    "en".equals(config.language()) ? i18n.t("lang.en") : i18n.t("lang.es")));
-        }
-        if (theme) {
-            parts.add(i18n.t("ajustes.part.theme",
-                    "dark".equals(config.theme()) ? i18n.t("theme.dark") : i18n.t("theme.light")));
-        }
-        return i18n.t("ajustes.savedBody", joined(parts));
-    }
-
-    /** Une las partes con comas y «y» delante de la última. */
-    private String joined(List<String> parts) {
-        if (parts.size() <= 1) {
-            return parts.isEmpty() ? "" : parts.get(0);
-        }
-        return String.join(", ", parts.subList(0, parts.size() - 1))
-                + " " + i18n.t("ajustes.and") + " " + parts.get(parts.size() - 1);
-    }
-
-    /** Probar la conexión usa la URL y el token escritos, sin tocar idioma ni tema. */
-    private void applyConnection() {
-        config.baseUrl(urlField.getText());
-        config.token(tokenField.getText());
-        urlField.setText(config.normalizedBaseUrl());
-    }
-
-    /** Guardar es lo que hace efecto: conexión, idioma y tema. */
-    private void applyAll() {
-        applyConnection();
-        config.language(languageBox.getSelectionModel().getSelectedIndex() == 1 ? "en" : "es");
-        config.theme(themeBox.getSelectionModel().getSelectedIndex() == 1 ? "dark" : "light");
     }
 
     /** Ventana del control, que es la dueña de los diálogos. */
-    private javafx.stage.Window window() {
-        return urlField.getScene() == null ? null : urlField.getScene().getWindow();
+    private Window window() {
+        return languageBox.getScene() == null ? null : languageBox.getScene().getWindow();
     }
 }

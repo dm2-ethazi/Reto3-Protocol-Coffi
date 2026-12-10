@@ -3,17 +3,17 @@ package com.dm2.anuario.desktop.ui;
 import com.dm2.anuario.desktop.model.Character;
 import javafx.fxml.FXML;
 import javafx.scene.AccessibleRole;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
+import javafx.stage.Modality;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import java.util.ArrayDeque;
@@ -26,9 +26,8 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML private StackPane content;
     @FXML private Label brandLabel;
     @FXML private Label brandSubLabel;
-    @FXML private Label apiLabel;
     @FXML private Label statusLabel;
-    @FXML private Button homeButton;
+    @FXML private Label statusDot;
     @FXML private Button settingsButton;
     @FXML private Button helpButton;
     @FXML private Button aboutButton;
@@ -48,18 +47,21 @@ public final class ShellController extends BaseController implements Navigator {
     /** Los atajos de teclado se instalan una sola vez por escena. */
     private boolean shortcutsInstalled;
 
-    /** Vuelta a la portada; la conecta la aplicación al montar el shell. */
-    private Runnable homeAction;
+    /** Cierre de sesión; la conecta la aplicación al montar el shell. */
+    private Runnable logoutAction;
+
+    /** Estado de la conexión: {@code null} mientras no se ha comprobado. */
+    private Boolean online;
 
     @FXML
     /** Prepara navegación y textos; la aplicación abre después la pantalla inicial. */
     private void initialize() {
         loader = new ViewLoader(api, i18n, config, this);
         Ui.icon(settingsButton, "settings");
-        Ui.icon(homeButton, "home");
         Ui.icon(helpButton, "help");
         Ui.icon(aboutButton, "info");
         applyTexts();
+        checkConnection();
         root.sceneProperty().addListener((observable, oldScene, scene) -> {
             if (scene != null) {
                 installShortcuts(scene);
@@ -67,16 +69,16 @@ public final class ShellController extends BaseController implements Navigator {
         });
     }
 
-    /** La aplicación conecta aquí la vuelta a la portada. */
-    public void setHomeAction(Runnable homeAction) {
-        this.homeAction = homeAction;
+    /** La aplicación conecta aquí el cierre de sesión. */
+    public void setLogoutAction(Runnable logoutAction) {
+        this.logoutAction = logoutAction;
     }
 
-    @FXML
-    /** Vuelve a la portada desde cualquier pantalla del shell. */
-    private void openHome() {
-        if (homeAction != null) {
-            homeAction.run();
+    @Override
+    /** Cierra la sesión: es la única salida del shell y vuelve a la portada. */
+    public void logout() {
+        if (logoutAction != null) {
+            logoutAction.run();
         }
     }
 
@@ -176,7 +178,7 @@ public final class ShellController extends BaseController implements Navigator {
         boolean enAjustes = route.destination() == Destination.AJUSTES;
         settingsButton.setVisible(!enAjustes);
         settingsButton.setManaged(!enAjustes);
-        statusLabel.setText(i18n.t("status.ready"));
+        paintStatus();
     }
 
     /** Atajos de teclado del contrato §6.2; se instalan una sola vez por escena. */
@@ -231,24 +233,22 @@ public final class ShellController extends BaseController implements Navigator {
         }
     }
 
-    /** Ayuda de atajos de teclado en un diálogo de un solo botón. */
+    /** Ayuda de atajos: ventana propia con la misma cabecera y botones que Acerca de. */
     @FXML
     private void showShortcuts() {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.initOwner(stage());
-        alert.setTitle(i18n.t("shortcuts.title"));
-        alert.setHeaderText(i18n.t("shortcuts.header"));
-        alert.setResizable(true);
+        ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("ayuda.fxml");
+        AyudaController help = (AyudaController) loaded.controller();
+        Scene helpScene = new Scene(loaded.root(), 640, 520);
+        Theme.apply(helpScene, config.theme());
 
-        Label body = new Label(i18n.t("shortcuts.list"));
-        body.setWrapText(true);
-        body.setMaxWidth(520);
-        body.setAccessibleRole(AccessibleRole.TEXT);
-        alert.getDialogPane().setContent(body);
-        alert.getDialogPane().getButtonTypes().setAll(
-                new ButtonType(i18n.t("action.close"), ButtonBar.ButtonData.OK_DONE));
-        Ui.prepare(alert);
-        alert.showAndWait();
+        Stage stage = new Stage();
+        stage.initOwner(stage());
+        stage.initModality(Modality.WINDOW_MODAL);
+        stage.setTitle(i18n.t("shortcuts.title"));
+        stage.setScene(helpScene);
+        stage.setResizable(true);
+        prepareModal(stage, loaded.root(), helpScene, 640);
+        stage.show();
     }
 
     /** Traduce todo lo estático del shell y deja los textos accesibles al día. */
@@ -257,14 +257,10 @@ public final class ShellController extends BaseController implements Navigator {
         brandSubLabel.setText(i18n.t("app.brandSub"));
         settingsButton.setText(i18n.t("home.settings"));
         aboutButton.setText(i18n.t("action.about"));
-        apiLabel.setText(config.normalizedBaseUrl());
-        apiLabel.setAccessibleText(i18n.t("status.api") + ": " + config.normalizedBaseUrl());
-        statusLabel.setText(i18n.t("status.ready"));
+        paintStatus();
 
         Ui.tooltip(settingsButton, i18n, "tip.navAjustes");
         Ui.accessible(settingsButton, i18n.t("home.settings"));
-        Ui.tooltip(homeButton, i18n, "tip.home");
-        Ui.accessible(homeButton, i18n.t("tip.home"));
         Ui.accessible(helpButton, i18n.t("a11y.help"));
         Ui.tooltip(helpButton, i18n, "tip.help");
         Ui.accessible(aboutButton, i18n.t("about.header"));
@@ -274,10 +270,65 @@ public final class ShellController extends BaseController implements Navigator {
         content.setAccessibleText(i18n.t("a11y.content"));
     }
 
-    /** Acerca de: quién hace la aplicación, con qué tecnología y en qué versión. */
+    /** Acerca de: ventana propia con cabecera verde, autores, tecnología y versión. */
     @FXML
     private void showAbout() {
-        Ui.info(i18n, stage(), i18n.t("about.header"), i18n.t("about.body"));
+        ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("acerca.fxml");
+        AcercaController about = (AcercaController) loaded.controller();
+        Scene aboutScene = new Scene(loaded.root(), 640, 520);
+        Theme.apply(aboutScene, config.theme());
+
+        Stage stage = new Stage();
+        stage.initOwner(stage());
+        stage.initModality(Modality.WINDOW_MODAL);
+        stage.setTitle(i18n.t("about.header"));
+        stage.setScene(aboutScene);
+        stage.setResizable(true);
+        prepareModal(stage, loaded.root(), aboutScene, 640);
+        stage.show();
+    }
+
+    /** Pregunta a /health y deja el punto de la barra de estado en verde o en rojo. */
+    private void checkConnection() {
+        Async.run(api::health, health -> {
+            online = true;
+            paintStatus();
+        }, error -> {
+            online = false;
+            paintStatus();
+        });
+    }
+
+    /** Punto y texto de la barra de estado: verde con conexión, rojo sin ella. */
+    private void paintStatus() {
+        statusDot.getStyleClass().removeAll("status-dot-ok", "status-dot-bad");
+        if (online == null) {
+            statusLabel.setText(i18n.t("status.ready"));
+            return;
+        }
+        statusDot.getStyleClass().add(online ? "status-dot-ok" : "status-dot-bad");
+        statusLabel.setText(i18n.t(online ? "status.connected" : "status.offline"));
+    }
+
+    /**
+     * Ventana modal sin botón de cerrar: Escape la cierra y el mínimo se calcula con el contenido
+     * ya maquetado, para que no aparezca la barra de desplazamiento.
+     */
+    private void prepareModal(Stage stage, Parent root, Scene scene, double width) {
+        scene.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                stage.close();
+            }
+        });
+        stage.setOnShown(event -> {
+            double available = Screen.getPrimary().getVisualBounds().getHeight() * 0.92;
+            double needed = Math.min(available, root.prefHeight(width) + 2);
+            stage.setMinWidth(width);
+            stage.setMinHeight(needed);
+            if (stage.getHeight() < needed) {
+                stage.setHeight(needed);
+            }
+        });
     }
 
     /** Ventana de la escena, o {@code null} si la vista aún no está montada. */

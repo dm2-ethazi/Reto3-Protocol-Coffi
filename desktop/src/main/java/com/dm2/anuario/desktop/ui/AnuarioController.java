@@ -8,14 +8,21 @@ import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.util.ArrayList;
@@ -29,24 +36,25 @@ public final class AnuarioController extends BaseController implements RoutedScr
     private static final List<String> FALLBACK_HOUSES =
             List.of("Gryffindor", "Slytherin", "Ravenclaw", "Hufflepuff");
 
+    /** Valor interno del filtro «Sin casa»: la API solo filtra por casa concreta. */
+    private static final String NO_HOUSE = "__sin-casa__";
+
     @FXML private TextField searchField;
-    @FXML private ComboBox<String> houseFilter;
+    @FXML private VBox houseIndex;
     @FXML private ComboBox<String> roleFilter;
     @FXML private ComboBox<Integer> sizeBox;
     @FXML private TableView<Character> table;
     @FXML private TableColumn<Character, String> colNombre;
     @FXML private TableColumn<Character, String> colCasa;
     @FXML private TableColumn<Character, String> colRol;
+    @FXML private TableColumn<Character, String> colVivo;
     @FXML private TableColumn<Character, String> colEspecie;
     @FXML private TableColumn<Character, String> colLugar;
     @FXML private TableColumn<Character, String> colActualizado;
     @FXML private Button searchButton;
-    @FXML private Button clearButton;
+    @FXML private Button clearSearchButton;
     @FXML private Button newButton;
     @FXML private Button refreshButton;
-    @FXML private Button viewButton;
-    @FXML private Button editButton;
-    @FXML private Button deleteButton;
     @FXML private Button prevButton;
     @FXML private Button nextButton;
     @FXML private Label pageLabel;
@@ -74,29 +82,39 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** Hay una petición en curso: los botones y el filtro se bloquean. */
     private boolean busy;
 
+    /** Otra búsqueda llegó con una petición en curso: se repite al terminar, no se pierde. */
+    private boolean reloadPending;
+
     /** La primera carga ya terminó; hasta entonces no se muestran totales. */
     private boolean ready;
 
     /** Evita que rellenar los filtros dispare otra búsqueda en cascada. */
     private boolean suppressFilters;
 
+    /** Casa elegida en el índice; vacío es «Todas» y {@link #NO_HOUSE} es «Sin casa». */
+    private String selectedHouse = "";
+
+    /** Grupo de botones del índice de casas. */
+    private ToggleGroup houseGroup = new ToggleGroup();
+
     @FXML
     /** Monta columnas, filtros y tabla; al final carga las casas y la primera página. */
     private void initialize() {
-        columns.addAll(List.of(colNombre, colCasa, colRol, colEspecie, colLugar, colActualizado));
+        columns.addAll(List.of(colNombre, colCasa, colRol, colVivo, colEspecie, colLugar, colActualizado));
         prepareAccessibility();
 
         bindColumn(colNombre, c -> c.nombre);
         bindColumn(colCasa, c -> i18n.house(c.casa));
-        bindColumn(colRol, c -> c.rol == null || c.rol.isBlank() ? "—" : i18n.role(c.rol));
+        // Sin rol asignado se dice «sin rol», igual que en la ficha: la raya ocultaba el dato.
+        bindColumn(colRol, c -> i18n.role(c.rol));
+        bindColumn(colVivo, c -> vital(c.vivo));
         bindColumn(colEspecie, c -> Ui.orDash(c.especie));
         bindColumn(colLugar, c -> Ui.orDash(c.nombreLugar));
-        bindColumn(colActualizado, c -> Ui.orDash(c.actualizadoEn));
+        bindColumn(colActualizado, c -> updated(c.actualizadoEn));
 
         table.setItems(items);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label(i18n.t("anuario.empty")));
-        table.getSelectionModel().selectedItemProperty().addListener((observable, old, selected) -> updateActions());
         table.setRowFactory(view -> {
             TableRow<Character> row = new TableRow<>();
             row.setOnMouseClicked(event -> {
@@ -105,6 +123,15 @@ public final class AnuarioController extends BaseController implements RoutedScr
                 }
             });
             return row;
+        });
+        // Con «Ver ficha» fuera de la barra, Enter sigue abriendo la ficha seleccionada.
+        table.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ENTER) {
+                Character selected = table.getSelectionModel().getSelectedItem();
+                if (selected != null) {
+                    nav.showFicha(selected.slug);
+                }
+            }
         });
         table.getSortOrder().addListener((ListChangeListener<TableColumn<Character, ?>>) change -> serverSort());
 
@@ -118,22 +145,23 @@ public final class AnuarioController extends BaseController implements RoutedScr
             }
         });
 
-        houseFilter.setConverter(converter(i18n.t("filter.all")));
         roleFilter.setConverter(roleConverter());
-        houseFilter.setOnAction(event -> filterChanged());
         roleFilter.setOnAction(event -> filterChanged());
+        houseIndex.setAccessibleText(i18n.t("anuario.houses"));
         ObservableList<String> roles = FXCollections.observableArrayList("");
         roles.addAll(Character.ROLES);
         roleFilter.setItems(roles);
         roleFilter.getSelectionModel().selectFirst();
 
         searchField.setOnAction(event -> search());
+        // La «x» solo se ve cuando hay texto que borrar.
+        clearSearchButton.visibleProperty().bind(searchField.textProperty().isEmpty().not());
+        clearSearchButton.managedProperty().bind(clearSearchButton.visibleProperty());
 
         pageLabel.setText(i18n.t("anuario.page", 1, 1));
         totalLabel.setText(i18n.t("anuario.total", 0L));
         spinner.setVisible(false);
         spinner.setManaged(false);
-        updateActions();
         loadHouses();
         ready = true;
         load();
@@ -142,31 +170,27 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** Iconos, tooltips y textos accesibles de los controles de la pantalla. */
     private void prepareAccessibility() {
         Ui.icon(searchButton, "search");
-        Ui.icon(clearButton, "close");
+        Ui.icon(clearSearchButton, "close");
         Ui.icon(newButton, "add");
-        Ui.icon(viewButton, "book");
-        Ui.icon(editButton, "edit");
-        Ui.icon(deleteButton, "delete");
         Ui.icon(refreshButton, "refresh");
         Ui.icon(prevButton, "chevronLeft");
         Ui.icon(nextButton, "chevronRight");
 
         Ui.tooltip(searchButton, i18n, "tip.search");
-        Ui.tooltip(clearButton, i18n, "tip.clear");
+        Ui.tooltip(clearSearchButton, i18n, "tip.clearSearch");
+        Ui.accessible(clearSearchButton, i18n.t("tip.clearSearch"));
         Ui.tooltip(newButton, i18n, "tip.new");
-        Ui.tooltip(viewButton, i18n, "tip.view");
-        Ui.tooltip(editButton, i18n, "tip.edit");
-        Ui.tooltip(deleteButton, i18n, "tip.delete");
         Ui.tooltip(refreshButton, i18n, "tip.refresh");
         Ui.tooltip(prevButton, i18n, "tip.prev");
         Ui.tooltip(nextButton, i18n, "tip.next");
-        Ui.tooltip(houseFilter, i18n, "tip.house");
         Ui.tooltip(roleFilter, i18n, "tip.role");
         Ui.tooltip(sizeBox, i18n, "tip.pageSize");
         Ui.tooltip(searchField, i18n, "tip.searchField");
 
         searchField.setAccessibleText(i18n.t("tip.searchField"));
-        Ui.accessible(houseFilter, i18n.t("tip.house"));
+        Ui.accessible(searchButton, i18n.t("tip.search"));
+        Ui.accessible(refreshButton, i18n.t("tip.refresh"));
+        Ui.accessible(newButton, i18n.t("tip.new"));
         Ui.accessible(roleFilter, i18n.t("tip.role"));
         Ui.accessible(sizeBox, i18n.t("tip.pageSize"));
         Ui.accessible(prevButton, i18n.t("tip.prev"));
@@ -220,11 +244,10 @@ public final class AnuarioController extends BaseController implements RoutedScr
     }
 
     @FXML
-    /** Deja la tabla como recién abierta: sin texto, sin casa y sin rol. */
-    private void clearFilters() {
+    /** Borra el texto del buscador, recarga la lista y deja el foco en el buscador. */
+    private void clearSearch() {
         searchField.clear();
-        houseFilter.getSelectionModel().selectFirst();
-        roleFilter.getSelectionModel().selectFirst();
+        searchField.requestFocus();
         page = 1;
         load();
     }
@@ -242,15 +265,6 @@ public final class AnuarioController extends BaseController implements RoutedScr
         load();
     }
 
-    @FXML
-    /** Abre la ficha del seleccionado; con doble clic se llama desde la fila. */
-    private void openSelected() {
-        Character selected = table.getSelectionModel().getSelectedItem();
-        if (selected != null) {
-            nav.showFicha(selected.slug);
-        }
-    }
-
     /** Editar el seleccionado; también se invoca con Ctrl+E desde el shell. */
     @FXML
     public void editSelected() {
@@ -264,28 +278,6 @@ public final class AnuarioController extends BaseController implements RoutedScr
     public void focusSearch() {
         searchField.requestFocus();
         searchField.selectAll();
-    }
-
-    @FXML
-    /** Borra tras confirmar: el servidor deja la lápida y la tabla se recarga. */
-    private void deleteSelected() {
-        Character selected = table.getSelectionModel().getSelectedItem();
-        if (selected == null) {
-            return;
-        }
-        boolean confirmed = Ui.confirm(i18n, window(),
-                i18n.t("delete.header", selected.nombre),
-                i18n.t("delete.body", selected.nombre, selected.slug));
-        if (!confirmed) {
-            return;
-        }
-        Async.run(() -> {
-            api.delete(selected.slug);
-            return selected.slug;
-        }, deleted -> {
-            load();
-            Ui.info(i18n, window(), i18n.t("delete.doneHeader"), i18n.t("delete.doneBody", selected.nombre));
-        }, error -> Ui.error(i18n, window(), error));
     }
 
     @FXML
@@ -314,39 +306,97 @@ public final class AnuarioController extends BaseController implements RoutedScr
 
     /** Casas del servidor; si no responde se usan las cuatro del contrato para no bloquear. */
     private void loadHouses() {
-        replaceHouses(FXCollections.observableArrayList(""));
-        Async.run(api::houses, houses -> {
-            ObservableList<String> values = FXCollections.observableArrayList("");
-            for (House house : houses) {
-                if (house.nombre() != null && !house.nombre().isBlank()) {
-                    values.add(house.nombre());
-                }
-            }
-            if (values.size() == 1) {
-                values.addAll(FALLBACK_HOUSES);
-            }
-            replaceHouses(values);
-        }, error -> {
-            ObservableList<String> values = FXCollections.observableArrayList("");
-            values.addAll(FALLBACK_HOUSES);
-            replaceHouses(values);
-        });
+        setHouses(List.of());
+        Async.run(api::houses, this::setHouses, error -> setHouses(List.of()));
     }
 
-    /**
-     * Cambia la lista de casas conservando la elegida. {@code suppressFilters} evita que rellenar
-     * el desplegable dispare una búsqueda.
-     */
-    private void replaceHouses(ObservableList<String> values) {
+    /** Rellena el índice con «Todas», «Sin casa» y cada casa con su número de personajes. */
+    private void setHouses(List<House> houses) {
         suppressFilters = true;
-        String selected = houseFilter.getValue();
-        houseFilter.setItems(values);
-        if (selected != null && values.contains(selected)) {
-            houseFilter.setValue(selected);
-        } else {
-            houseFilter.getSelectionModel().selectFirst();
+        houseGroup = new ToggleGroup();
+        houseIndex.getChildren().clear();
+        addHouseItem("", i18n.t("filter.all"), -1);
+        for (House house : houses) {
+            if (house.nombre() != null && !house.nombre().isBlank()) {
+                addHouseItem(house.nombre(), house.nombre(), house.personajes());
+            }
         }
+        if (houseIndex.getChildren().size() <= 1) {
+            for (String name : FALLBACK_HOUSES) {
+                addHouseItem(name, name, -1);
+            }
+        }
+        // «Sin casa» cierra la lista: primero las casas y al final los que no tienen ninguna.
+        addHouseItem(NO_HOUSE, i18n.t("house.none"), -1);
+        selectHouseItem(selectedHouse);
         suppressFilters = false;
+    }
+
+    /** Un botón del índice: la casa y, si se conoce, cuántos personajes tiene. */
+    private void addHouseItem(String value, String label, long count) {
+        ToggleButton item = new ToggleButton(label);
+        item.setToggleGroup(houseGroup);
+        item.setUserData(value);
+        item.getStyleClass().add("index-item");
+        item.setMaxWidth(Double.MAX_VALUE);
+        item.setAlignment(Pos.CENTER_LEFT);
+        Ui.tooltip(item, i18n, "tip.house");
+        if (count >= 0) {
+            Label badge = new Label(Long.toString(count));
+            badge.getStyleClass().add("index-count");
+            item.setGraphic(badge);
+            item.setContentDisplay(ContentDisplay.RIGHT);
+            item.setGraphicTextGap(8);
+        }
+        item.setOnAction(event -> {
+            if (!item.isSelected()) {
+                item.setSelected(true);
+            }
+            if (suppressFilters) {
+                return;
+            }
+            selectedHouse = value;
+            page = 1;
+            load();
+        });
+        houseIndex.getChildren().add(item);
+    }
+
+    /** Marca el botón de la casa pedida; si ya no existe, vuelve a «Todas». */
+    private void selectHouseItem(String value) {
+        for (Node node : houseIndex.getChildren()) {
+            if (node instanceof ToggleButton item && value.equals(item.getUserData())) {
+                item.setSelected(true);
+                return;
+            }
+        }
+        if (!houseIndex.getChildren().isEmpty()
+                && houseIndex.getChildren().get(0) instanceof ToggleButton first) {
+            first.setSelected(true);
+            selectedHouse = String.valueOf(first.getUserData());
+        }
+    }
+
+    /** Vivo, fallecido o desconocido, con los mismos textos que la ficha. */
+    private String vital(Boolean vivo) {
+        return vivo == null ? i18n.t("ficha.unknown")
+                : i18n.t(vivo ? "ficha.alive" : "ficha.dead");
+    }
+
+    /** Fecha de la tabla en formato corto del idioma activo; sin fecha legible, una raya. */
+    private String updated(String value) {
+        if (value == null || value.isBlank()) {
+            return "—";
+        }
+        try {
+            java.time.OffsetDateTime moment = java.time.OffsetDateTime.parse(value);
+            return java.time.format.DateTimeFormatter
+                    .ofLocalizedDate(java.time.format.FormatStyle.SHORT)
+                    .withLocale(java.util.Locale.of(i18n.language()))
+                    .format(moment);
+        } catch (java.time.format.DateTimeParseException ignored) {
+            return "—";
+        }
     }
 
     /**
@@ -355,40 +405,74 @@ public final class AnuarioController extends BaseController implements RoutedScr
      */
     private void load() {
         if (busy) {
+            // Cambiar de filtro mientras llega una página no se pierde: se pide otra vez al acabar.
+            reloadPending = true;
             return;
         }
         busy = true;
         setBusy(true);
         String query = searchField.getText();
-        String house = houseFilter.getValue();
+        String rawHouse = selectedHouse;
+        boolean onlyNoHouse = NO_HOUSE.equals(rawHouse);
+        // La API no tiene filtro «sin casa»: se pide sin casa y se descartan los que sí la tienen.
+        String house = onlyNoHouse ? null : rawHouse;
         String role = roleFilter.getValue();
+        // El servidor compara «rol = 'otros'» y los personajes sin rol llegan con NULL, así que
+        // «Otros» se pide sin filtro y se resuelve aquí: así también los muestra.
+        boolean onlyOther = "otros".equals(role);
+        String requestRole = onlyOther ? null : role;
         String sort = sortParameter();
-        Async.run(() -> api.characters(query, house, role, page, size, sort), result -> {
+        int requestPage = onlyNoHouse ? 1 : page;
+        int requestSize = onlyNoHouse ? 100 : size;
+        Async.run(() -> api.characters(query, house, requestRole, requestPage, requestSize, sort), result -> {
             busy = false;
             setBusy(false);
-            apply(result);
+            apply(result, onlyNoHouse, onlyOther);
+            loadPending();
         }, error -> {
             busy = false;
             setBusy(false);
             totalLabel.setText("—");
             Ui.error(i18n, window(), error);
+            loadPending();
         });
     }
 
-    /** Vuelca la página en la tabla y actualiza contadores y botones de paginación. */
-    private void apply(CharacterPage result) {
-        items.setAll(result.items());
-        page = result.page();
-        size = result.size() > 0 ? result.size() : size;
-        pages = result.pages();
-        total = result.total();
+    /** Si llegó otra búsqueda mientras se cargaba, se lanza ahora con los filtros actuales. */
+    private void loadPending() {
+        if (reloadPending) {
+            reloadPending = false;
+            load();
+        }
+    }
 
-        pageLabel.setText(i18n.t("anuario.page", page, pages));
+    /** Vuelca la página en la tabla y actualiza contadores y botones de paginación. */
+    private void apply(CharacterPage result, boolean onlyNoHouse, boolean onlyOther) {
+        List<Character> rows = result.items();
+        if (onlyNoHouse) {
+            rows = rows.stream()
+                    .filter(character -> character.casa == null || character.casa.isBlank())
+                    .toList();
+        }
+        if (onlyOther) {
+            rows = rows.stream()
+                    .filter(character -> character.rol == null || character.rol.isBlank()
+                            || "otros".equalsIgnoreCase(character.rol))
+                    .toList();
+        }
+        items.setAll(rows);
+        page = onlyNoHouse ? 1 : result.page();
+        size = !onlyNoHouse && result.size() > 0 ? result.size() : size;
+        pages = onlyNoHouse ? 1 : result.pages();
+        total = onlyNoHouse ? rows.size() : result.total();
+
+        pageLabel.setText(onlyNoHouse
+                ? i18n.t("anuario.noHouseOnly", total)
+                : i18n.t("anuario.page", page, pages));
         totalLabel.setText(i18n.t("anuario.total", total));
-        prevButton.setDisable(!result.hasPrevious());
-        nextButton.setDisable(!result.hasNext());
+        prevButton.setDisable(onlyNoHouse || !result.hasPrevious());
+        nextButton.setDisable(onlyNoHouse || !result.hasNext());
         table.getSelectionModel().clearSelection();
-        updateActions();
     }
 
     /** Cambiar un filtro reinicia la paginación (salvo mientras se rellenan las listas). */
@@ -406,25 +490,10 @@ public final class AnuarioController extends BaseController implements RoutedScr
         searchButton.setDisable(value);
         refreshButton.setDisable(value);
         newButton.setDisable(value);
-        clearButton.setDisable(value);
+        clearSearchButton.setDisable(value);
         sizeBox.setDisable(value);
-        houseFilter.setDisable(value);
+        houseIndex.setDisable(value);
         roleFilter.setDisable(value);
-        if (value) {
-            viewButton.setDisable(true);
-            editButton.setDisable(true);
-            deleteButton.setDisable(true);
-        } else {
-            updateActions();
-        }
-    }
-
-    /** Ver, editar y borrar solo tienen sentido con una fila seleccionada. */
-    private void updateActions() {
-        boolean empty = table.getSelectionModel().getSelectedItem() == null;
-        viewButton.setDisable(empty);
-        editButton.setDisable(empty);
-        deleteButton.setDisable(empty);
     }
 
     /** Ventana de la tabla, dueña de los diálogos de error. */
@@ -449,20 +518,4 @@ public final class AnuarioController extends BaseController implements RoutedScr
         };
     }
 
-    /** Convierte el valor vacío en «Todas» al pintar el desplegable. */
-    private static StringConverter<String> converter(String allLabel) {
-        return new StringConverter<>() {
-            /** Muestra «Todas» cuando el filtro está vacío. */
-            @Override
-            public String toString(String value) {
-                return value == null || value.isBlank() ? allLabel : value;
-            }
-
-            /** Normaliza lo que escribe el usuario; vacío significa «sin filtro». */
-            @Override
-            public String fromString(String text) {
-                return text == null ? "" : text.trim();
-            }
-        };
-    }
 }

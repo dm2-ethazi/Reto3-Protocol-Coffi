@@ -46,9 +46,10 @@
                    GridPane.columnIndex="2" GridPane.rowIndex="1"/>
             <ComboBox fx:id="roleBox" maxWidth="Infinity" GridPane.columnIndex="3" GridPane.rowIndex="1"/>
 
-            <Label fx:id="speciesLabel" text="%ficha.species" styleClass="field-label" labelFor="$speciesField"
+            <Label fx:id="speciesLabel" text="%ficha.species" styleClass="field-label" labelFor="$speciesBox"
                    GridPane.columnIndex="0" GridPane.rowIndex="2"/>
-            <TextField fx:id="speciesField" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+            <ComboBox fx:id="speciesBox" editable="true" maxWidth="Infinity"
+                      promptText="%editor.speciesSearch" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
             <Label fx:id="genderLabel" text="%ficha.gender" styleClass="field-label" labelFor="$genderField"
                    GridPane.columnIndex="2" GridPane.rowIndex="2"/>
             <TextField fx:id="genderField" GridPane.columnIndex="3" GridPane.rowIndex="2"/>

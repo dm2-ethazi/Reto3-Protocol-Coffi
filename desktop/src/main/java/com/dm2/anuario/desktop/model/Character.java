@@ -173,18 +173,19 @@ public final class Character {
         c.rowHash = text(node, "row_hash", "rowHash");
         c.actualizadoEn = text(node, "actualizado_en", "actualizadoEn");
         c.borradoEn = text(node, "borrado_en", "borradoEn");
-        c.camposEditados = strings(node.get("campos_editados"));
+        c.camposEditados = editados(node.get("campos_editados"));
 
         // Varita y ubicación: el servidor las manda anidadas, pero algunas respuestas las aplanan.
         JsonNode varita = node.get("varita");
         if (varita != null && varita.isObject()) {
             c.varitaMadera = text(varita, "madera", "wood");
             c.varitaNucleo = text(varita, "nucleo", "core");
-            c.varitaCm = decimal(varita, "cm", "length");
+            // El servidor manda longitud_cm; «cm» y «length» son los nombres de la fuente.
+            c.varitaCm = decimal(varita, "longitud_cm", "cm", "length");
         } else {
             c.varitaMadera = text(node, "varita_madera");
             c.varitaNucleo = text(node, "varita_nucleo");
-            c.varitaCm = decimal(node, "varita_cm");
+            c.varitaCm = decimal(node, "varita_longitud_cm", "varita_cm");
         }
 
         JsonNode ubicacion = node.get("ubicacion");
@@ -346,6 +347,27 @@ public final class Character {
             }
         }
         return null;
+    }
+
+    /**
+     * Campos editados: el servidor manda objetos {campo, autor, actualizado_en}; también se
+     * acepta una lista de textos, que es como llegan en el CSV.
+     */
+    private static List<String> editados(JsonNode node) {
+        List<String> values = new ArrayList<>();
+        if (node == null || !node.isArray()) {
+            return values;
+        }
+        for (JsonNode item : node) {
+            if (item == null || item.isNull()) {
+                continue;
+            }
+            String text = item.isObject() ? text(item, "campo", "field") : item.asText();
+            if (text != null && !text.isBlank()) {
+                values.add(text.trim());
+            }
+        }
+        return values;
     }
 
     /**

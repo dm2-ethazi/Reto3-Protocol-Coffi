@@ -3,17 +3,18 @@ package com.dm2.anuario.desktop;
 import com.dm2.anuario.desktop.api.ApiClient;
 import com.dm2.anuario.desktop.config.AppConfig;
 import com.dm2.anuario.desktop.i18n.I18n;
+import com.dm2.anuario.desktop.ui.AjustesController;
 import com.dm2.anuario.desktop.ui.Destination;
 import com.dm2.anuario.desktop.ui.InicioController;
 import com.dm2.anuario.desktop.ui.ShellController;
+import com.dm2.anuario.desktop.ui.Svg;
 import com.dm2.anuario.desktop.ui.Theme;
 import com.dm2.anuario.desktop.ui.ViewLoader;
 import javafx.application.Application;
 import javafx.application.Platform;
-import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
-import javafx.scene.text.Font;
+import javafx.stage.Modality;
 import javafx.stage.Stage;
 
 /** Arranque del cliente de escritorio: configuración local, idioma, API, portada y shell. */
@@ -37,9 +38,19 @@ public final class App extends Application {
     /** Escena única: la portada y el shell se turnan como raíz. */
     private Scene scene;
 
+    /** Ventana principal; es la dueña de los ajustes y del «Acerca de». */
+    private Stage primaryStage;
+
+    /** Ajustes abiertos desde la portada; solo hay uno a la vez. */
+    private Stage settingsStage;
+
+    /** Hay una sesión abierta: el login ya no se puede recuperar sin «Cerrar sesión». */
+    private boolean loggedIn;
+
     /** Monta configuración, idioma, cliente, portada y escena, y muestra la ventana principal. */
     @Override
     public void start(Stage stage) {
+        primaryStage = stage;
         config = new AppConfig();
         i18n = new I18n(config.language());
         api = new ApiClient(config);
@@ -52,37 +63,78 @@ public final class App extends Application {
         stage.setMinHeight(MIN_HEIGHT);
         stage.setResizable(true);
         stage.setTitle(i18n.t("app.title"));
-        showHome();
+        applyIcon(stage);
+        showLogin();
         stage.show();
     }
 
-    /** Portada: la tarjeta abre el anuario y el botón de la esquina, los ajustes. */
-    private void showHome() {
+    /** Portada: login con usuario y contraseña y acceso a los ajustes antes de entrar. */
+    private void showLogin() {
+        loggedIn = false;
         ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("inicio.fxml");
         InicioController inicio = (InicioController) loaded.controller();
-        inicio.setActions(
-                () -> showShell(Destination.ANUARIO),
-                () -> showShell(Destination.AJUSTES));
-        applyFont(loaded.root());
+        inicio.setOnLogin(() -> showShell(Destination.ANUARIO));
+        inicio.setOnSettings(this::showLoginSettings);
         scene.setRoot(loaded.root());
         Platform.runLater(inicio::focusInitial);
     }
 
-    /** Sustituye la portada por el shell y abre la pantalla pedida. */
+    /** Sustituye el login por el shell y abre la pantalla pedida. */
     private void showShell(Destination destination) {
+        loggedIn = true;
         ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("shell.fxml");
         ShellController shell = (ShellController) loaded.controller();
-        shell.setHomeAction(this::showHome);
-        applyFont(loaded.root());
+        shell.setLogoutAction(this::showLogin);
         scene.setRoot(loaded.root());
         shell.show(destination);
         Platform.runLater(shell::focusInitial);
     }
 
-    /** Usa Inter si está instalada, como el resto de la aplicación. */
-    private static void applyFont(Parent root) {
-        if (Font.getFamilies().stream().anyMatch("Inter"::equalsIgnoreCase)) {
-            root.setStyle("-fx-font-family: 'Inter';");
+    /**
+     * Ajustes desde la portada: ventana pequeña y modal, solo con idioma y tema. Al cerrarla, el
+     * login se vuelve a montar con el idioma y el tema elegidos.
+     */
+    private void showLoginSettings() {
+        if (settingsStage != null && settingsStage.isShowing()) {
+            settingsStage.toFront();
+            return;
+        }
+        ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("ajustes.fxml");
+        AjustesController ajustes = (AjustesController) loaded.controller();
+        ajustes.setStandalone(true);
+
+        Scene settingsScene = new Scene(loaded.root(), 840, 560);
+        Theme.apply(settingsScene, config.theme());
+        ajustes.paintWindow();
+
+        Stage stage = new Stage();
+        stage.initOwner(primaryStage);
+        stage.initModality(Modality.WINDOW_MODAL);
+        stage.setTitle(i18n.t("ajustes.title"));
+        stage.setScene(settingsScene);
+        stage.setMinWidth(700);
+        stage.setMinHeight(500);
+        stage.setResizable(true);
+
+        ajustes.setOnClose(stage::close);
+        ajustes.setOnThemeChanged(() -> Theme.apply(scene, config.theme()));
+        stage.setOnHidden(event -> {
+            settingsStage = null;
+            if (!loggedIn) {
+                showLogin();
+            }
+        });
+        settingsStage = stage;
+        stage.show();
+    }
+
+    /** Icono de la ventana: el mismo escudo de la portada, dibujado en mapa de bits. */
+    private static void applyIcon(Stage stage) {
+        try {
+            Svg.Drawing escudo = Svg.load("/img/escudo.svg");
+            stage.getIcons().addAll(Svg.raster(escudo, 32), Svg.raster(escudo, 64));
+        } catch (RuntimeException sinIcono) {
+            // Si el escudo no se puede dibujar, la ventana usa el icono por defecto.
         }
     }
 

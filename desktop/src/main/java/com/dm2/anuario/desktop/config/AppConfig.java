@@ -36,7 +36,7 @@ public final class AppConfig {
     /** Token Bearer de las peticiones; vacío si no hay autenticación configurada. */
     private String token = "";
 
-    /** Idioma activo: {@code es} o {@code en}. */
+    /** Idioma activo: uno de los códigos de {@link com.dm2.anuario.desktop.i18n.I18n#LANGUAGES}. */
     private String language = DEFAULT_LANGUAGE;
 
     /** Tema activo: {@code light} o {@code dark}. */
@@ -83,14 +83,15 @@ public final class AppConfig {
         this.token = value == null ? "" : value.trim();
     }
 
-    /** Idioma activo: {@code es} o {@code en}. */
+    /** Idioma activo: uno de los doce códigos soportados. */
     public String language() {
         return language;
     }
 
-    /** Cualquier valor que no sea inglés cae a español. */
+    /** Un código no soportado cae a español. */
     public void language(String value) {
-        this.language = "en".equalsIgnoreCase(value) ? "en" : DEFAULT_LANGUAGE;
+        this.language = com.dm2.anuario.desktop.i18n.I18n.supports(value)
+                ? value.trim().toLowerCase(java.util.Locale.ROOT) : DEFAULT_LANGUAGE;
     }
 
     /** Tema activo: {@code light} (pergamino) o {@code dark} (tinta). */
@@ -101,6 +102,15 @@ public final class AppConfig {
     /** Cualquier valor que no sea oscuro cae al tema claro. */
     public void theme(String value) {
         this.theme = "dark".equalsIgnoreCase(value) ? "dark" : DEFAULT_THEME;
+    }
+
+    /**
+     * Comprueba el login. La API todavía no ofrece autenticación de usuarios: por ahora solo se
+     * exige que los dos campos tengan texto, así que sirve cualquier usuario y cualquier
+     * contraseña. Cuando exista autenticación real, este es el punto que hay que cambiar.
+     */
+    public boolean validCredentials(String user, String password) {
+        return user != null && !user.isBlank() && password != null && !password.isBlank();
     }
 
     /** URL base sin barra final, con el prefijo /api/v1 si el usuario escribió solo el host. */
