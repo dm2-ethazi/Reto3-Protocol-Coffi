@@ -35,6 +35,14 @@
     -fx-text-fill: #E9E1CF;
 }
 
+.app-brand-title {
+    -fx-text-fill: #E9E1CF;
+}
+
+.app-brand-sub {
+    -fx-text-fill: #A9A08C;
+}
+
 .api-chip {
     -fx-background-color: #2C3550;
     -fx-text-fill: #D8CFBA;
@@ -258,4 +266,61 @@
 
 .panel .code-area:focused {
     -fx-border-color: #B08D57;
+}
+
+/* Portada en tinta de noche. */
+.home-root {
+    -fx-background-color: linear-gradient(to bottom right, #161A24, #1B2340);
+}
+
+.home-brand {
+    -fx-text-fill: #EFE6D2;
+}
+
+.home-sub {
+    -fx-text-fill: #A9A08C;
+}
+
+.home-card {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #3A4460;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 26, 0.18, 0, 10);
+}
+
+.home-card:hover {
+    -fx-background-color: #232C44;
+    -fx-border-color: #B08D57;
+}
+
+.home-card-icon {
+    -fx-background-color: #B08D57;
+}
+
+.home-card-icon .icon {
+    -fx-fill: #161A24;
+}
+
+.home-card-title {
+    -fx-text-fill: #F7F2E7;
+}
+
+.home-card-text {
+    -fx-text-fill: #C9BFA8;
+}
+
+.home-settings {
+    -fx-text-fill: #D8CFBA;
+    -fx-border-color: #3A4460;
+}
+
+.home-settings:hover {
+    -fx-background-color: #232C44;
+}
+
+.home-settings .icon {
+    -fx-fill: #D8CFBA;
+}
+
+.home-version {
+    -fx-text-fill: #8A836F;
 }
