@@ -17,14 +17,11 @@
             <padding>
                 <Insets top="12" right="20" bottom="12" left="20"/>
             </padding>
-            <Button fx:id="homeButton" onAction="#openHome" styleClass="icon-button"
-                    mnemonicParsing="false"/>
-            <VBox alignment="CENTER_LEFT" spacing="1" styleClass="app-brand">
+            <VBox alignment="CENTER_LEFT" spacing="1" styleClass="app-brand" minWidth="0">
                 <Label fx:id="brandLabel" styleClass="app-brand-title"/>
                 <Label fx:id="brandSubLabel" styleClass="app-brand-sub"/>
             </VBox>
             <Region HBox.hgrow="ALWAYS"/>
-            <Label fx:id="apiLabel" styleClass="api-chip"/>
             <Button fx:id="helpButton" onAction="#showShortcuts" styleClass="icon-button"
                     mnemonicParsing="false"/>
             <Button fx:id="settingsButton" text="%home.settings" onAction="#openAjustes"
@@ -37,10 +34,12 @@
         <StackPane fx:id="content" styleClass="content"/>
     </center>
     <bottom>
-        <HBox styleClass="statusbar" alignment="CENTER_LEFT" spacing="10">
+        <HBox styleClass="statusbar" alignment="CENTER_LEFT" spacing="8">
             <padding>
                 <Insets top="7" right="18" bottom="7" left="20"/>
             </padding>
+            <!-- Punto de conexión: verde si la API responde, rojo si no. -->
+            <Label fx:id="statusDot" styleClass="status-dot"/>
             <Label fx:id="statusLabel"/>
         </HBox>
     </bottom>

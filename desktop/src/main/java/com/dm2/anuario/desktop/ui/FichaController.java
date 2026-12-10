@@ -3,81 +3,117 @@ package com.dm2.anuario.desktop.ui;
 import com.dm2.anuario.desktop.model.Character;
 import com.dm2.anuario.desktop.model.DocumentoXml;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.Control;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
-import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.GridPane;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.media.Media;
+import javafx.scene.media.MediaPlayer;
+import javafx.scene.media.MediaView;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
 
 import java.io.ByteArrayInputStream;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.FormatStyle;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.Locale;
 
 /** Ficha completa del personaje, servida por la API al abrirla (§6.2). */
 public final class FichaController extends BaseController implements RoutedScreen, Refreshable {
+
+    /** Ancho fijo de la columna de etiquetas: todas las filas quedan alineadas. */
+    private static final double LABEL_WIDTH = 170;
+
+    /** Alto del hueco de vídeo: no cambia entre «con vídeo» y «sin vídeo». */
+    private static final double VIDEO_HEIGHT = 200;
 
     @FXML private Label nameLabel;
     @FXML private Label houseLabel;
     @FXML private Label roleLabel;
     @FXML private Label vitalLabel;
-    @FXML private Label speciesValue;
-    @FXML private Label genderValue;
-    @FXML private Label patronusValue;
-    @FXML private Label wandValue;
-    @FXML private Label aliasValue;
-    @FXML private Label locationValue;
-    @FXML private Label mediaValue;
-    @FXML private Label updatedValue;
-    @FXML private Label birthValue;
-    @FXML private Label deathValue;
-    @FXML private Label familyValue;
-    @FXML private Label jobsValue;
-    @FXML private Label titlesValue;
-    @FXML private Label reviewTitle;
-    @FXML private Label editHint;
+    @FXML private Label videoEmptyLabel;
+    @FXML private Label videoEmptyIcon;
     @FXML private ImageView portrait;
+    @FXML private Label portraitEmpty;
     @FXML private StackPane portraitFrame;
     @FXML private TextArea reviewArea;
     @FXML private Button editButton;
     @FXML private Button reviewButton;
-    @FXML private Button documentalButton;
     @FXML private Button backButton;
     @FXML private Button refreshButton;
+    @FXML private Button deleteButton;
+    @FXML private Button playButton;
+    @FXML private Button fullButton;
+    @FXML private VBox dataTable;
+    @FXML private StackPane videoSlot;
+    @FXML private StackPane videoPlayer;
+    @FXML private VBox videoEmpty;
+    @FXML private MediaView videoView;
 
     /** Ficha que se está mostrando; {@code null} mientras no llega del servidor. */
     private Character character;
+
+    /** Reproductor del vídeo del alumno; {@code null} si no hay vídeo o no se puede leer. */
+    private MediaPlayer player;
+
+    /** Copia temporal del vídeo: el reproductor necesita un archivo, no bytes en memoria. */
+    private Path videoFile;
+
+    /** Ventana a pantalla completa del vídeo; {@code null} si está cerrada. */
+    private Stage fullStage;
 
     @FXML
     /** Prepara iconos y textos accesibles; los datos se piden en {@link #onShown}. */
     private void initialize() {
         Ui.icon(editButton, "edit");
         Ui.icon(reviewButton, "comment");
-        Ui.icon(documentalButton, "edit");
         Ui.icon(refreshButton, "refresh");
+        Ui.icon(deleteButton, "delete");
         Ui.icon(backButton, "back");
         Ui.tooltip(editButton, i18n, "tip.edit");
         Ui.tooltip(reviewButton, i18n, "tip.review");
-        Ui.tooltip(documentalButton, i18n, "tip.editDocumental");
         Ui.tooltip(refreshButton, i18n, "tip.refresh");
+        Ui.tooltip(deleteButton, i18n, "tip.delete");
         Ui.tooltip(backButton, i18n, "tip.back");
         Ui.accessible(editButton, i18n.t("action.edit") + " (Ctrl+E)");
+        Ui.accessible(deleteButton, i18n.t("action.delete"));
         Ui.accessible(reviewButton, i18n.t("ficha.editReview"));
-        Ui.accessible(documentalButton, i18n.t("ficha.editDocumental"));
         reviewArea.setAccessibleText(i18n.t("ficha.review"));
         portrait.setAccessibleText(i18n.t("ficha.portraitA11y"));
+
+        videoEmptyIcon.setGraphic(Icons.of("play", 30));
+        playButton.setGraphic(Icons.of("play"));
+        playButton.setAccessibleText(i18n.t("ficha.videoPlay"));
+        videoSlot.setAccessibleText(i18n.t("ficha.video"));
+
+        portraitEmpty.setText(i18n.t("ficha.noPortrait"));
+        portraitEmpty.setAccessibleText(i18n.t("ficha.noPortrait"));
+        Ui.icon(fullButton, "fullscreen");
+        Ui.tooltip(fullButton, i18n, "ficha.videoFull");
+        Ui.accessible(fullButton, i18n.t("ficha.videoFull"));
+        fullButton.setDisable(true);
+
+        // Al salir de la pantalla se corta el vídeo: no debe seguir sonando en otra vista.
+        videoSlot.sceneProperty().addListener((observable, oldScene, scene) -> {
+            if (scene == null) {
+                stopVideo();
+            }
+        });
     }
 
     @Override
@@ -89,7 +125,7 @@ public final class FichaController extends BaseController implements RoutedScree
         }
         reviewButton.setDisable(true);
         editButton.setDisable(true);
-        documentalButton.setDisable(true);
+        deleteButton.setDisable(true);
         load(route.slug());
     }
 
@@ -105,65 +141,117 @@ public final class FichaController extends BaseController implements RoutedScree
     private void load(String slug) {
         reviewButton.setDisable(true);
         editButton.setDisable(true);
-        documentalButton.setDisable(true);
+        deleteButton.setDisable(true);
         Async.run(() -> api.character(slug), this::bind, error -> Ui.error(i18n, window(), error));
     }
 
-    /** Vuelca la ficha en las etiquetas y marca los campos editados a mano (§4.2.2). */
+    /** Vuelca la ficha en la cabecera, la tabla y la reseña, y pide retrato y vídeo. */
     private void bind(Character value) {
         character = value;
         nameLabel.setText(Ui.orDash(value.nombre));
         houseLabel.setText(i18n.house(value.casa));
         styleHouse(value.casa);
-        roleLabel.setText(value.rol == null || value.rol.isBlank() ? "—" : i18n.role(value.rol));
+        roleLabel.setText(i18n.role(value.rol));
         vitalLabel.setText(value.vivo == null ? i18n.t("ficha.unknown")
                 : i18n.t(value.vivo ? "ficha.alive" : "ficha.dead"));
 
-        speciesValue.setText(marked(value.especie, value.editado("especie")));
-        genderValue.setText(marked(value.genero, value.editado("genero")));
-        patronusValue.setText(marked(value.patronus, value.editado("patronus")));
-        wandValue.setText(marked(value.varitaTexto(), value.editado("varita")));
-        aliasValue.setText(marked(Ui.list(value.alias), value.editado("alias")));
-        locationValue.setText(location(value));
-        mediaValue.setText(media(value));
-        updatedValue.setText(Ui.orDash(value.actualizadoEn));
-        paintDocumental();
+        paintData();
+        paintReview();
 
         reviewButton.setDisable(false);
         editButton.setDisable(false);
-        documentalButton.setDisable(false);
+        deleteButton.setDisable(false);
         loadPortrait(value);
         loadDocumental(value.slug);
+        loadVideo(value);
     }
 
-    /** Los seis campos documentales viven en BaseX: la ficha los completa con su documento. */
+    /** Los campos documentales llegan del documento XML y completan la tabla. */
     private void loadDocumental(String slug) {
         Async.run(() -> api.xmlDocument(slug), raw -> {
             if (character == null || !slug.equals(character.slug)) {
                 return;
             }
             DocumentoXml.parse(raw.text(), raw.contentType()).aplicarA(character);
-            paintDocumental();
+            paintData();
+            paintReview();
         }, error -> {
-            // Sin documento la ficha sigue siendo válida: los campos documentales quedan sin dato.
+            // Sin documento la ficha sigue siendo válida: esos campos quedan fuera de la tabla.
         });
     }
 
-    private void paintDocumental() {
-        birthValue.setText(marked(character.nacimiento, character.editado("nacimiento")));
-        deathValue.setText(marked(character.muerte, character.editado("muerte")));
-        familyValue.setText(marked(Ui.list(character.familia), character.editado("familia")));
-        jobsValue.setText(marked(Ui.list(character.puestos), character.editado("puestos")));
-        titlesValue.setText(marked(Ui.list(character.titulos), character.editado("titulos")));
+    /** Tabla de datos: una fila por campo con valor; los campos vacíos no ocupan sitio. */
+    private void paintData() {
+        dataTable.getChildren().clear();
+        dataTable.getChildren().add(headerRow());
+        int index = 0;
+        index = row(index, "ficha.originalName", originalName());
+        index = row(index, "ficha.species", marked(character.especie, character.editado("especie")));
+        index = row(index, "ficha.gender", marked(character.genero, character.editado("genero")));
+        index = row(index, "ficha.patronus", marked(character.patronus, character.editado("patronus")));
+        index = row(index, "ficha.wand", marked(character.varitaTexto(), character.editado("varita")));
+        index = row(index, "ficha.alias", marked(join(character.alias), character.editado("alias")));
+        index = row(index, "ficha.location", location(character));
+        index = row(index, "ficha.birth", marked(character.nacimiento, character.editado("nacimiento")));
+        index = row(index, "ficha.death", marked(character.muerte, character.editado("muerte")));
+        index = row(index, "ficha.family", marked(join(character.familia), character.editado("familia")));
+        index = row(index, "ficha.jobs", marked(join(character.puestos), character.editado("puestos")));
+        index = row(index, "ficha.titles", marked(join(character.titulos), character.editado("titulos")));
+        index = row(index, "ficha.description", character.descripcion);
+        index = row(index, "ficha.potterdbId", character.potterdbId);
+        row(index, "ficha.updated", updated(character.actualizadoEn));
+    }
+
+    /** Cabecera de la tabla: dos columnas, «campo» y «valor». */
+    private HBox headerRow() {
+        Label field = new Label(i18n.t("ficha.col.field"));
+        field.getStyleClass().add("ficha-head-label");
+        field.setMinWidth(LABEL_WIDTH);
+        field.setPrefWidth(LABEL_WIDTH);
+        Label value = new Label(i18n.t("ficha.col.value"));
+        value.getStyleClass().add("ficha-head-value");
+        HBox.setHgrow(value, Priority.ALWAYS);
+        HBox row = new HBox(field, value);
+        row.getStyleClass().add("ficha-table-head");
+        return row;
+    }
+
+    /** Añade una fila y devuelve el índice siguiente; un valor vacío no crea fila. */
+    private int row(int index, String labelKey, String value) {
+        if (value == null || value.isBlank()) {
+            return index;
+        }
+        Label field = new Label(i18n.t(labelKey));
+        field.getStyleClass().add("ficha-cell-label");
+        field.setMinWidth(LABEL_WIDTH);
+        field.setPrefWidth(LABEL_WIDTH);
+        Label text = new Label(value);
+        text.getStyleClass().add("ficha-cell-value");
+        text.setWrapText(true);
+        text.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(text, Priority.ALWAYS);
+        field.setLabelFor(text);
+
+        HBox row = new HBox(field, text);
+        row.getStyleClass().add("ficha-row");
+        if (index % 2 == 1) {
+            row.getStyleClass().add("ficha-row-alt");
+        }
+        dataTable.getChildren().add(row);
+        return index + 1;
+    }
+
+    /** Texto de la reseña; sin reseña se explica que no hay, sin dejar el hueco vacío. */
+    private void paintReview() {
         reviewArea.setText(character.resena == null || character.resena.isBlank()
                 ? i18n.t("ficha.noReview") : character.resena);
     }
 
-    /** Retrato desde la API; si no hay o no se puede leer, el marco desaparece. */
+    /** Retrato desde la API; si no hay o no se puede leer, el marco se queda con su aviso. */
     private void loadPortrait(Character value) {
         portrait.setImage(null);
         boolean hasPortrait = value.retratoRef != null && !value.retratoRef.isBlank();
-        showPortrait(hasPortrait);
+        showPortrait(false);
         if (!hasPortrait) {
             return;
         }
@@ -174,45 +262,218 @@ public final class FichaController extends BaseController implements RoutedScree
                         showPortrait(false);
                     } else {
                         portrait.setImage(image);
+                        showPortrait(true);
                     }
                 },
                 error -> showPortrait(false));
     }
 
-    /** El marco y la imagen se ocultan juntos para no dejar un recuadro vacío en la ficha. */
-    private void showPortrait(boolean visible) {
-        portrait.setVisible(visible);
-        portraitFrame.setVisible(visible);
-        portraitFrame.setManaged(visible);
+    /** El marco se queda siempre; dentro va la foto o el aviso de que no hay retrato. */
+    private void showPortrait(boolean hasImage) {
+        portrait.setVisible(hasImage);
+        portraitEmpty.setVisible(!hasImage);
+        portraitEmpty.setManaged(!hasImage);
+        portraitFrame.setVisible(true);
+        portraitFrame.setManaged(true);
     }
 
-    /** Lugar y coordenadas en una línea; sin punto, raya. */
+    /**
+     * Vídeo del alumno en su hueco fijo. Si no hay vídeo, o no se puede leer, el hueco muestra el
+     * aviso de que no hay vídeo y conserva el mismo tamaño.
+     */
+    private void loadVideo(Character value) {
+        stopVideo();
+        if (value.videoRef == null || value.videoRef.isBlank()) {
+            return;
+        }
+        String slug = value.slug;
+        Async.run(() -> {
+            byte[] bytes = api.media(slug, "video");
+            Path file = Files.createTempFile("anuario-video-", ".mp4");
+            Files.write(file, bytes);
+            return file;
+        }, file -> {
+            if (character == null || !slug.equals(character.slug)) {
+                delete(file);
+                return;
+            }
+            videoFile = file;
+            startPlayer(file);
+        }, error -> showVideo(false));
+    }
+
+    /** Crea el reproductor; el hueco solo cambia cuando el vídeo ya está listo. */
+    private void startPlayer(Path file) {
+        try {
+            player = new MediaPlayer(new Media(file.toUri().toString()));
+            player.setOnError(this::videoFailed);
+            player.setOnReady(() -> {
+                showVideo(true);
+                paintPlayButton(player.getStatus());
+            });
+            player.statusProperty().addListener((observable, oldStatus, status) -> paintPlayButton(status));
+            videoView.setMediaPlayer(player);
+        } catch (RuntimeException error) {
+            videoFailed();
+        }
+    }
+
+    /** El vídeo no se puede leer: se limpia y queda el aviso de «sin vídeo». */
+    private void videoFailed() {
+        stopVideo();
+    }
+
+    /** Muestra el reproductor o el aviso; los dos ocupan el mismo hueco. */
+    private void showVideo(boolean visible) {
+        videoPlayer.setVisible(visible);
+        videoPlayer.setManaged(visible);
+        videoEmpty.setVisible(!visible);
+        videoEmpty.setManaged(!visible);
+        fullButton.setDisable(!visible);
+    }
+
+    /** Abre el vídeo a pantalla completa; el reproductor es el mismo, no se reinicia. */
+    @FXML
+    private void openFullscreen() {
+        if (player == null || fullStage != null) {
+            return;
+        }
+        MediaView view = new MediaView(player);
+        view.setPreserveRatio(true);
+
+        Button close = new Button();
+        close.setGraphic(Icons.of("fullscreenExit", 22));
+        close.getStyleClass().add("video-full-close");
+        close.setAccessibleText(i18n.t("action.close"));
+        close.setOnAction(event -> closeFullscreen());
+        StackPane.setAlignment(close, Pos.TOP_RIGHT);
+        StackPane.setMargin(close, new Insets(18));
+
+        StackPane root = new StackPane(view, close);
+        root.setStyle("-fx-background-color: #000000;");
+
+        Scene scene = new Scene(root, 1280, 720);
+        scene.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                closeFullscreen();
+            }
+        });
+        Theme.apply(scene, config.theme());
+
+        Stage stage = new Stage();
+        stage.initOwner(window());
+        stage.initModality(Modality.WINDOW_MODAL);
+        stage.setTitle(i18n.t("ficha.videoFull"));
+        stage.setScene(scene);
+        stage.setFullScreenExitHint("");
+        stage.setFullScreen(true);
+        stage.setOnHidden(event -> {
+            view.setMediaPlayer(null);
+            fullStage = null;
+        });
+        fullStage = stage;
+        stage.show();
+    }
+
+    /** Cierra la ventana a pantalla completa sin tocar la reproducción. */
+    private void closeFullscreen() {
+        if (fullStage != null) {
+            fullStage.close();
+        }
+    }
+
+    /** Para el vídeo, libera el reproductor y borra la copia temporal. */
+    private void stopVideo() {
+        closeFullscreen();
+        if (player != null) {
+            player.stop();
+            player.dispose();
+            player = null;
+        }
+        videoView.setMediaPlayer(null);
+        delete(videoFile);
+        videoFile = null;
+        showVideo(false);
+    }
+
+    private void delete(Path file) {
+        if (file == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException ignored) {
+            // Un temporal que no se puede borrar no debe romper la ficha.
+        }
+    }
+
+    /** Botón de reproducción: alterna entre play y pausa. */
+    @FXML
+    private void togglePlay() {
+        if (player == null) {
+            return;
+        }
+        if (player.getStatus() == MediaPlayer.Status.PLAYING) {
+            player.pause();
+        } else {
+            player.play();
+        }
+    }
+
+    /** El icono y el texto accesible del botón siguen al estado del reproductor. */
+    private void paintPlayButton(MediaPlayer.Status status) {
+        boolean playing = status == MediaPlayer.Status.PLAYING;
+        playButton.setGraphic(Icons.of(playing ? "pause" : "play"));
+        playButton.setAccessibleText(i18n.t(playing ? "ficha.videoPause" : "ficha.videoPlay"));
+    }
+
+    /** Nombre original de PotterDB cuando el canónico ya es otro; si son iguales, no hay fila. */
+    private String originalName() {
+        String original = character.nombreOriginal;
+        if (original == null || original.isBlank() || original.equals(character.nombre)) {
+            return "";
+        }
+        return marked(original, character.editado("nombre_original"));
+    }
+
+    /** Lugar del personaje con sus coordenadas, que también vienen en la ficha. */
     private String location(Character value) {
-        if (!value.tieneUbicacion()) {
-            return "—";
+        String place = value.nombreLugar;
+        if (place == null || place.isBlank()) {
+            place = value.tieneUbicacion() ? i18n.t("ficha.noPlace") : "";
         }
-        String place = value.nombreLugar == null || value.nombreLugar.isBlank()
-                ? i18n.t("ficha.noPlace") : value.nombreLugar;
-        return place + " · " + value.latitud + ", " + value.longitud;
+        if (place.isBlank() || !value.tieneUbicacion()) {
+            return place;
+        }
+        return place + " (" + String.format(Locale.ROOT, "%.4f, %.4f", value.latitud, value.longitud) + ")";
     }
 
-    /** Resumen de medios: referencia del retrato, del vídeo y su duración. */
-    private String media(Character value) {
-        StringBuilder builder = new StringBuilder();
-        builder.append(i18n.t("ficha.portrait")).append(": ")
-                .append(value.retratoRef == null ? "—" : value.retratoRef);
-        builder.append(" · ").append(i18n.t("ficha.video")).append(": ")
-                .append(value.videoRef == null ? "—" : value.videoRef);
-        if (value.videoDuracionS != null) {
-            builder.append(" (").append(value.videoDuracionS).append(" s)");
+    /** Fecha de actualización en formato corto del idioma activo; sin fecha legible, no hay fila. */
+    private String updated(String value) {
+        if (value == null || value.isBlank()) {
+            return "";
         }
-        return builder.toString();
+        DateTimeFormatter format = DateTimeFormatter
+                .ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+                .withLocale(Locale.of(i18n.language()));
+        try {
+            return format.format(OffsetDateTime.parse(value));
+        } catch (DateTimeParseException ignored) {
+            return "";
+        }
     }
 
-    /** Añade la marca de «editado a mano» para que se vea qué no viene de la fuente. */
+    /** Añade la marca de «editado a mano»; un valor vacío no crea fila. */
     private String marked(String value, boolean edited) {
-        String text = Ui.orDash(value);
-        return edited ? text + "  ✎ " + i18n.t("ficha.edited") : text;
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        return edited ? value + " · " + i18n.t("ficha.edited") : value;
+    }
+
+    /** Lista para la tabla; vacía si no hay valores. */
+    private static String join(List<String> values) {
+        return values == null || values.isEmpty() ? "" : String.join(", ", values);
     }
 
     /** Colorea la etiqueta de casa con la clase CSS de esa casa. */
@@ -241,146 +502,37 @@ public final class FichaController extends BaseController implements RoutedScree
         Ui.multilineInput(i18n, window(), i18n.t("resena.header", character.nombre), character.resena)
                 .ifPresent(text -> Async.run(() -> api.updateResena(character.slug, text), updated -> {
                     character.resena = text;
-                    reviewArea.setText(text);
+                    paintReview();
                     Ui.info(i18n, window(), i18n.t("resena.savedHeader"), i18n.t("resena.savedBody"));
                 }, error -> Ui.error(i18n, window(), error)));
     }
 
-    /** Los seis campos documentales, en un solo PUT a la ruta XML (§4.4, §6.2). */
     @FXML
-    private void editDocumental() {
+    /** Borrar la ficha tras confirmar; el servidor deja la lápida y se vuelve al anuario. */
+    private void deleteCharacter() {
         if (character == null) {
             return;
         }
-        Optional<Map<String, Object>> changes = documentalDialog();
-        if (changes.isEmpty()) {
+        boolean confirmed = Ui.confirm(i18n, window(),
+                i18n.t("delete.header", character.nombre),
+                i18n.t("delete.body", character.nombre, character.slug));
+        if (!confirmed) {
             return;
         }
-        Map<String, Object> campos = changes.get();
-        if (campos.isEmpty()) {
-            Ui.info(i18n, window(), i18n.t("documental.title"), i18n.t("documental.empty"));
-            return;
-        }
-        documentalButton.setDisable(true);
-        Async.run(() -> api.updateDocumental(character.slug, campos), updated -> {
-            documentalButton.setDisable(false);
-            load(character.slug);
-            Ui.info(i18n, window(), i18n.t("documental.savedHeader"), i18n.t("documental.savedBody"));
-        }, error -> {
-            documentalButton.setDisable(false);
+        deleteButton.setDisable(true);
+        Async.run(() -> {
+            api.delete(character.slug);
+            return character.slug;
+        }, deleted -> nav.show(Destination.ANUARIO), error -> {
+            deleteButton.setDisable(false);
             Ui.error(i18n, window(), error);
         });
-    }
-
-    private Optional<Map<String, Object>> documentalDialog() {
-        Dialog<Map<String, Object>> dialog = new Dialog<>();
-        dialog.initOwner(window());
-        dialog.setTitle(i18n.t("documental.title"));
-        dialog.setHeaderText(i18n.t("documental.header", character.nombre));
-
-        TextField nacimiento = new TextField(nullToEmpty(character.nacimiento));
-        TextField muerte = new TextField(nullToEmpty(character.muerte));
-        TextField familia = new TextField(String.join(" | ", character.familia));
-        TextField puestos = new TextField(String.join(" | ", character.puestos));
-        TextField titulos = new TextField(String.join(" | ", character.titulos));
-        TextArea resena = new TextArea(nullToEmpty(character.resena));
-        resena.setPrefRowCount(6);
-        resena.setWrapText(true);
-
-        GridPane grid = new GridPane();
-        grid.setHgap(12);
-        grid.setVgap(8);
-        ColumnConstraints labels = new ColumnConstraints();
-        labels.setMinWidth(120);
-        labels.setPrefWidth(130);
-        ColumnConstraints values = new ColumnConstraints();
-        values.setMinWidth(260);
-        values.setHgrow(Priority.ALWAYS);
-        grid.getColumnConstraints().addAll(labels, values);
-        row(grid, 0, "ficha.birth", nacimiento);
-        row(grid, 1, "ficha.death", muerte);
-        row(grid, 2, "ficha.family", familia);
-        row(grid, 3, "ficha.jobs", puestos);
-        row(grid, 4, "ficha.titles", titulos);
-        row(grid, 5, "ficha.review", resena);
-
-        VBox content = new VBox(10, hint(i18n.t("documental.hint")), grid, hint(i18n.t("documental.listHint")));
-        dialog.getDialogPane().setContent(content);
-
-        ButtonType save = new ButtonType(i18n.t("action.save"), ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancel = new ButtonType(i18n.t("action.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
-        dialog.getDialogPane().getButtonTypes().setAll(save, cancel);
-        Ui.prepare(dialog);
-        dialog.setResultConverter(button -> button == save
-                ? changes(nacimiento, muerte, familia, puestos, titulos, resena) : null);
-        return dialog.showAndWait();
-    }
-
-    private void row(GridPane grid, int index, String labelKey, Control control) {
-        Label label = new Label(i18n.t(labelKey));
-        label.getStyleClass().add("field-label");
-        label.setLabelFor(control);
-        control.setAccessibleText(i18n.t(labelKey));
-        grid.add(label, 0, index);
-        grid.add(control, 1, index);
-    }
-
-    private Label hint(String text) {
-        Label label = new Label(text);
-        label.setWrapText(true);
-        label.getStyleClass().add("muted");
-        return label;
-    }
-
-    /** Solo viaja lo que cambia: el backend valida el XSD y rechaza el resto. */
-    private Map<String, Object> changes(TextField nacimiento, TextField muerte, TextField familia,
-                                        TextField puestos, TextField titulos, TextArea resena) {
-        Map<String, Object> campos = new LinkedHashMap<>();
-        putText(campos, "nacimiento", character.nacimiento, nacimiento.getText());
-        putText(campos, "muerte", character.muerte, muerte.getText());
-        putList(campos, "familia", character.familia, familia.getText());
-        putList(campos, "puestos", character.puestos, puestos.getText());
-        putList(campos, "titulos", character.titulos, titulos.getText());
-        putText(campos, "resena", character.resena, resena.getText());
-        return campos;
-    }
-
-    private void putText(Map<String, Object> campos, String campo, String previous, String current) {
-        String before = previous == null ? "" : previous;
-        String after = current == null ? "" : current.trim();
-        if (!before.equals(after)) {
-            campos.put(campo, after);
-        }
-    }
-
-    private void putList(Map<String, Object> campos, String campo, List<String> previous, String current) {
-        List<String> after = split(current);
-        if (!new ArrayList<>(previous).equals(after)) {
-            campos.put(campo, after);
-        }
-    }
-
-    private static List<String> split(String text) {
-        List<String> values = new ArrayList<>();
-        if (text == null || text.isBlank()) {
-            return values;
-        }
-        for (String part : text.split("\\s*\\|\\s*|\\s*,\\s*")) {
-            if (!part.isBlank()) {
-                values.add(part.trim());
-            }
-        }
-        return values;
     }
 
     @FXML
     /** Volver a la pantalla anterior del historial. */
     private void goBack() {
         nav.back();
-    }
-
-    private static String nullToEmpty(String value) {
-        return value == null ? "" : value;
     }
 
     /** Ventana de la ficha, dueña de los diálogos. */

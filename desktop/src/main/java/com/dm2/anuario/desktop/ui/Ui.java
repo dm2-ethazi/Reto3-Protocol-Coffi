@@ -17,6 +17,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
@@ -44,7 +45,9 @@ public final class Ui {
 
         if (throwable instanceof ApiException api) {
             header = i18n.error(api.code());
-            message = api.getMessage() == null ? "" : api.getMessage();
+            // El mensaje de una caída de red trae host y puerto: se sustituye por uno genérico.
+            message = "NETWORK_ERROR".equals(api.code()) || api.getMessage() == null
+                    ? "" : api.getMessage();
             meta.append(i18n.t("error.code")).append(": ").append(api.code());
             if (api.status() > 0) {
                 meta.append(" · HTTP ").append(api.status());
@@ -59,7 +62,8 @@ public final class Ui {
             }
         } else {
             header = i18n.t("error.UNKNOWN");
-            message = throwable.getMessage() == null ? throwable.toString() : throwable.getMessage();
+            // No se muestra el mensaje crudo: puede contener rutas del sistema.
+            message = "";
         }
 
         Alert alert = new Alert(Alert.AlertType.ERROR);
@@ -90,6 +94,7 @@ public final class Ui {
         alert.setTitle(i18n.t("confirm.title"));
         alert.initOwner(owner);
         alert.setHeaderText(header);
+        alert.setGraphic(null);
         alert.getDialogPane().setContent(body(content, null, null));
         alert.getDialogPane().getButtonTypes().setAll(confirm, cancel);
         prepare(alert);
@@ -141,20 +146,34 @@ public final class Ui {
      */
     public static void prepare(Dialog<?> dialog) {
         DialogPane pane = dialog.getDialogPane();
-        pane.setMinWidth(520);
-        pane.setPrefWidth(600);
+        pane.getStylesheets().addAll(Theme.sheets());
+        pane.getStyleClass().add("app-dialog");
+        // El ancho sale del contenido: así el botón de cierre nunca queda fuera del marco.
+        pane.setMinWidth(480);
         pane.setMinHeight(Region.USE_PREF_SIZE);
         dialog.setResizable(false);
+        // La cabecera también se envuelve: en ruso o alemán puede ocupar dos líneas.
+        if (pane.getHeader() instanceof Label header) {
+            header.setWrapText(true);
+            header.setMaxWidth(DIALOG_TEXT_WIDTH);
+        }
         protectButtons(pane);
         protectDialogButtons(pane);
-        // El botón solo existe cuando el diálogo tiene piel: se vuelve a ajustar al abrirse.
-        dialog.setOnShown(event -> protectDialogButtons(pane));
+        // El botón y la escena solo existen al abrir: se ajustan y se redondean entonces.
+        dialog.setOnShown(event -> {
+            protectDialogButtons(pane);
+            if (pane.getScene() != null) {
+                // Mismo color que el papel del diálogo: las esquinas redondeadas no dejan costura.
+                pane.getScene().setFill(Color.web(Theme.isDark() ? "#1B2130" : "#FBF7EC"));
+            }
+        });
     }
 
     /** Rellena un {@link Alert} de un solo botón y lo deja preparado sin recortes. */
     private static Dialog<ButtonType> finish(Alert alert, I18n i18n, Window owner, String header, Node content) {
         alert.initOwner(owner);
         alert.setHeaderText(header);
+        alert.setGraphic(null);
         alert.getDialogPane().setContent(content);
         alert.getDialogPane().getButtonTypes().setAll(closeButton(i18n));
         prepare(alert);
@@ -189,8 +208,13 @@ public final class Ui {
     private static void protectDialogButtons(DialogPane pane) {
         for (ButtonType type : pane.getButtonTypes()) {
             if (pane.lookupButton(type) instanceof ButtonBase button) {
-                button.setMinWidth(Region.USE_PREF_SIZE);
+                // Un margen sobre el ancho preferido: con cirílico o chino el texto no se recorta.
+                button.setMinWidth(button.prefWidth(-1) + 12);
                 button.setWrapText(false);
+                if (type.getButtonData() == ButtonBar.ButtonData.OK_DONE
+                        && !button.getStyleClass().contains("primary")) {
+                    button.getStyleClass().add("primary");
+                }
             }
         }
     }

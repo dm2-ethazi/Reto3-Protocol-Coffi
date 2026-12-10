@@ -1,17 +1,22 @@
 package com.dm2.anuario.desktop.i18n;
 
 import java.text.MessageFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 
-/** Traducciones de la interfaz: español e inglés (contrato §6.2). */
+/** Traducciones de la interfaz: doce idiomas (contrato §6.2). */
 public final class I18n {
 
-    /** Ruta base de los bundles: {@code i18n/messages_es.properties} y {@code _en}. */
+    /** Ruta base de los bundles: {@code i18n/messages_es.properties}, {@code _en}, {@code _zh}… */
     private static final String BUNDLE = "i18n.messages";
 
-    /** Código del idioma activo ({@code es} o {@code en}). */
+    /** Idiomas soportados, en el orden en que se muestran en Ajustes. */
+    public static final List<String> LANGUAGES =
+            List.of("es", "en", "eu", "ca", "gl", "fr", "de", "it", "pt", "zh", "ja", "ru");
+
+    /** Código del idioma activo. */
     private String language;
 
     /** Bundle cargado para el idioma activo. */
@@ -27,9 +32,15 @@ public final class I18n {
         return language;
     }
 
+    /** ¿Es un código de idioma soportado? */
+    public static boolean supports(String code) {
+        return code != null && LANGUAGES.contains(code.trim().toLowerCase(Locale.ROOT));
+    }
+
     /** Cambia de bundle en caliente: Ajustes lo aplica sin reiniciar la aplicación. */
     public void setLanguage(String value) {
-        this.language = "en".equalsIgnoreCase(value) ? "en" : "es";
+        String code = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+        this.language = supports(code) ? code : "es";
         this.bundle = ResourceBundle.getBundle(BUNDLE, Locale.of(this.language));
     }
 
@@ -70,10 +81,14 @@ public final class I18n {
         return house;
     }
 
-    /** Etiqueta del rol canónico; un valor heredado que no esté en la lista se muestra tal cual. */
+    /**
+     * Etiqueta del rol canónico. Un personaje sin rol cae en «Otros», que es el cajón del contrato
+     * para quien no es profesorado ni alumnado; así la ficha, la tabla y el filtro dicen lo mismo.
+     * Un valor heredado que no esté en la lista se muestra tal cual.
+     */
     public String role(String role) {
         if (role == null || role.isBlank()) {
-            return t("role.none");
+            return t("role.otros");
         }
         String key = "role." + role.toLowerCase(Locale.ROOT);
         String label = t(key);

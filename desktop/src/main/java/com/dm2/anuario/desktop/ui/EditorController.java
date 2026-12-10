@@ -5,15 +5,22 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextFormatter;
+import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.UnaryOperator;
 
 /** Editor: alta, modificación y borrado con validación previa y confirmación (§6.2). */
 public final class EditorController extends BaseController implements RoutedScreen {
@@ -22,8 +29,23 @@ public final class EditorController extends BaseController implements RoutedScre
     private static final List<String> FALLBACK_HOUSES =
             List.of("Gryffindor", "Slytherin", "Ravenclaw", "Hufflepuff");
 
+    /** Especies que ya existen en el anuario; el resto se crea con «Nueva especie». */
+    private static final List<String> SPECIES = List.of(
+            "Acromantula", "Augurey", "Basilisk", "Boggart", "Bowtruckle", "Cat", "Centaur",
+            "Common Welsh Green", "Dementor", "Demiguise", "Dog", "Dragon", "Dwarf", "Elf",
+            "Ghost", "Giant", "Goblin", "Hag", "Half-giant", "Hebridean Black", "Hippogriff",
+            "House-elf", "Human", "Human (werewolf)", "Humans", "Kneazle", "Merpeople", "Niffler",
+            "Norwegian Ridgeback", "Occamy", "Owl", "Phoenix", "Poltergeist", "Puffskein",
+            "Selkie", "Thestral", "Troll", "Unicorn", "Vampire", "Werewolf");
+
+    /** Marca interna del elemento «Nueva especie»: no es una especie, no se guarda. */
+    private static final String NEW_SPECIES = "\u0000nueva-especie";
+
     /** Formato admitido de slug: minúsculas y guiones, sin guion inicial ni final. */
     private static final String SLUG_PATTERN = "[a-z0-9]+(-[a-z0-9]+)*";
+
+    /** Números con coma o punto decimal y, si se admite, signo negativo. */
+    private static final String NUMBER_PATTERN = "\\d*([.,]\\d*)?";
 
     @FXML private Label formTitle;
     @FXML private Label errorLabel;
@@ -31,7 +53,7 @@ public final class EditorController extends BaseController implements RoutedScre
     @FXML private TextField nameField;
     @FXML private ComboBox<String> houseBox;
     @FXML private ComboBox<String> roleBox;
-    @FXML private TextField speciesField;
+    @FXML private ComboBox<String> speciesBox;
     @FXML private TextField genderField;
     @FXML private TextField patronusField;
     @FXML private TextArea descriptionArea;
@@ -45,6 +67,12 @@ public final class EditorController extends BaseController implements RoutedScre
     @FXML private CheckBox muggleBox;
     @FXML private Button saveButton;
     @FXML private Button cancelButton;
+
+    /** Especies que ofrece el desplegable: las de partida más las creadas en esta sesión. */
+    private final List<String> species = new ArrayList<>(SPECIES);
+
+    /** Evita que rellenar el desplegable de especies dispare el filtro o el «Nueva especie». */
+    private boolean fillingSpecies;
 
     /** Ficha que se edita; {@code null} cuando el formulario es un alta. */
     private Character original;
@@ -64,7 +92,7 @@ public final class EditorController extends BaseController implements RoutedScre
         Ui.accessible(nameField, i18n.t("editor.name"));
         Ui.accessible(houseBox, i18n.t("editor.house"));
         Ui.accessible(roleBox, i18n.t("editor.role"));
-        Ui.accessible(speciesField, i18n.t("ficha.species"));
+        Ui.accessible(speciesBox, i18n.t("ficha.species"));
         Ui.accessible(genderField, i18n.t("ficha.gender"));
         Ui.accessible(patronusField, i18n.t("ficha.patronus"));
         Ui.accessible(descriptionArea, i18n.t("editor.description"));
@@ -76,6 +104,9 @@ public final class EditorController extends BaseController implements RoutedScre
         Ui.accessible(lonField, i18n.t("editor.lon"));
         Ui.accessible(placeField, i18n.t("editor.place"));
         Ui.accessible(muggleBox, i18n.t("editor.muggle"));
+        onlyNumbers(wandCmField, false);
+        onlyNumbers(latField, true);
+        onlyNumbers(lonField, true);
         errorLabel.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
         houseBox.setConverter(new StringConverter<>() {
             /** Muestra «sin casa» cuando el campo está vacío. */
@@ -94,8 +125,111 @@ public final class EditorController extends BaseController implements RoutedScre
         ObservableList<String> roles = FXCollections.observableArrayList("");
         roles.addAll(Character.ROLES);
         roleBox.setItems(roles);
+        prepareSpecies();
         showError(null);
         loadHouses(null);
+    }
+
+    /** Las tres cajas de números solo aceptan dígitos, separador decimal y, si toca, el signo. */
+    private static void onlyNumbers(TextField field, boolean signed) {
+        String pattern = signed ? "-?" + NUMBER_PATTERN : NUMBER_PATTERN;
+        UnaryOperator<TextFormatter.Change> filter = change ->
+                change.getControlNewText().matches(pattern) ? change : null;
+        field.setTextFormatter(new TextFormatter<>(filter));
+    }
+
+    /** El desplegable de especies es editable: lo escrito filtra la lista y también vale como valor. */
+    private void prepareSpecies() {
+        speciesBox.setEditable(true);
+        speciesBox.setConverter(new StringConverter<>() {
+            /** El elemento «Nueva especie» se muestra con su etiqueta traducida. */
+            @Override
+            public String toString(String value) {
+                if (value == null) {
+                    return "";
+                }
+                return NEW_SPECIES.equals(value) ? i18n.t("editor.newSpecies") : value;
+            }
+
+            /** El texto escrito se usa tal cual: el desplegable no impone una especie. */
+            @Override
+            public String fromString(String text) {
+                return text == null ? "" : text.trim();
+            }
+        });
+        speciesBox.setOnAction(event -> {
+            if (!fillingSpecies && NEW_SPECIES.equals(speciesBox.getValue())) {
+                createSpecies();
+            }
+        });
+        speciesBox.getEditor().textProperty().addListener((observable, old, text) -> {
+            if (!fillingSpecies) {
+                filterSpecies(text);
+            }
+        });
+        fillSpecies(null);
+    }
+
+    /** Deja en el desplegable las especies que contienen el texto escrito y la opción de crear. */
+    private void filterSpecies(String text) {
+        String needle = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+        List<String> values = new ArrayList<>();
+        for (String value : species) {
+            if (needle.isEmpty() || value.toLowerCase(Locale.ROOT).contains(needle)) {
+                values.add(value);
+            }
+        }
+        values.add(NEW_SPECIES);
+        fillingSpecies = true;
+        speciesBox.setItems(FXCollections.observableArrayList(values));
+        fillingSpecies = false;
+    }
+
+    /** Rellena el desplegable entero y deja elegida la especie pedida, si existe. */
+    private void fillSpecies(String selected) {
+        List<String> values = new ArrayList<>(species);
+        values.add(NEW_SPECIES);
+        fillingSpecies = true;
+        speciesBox.setItems(FXCollections.observableArrayList(values));
+        speciesBox.setValue(selected);
+        speciesBox.getEditor().setText(selected == null ? "" : selected);
+        fillingSpecies = false;
+    }
+
+    /** Ventana pequeña para crear una especie; al aceptarla se añade a la lista y se elige. */
+    private void createSpecies() {
+        Dialog<String> dialog = new Dialog<>();
+        dialog.initOwner(window());
+        dialog.setTitle(i18n.t("editor.newSpeciesTitle"));
+        dialog.setHeaderText(i18n.t("editor.newSpeciesTitle"));
+
+        TextField field = new TextField();
+        field.setPromptText(i18n.t("editor.newSpeciesPrompt"));
+        field.setAccessibleText(i18n.t("editor.newSpeciesPrompt"));
+        dialog.getDialogPane().setContent(new VBox(8, field));
+
+        ButtonType accept = new ButtonType(i18n.t("action.save"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancel = new ButtonType(i18n.t("action.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().setAll(accept, cancel);
+        Ui.prepare(dialog);
+        dialog.setResultConverter(button -> button == accept ? field.getText() : null);
+
+        dialog.showAndWait().ifPresent(text -> {
+            String name = text == null ? "" : text.trim();
+            if (name.isEmpty()) {
+                showError(i18n.t("editor.error.newSpecies"));
+                fillSpecies(null);
+                return;
+            }
+            if (!species.contains(name)) {
+                species.add(name);
+                species.sort(String.CASE_INSENSITIVE_ORDER);
+            }
+            fillSpecies(name);
+        });
+        if (speciesBox.getValue() == null || NEW_SPECIES.equals(speciesBox.getValue())) {
+            fillSpecies(null);
+        }
     }
 
     /** El rol se elige de la lista canónica; el vacío significa «sin rol». */
@@ -170,7 +304,7 @@ public final class EditorController extends BaseController implements RoutedScre
         slugField.clear();
         slugField.setDisable(!creating);
         nameField.clear();
-        speciesField.clear();
+        fillSpecies(null);
         genderField.clear();
         patronusField.clear();
         descriptionArea.clear();
@@ -194,7 +328,10 @@ public final class EditorController extends BaseController implements RoutedScre
         nameField.setText(value.nombre);
         houseBox.setValue(value.casa == null ? "" : value.casa);
         roleBox.setValue(value.rol == null ? "" : value.rol);
-        speciesField.setText(value.especie == null ? "" : value.especie);
+        if (value.especie != null && !value.especie.isBlank() && !species.contains(value.especie)) {
+            species.add(value.especie);
+        }
+        fillSpecies(value.especie);
         genderField.setText(value.genero == null ? "" : value.genero);
         patronusField.setText(value.patronus == null ? "" : value.patronus);
         descriptionArea.setText(value.descripcion == null ? "" : value.descripcion);
@@ -221,7 +358,7 @@ public final class EditorController extends BaseController implements RoutedScre
         draft.nombre = nameField.getText().trim();
         draft.casa = emptyToNull(houseBox.getValue());
         draft.rol = emptyToNull(roleBox.getValue());
-        draft.especie = emptyToNull(speciesField.getText());
+        draft.especie = emptyToNull(speciesText());
         draft.genero = emptyToNull(genderField.getText());
         draft.patronus = emptyToNull(patronusField.getText());
         draft.descripcion = emptyToNull(descriptionArea.getText());
@@ -245,6 +382,12 @@ public final class EditorController extends BaseController implements RoutedScre
         });
     }
 
+    /** Especie escrita o elegida; el elemento «Nueva especie» no se guarda como valor. */
+    private String speciesText() {
+        String value = speciesBox.getEditor().getText();
+        return NEW_SPECIES.equals(speciesBox.getValue()) ? "" : value;
+    }
+
     /** El aviso solo ocupa sitio cuando hay algo que avisar. */
     private void showError(String message) {
         boolean visible = message != null && !message.isBlank();
@@ -254,13 +397,34 @@ public final class EditorController extends BaseController implements RoutedScre
     }
 
     /**
-     * Validación previa al envío, con el mismo criterio que el servidor: nombre obligatorio, slug
-     * con formato, números legibles y latitud/longitud siempre en pareja y dentro de rango.
+     * Validación previa al envío, con el mismo criterio que el servidor: en un alta, nombre, rol,
+     * casa, especie y patronus son obligatorios; el slug lleva formato y latitud/longitud van en
+     * pareja y dentro de rango.
      *
      * @return clave de error ya traducida, o {@code null} si el formulario es válido
      */
     private String validate() {
-        if (nameField.getText() == null || nameField.getText().isBlank()) {
+        if (creating) {
+            List<String> missing = new ArrayList<>();
+            if (nameField.getText() == null || nameField.getText().isBlank()) {
+                missing.add(i18n.t("editor.name"));
+            }
+            if (roleBox.getValue() == null || roleBox.getValue().isBlank()) {
+                missing.add(i18n.t("editor.role"));
+            }
+            if (houseBox.getValue() == null || houseBox.getValue().isBlank()) {
+                missing.add(i18n.t("editor.house"));
+            }
+            if (speciesText().isBlank()) {
+                missing.add(i18n.t("ficha.species"));
+            }
+            if (patronusField.getText() == null || patronusField.getText().isBlank()) {
+                missing.add(i18n.t("ficha.patronus"));
+            }
+            if (!missing.isEmpty()) {
+                return i18n.t("editor.error.required", String.join(", ", missing));
+            }
+        } else if (nameField.getText() == null || nameField.getText().isBlank()) {
             return i18n.t("editor.error.name");
         }
         if (creating) {

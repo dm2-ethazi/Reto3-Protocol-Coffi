@@ -100,6 +100,89 @@
     -fx-border-color: #6A4A4A;
 }
 
+/* Ficha: tabla de datos, botón de volver y hueco del vídeo. */
+.ficha-table {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #2C3550;
+}
+
+.ficha-table-head {
+    -fx-background-color: #232C44;
+}
+
+.ficha-head-label,
+.ficha-head-value {
+    -fx-text-fill: #EFE6D2;
+}
+
+.ficha-row {
+    -fx-border-color: transparent transparent #2C3550 transparent;
+}
+
+.ficha-row-alt {
+    -fx-background-color: #1F2637;
+}
+
+.ficha-cell-label {
+    -fx-text-fill: #C9BFA8;
+}
+
+.ficha-cell-value {
+    -fx-text-fill: #F2EDE3;
+}
+
+.back-button {
+    -fx-background-color: #264C3B;
+    -fx-border-color: #B08D57;
+}
+
+.back-button:hover {
+    -fx-background-color: #2F5C48;
+}
+
+.back-button .icon {
+    -fx-fill: #FFFDF7;
+}
+
+.video-slot {
+    -fx-background-color: #0F131C;
+    -fx-border-color: #B08D57;
+}
+
+.portrait-empty-text {
+    -fx-text-fill: #4A4234;
+}
+
+.video-empty-text {
+    -fx-text-fill: #D8CFBA;
+}
+
+.video-play {
+    -fx-background-color: #B08D57;
+    -fx-border-color: transparent;
+}
+
+.video-play:hover {
+    -fx-background-color: #C6A36C;
+}
+
+.video-play .icon {
+    -fx-fill: #161A24;
+}
+
+.search-clear {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.search-clear:hover {
+    -fx-background-color: rgba(233, 225, 207, 0.14);
+}
+
+.search-clear .icon {
+    -fx-fill: #C9BFA8;
+}
+
 .text-field,
 .password-field,
 .text-area,
@@ -158,7 +241,13 @@
 
 .table-row-cell {
     -fx-background-color: #1B2130;
-    -fx-border-color: transparent transparent #262E42 transparent;
+    -fx-border-color: transparent transparent #3A4460 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.table-cell {
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
 }
 
 .table-row-cell:odd {
@@ -196,13 +285,38 @@
     -fx-fill: #F0B4B4;
 }
 
+/* Botones solo-icono sin fondo circular también en el tema oscuro. */
 .icon-button {
-    -fx-background-color: #232C44;
-    -fx-border-color: #3A4460;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.icon-button:hover {
+    -fx-background-color: rgba(233, 225, 207, 0.12);
 }
 
 .icon-button .icon {
     -fx-fill: #E9E1CF;
+}
+
+/* Lupa y actualizar: el mismo dorado de la paleta, que se separa bien de la noche. */
+.action-button {
+    -fx-background-color: #B08D57;
+    -fx-border-color: #B08D57;
+}
+
+.action-button:hover {
+    -fx-background-color: #C6A36C;
+    -fx-border-color: #C6A36C;
+}
+
+.action-button:focused {
+    -fx-border-color: #F5EFE1;
+    -fx-border-width: 2;
+}
+
+.action-button .icon {
+    -fx-fill: #14120C;
 }
 
 .tooltip.app-tooltip {
@@ -269,10 +383,6 @@
 }
 
 /* Portada en tinta de noche. */
-.home-root {
-    -fx-background-color: linear-gradient(to bottom right, #161A24, #1B2340);
-}
-
 .home-brand {
     -fx-text-fill: #EFE6D2;
 }
@@ -323,4 +433,170 @@
 
 .home-version {
     -fx-text-fill: #8A836F;
+}
+
+/* Login y diálogos en tinta de noche. */
+.home-root {
+    -fx-background-color: linear-gradient(to bottom right, #0E1118, #1B2340);
+}
+
+/* Tarjeta partida: sombra más honda sobre la noche, mismo borde dorado. */
+.login-sheet {
+    -fx-border-color: #B08D57;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 30, 0.18, 0, 14);
+}
+
+/* El panel del escudo sigue en verde, un punto más oscuro que en el tema claro. */
+.login-crest-panel {
+    -fx-background-color: linear-gradient(to bottom, #22402F, #142A20);
+}
+
+.login-brand {
+    -fx-text-fill: #F7F2E7;
+}
+
+.login-brand-sub {
+    -fx-text-fill: #C9B98F;
+}
+
+/* El formulario pasa a azul tinta; los campos siguen claros para no perder contraste. */
+.login-form-panel {
+    -fx-background-color: #1C2334;
+}
+
+.login-title {
+    -fx-text-fill: #F7F2E7;
+}
+
+.login-sub {
+    -fx-text-fill: #C9BFA8;
+}
+
+.login-form-panel .field-label {
+    -fx-text-fill: #E9E1CF;
+}
+
+.login-error {
+    -fx-text-fill: #FFC2C2;
+}
+
+.login-form-panel .login-button {
+    -fx-background-color: #B08D57;
+    -fx-text-fill: #14211B;
+    -fx-border-color: #B08D57;
+}
+
+.login-form-panel .login-button:hover {
+    -fx-background-color: #C6A36C;
+    -fx-border-color: #C6A36C;
+}
+
+.login-form-panel .login-button .icon {
+    -fx-fill: #14211B;
+}
+
+.login-form-panel .text-field,
+.login-form-panel .password-field {
+    -fx-background-color: #FFFDF7;
+    -fx-text-fill: #1B1B1B;
+    -fx-prompt-text-fill: #8C8474;
+    -fx-border-color: #4A5470;
+}
+
+.dialog-pane {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #3A4460;
+}
+
+.dialog-pane > .header-panel {
+    -fx-background-color: #2C3550;
+}
+
+.dialog-pane .label {
+    -fx-text-fill: #F2EDE3;
+}
+
+.dialog-pane .muted {
+    -fx-text-fill: #A9A08C;
+}
+
+.dialog-pane .button.primary {
+    -fx-background-color: #B08D57;
+    -fx-text-fill: #161A24;
+    -fx-border-color: #B08D57;
+}
+
+.dialog-pane .button.primary:hover {
+    -fx-background-color: #C6A36C;
+}
+
+/* --- Índice de casas (1C) ----------------------------------------------------- */
+
+/* El índice conserva el verde del lomo del libro también en el tema oscuro. */
+.house-index {
+    -fx-background-color: #1E3B2F;
+    -fx-border-color: #B08D57;
+}
+
+/* --- Ajustes con vista previa (2C) -------------------------------------------- */
+
+.settings-card,
+.preview-panel {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #2C3550;
+}
+
+.preview-card {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #2C3550;
+}
+
+.preview-row {
+    -fx-border-color: transparent transparent #262E42 transparent;
+}
+
+.preview-row-alt {
+    -fx-background-color: #1F2637;
+}
+
+.preview-cell {
+    -fx-text-fill: #F2EDE3;
+}
+
+.segmented .toggle-button {
+    -fx-background-color: #232C44;
+    -fx-text-fill: #F2EDE3;
+    -fx-border-color: #3A4460;
+}
+
+.segmented .toggle-button:hover {
+    -fx-background-color: #2C3550;
+}
+
+.segmented .toggle-button:selected {
+    -fx-background-color: #B08D57;
+    -fx-text-fill: #161A24;
+    -fx-border-color: #B08D57;
+}
+
+/* --- Acerca de (3A) ----------------------------------------------------------- */
+
+.about-root,
+.about-scroll,
+.about-scroll > .viewport,
+.about-body,
+.ajustes-root {
+    -fx-background-color: #161A24;
+}
+
+.login-forgot {
+    -fx-text-fill: #A9A08C;
+}
+
+.about-tagline {
+    -fx-text-fill: #F2EDE3;
+}
+
+.help-list {
+    -fx-text-fill: #F2EDE3;
 }
