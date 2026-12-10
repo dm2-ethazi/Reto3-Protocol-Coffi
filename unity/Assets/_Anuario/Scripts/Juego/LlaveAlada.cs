@@ -6,8 +6,12 @@ using UnityEngine;
 namespace Anuario.Juego
 {
     /// <summary>
-    /// Llave con alas que revolotea por la sala de su casa (el objeto se llama Llave_&lt;Casa&gt;_&lt;n&gt;). Hay que derribarla
-    /// con el Rayo: cuando caen todas las de una casa se abre la jaula de su emblema (<see cref="Progreso.LlaveDerribada"/>).
+    /// Llave con alas de la sala de su casa (el objeto se llama Llave_&lt;Casa&gt;_&lt;n&gt;). Cuando se consiguen todas las de una
+    /// casa se abre la jaula de su emblema (<see cref="Progreso.LlaveDerribada"/>). Cada ala tiene su prueba (<see cref="Prueba"/>):
+    ///  - Gryffindor: revolotean y huyen; se derriban con el Rayo.
+    ///  - Hufflepuff: duermen posadas sobre los muebles de la sala; hay que encontrarlas y cogerlas con E.
+    ///  - Ravenclaw: son invisibles salvo durante la visión de la bola de cristal; vuelan despacio y se atraen con Abrir (o E).
+    ///  - Slytherin: solo se ven con Lumos; con la luz encima un rato caen deslumbradas y se cogen con E antes de que despierten.
     ///  - Vuela de un punto a otro de su zona (la caja de la sala), con aleteo, balanceo e inclinación en los giros.
     ///  - Si el jugador se acerca, huye al punto de la zona más lejano a él.
     ///  - Si la apuntan, a veces da un quiebro hacia un lado (no siempre: tiene que poder acertarse).
@@ -42,7 +46,15 @@ namespace Anuario.Juego
         /// <summary>Las llaves en vuelo (para la ayuda a apuntar del Rayo).</summary>
         public static readonly List<LlaveAlada> Activas = new List<LlaveAlada>();
 
-        private enum Estado { Escondida, EnCofre, Volando, Cayendo, Volviendo, Caida }
+        /// <summary>Las llaves que aún no se han conseguido (para el mapa de la galería y la bola de cristal).</summary>
+        public static readonly List<LlaveAlada> Todas = new List<LlaveAlada>();
+
+        public enum Prueba { Rayo, Buscar, Vision, Lumos }
+        private enum Estado { Escondida, EnCofre, Volando, Cayendo, Volviendo, Caida, Posada, Aturdida }
+        private Prueba prueba;
+        private float luzEncima;           // Slytherin: segundos con Lumos encima
+        private static float ultimoAvisoRayo;
+        private Color colorBrillo; private float rangoBrillo = 2.2f; private bool enVision;
         private JaulaEmblema jaula;       // la jaula de su casa: la rondan y, derribadas, vuelan a abrir uno de sus candados
         private Estado estado = Estado.Volando;
         private Casa casa;
@@ -57,7 +69,13 @@ namespace Anuario.Juego
         private float visibilidad = 1f;
 
         public Vector3 Velocidad => estado == Estado.Volando ? vel : Vector3.zero;
-        public bool Derribable => estado == Estado.Volando && visibilidad > 0.5f;
+        public bool Derribable => estado == Estado.Volando && visibilidad > 0.5f && prueba == Prueba.Rayo;
+        public Casa CasaLlave => casa;
+        /// <summary>Aún no conseguida (escondida, posada, volando o aturdida).</summary>
+        public bool Pendiente => estado == Estado.Escondida || estado == Estado.EnCofre || estado == Estado.Volando || estado == Estado.Posada || estado == Estado.Aturdida;
+        /// <summary>Se puede coger ahora con E (o atraer con Abrir).</summary>
+        public bool Cogible => estado == Estado.EnCofre || estado == Estado.Posada || estado == Estado.Aturdida
+                               || (prueba == Prueba.Vision && estado == Estado.Volando && visibilidad > 0.5f);
 
         private void Start()
         {
@@ -75,25 +93,31 @@ namespace Anuario.Juego
             esfera.radius = 0.3f / Mathf.Max(transform.lossyScale.x, 0.01f);   // generosa: el rayo tiene que poder darle
             brillo = new GameObject("Brillo").AddComponent<Light>();
             brillo.transform.SetParent(transform, false);
-            brillo.type = LightType.Point; brillo.range = 2.2f; brillo.intensity = 1.1f; brillo.shadows = LightShadows.None;
-            brillo.color = casa == Casa.Ravenclaw ? new Color(0.55f, 0.7f, 1f) : new Color(1f, 0.8f, 0.45f);
+            brillo.type = LightType.Point; brillo.range = rangoBrillo; brillo.intensity = 0.8f; brillo.shadows = LightShadows.None;
+            prueba = casa == Casa.Gryffindor ? Prueba.Rayo : casa == Casa.Hufflepuff ? Prueba.Buscar : casa == Casa.Ravenclaw ? Prueba.Vision : Prueba.Lumos;
+            colorBrillo = prueba == Prueba.Lumos ? new Color(0.45f, 0.9f, 0.55f) : prueba == Prueba.Vision ? new Color(0.55f, 0.7f, 1f) : new Color(1f, 0.78f, 0.42f);
+            brillo.color = colorBrillo;
             if (sonidoAleteo != null)
             {
                 audioAlas = gameObject.AddComponent<AudioSource>();
                 audioAlas.clip = sonidoAleteo; audioAlas.loop = true; audioAlas.spatialBlend = 1f; audioAlas.volume = 0.35f;
                 audioAlas.minDistance = 1f; audioAlas.maxDistance = 9f; audioAlas.Play();
             }
-            soloLumos = casa == Casa.Ravenclaw;
+            soloLumos = prueba == Prueba.Lumos;
+            if (prueba == Prueba.Vision) { velocidad = 0.7f; esquiva = 0f; }   // con la visión se dejan atrapar: vuelan despacio y no huyen
             cofre = Cercano<Cofre>(1.2f); sello = Cercano<Sello>(2.5f);
             foreach (var j in FindObjectsByType<JaulaEmblema>(FindObjectsSortMode.None))
                 if (Progreso.TryCasa(j.name, out var cj) && cj == casa) jaula = j;
             if (cofre != null || sello != null) estado = Estado.Escondida;
-            Mostrar(estado == Estado.Escondida ? 0f : 1f);
+            Mostrar(estado == Estado.Escondida || prueba == Prueba.Vision || prueba == Prueba.Lumos ? 0f : 1f);
+            if (prueba == Prueba.Vision || prueba == Prueba.Lumos) visibilidad = 0f;
             NuevoDestino(false);
-            Activas.Add(this);
+            Activas.Add(this); Todas.Add(this);
+            if (prueba == Prueba.Vision) gameObject.AddComponent<LlaveEnCofre>().Iniciar(this, casa);   // atrapable con E o con Abrir
+            if (estado != Estado.Escondida && prueba == Prueba.Buscar) Posarse();
         }
 
-        private void OnDisable() => Activas.Remove(this);
+        private void OnDisable() { Activas.Remove(this); Todas.Remove(this); }
 
         private T Cercano<T>(float radio) where T : Component
         {
@@ -222,10 +246,13 @@ namespace Anuario.Juego
                     if (sello != null && sello.Roto)
                     {
                         estado = Estado.Volando; vel = Vector3.up * 2.5f; NuevoDestino(true);
-                        Progreso.Avisar($"¡Una llave de {casa} sale volando!");
+                        Progreso.Avisar(prueba == Prueba.Lumos ? $"¡Una llave de {casa} sale volando hacia la oscuridad! Búscala con Lumos"
+                                                               : $"¡Una llave de {casa} sale volando!");
                     }
                     return;
                 case Estado.EnCofre: Reposar(); return;
+                case Estado.Posada: Dormir(); return;
+                case Estado.Aturdida: Aturdida(); return;
                 case Estado.Volando: Volar(); break;
                 case Estado.Cayendo: Caer(); break;
                 case Estado.Volviendo: Volver(); break;
@@ -238,7 +265,7 @@ namespace Anuario.Juego
             var cam = Camera.main;
             Vector3 ojo = cam != null ? cam.transform.position : transform.position + Vector3.one * 100f;
             float dJug = Vector3.Distance(ojo, transform.position);
-            bool huye = dJug < distanciaHuida;
+            bool huye = dJug < distanciaHuida && prueba != Prueba.Vision;
             if (huye && (destino - ojo).magnitude < distanciaHuida * 1.2f) NuevoDestino(true);
             if ((destino - transform.position).magnitude < 0.5f) NuevoDestino(huye);
             // obstáculo delante (columnas, muros): busca otro sitio
@@ -283,6 +310,15 @@ namespace Anuario.Juego
                 bool ve = Hechizos.LumosActivo && Vector3.Distance(Hechizos.PosicionVarita, transform.position) < 9f;
                 visibilidad = Mathf.MoveTowards(visibilidad, ve ? 1f : 0f, dt * 3f);
                 Mostrar(visibilidad);
+                // con la luz de Lumos encima (apuntándola de cerca) se deslumbra y cae
+                bool encima = ve && cam != null && dJug < 7f && Vector3.Angle(cam.transform.forward, transform.position - ojo) < 14f;
+                luzEncima = encima ? luzEncima + dt : Mathf.Max(0f, luzEncima - dt * 0.5f);
+                if (luzEncima > 1.1f) Aturdir();
+            }
+            else if (prueba == Prueba.Vision)
+            {
+                visibilidad = Mathf.MoveTowards(visibilidad, Progreso.Vision ? 1f : 0f, dt * 1.5f);
+                Mostrar(visibilidad);
             }
         }
 
@@ -299,7 +335,7 @@ namespace Anuario.Juego
             bool ver = k > 0.02f;
             foreach (var r in renders) if (r != null) r.enabled = ver;
             if (esfera != null) esfera.enabled = ver;
-            if (brillo != null) brillo.intensity = 1.1f * k;
+            if (brillo != null && !enVision) brillo.intensity = 0.8f * k;
             if (audioAlas != null) audioAlas.volume = 0.35f * k;
         }
 
@@ -322,7 +358,7 @@ namespace Anuario.Juego
             if (alaI != null) { alaI.localRotation = Quaternion.Euler(0, 0, 70f); alaD.localRotation = Quaternion.Euler(0, 0, -70f); }
             if (audioAlas != null) audioAlas.Stop();
             Mostrar(1f);
-            if (brillo != null) brillo.intensity = 1.8f;
+            if (brillo != null) brillo.intensity = 1f;
             if (GetComponent<LlaveEnCofre>() == null) gameObject.AddComponent<LlaveEnCofre>().Iniciar(this, casa);
             Progreso.Avisar($"Dentro del cofre hay una llave de {casa}: cógela");
         }
@@ -332,14 +368,18 @@ namespace Anuario.Juego
         {
             if (cofre != null && !cofre.Abierto) { estado = Estado.Escondida; Mostrar(0f); return; }
             transform.position = posCofre + Vector3.up * (Mathf.Sin(Time.time * 2f + fase) * 0.03f);
-            if (brillo != null) brillo.intensity = 1.5f + 0.4f * Mathf.Sin(Time.time * 3f);
+            if (brillo != null && !enVision) brillo.intensity = 0.8f + 0.25f * Mathf.Sin(Time.time * 3f);
         }
 
         /// <summary>El jugador la coge (E): vuela a abrir su candado, o cuenta ya si su casa no tiene jaula.</summary>
         public void Recoger()
         {
-            if (estado != Estado.EnCofre) return;
+            if (!Cogible) return;
+            Activas.Remove(this); Todas.Remove(this);
             var it = GetComponent<LlaveEnCofre>(); if (it != null) Destroy(it);
+            var rb0 = GetComponent<Rigidbody>(); if (rb0 != null) Destroy(rb0);
+            if (audioAlas != null) audioAlas.Stop();
+            Anuario.Ambiente.Efectos.Chispas(transform.position, colorBrillo, 18, 0.8f, 0.8f, 0.03f);
             if (sonidoCaida != null) AudioSource.PlayClipAtPoint(sonidoCaida, transform.position, 0.6f);
             esfera.enabled = false;
             Progreso.Avisar($"Has cogido una llave de {casa}");
@@ -347,13 +387,118 @@ namespace Anuario.Juego
             else { estado = Estado.Caida; Progreso.LlaveDerribada(casa); Destroy(gameObject); }
         }
 
+        // ------------------------------------------------------------------ Hufflepuff: dormida sobre un mueble
+        /// <summary>Se posa a dormir en algún mueble de la sala (encima de algo, entre 0,35 y 2,2 m del suelo, lejos de las otras).</summary>
+        private void Posarse()
+        {
+            estado = Estado.Posada;
+            Activas.Remove(this);
+            posCofre = BuscarPercha();
+            transform.position = posCofre;
+            transform.rotation = Quaternion.Euler(0f, Random.value * 360f, 0f);
+            if (alaI != null) { alaI.localRotation = Quaternion.Euler(0, 0, 70f); alaD.localRotation = Quaternion.Euler(0, 0, -70f); }
+            if (audioAlas != null) audioAlas.Stop();
+            Mostrar(1f);
+            if (GetComponent<LlaveEnCofre>() == null) gameObject.AddComponent<LlaveEnCofre>().Iniciar(this, casa);
+        }
+
+        private Vector3 BuscarPercha()
+        {
+            var min = centroZona - tamZona * 0.5f; var max = centroZona + tamZona * 0.5f;
+            float suelo = min.y - alturaVuelo.x;
+            Vector3 mejor = transform.position; float puntos = float.MinValue;
+            for (int i = 0; i < 60; i++)
+            {
+                var p = new Vector3(Random.Range(min.x, max.x), max.y + 0.4f, Random.Range(min.z, max.z));
+                if (!Physics.Raycast(p, Vector3.down, out var h, tamZona.y + 6f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (h.normal.y < 0.7f || h.collider.GetComponentInParent<LlaveAlada>() != null) continue;
+                float alto = h.point.y - suelo;
+                float pts = alto > 0.35f && alto < 2.2f ? 2f + Random.value : alto <= 0.35f && alto > -0.3f ? Random.value : -5f;
+                foreach (var o in Todas)
+                    if (o != this && o.estado == Estado.Posada && (o.posCofre - h.point).sqrMagnitude < 9f) pts -= 2f;
+                if (pts > puntos) { puntos = pts; mejor = h.point + Vector3.up * 0.05f; }
+            }
+            return mejor;
+        }
+
+        /// <summary>Duerme: brilla muy poco (hay que buscarla) y de vez en cuando se le estremecen las alas.</summary>
+        private void Dormir()
+        {
+            float t = Time.time + fase;
+            transform.position = posCofre + Vector3.up * (0.01f * Mathf.Sin(t * 1.3f));
+            if (alaI != null)
+            {
+                float a = 70f - (Mathf.Repeat(t, 6f) < 0.4f ? Mathf.Sin(Mathf.Repeat(t, 6f) / 0.4f * Mathf.PI * 3f) * 20f : 0f);
+                alaI.localRotation = Quaternion.Euler(0, 0, a); alaD.localRotation = Quaternion.Euler(0, 0, -a);
+            }
+            if (brillo != null && !enVision) brillo.intensity = 0.25f + 0.1f * Mathf.Sin(t * 1.3f);
+        }
+
+        // ------------------------------------------------------------------ Slytherin: deslumbrada con Lumos
+        private void Aturdir()
+        {
+            estado = Estado.Aturdida; tCaida = 0f; luzEncima = 0f;
+            Activas.Remove(this);
+            if (audioAlas != null) audioAlas.Stop();
+            if (sonidoCaida != null) AudioSource.PlayClipAtPoint(sonidoCaida, transform.position, 0.8f);
+            Mostrar(1f);
+            esfera.radius *= 0.5f;
+            var rb = gameObject.AddComponent<Rigidbody>();
+            rb.mass = 0.2f; rb.linearVelocity = Vector3.up * 0.5f; rb.angularVelocity = Random.onUnitSphere * 6f;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            if (GetComponent<LlaveEnCofre>() == null) gameObject.AddComponent<LlaveEnCofre>().Iniciar(this, casa);
+            Progreso.Avisar($"¡La llave de {casa} cae deslumbrada! Cógela con E antes de que despierte");
+        }
+
+        private void Aturdida()
+        {
+            tCaida += Time.deltaTime;
+            if (alaI != null) { alaI.localRotation = Quaternion.Slerp(alaI.localRotation, Quaternion.Euler(0, 0, 70f), Time.deltaTime * 3f); alaD.localRotation = Quaternion.Slerp(alaD.localRotation, Quaternion.Euler(0, 0, -70f), Time.deltaTime * 3f); }
+            if (brillo != null && !enVision) brillo.intensity = 0.5f + 0.2f * Mathf.Sin(Time.time * 5f);
+            if (tCaida < 15f) return;
+            // se despierta y vuelve a huir
+            var rb = GetComponent<Rigidbody>(); if (rb != null) Destroy(rb);
+            var it = GetComponent<LlaveEnCofre>(); if (it != null) Destroy(it);
+            estado = Estado.Volando; vel = Vector3.up * 2.5f; NuevoDestino(true);
+            transform.rotation = Quaternion.identity; esfera.radius *= 2f;
+            if (!Activas.Contains(this)) Activas.Add(this);
+            if (audioAlas != null) audioAlas.Play();
+            Progreso.Avisar($"La llave de {casa} se ha despertado y vuelve a esconderse");
+        }
+
+        // ------------------------------------------------------------------ visión de la bola
+        /// <summary>Durante la visión de la bola, las llaves que faltan brillan en azul (también dentro de los cofres).</summary>
+        private void LateUpdate()
+        {
+            if (brillo == null) return;
+            bool v = Progreso.Vision && Pendiente;
+            if (v)
+            {
+                brillo.color = new Color(0.45f, 0.65f, 1f);
+                brillo.range = 3.5f;
+                brillo.intensity = 1.2f + 0.5f * Mathf.Sin(Time.time * 3f + fase);
+            }
+            else if (enVision)
+            {
+                brillo.color = colorBrillo; brillo.range = rangoBrillo;
+                brillo.intensity = estado == Estado.Escondida ? 0f : estado == Estado.Volando ? 0.8f * visibilidad : 0.8f;
+            }
+            enVision = v;
+        }
+
         // ------------------------------------------------------------------ derribo
         /// <summary>La golpea el Rayo: cae dando vueltas, se apaga y cuenta para su jaula.</summary>
         public void Derribar()
         {
+            if (prueba != Prueba.Rayo && estado == Estado.Volando && visibilidad > 0.5f && Time.time - ultimoAvisoRayo > 3f)
+            {
+                ultimoAvisoRayo = Time.time;
+                Progreso.Avisar(prueba == Prueba.Vision ? $"El Rayo atraviesa la llave de {casa}: atráela con el hechizo Abrir"
+                                                       : $"El Rayo no hace nada a las llaves de {casa}: deslúmbralas con Lumos");
+            }
             if (!Derribable) return;
             estado = Estado.Cayendo; tCaida = 0f;
-            Activas.Remove(this);
+            Activas.Remove(this); Todas.Remove(this);
             if (audioAlas != null) audioAlas.Stop();
             if (sonidoCaida != null) AudioSource.PlayClipAtPoint(sonidoCaida, transform.position, 0.9f);
             esfera.radius *= 0.5f;
@@ -385,7 +530,7 @@ namespace Anuario.Juego
         {
             float dt = Time.deltaTime;
             var meta = candado != null ? candado.position : jaula.transform.position + Vector3.up * 0.3f;
-            if (brillo != null) brillo.intensity = Mathf.MoveTowards(brillo.intensity, 2.2f, dt * 3f);
+            if (brillo != null) brillo.intensity = Mathf.MoveTowards(brillo.intensity, 1.2f, dt * 3f);
             var d = meta - transform.position;
             if (d.magnitude > 0.06f)
             {
@@ -408,12 +553,14 @@ namespace Anuario.Juego
         }
     }
 
-    /// <summary>La llave que se queda dentro del cofre: con E se coge (<see cref="LlaveAlada.Recoger"/>).</summary>
+    /// <summary>Una llave que se puede coger con E (dentro del cofre, dormida, deslumbrada) o, la de Ravenclaw durante la
+    /// visión, atraer con el hechizo Abrir (<see cref="LlaveAlada.Recoger"/>).</summary>
     public class LlaveEnCofre : Interactuable
     {
         private LlaveAlada llave; private Casa casa;
         public void Iniciar(LlaveAlada l, Casa c) { llave = l; casa = c; }
         public override string Aviso => $"E - Coger la llave de {casa}";
+        public override bool Disponible => llave != null && llave.Cogible;
         public override void Interactuar(InteraccionJugador jugador) { if (llave != null) llave.Recoger(); }
     }
 }

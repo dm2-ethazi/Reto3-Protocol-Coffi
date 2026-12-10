@@ -113,8 +113,9 @@ namespace Anuario.Api
                     if (r.responseCode == 304) { sinCambios = true; return; }
                     byte[] datos = r.downloadHandler.data;
                     var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
-                    if (datos != null && datos.Length > 0 && tex.LoadImage(datos, true))
+                    if (datos != null && datos.Length > 0 && tex.LoadImage(datos, false))
                     {
+                        CacheRetratos.Preparar(tex);
                         nueva = tex;
                         CacheRetratos.Guardar(slug, datos, r.GetResponseHeader("ETag"));
                     }

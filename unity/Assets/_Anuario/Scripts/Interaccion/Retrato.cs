@@ -6,7 +6,9 @@ namespace Anuario.Interaccion
     /// Retrato tapado por una cortina de terciopelo de dos paños (hijo "Cortina", <see cref="Anuario.Ambiente.CortinaTerciopelo"/>;
     /// si no la hay, el "Velo" viejo de un solo paño). Con E la cortina se recoge a los lados,
     /// un foco ilumina el cuadro y la cámara se acerca a "Punto_Retrato". Con E o Esc se vuelve:
-    /// la cámara regresa al jugador y la cortina se cierra.
+    /// la cámara regresa al jugador. La primera vez la cortina se cierra al volver; una vez descubierto, el cuadro se queda
+    /// abierto (se guarda con la partida) y lo que dice cambia según la partida: saluda distinto si ya le conoces, habla
+    /// de la prueba de su ala, agradece el emblema de su casa y comenta cuando el elfo es libre o el anuario aparece.
     /// El prefab mira hacia -Z (el muro está en z = 0 y la sala delante).
     /// </summary>
     public class Retrato : InteractuableConFoco
@@ -47,11 +49,26 @@ namespace Anuario.Interaccion
         private AudioSource voz;
         private float hablaHasta, proximaFrase, fase;
         private Anuario.Juego.Alumno alumno;
+        private bool descubierto;          // ya mirado en esta partida: la cortina se queda recogida
+        private int visitas;
+        private Anuario.Juego.Casa? casaAla;  // la casa del ala donde cuelga (por el nombre del objeto)
+        private Texture pintado;
+        private int ultimoComentario = -1;
+        private static readonly string[] FrasesAmbiente = {
+            "Las paredes crujen más que antes... date prisa.", "Desde aquí oigo a Dobby llorar en la sala común.",
+            "Cuando la mazmorra se hundió, el anuario cayó a las criptas. Nadie ha vuelto a verlo.",
+            "No te fíes de la oscuridad: algo se mueve entre los escombros.", "Hace siglos que no veía la luz de una varita." };
         private static readonly string[] TrasLaCortina = {
             "¡Eh, tú! Corre la cortina, que aquí dentro no se ve nada.", "¿Hay alguien ahí? Hace años que nadie me visita.",
             "Psst... Ábreme y te cuento cómo salir de aquí.", "¡Por fin unos pasos! Aparta este trapo, anda." };
 
         public override string Aviso => "E - Ver retrato";
+        /// <summary>Slug del personaje de este cuadro (vacío hasta Start si se reparte por orden).</summary>
+        public string Slug => slug;
+        /// <summary>Lo que se ve ahora en el lienzo (la foto de la API o el óleo de repuesto), para el anuario.</summary>
+        public Texture Lienzo => pintado;
+        /// <summary>¿Ya lo ha descubierto el jugador?</summary>
+        public bool Descubierto => descubierto;
 
         /// <summary>Hacia dónde mira el cuadro (hacia la sala).</summary>
         private Vector3 Salida => -transform.forward;
@@ -111,7 +128,7 @@ namespace Anuario.Interaccion
         public override void Enfocado(bool si)
         {
             enfocado = si;
-            if (si && !Abierto && Time.time - ultimaCampanilla > 1f && campanilla != null)
+            if (si && !Abierto && !descubierto && Time.time - ultimaCampanilla > 1f && campanilla != null)
             {
                 ultimaCampanilla = Time.time;
                 campanilla.Play();
@@ -124,6 +141,9 @@ namespace Anuario.Interaccion
             if (string.IsNullOrWhiteSpace(slug)) slug = Anuario.Interaccion.FichaPersonaje.SlugDeExpositor(Indice());
             if (string.IsNullOrWhiteSpace(slug)) { Debug.LogWarning($"Retrato '{name}': sin slug; abrirá una ficha vacía.", this); return; }
             FichaPersonaje.Registrar(slug);
+            if (Anuario.Juego.Progreso.TryCasa(name, out var ca)) casaAla = ca;
+            descubierto = FichaPersonaje.EstaDescubierto(slug);
+            if (descubierto) { if (cortina != null) cortina.Apertura = 1f; else AlAvanzarVelo(1f); }
             PintarLienzo(Anuario.Interaccion.LienzoRepuesto.Para(slug, null));
             Anuario.Api.ClienteApi.Reconectar += Cargar;
             Cargar();
@@ -185,6 +205,7 @@ namespace Anuario.Interaccion
             var lienzo = transform.Find("Lienzo");
             var r = lienzo != null ? lienzo.GetComponentInChildren<Renderer>() : null;
             if (r == null) return;
+            pintado = tex;
             var bloque = new MaterialPropertyBlock();
             r.GetPropertyBlock(bloque);
             bloque.SetTexture("_BaseMap", tex);
@@ -194,14 +215,78 @@ namespace Anuario.Interaccion
         protected override void AlEmpezar()
         {
             luz.enabled = true;
+            bool primera = !descubierto;
+            descubierto = true; visitas++;
             FichaPersonaje.Abrir(slug, imagen);
-            var p = Anuario.Api.ClienteApi.EnMemoria(slug);
-            var a = Alumno();
             string quien = Quien();
-            if (p != null) Hablar(quien, $"Soy {Anuario.Api.TextoFicha.Campo(p.nombre)}, de {Anuario.Api.TextoFicha.Casa(p.casa)}. Mira mi ficha del anuario.");
-            else Hablar(quien, a != null ? $"Soy {a.nombre}, de {a.casa}. «{a.frase}»" : "Hace tanto que nadie me mira...");
+            Hablar(quien, primera ? Presentacion() : Saludo());
+            var consejo = Consejo();
+            if (!string.IsNullOrEmpty(consejo)) Hablar(quien, consejo);
+        }
+
+        // ------------------------------------------------------------------ lo que dice (cambia con la partida)
+        private string Nombre()
+        {
+            var p = Anuario.Api.ClienteApi.EnMemoria(slug);
+            if (p != null && !string.IsNullOrWhiteSpace(p.nombre)) return Anuario.Api.TextoFicha.Campo(p.nombre);
+            var a = Alumno();
+            return a != null ? a.nombre : LienzoRepuesto.NombreDeSlug(slug);
+        }
+
+        private string CasaPersonaje()
+        {
+            var p = Anuario.Api.ClienteApi.EnMemoria(slug);
+            if (p != null && !string.IsNullOrWhiteSpace(p.casa)) return Anuario.Api.TextoFicha.Casa(p.casa);
+            return casaAla.HasValue ? casaAla.Value.ToString() : null;
+        }
+
+        /// <summary>La primera vez que se corre la cortina.</summary>
+        private string Presentacion()
+        {
+            string casa = CasaPersonaje();
+            return $"¡Luz, por fin! Soy {Nombre()}{(string.IsNullOrEmpty(casa) ? "" : ", de " + casa)}. Dejaré la cortina abierta: ya no quiero volver a la oscuridad.";
+        }
+
+        /// <summary>Las veces siguientes: según cómo va la partida.</summary>
+        private string Saludo()
+        {
+            if (Anuario.Juego.Progreso.AnuarioEncontrado) return Anuario.Juego.Progreso.UltimaPagina ? "¡El anuario está completo! Sal antes de que la mazmorra termine de hundirse." : "¡Llevas el anuario! Le falta la última página: está en el cofre de las criptas.";
+            if (Anuario.Juego.Progreso.ElfoLibre) return "Dicen que Dobby por fin es libre. Hacía años que no oía reír a nadie aquí abajo.";
+            if (casaAla.HasValue && Anuario.Juego.Progreso.Colocado(casaAla.Value))
+                return $"Has devuelto el emblema de {casaAla.Value} al anuario. Mi casa no lo olvidará.";
+            if (casaAla.HasValue && Anuario.Juego.Progreso.JaulaAbierta(casaAla.Value))
+                return $"¡La jaula de {casaAla.Value} está abierta! Coge el emblema y llévalo al atril.";
+            if (visitas == 2) return "¿Otra vez tú? Me alegra; las visitas escasean desde el derrumbe.";
+            return $"Hola de nuevo. Sigo aquí, {(Anuario.Juego.Progreso.NumColocados == 0 ? "esperando a que alguien devuelva un emblema" : $"contando emblemas: ya van {Anuario.Juego.Progreso.NumColocados}")}.";
+        }
+
+        /// <summary>Lo que aconseja: la prueba de su ala si aún no está superada; si no, el siguiente paso de la partida.</summary>
+        private string Consejo()
+        {
+            if (casaAla.HasValue && !Anuario.Juego.Progreso.Colocado(casaAla.Value) && !Anuario.Juego.Progreso.JaulaAbierta(casaAla.Value)
+                && Anuario.Juego.Progreso.RejaAbierta(casaAla.Value.ToString()))
+            {
+                var pista = Anuario.Juego.Progreso.PistaPrueba(casaAla.Value);
+                return $"{Anuario.Juego.Progreso.NombrePrueba(casaAla.Value)}: " + pista + ".";
+            }
             var obj = Anuario.Juego.Progreso.Objetivo();
-            if (!string.IsNullOrEmpty(obj)) Hablar(quien, "Un consejo: " + char.ToLower(obj[0]) + obj.Substring(1) + ".");
+            return string.IsNullOrEmpty(obj) ? null : "Un consejo: " + char.ToLower(obj[0]) + obj.Substring(1) + ".";
+        }
+
+        /// <summary>Cuando el jugador pasa cerca de un cuadro ya descubierto: un comentario, sin repetir el último.</summary>
+        private string Comentario()
+        {
+            var opciones = new System.Collections.Generic.List<string>(FrasesAmbiente);
+            if (casaAla.HasValue && !Anuario.Juego.Progreso.Colocado(casaAla.Value) && Anuario.Juego.Progreso.RejaAbierta(casaAla.Value.ToString()))
+                opciones.Add("Recuerda: " + Anuario.Juego.Progreso.PistaPrueba(casaAla.Value) + ".");
+            if (casaAla.HasValue && Anuario.Juego.Progreso.Colocado(casaAla.Value)) opciones.Add($"El emblema de {casaAla.Value} vuelve a brillar en el anuario. Gracias.");
+            if (Anuario.Juego.Progreso.ElfoLibre) opciones.Add("Dobby pasó por aquí dando saltos. Nunca lo había visto sonreír.");
+            if (Anuario.Juego.Progreso.Vision) opciones.Add("Tus ojos brillan en azul... has mirado en la bola de la torre, ¿verdad?");
+            var a = Alumno(); if (a != null && !string.IsNullOrWhiteSpace(a.frase)) opciones.Add($"«{a.frase}»");
+            int i = Random.Range(0, opciones.Count);
+            if (i == ultimoComentario && opciones.Count > 1) i = (i + 1) % opciones.Count;
+            ultimoComentario = i;
+            return opciones[i];
         }
         protected override void AlTerminar()
         {
@@ -220,7 +305,17 @@ namespace Anuario.Interaccion
 
         protected override void AlAvanzar(float k)
         {
-            if (cortina != null) cortina.Apertura = k;
+            // descubierto: al volver la cortina no se cierra
+            float kc = descubierto ? Mathf.Max(k, cortina != null ? cortina.Apertura : velo != null ? aperturaVelo : 0f) : k;
+            if (cortina != null) cortina.Apertura = kc;
+            AlAvanzarVelo(kc);
+            luz.intensity = intensidadLuz * k;
+        }
+
+        private float aperturaVelo;
+        private void AlAvanzarVelo(float k)
+        {
+            aperturaVelo = k;
             if (velo != null)
             {
                 // se recoge hacia el lado izquierdo con una leve ondulación, como una tela al correrse
@@ -229,7 +324,6 @@ namespace Anuario.Interaccion
                 velo.localScale = new Vector3(veloEscala.x * s, veloEscala.y * (1f - onda * 0.5f), veloEscala.z * (1f + onda * 6f));
                 velo.localPosition = veloPos + new Vector3(-medioAncho * (1f - s) * veloEscala.x, 0f, 0f);
             }
-            luz.intensity = intensidadLuz * k;
         }
         // ------------------------------------------------------------------ retrato vivo
         /// <summary>El alumno de este retrato (de DatosAnuario: hoy local, luego la API), repartidos por orden de nombre.</summary>
@@ -269,12 +363,12 @@ namespace Anuario.Interaccion
                 brillo.intensity = Mathf.MoveTowards(brillo.intensity, objetivo, Time.deltaTime * intensidadBrillo * 5f);
                 brillo.enabled = brillo.intensity > 0.01f;
             }
-            // al acercarse con la cortina corrida, llama la atención desde dentro (cada 25-40 s como mucho)
+            // al acercarse: con la cortina corrida llama la atención desde dentro; ya descubierto, comenta algo de la partida
             var cam = Camera.main;
             if (cam == null || Abierto || Time.time < proximaFrase || Anuario.Juego.MenuPrincipal.Activo) return;
             if (Vector3.Distance(cam.transform.position, punto.position) > distanciaHablar * Escala) return;
-            proximaFrase = Time.time + Random.Range(25f, 40f);
-            Hablar(Quien(), TrasLaCortina[Random.Range(0, TrasLaCortina.Length)]);
+            proximaFrase = Time.time + (descubierto ? Random.Range(35f, 60f) : Random.Range(25f, 40f));
+            Hablar(Quien(), descubierto ? Comentario() : TrasLaCortina[Random.Range(0, TrasLaCortina.Length)]);
         }
 
         /// <summary>Campanilla de reserva sintetizada (dos parciales que se apagan), por si falta la grabada.</summary>

@@ -10,7 +10,8 @@ namespace Anuario.Interaccion
     ///  - dentro de un cofre (a menos de 1 m): aparece flotando encima cuando el cofre se abre;
     ///  - junto a un sello (a menos de 2,5 m): aparece cuando el sello se rompe;
     ///  - el de Ravenclaw está escrito con tinta invisible: solo se ve (y se puede coger) con Lumos encendido y cerca;
-    ///  - dentro de una jaula (a menos de 1,5 m): aparece cuando la jaula sube (al derribar las llaves aladas de su casa).
+    ///  - en la jaula de su casa (se busca por el nombre, Jaula_&lt;Casa&gt;): se ve dentro desde el principio, colgado y
+    ///    meciéndose con ella, pero no se puede coger hasta que la jaula sube (al conseguir las llaves de su casa).
     /// </summary>
     public class Emblema : Interactuable
     {
@@ -28,13 +29,14 @@ namespace Anuario.Interaccion
         private float aparicion;
 
         public override string Aviso => $"E - Coger el emblema de {casa}";
-        public override bool Disponible => Visible;
+        public override bool Disponible => Visible && (jaula == null || jaula.Abierta);
+        private Vector3 enJaula;   // posición dentro de la jaula, en el espacio de la jaula
+        private bool soltado;
 
         private bool Visible =>
             !Progreso.Encontrado(casa)
             && (cofre == null || cofre.Abierto)
             && (sello == null || sello.Roto)
-            && (jaula == null || jaula.Abierta)
             && (jaula != null || !soloLumos || (Hechizos.LumosActivo && Vector3.Distance(Hechizos.PosicionVarita, transform.position) < distanciaLumos));
 
         private void Start()
@@ -44,8 +46,23 @@ namespace Anuario.Interaccion
             soloLumos = casa == Casa.Ravenclaw;
             cofre = Cercano<Cofre>(1.0f);
             sello = Cercano<Sello>(2.5f);
-            jaula = Cercano<JaulaEmblema>(1.5f);
-            if (jaula != null) { cofre = null; sello = null; soloLumos = false; }   // dentro de su jaula: lo abren las llaves aladas
+            // su jaula es la de su casa, esté donde esté (antes se buscaba a 1,5 m y, si quedaba más lejos, el emblema se
+            // podía coger sin abrirla)
+            jaula = null;
+            foreach (var j in FindObjectsByType<JaulaEmblema>(FindObjectsSortMode.None))
+                if (Progreso.TryCasa(j.name, out var cj) && cj == casa) jaula = j;
+            if (jaula != null)
+            {
+                cofre = null; sello = null; soloLumos = false;   // dentro de su jaula: lo abren las llaves aladas
+                // al centro de la jaula, un poco por debajo, y se queda ahí aunque la jaula se meza
+                var rs = jaula.GetComponentsInChildren<Renderer>();
+                if (rs.Length > 0 && !Progreso.JaulaAbierta(casa))   // jaula ya abierta en la partida guardada: se queda donde está
+                {
+                    var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                    transform.position = b.center - Vector3.up * b.extents.y * 0.25f;
+                }
+                enJaula = jaula.transform.InverseTransformPoint(transform.position);
+            }
             // sin la caja "Colision" (su render está apagado: si se encendiera, el emblema saldría dentro de un cubo)
             renders = System.Array.FindAll(GetComponentsInChildren<Renderer>(), r => r.name != "Colision");
             colisiones = GetComponentsInChildren<Collider>();
@@ -54,8 +71,9 @@ namespace Anuario.Interaccion
             brillo = new GameObject("Brillo").AddComponent<Light>();
             brillo.transform.SetParent(transform, false);
             brillo.transform.localPosition = Vector3.up * 0.2f;
-            brillo.type = LightType.Point; brillo.range = 2.2f; brillo.shadows = LightShadows.None;
-            brillo.color = soloLumos ? new Color(0.55f, 0.7f, 1f) : new Color(1f, 0.82f, 0.45f);
+            // brillo tenue: es un juego oscuro y el emblema se tiene que ver, no deslumbrar
+            brillo.type = LightType.Point; brillo.range = 1.3f; brillo.shadows = LightShadows.None;
+            brillo.color = soloLumos ? new Color(0.45f, 0.6f, 0.9f) : new Color(0.9f, 0.68f, 0.38f);
             Mostrar(0f);
         }
 
@@ -72,6 +90,22 @@ namespace Anuario.Interaccion
 
         private void Update()
         {
+            if (jaula != null && !Progreso.Encontrado(casa))
+            {
+                // encerrado: cuelga en la jaula y se mece con ella; al abrirse se queda flotando donde estaba
+                // en cuanto se consiguen las llaves se suelta: la jaula sube sola y el emblema se queda abajo
+                bool suelto = jaula.Abierta || Progreso.JaulaAbierta(casa);
+                if (!suelto) transform.position = jaula.transform.TransformPoint(enJaula);
+                else if (!soltado) { soltado = true; basePos = transform.position; }
+                if (soltado) transform.position = basePos + Vector3.up * 0.05f * Mathf.Sin(Time.time * 2f);
+                if (!soltado)
+                {
+                    aparicion = 1f; Mostrar(1f);
+                    foreach (var c in colisiones) c.enabled = false;
+                    transform.Rotate(0f, 15f * Time.deltaTime, 0f, Space.World);
+                    return;
+                }
+            }
             aparicion = Mathf.MoveTowards(aparicion, Visible ? 1f : 0f, Time.deltaTime * (soloLumos ? 3f : 1.2f));
             Mostrar(aparicion);
             if (aparicion > 0f)
@@ -88,12 +122,12 @@ namespace Anuario.Interaccion
             bool ver = k > 0.02f;
             foreach (var r in renders) r.enabled = ver;
             foreach (var c in colisiones) c.enabled = ver;
-            if (brillo != null) brillo.intensity = 1.6f * k;
+            if (brillo != null) brillo.intensity = 0.45f * k * (0.85f + 0.15f * Mathf.Sin(Time.time * 1.7f));
         }
 
         public override void Interactuar(InteraccionJugador jugador)
         {
-            if (!Visible) return;
+            if (!Disponible) return;
             Progreso.Encontrar(casa);
             gameObject.SetActive(false);
         }

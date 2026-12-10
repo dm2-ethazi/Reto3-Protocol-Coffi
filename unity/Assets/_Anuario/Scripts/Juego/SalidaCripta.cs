@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 namespace Anuario.Juego
 {
     /// <summary>
-    /// Salida de la cripta (final del juego). Una losa de piedra (hijo "Losa") tapa el paso hasta que se coge el anuario
+    /// Salida de la cripta (final del juego). Una losa de piedra (hijo "Losa") tapa el paso hasta que se coge la última página del anuario
     /// perdido con el elfo ya libre: entonces se hunde en el suelo y deja ver la luz de fuera. Al entrar en el volumen
     /// (este objeto, con su caja) la pantalla se funde a blanco y sale el final: tiempo de la partida, jugar otra vez o salir.
     /// </summary>
@@ -20,7 +20,7 @@ namespace Anuario.Juego
         private bool abriendo, final;
         private GUIStyle titulo, texto;
 
-        private bool Puede => Progreso.ElfoLibre && Progreso.AnuarioEncontrado;
+        private bool Puede => Progreso.ElfoLibre && Progreso.AnuarioEncontrado && Progreso.UltimaPagina;
 
         private void Start()
         {
@@ -37,11 +37,22 @@ namespace Anuario.Juego
 
         private void OnDestroy() => Progreso.Cambio -= Comprobar;
 
+        private bool pedida;
+
+        /// <summary>Con el anuario y el elfo libre: el elfo aparece y abre la losa con un chasquido (si no está, se abre sola).</summary>
         private void Comprobar()
         {
-            if (!Puede || abriendo || abierta >= 1f) return;
+            if (!Puede || abriendo || abierta >= 1f || pedida) return;
+            pedida = true;
+            var elfo = ElfoEncadenado.Instancia;
+            if (elfo != null && elfo.PuedeAparecer) elfo.AparecerEnSalida(losa != null ? losa.position : transform.position, AbrirLosa);
+            else AbrirLosa();
+        }
+
+        private void AbrirLosa()
+        {
             abriendo = true;
-            Progreso.Avisar("Al coger el anuario, una losa se hunde en la pared del fondo: ¡la salida!");
+            Progreso.Avisar("Una losa se hunde en la pared del fondo: ¡la salida!");
             if (sonidoLosa != null && losa != null) AudioSource.PlayClipAtPoint(sonidoLosa, losa.position, 1f);
         }
 
@@ -86,7 +97,7 @@ namespace Anuario.Juego
             GUI.Label(new Rect(panel.x, h * 0.25f, panel.width, h * 0.1f), "Has escapado de la cripta", titulo);
             Anuario.Interfaz.EstiloUI.Separador(panel.x + panel.width * 0.2f, h * 0.355f, panel.width * 0.6f);
             GUI.Label(new Rect(w * 0.22f, h * 0.38f, w * 0.56f, h * 0.14f),
-                $"Con el anuario perdido bajo el brazo y el elfo libre, sales a la luz.\nTiempo: {seg / 60}:{seg % 60:00}", texto);
+                $"Con el anuario completo bajo el brazo y Dobby libre, sales a la luz.\n{Progreso.NumPaginas} de {Progreso.TotalPaginas} páginas sueltas · {Anuario.Interaccion.FichaPersonaje.Descubiertos} de {Anuario.Interaccion.FichaPersonaje.Total} retratos\nTiempo: {seg / 60}:{seg % 60:00}", texto);
             float bw = w * 0.25f, bh = h * 0.07f;
             var rJugar = new Rect(w / 2 - bw - 10, h * 0.58f, bw, bh); var rSalir = new Rect(w / 2 + 10, h * 0.58f, bw, bh);
             if (Anuario.Interfaz.EstiloUI.Boton(rJugar, "Jugar otra vez"))

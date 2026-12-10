@@ -205,7 +205,7 @@ namespace Anuario.Magia
             punto = Objetivo(alcanceAbrir, out var golpe, out bool hay);
             if (!hay) return null;
             var it = golpe.collider.GetComponentInParent<Interactuable>();
-            return (it is Reja || it is Cofre || it is Sello) && it.Disponible ? it : null;
+            return (it is Reja || it is Cofre || it is Sello || it is Anuario.Juego.LlaveEnCofre) && it.Disponible ? it : null;
         }
 
         private void LanzarAbrir()

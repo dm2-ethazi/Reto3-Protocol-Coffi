@@ -5,8 +5,9 @@ namespace Anuario.Interaccion
 {
     /// <summary>
     /// Atril con el libro del anuario. Con E la cámara se acerca al libro y se abre en pantalla
-    /// el índice (portada y una página por casa, datos en un IndiceAnuario). A/D o flechas pasan
-    /// página; E o Esc cierran.
+    /// el libro: portada, crónica de la partida, galería de retratos descubiertos, una página por casa (con su prueba;
+    /// datos en un IndiceAnuario) y las páginas sueltas recuperadas de los cofres (<see cref="Anuario.Juego.Recuerdos"/>).
+    /// A/D o flechas pasan página; E o Esc cierran.
     /// </summary>
     public class Atril : InteractuableConFoco
     {
@@ -14,6 +15,12 @@ namespace Anuario.Interaccion
         [Tooltip("Altura del libro sobre la base del atril, en metros")]
         [SerializeField] private float alturaLibro = 1.15f;
         [SerializeField] private float distanciaFoco = 0.9f;
+        // la tapa del atril (medida en la malla atril.fbx): sube hacia -Z unos 15° y su centro queda a 1,2 m del suelo.
+        // Antes el libro se ponía a la altura del foco de la cámara (1,15 m) y quedaba metido dentro de la tapa.
+        [Tooltip("Inclinación de la tapa del atril (grados; el borde bajo hacia el lector, +Z)")]
+        [SerializeField] private float inclinacionTapa = 15f;
+        [Tooltip("Centro de la cara de arriba de la tapa, en metros locales del atril")]
+        [SerializeField] private Vector3 centroTapa = new Vector3(0f, 1.222f, 0.025f);
 
         private int pagina;            // 0 = portada, 1.. = casas
         private float aparicion;       // 0..1 para el fundido del libro en pantalla
@@ -34,15 +41,43 @@ namespace Anuario.Interaccion
         }
 
         // portada + una página por casa + las páginas sueltas (coleccionables de los cofres)
-        private int TotalPaginasLibro => (indice != null ? indice.casas.Count : 0) + 1 + Anuario.Juego.Progreso.TotalPaginas;
+        // portada + crónica + galería de retratos + una por casa + las páginas sueltas
+        private const int Extra = 2;
+        private int TotalPaginasLibro => (indice != null ? indice.casas.Count : 0) + 1 + Extra + Anuario.Juego.Progreso.TotalPaginas;
+
+        // el anuario de verdad, abierto sobre el atril: con los cuatro emblemas se coge (final del juego)
+        private Anuario.Juego.LibroAnuario libro;
+
+        private void Start()
+        {
+            if (Anuario.Juego.Progreso.AnuarioEncontrado) return;
+            var giro = transform.rotation * Quaternion.Euler(inclinacionTapa, 0f, 0f);
+            // apoyado en la tapa: el lomo baja por la pendiente y las tapas del libro (1 cm) quedan encima
+            libro = Anuario.Juego.LibroAnuario.Crear(transform, transform.TransformPoint(centroTapa) + giro * Vector3.up * 0.011f * Escala, giro, Escala * 0.95f);
+        }
+
+        private bool EmblemaEnMano
+        {
+            get { foreach (var c in Anuario.Juego.Progreso.Orden) if (Anuario.Juego.Progreso.EnMano(c)) return true; return false; }
+        }
+
+        private bool PuedeCoger => libro != null && Anuario.Juego.Progreso.Completo && !Anuario.Juego.Progreso.AnuarioEncontrado && !EmblemaEnMano;
+
+        public override bool Disponible => base.Disponible && !Anuario.Juego.AnuarioPerdido.EnCurso;
+
+        public override void Interactuar(InteraccionJugador j)
+        {
+            if (PuedeCoger) { Anuario.Juego.AnuarioPerdido.DesdeAtril(libro); libro = null; return; }
+            base.Interactuar(j);
+        }
 
         protected override void AlEmpezar() { pagina = 0; Anuario.Juego.Progreso.ColocarEnAtril(); }
         public override string Aviso
         {
             get
             {
-                foreach (var c in Anuario.Juego.Progreso.Orden)
-                    if (Anuario.Juego.Progreso.EnMano(c)) return "E - Colocar el emblema en el anuario";
+                if (EmblemaEnMano) return "E - Colocar el emblema en el anuario";
+                if (PuedeCoger) return "E - Coger el anuario";
                 return "E - Leer el anuario";
             }
         }
@@ -99,23 +134,35 @@ namespace Anuario.Interaccion
             var ad = new Rect(der.x + m, der.y + m, der.width - 2 * m, der.height - 2 * m);
             if (pagina == 0)
             {
-                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.25f, ai.width, ai.height * 0.3f), indice.titulo, titulo);
-                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.5f, ai.width, ai.height * 0.3f), indice.subtitulo, cuerpo);
-                string lista = "<b>Índice</b>\n\n";
-                for (int i = 0; i < indice.casas.Count; i++) lista += $"{i + 1}.  {indice.casas[i].nombre}  ·  {indice.casas[i].ala}\n";
+                // portada: título, presentación y el progreso de la partida; a la derecha, el índice
+                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.04f, ai.width, ai.height * 0.2f), indice.titulo, titulo);
+                var centro = new GUIStyle(cuerpo) { alignment = TextAnchor.UpperCenter };
+                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.2f, ai.width, ai.height * 0.08f), $"<i>{indice.subtitulo}</i>", centro);
+                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.32f, ai.width, ai.height * 0.68f),
+                    "Este libro guarda a los alumnos y maestros cuyos retratos cuelgan en la mazmorra. " +
+                    "Cada casa selló su página con un emblema: encuéntralo en su ala, tráelo al atril y la página volverá a escribirse.\n\n" +
+                    $"<b>Emblemas colocados:</b> {Anuario.Juego.Progreso.NumColocados} de {Anuario.Juego.Progreso.Orden.Length}\n" +
+                    $"<b>Retratos descubiertos:</b> {FichaPersonaje.Descubiertos} de {FichaPersonaje.Total}\n" +
+                    $"<b>Páginas sueltas:</b> {Anuario.Juego.Progreso.NumPaginas} de {Anuario.Juego.Progreso.TotalPaginas}", cuerpo);
+                string lista = "<b>Índice</b>\n\n2.  Crónica de la partida\n3.  Galería de retratos\n";
+                for (int i = 0; i < indice.casas.Count; i++) lista += $"{i + 2 + Extra}.  {indice.casas[i].nombre}  ·  {indice.casas[i].ala}\n";
+                if (Anuario.Juego.Progreso.TotalPaginas > 0) lista += $"{indice.casas.Count + 2 + Extra}.  Páginas sueltas\n";
                 GUI.Label(ad, lista, cuerpo);
             }
-            else if (pagina > indice.casas.Count)
+            else if (pagina == 1) Cronica(ai, ad);
+            else if (pagina == 2) Galeria(ai, ad);
+            else if (pagina > indice.casas.Count + Extra)
             {
-                PaginaSuelta(pagina - indice.casas.Count - 1, ai, ad);
+                PaginaSuelta(pagina - indice.casas.Count - 1 - Extra, ai, ad);
             }
             else
             {
-                var c = indice.casas[pagina - 1];
+                var c = indice.casas[pagina - 1 - Extra];
                 if (Anuario.Juego.Progreso.TryCasa(c.nombre, out var casa) && !Anuario.Juego.Progreso.Colocado(casa))
                 {
                     GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.3f, ai.width, ai.height * 0.4f), c.nombre, titulo);
-                    GUI.Label(ad, $"<i>La página está en blanco.</i>\n\nFalta el emblema de {c.nombre}: búscalo en su ala y tráelo al atril.", cuerpo);
+                    GUI.Label(ad, $"<i>La página está en blanco.</i>\n\nFalta el emblema de {c.nombre}: búscalo en su ala y tráelo al atril.\n\n" +
+                                  $"<b>{Anuario.Juego.Progreso.NombrePrueba(casa)}</b>\n{Mayuscula(Anuario.Juego.Progreso.PistaPrueba(casa))}.", cuerpo);
                     GUI.color = new Color(1, 1, 1, aparicion);
                     GUI.Label(new Rect(izq.x, izq.yMax - h * 0.05f, pw * 2, h * 0.04f),
                         $"Página {pagina + 1} de {TotalPaginasLibro}   ·   A / D pasar página   ·   E / Esc cerrar", pie);
@@ -126,9 +173,10 @@ namespace Anuario.Interaccion
                 titulo.normal.textColor = Color.Lerp(c.color, new Color(0.2f, 0.1f, 0.05f), 0.45f);
                 GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.25f), c.nombre, titulo);
                 titulo.normal.textColor = tc;
-                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.22f, ai.width, ai.height * 0.6f), $"<i>«{c.lema}»</i>\n\nSus retratos están en {c.ala}.", cuerpo);
+                string prueba = Anuario.Juego.Progreso.TryCasa(c.nombre, out var cs) ? $"\n\n<b>{Anuario.Juego.Progreso.NombrePrueba(cs)}:</b> superada. El emblema vuelve a brillar en esta página." : "";
+                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.22f, ai.width, ai.height * 0.75f), $"<i>«{c.lema}»</i>\n\nSus retratos están en {c.ala}.{prueba}", cuerpo);
                 string lista = "<b>Retratos</b>\n\n";
-                foreach (var r in c.retratos) lista += "·  " + r + "\n";
+                foreach (var r in RetratosDe(c.nombre)) lista += "·  " + r + "\n";
                 GUI.Label(ad, lista, cuerpo);
             }
             GUI.color = new Color(1, 1, 1, aparicion);
@@ -137,34 +185,140 @@ namespace Anuario.Interaccion
             GUI.color = col;
         }
 
-        /// <summary>Una página suelta: si se ha encontrado, las fotos y nombres de los alumnos que lleva; si no, dónde buscarla.</summary>
+        /// <summary>
+        /// Los personajes de los cuadros de esa casa (retratos de la sala cuyo nombre lleva la casa), con el nombre que da
+        /// la API; si aún no ha llegado su ficha, el del slug.
+        /// </summary>
+        private System.Collections.Generic.List<string> RetratosDe(string casa)
+        {
+            var lista = new System.Collections.Generic.List<string>();
+            var todos = FindObjectsByType<Retrato>(FindObjectsSortMode.None);
+            System.Array.Sort(todos, (x, y) => string.CompareOrdinal(x.name, y.name));
+            foreach (var r in todos)
+            {
+                if (!r.name.Contains(casa) || string.IsNullOrWhiteSpace(r.Slug)) continue;
+                var p = Anuario.Api.ClienteApi.EnMemoria(r.Slug);
+                string nombre = p != null && !string.IsNullOrWhiteSpace(p.nombre) ? Anuario.Api.TextoFicha.Limpiar(p.nombre) : LienzoRepuesto.NombreDeSlug(r.Slug);
+                if (!lista.Contains(nombre)) lista.Add(nombre);
+            }
+            if (lista.Count == 0) lista.Add("<i>sin retratos en su ala</i>");
+            return lista;
+        }
+
+        private static string Mayuscula(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
+
+        /// <summary>Una página suelta: si se ha encontrado, el recuerdo que cuenta y su pista; si no, dónde buscarla.</summary>
         private void PaginaSuelta(int n, Rect ai, Rect ad)
         {
             int total = Anuario.Juego.Progreso.TotalPaginas;
-            GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.2f), $"Página suelta {n + 1}", titulo);
             if (!Anuario.Juego.Progreso.PaginaEncontrada(n))
             {
+                GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.2f), $"Página suelta {n + 1}", titulo);
                 GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.25f, ai.width, ai.height * 0.6f),
-                    $"<i>Arrancada.</i>\n\nLas páginas sueltas están guardadas en los cofres de la mazmorra.\n\nEncontradas: {Anuario.Juego.Progreso.NumPaginas} de {total}.", cuerpo);
+                    $"<i>Arrancada.</i>\n\nLas páginas sueltas están guardadas en los cofres de la mazmorra. Mira la bola de cristal: " +
+                    $"mientras dura la visión, los cofres que guardan una brillan en azul.\n\nEncontradas: {Anuario.Juego.Progreso.NumPaginas} de {total}.", cuerpo);
                 return;
             }
-            var alumnos = Anuario.Juego.DatosAnuario.DePagina(n, total);
-            GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.22f, ai.width, ai.height * 0.6f),
-                $"<i>Recuperada.</i>\n\n{alumnos.Count} alumnos de la promoción.\n\nEncontradas: {Anuario.Juego.Progreso.NumPaginas} de {total}.", cuerpo);
-            // fotos en rejilla de 2 columnas, con el nombre y la casa debajo
-            int cols = 2; float fw = (ad.width - 12f) / cols, fh = fw * 1.15f;
-            for (int i = 0; i < alumnos.Count; i++)
+            var r = Anuario.Juego.Recuerdos.De(n);
+            GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.22f), r.titulo, titulo);
+            GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.24f, ai.width, ai.height * 0.76f), r.texto, cuerpo);
+            GUI.Label(ad, $"<i>Anotado al margen:</i>\n\n{r.pista}\n\n\n<i>Página {n + 1} · encontradas {Anuario.Juego.Progreso.NumPaginas} de {total}.</i>", cuerpo);
+        }
+
+        /// <summary>Crónica: cómo va la partida, casa por casa, y lo que se ha encontrado.</summary>
+        private void Cronica(Rect ai, Rect ad)
+        {
+            GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.2f), "Crónica", titulo);
+            string t = "";
+            foreach (var c in Anuario.Juego.Progreso.Orden)
             {
-                var a = alumnos[i]; var r = new Rect(ad.x + (i % cols) * (fw + 12f), ad.y + (i / cols) * (fh + 34f), fw, fh);
-                if (r.yMax > ad.yMax) break;
-                var c = GUI.color;
-                GUI.color = new Color(0.25f, 0.18f, 0.1f, c.a); GUI.DrawTexture(r, Texture2D.whiteTexture);
-                GUI.color = c;
-                var foto = new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8);
-                if (a.foto != null) GUI.DrawTexture(foto, a.foto, ScaleMode.ScaleAndCrop);
-                else GUI.Label(foto, "<i>sin foto</i>", pie);
-                GUI.Label(new Rect(r.x, r.yMax + 2, r.width, 30f), $"<b>{a.nombre}</b>  ·  {a.casa}", pie);
+                string estado = Anuario.Juego.Progreso.Colocado(c) ? "emblema en el anuario" :
+                                Anuario.Juego.Progreso.EnMano(c) ? "emblema en tu bolsillo" :
+                                Anuario.Juego.Progreso.JaulaAbierta(c) ? "jaula abierta" :
+                                !Anuario.Juego.Progreso.RejaAbierta(c.ToString()) ? "ala cerrada" :
+                                Anuario.Juego.Progreso.LlavesTotal(c) > 0 ? $"llaves {Anuario.Juego.Progreso.LlavesCaidas(c)} de {Anuario.Juego.Progreso.LlavesTotal(c)}" : "por empezar";
+                t += $"<b>{c}</b> · {Anuario.Juego.Progreso.NombrePrueba(c).Replace("Prueba ", "")}\n    {estado}\n";
             }
+            GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.2f, ai.width, ai.height * 0.8f), t, cuerpo);
+            int cad = Anuario.Juego.Progreso.CadenasElfo;
+            string d = $"<b>Retratos descubiertos:</b> {FichaPersonaje.Descubiertos} de {FichaPersonaje.Total}\n" +
+                       $"<b>Páginas sueltas:</b> {Anuario.Juego.Progreso.NumPaginas} de {Anuario.Juego.Progreso.TotalPaginas}\n\n" +
+                       $"<b>Dobby:</b> {(cad == 0 ? "libre" : $"atado con {cad} cadena{(cad == 1 ? "" : "s")}")}\n" +
+                       $"<b>El anuario:</b> {(Anuario.Juego.Progreso.AnuarioEncontrado ? "en tus manos" : cad == 0 ? "listo para cogerlo del atril" : "sobre el atril, a falta de emblemas")}\n" +
+                       $"<b>La última página:</b> {(Anuario.Juego.Progreso.UltimaPagina ? "recuperada" : "en el cofre de las criptas")}\n\n" +
+                       (Anuario.Juego.Progreso.Vision ? $"<i>La visión de la bola dura aún {Mathf.CeilToInt(Anuario.Juego.Progreso.VisionQueda)} s.</i>\n\n" : "") +
+                       $"<b>Ahora:</b> {Anuario.Juego.Progreso.Objetivo()}";
+            GUI.Label(ad, d, cuerpo);
+        }
+
+        /// <summary>Galería: los retratos de la sala; los descubiertos con su lienzo y su nombre, los demás tapados.
+        /// Las dos páginas usan el mismo tamaño de cuadro y la rejilla va centrada (la última fila suelta, también).</summary>
+        private void Galeria(Rect ai, Rect ad)
+        {
+            var todos = FindObjectsByType<Retrato>(FindObjectsSortMode.None);
+            System.Array.Sort(todos, (x, y) => string.CompareOrdinal(x.name, y.name));
+            GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.12f), "Retratos", titulo);
+            int mitad = (todos.Length + 1) / 2;
+            float arriba = ai.height * 0.14f;
+            var zi = new Rect(ai.x, ai.y + arriba, ai.width, ai.height - arriba);
+            var zd = new Rect(ad.x, ad.y + arriba, ad.width, ad.height - arriba);
+            // mismo tamaño en las dos páginas: el que cabe en la que tiene más filas
+            const int cols = 2; const float hueco = 14f, rotulo = 26f;
+            int filas = Mathf.Max(1, Mathf.CeilToInt(mitad / (float)cols));
+            float fw = Mathf.Min((zi.width - hueco) / cols, ((zi.height - (filas - 1) * hueco) / filas - rotulo) / 1.25f);
+            Rejilla(todos, 0, mitad, zi, fw, filas);
+            Rejilla(todos, mitad, todos.Length, zd, fw, filas);
+        }
+
+        private GUIStyle nombreRetrato;
+
+        private void Rejilla(Retrato[] todos, int desde, int hasta, Rect zona, float fw, int filasMax)
+        {
+            int n = hasta - desde; if (n <= 0) return;
+            const int cols = 2; const float hueco = 14f, rotulo = 26f;
+            float fh = fw * 1.25f;
+            int filas = Mathf.CeilToInt(n / (float)cols);
+            float altoTotal = filas * (fh + rotulo) + (filas - 1) * hueco;
+            float y0 = zona.y + Mathf.Max(0f, (zona.height - altoTotal) / 2f);
+            if (nombreRetrato == null)
+            {
+                nombreRetrato = new GUIStyle(pie) { alignment = TextAnchor.UpperCenter, wordWrap = false, clipping = TextClipping.Clip, fontSize = Mathf.Max(14, Mathf.RoundToInt(Screen.height * 0.017f)) };
+            }
+            for (int i = 0; i < n; i++)
+            {
+                var ret = todos[desde + i];
+                int fila = i / cols, col = i % cols;
+                int enFila = Mathf.Min(cols, n - fila * cols);
+                float anchoFila = enFila * fw + (enFila - 1) * hueco;
+                float x0 = zona.x + (zona.width - anchoFila) / 2f;
+                var r = new Rect(x0 + col * (fw + hueco), y0 + fila * (fh + rotulo + hueco), fw, fh);
+                var c = GUI.color;
+                GUI.color = new Color(0.3f, 0.2f, 0.1f, c.a); GUI.DrawTexture(r, Texture2D.whiteTexture);
+                var foto = new Rect(r.x + 3, r.y + 3, r.width - 6, r.height - 6);
+                string nombre;
+                if (ret.Descubierto && ret.Lienzo != null)
+                {
+                    GUI.color = c; GUI.DrawTexture(foto, ret.Lienzo, ScaleMode.ScaleAndCrop);
+                    var p = Anuario.Api.ClienteApi.EnMemoria(ret.Slug);
+                    nombre = NombreCorto(p != null && !string.IsNullOrWhiteSpace(p.nombre) ? Anuario.Api.TextoFicha.Limpiar(p.nombre) : LienzoRepuesto.NombreDeSlug(ret.Slug));
+                }
+                else
+                {
+                    GUI.color = new Color(0.35f, 0.06f, 0.07f, c.a); GUI.DrawTexture(foto, Texture2D.whiteTexture);   // terciopelo
+                    GUI.color = c; nombre = "<i>tras la cortina</i>";
+                }
+                GUI.color = c;
+                GUI.Label(new Rect(r.x - hueco / 2f, r.yMax + 2, r.width + hueco, rotulo), nombre, nombreRetrato);
+            }
+        }
+
+        /// <summary>Nombre y apellido: sin lo que va entre paréntesis ni los segundos nombres ("Hermione Jean Granger" → "Hermione Granger").</summary>
+        private static string NombreCorto(string n)
+        {
+            if (string.IsNullOrWhiteSpace(n)) return "";
+            n = System.Text.RegularExpressions.Regex.Replace(n, @"\s*[\(\[].*?([\)\]]|$)", "").Trim();
+            var p = n.Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
+            return p.Length <= 2 ? string.Join(" ", p) : p[0] + " " + p[p.Length - 1];
         }
 
     }

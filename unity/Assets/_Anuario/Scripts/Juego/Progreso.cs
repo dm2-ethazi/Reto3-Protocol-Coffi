@@ -10,7 +10,7 @@ namespace Anuario.Juego
     /// Progreso de la partida (de momento sin la API). En cada casa revolotean llaves aladas (<see cref="LlaveAlada"/>):
     /// derribarlas todas con el Rayo abre la jaula (<see cref="JaulaEmblema"/>) donde está su emblema. Cada emblema
     /// colocado en el atril abre la reja de la casa siguiente (Gryffindor → Hufflepuff → Ravenclaw → Slytherin) y rompe una
-    /// cadena del elfo encerrado en la sala común (<see cref="ElfoEncadenado"/>). Con los cuatro el elfo queda libre y
+    /// cadena de Dobby, el elfo encerrado en la sala común (<see cref="ElfoEncadenado"/>). Con los cuatro el elfo queda libre y
     /// abre la cámara de las criptas: se coge el anuario perdido y se escapa por la salida (<see cref="SalidaCripta"/>).
     /// Se guarda en PlayerPrefs al colocar un emblema, al abrir una jaula y al cerrar el juego.
     /// </summary>
@@ -18,7 +18,7 @@ namespace Anuario.Juego
     {
         private const string Clave = "Anuario.Progreso.v1";
         private static int encontrados, colocados, jaulas, paginas, totalPaginas;
-        private static bool introVista, notaLeida, anuarioEncontrado, escapado, cargado;
+        private static bool introVista, notaLeida, anuarioEncontrado, escapado, cargado, ultimaPagina;
         // llaves aladas: cuántas hay en cada casa y cuántas se han derribado (no se guarda: al volver a entrar revolotean otra vez)
         private static readonly int[] llavesTotal = new int[4], llavesCaidas = new int[4];
 
@@ -42,20 +42,23 @@ namespace Anuario.Juego
             }
             if (p.Length >= 7) { int.TryParse(p[5], out jaulas); escapado = p[6] == "1"; }
             if (p.Length >= 8) int.TryParse(p[7], out paginas);
+            if (p.Length >= 9) ultimaPagina = p[8] == "1";
         }
 
         public static void Guardar()
         {
             Cargar();
-            PlayerPrefs.SetString(Clave, $"{encontrados};{colocados};{(introVista ? 1 : 0)};{(notaLeida ? 1 : 0)};{(anuarioEncontrado ? 1 : 0)};{jaulas};{(escapado ? 1 : 0)};{paginas}");
+            PlayerPrefs.SetString(Clave, $"{encontrados};{colocados};{(introVista ? 1 : 0)};{(notaLeida ? 1 : 0)};{(anuarioEncontrado ? 1 : 0)};{jaulas};{(escapado ? 1 : 0)};{paginas};{(ultimaPagina ? 1 : 0)}");
             PlayerPrefs.Save();
         }
 
         public static void Borrar()
         {
             PlayerPrefs.DeleteKey(Clave);
-            encontrados = colocados = jaulas = paginas = 0; introVista = notaLeida = anuarioEncontrado = escapado = false; cargado = true;
+            encontrados = colocados = jaulas = paginas = 0; introVista = notaLeida = anuarioEncontrado = escapado = ultimaPagina = false; cargado = true;
             System.Array.Clear(llavesCaidas, 0, 4);
+            VisionHasta = 0f;
+            Anuario.Interaccion.FichaPersonaje.ReiniciarContador();   // los cuadros vuelven a estar tapados
             Cambio?.Invoke();
         }
 
@@ -67,7 +70,19 @@ namespace Anuario.Juego
         public static bool Completo => NumColocados == 4;
         public static bool IntroVista { get { Cargar(); return introVista; } set { Cargar(); introVista = value; Guardar(); } }
         public static bool NotaLeida { get { Cargar(); return notaLeida; } set { Cargar(); notaLeida = value; Cambio?.Invoke(); } }
+        /// <summary>El anuario se ha cogido del atril (con los cuatro emblemas puestos).</summary>
         public static bool AnuarioEncontrado { get { Cargar(); return anuarioEncontrado; } }
+        /// <summary>La última página del anuario (la de las firmas de la promoción), en el cofre de las criptas.</summary>
+        public static bool UltimaPagina { get { Cargar(); return ultimaPagina; } }
+
+        public static void EncontrarUltimaPagina()
+        {
+            Cargar();
+            if (ultimaPagina) return;
+            ultimaPagina = true; Guardar();
+            Avisar("La última página vuelve a su sitio: el anuario está completo");
+            Cambio?.Invoke();
+        }
 
         public static void Avisar(string texto) => Aviso?.Invoke(texto);
 
@@ -91,6 +106,36 @@ namespace Anuario.Juego
             if (quedan > 0) { Avisar(quedan == 1 ? $"Queda una llave de {c}" : $"Quedan {quedan} llaves de {c}"); Cambio?.Invoke(); return; }
             jaulas |= Bit(c); Guardar();
             Avisar($"Las llaves de {c} abren su jaula: el emblema es tuyo");
+            Cambio?.Invoke();
+        }
+
+        // ------------------------------------------------------------------ prueba de cada ala
+        /// <summary>Cada ala tiene su prueba para conseguir las llaves de su jaula (ya no es todo disparar):
+        /// Gryffindor (valor) las derriba con el Rayo; Hufflepuff (paciencia) las busca dormidas por la sala y las coge con E;
+        /// Ravenclaw (ingenio) solo las ve con la visión de la bola de cristal y las atrae con Abrir; Slytherin (astucia)
+        /// las deslumbra con Lumos y las coge del suelo antes de que despierten.</summary>
+        public static string NombrePrueba(Casa c) =>
+            c == Casa.Gryffindor ? "Prueba del valor" : c == Casa.Hufflepuff ? "Prueba de la paciencia" :
+            c == Casa.Ravenclaw ? "Prueba del ingenio" : "Prueba de la astucia";
+
+        public static string PistaPrueba(Casa c) =>
+            c == Casa.Gryffindor ? "las llaves de Gryffindor vuelan y huyen: derríbalas con el Rayo (tecla 1). Una está en el cofre tapado por escombros" :
+            c == Casa.Hufflepuff ? "las llaves de Hufflepuff duermen escondidas sobre los muebles de la cocina: búscalas y cógelas con E. Una está en el cofre sellado (hechizo Abrir)" :
+            c == Casa.Ravenclaw ? "las llaves de Ravenclaw son invisibles: mira en la bola de cristal para verlas y atráelas con el hechizo Abrir (tecla 3)" :
+            "las llaves de Slytherin solo se ven con Lumos (tecla 2): mantén la luz sobre una hasta que caiga deslumbrada y cógela con E antes de que despierte. Otra duerme bajo el sello del sarcófago";
+
+        // ------------------------------------------------------------------ visión de la bola de cristal
+        /// <summary>Hasta cuándo dura la visión de la bola: lo escondido (llaves, páginas en cofres) brilla en azul,
+        /// las llaves de Ravenclaw se dejan ver y el mapa de la galería las marca.</summary>
+        public static float VisionHasta;
+        public static bool Vision => Time.time < VisionHasta;
+        public static float VisionQueda => Mathf.Max(0f, VisionHasta - Time.time);
+
+        public static void EmpezarVision(float segundos)
+        {
+            bool nueva = !Vision;
+            VisionHasta = Time.time + segundos;
+            if (nueva) Avisar($"La visión de la bola dura {Mathf.RoundToInt(segundos)} s: lo escondido brilla en azul");
             Cambio?.Invoke();
         }
 
@@ -140,12 +185,12 @@ namespace Anuario.Juego
                 if (!EnMano(c)) continue;
                 colocados |= Bit(c); n++;
                 var abre = Siguiente(c);
-                Avisar(abre.HasValue ? $"El emblema de {c} brilla en el atril: la reja de {abre} se ha abierto y una cadena del elfo se rompe"
-                                     : $"El emblema de {c} brilla en el atril y se rompe la última cadena del elfo");
+                Avisar(abre.HasValue ? $"El emblema de {c} brilla en el atril: la reja de {abre} se ha abierto y una cadena de Dobby se rompe"
+                                     : $"El emblema de {c} brilla en el atril y se rompe la última cadena de Dobby");
             }
             if (n > 0)
             {
-                if (Completo) Avisar("El elfo es libre. Abajo, en las criptas, se oye un portón: es la salida");
+                if (Completo) Avisar("Dobby es libre y el anuario está entero: cógelo del atril. Abajo, en las criptas, se oye un portón");
                 Guardar();
                 Cambio?.Invoke();
             }
@@ -157,7 +202,7 @@ namespace Anuario.Juego
             Cargar();
             if (anuarioEncontrado) return;
             anuarioEncontrado = true; Guardar();
-            Avisar("¡Has encontrado el anuario perdido!");
+            Avisar("¡Tienes el anuario! Le falta una página: la última, en el cofre de las criptas");
             Cambio?.Invoke();
         }
 
@@ -171,13 +216,11 @@ namespace Anuario.Juego
                 if (EnMano(c)) return $"Lleva el emblema de {c} al atril del vestíbulo";
                 if (JaulaAbierta(c)) return $"Coge el emblema de {c} de su jaula";
                 int total = LlavesTotal(c), caidas = LlavesCaidas(c);
-                string pista = c == Casa.Gryffindor ? "una está en el cofre tapado por escombros (Rayo)" :
-                               c == Casa.Hufflepuff ? "una está en el cofre sellado (hechizo Abrir)" :
-                               c == Casa.Ravenclaw ? "solo se ven con Lumos" : "una duerme bajo el sello del sarcófago";
-                return total > 0 ? $"Derriba con el Rayo las llaves aladas de {c} ({caidas}/{total}): {pista}"
+                return total > 0 ? $"{NombrePrueba(c)} ({caidas}/{total} llaves): {PistaPrueba(c)}"
                                  : $"Ve a la sala de {c} y busca su jaula";
             }
-            if (!AnuarioEncontrado) return "El elfo es libre: baja a las criptas y coge el anuario perdido";
+            if (!AnuarioEncontrado) return "Coge el anuario del atril del vestíbulo: ya tiene los cuatro emblemas";
+            if (!UltimaPagina) return "Ve a ver a Dobby a la sala común y baja a las criptas: la última página del anuario está en el cofre del fondo";
             return Escapado ? "" : "Escapa de la cripta por la escalera que sube a la luz";
         }
 
@@ -275,6 +318,14 @@ namespace Anuario.Juego
                 float alto = objetivo.CalcHeight(new GUIContent("Objetivo: " + obj), ro.width);
                 Anuario.Interfaz.EstiloUI.Panel(new Rect(ro.x - 12, ro.y - 8, ro.width + 24, alto + 16));
                 GUI.color = Color.white; GUI.Label(new Rect(ro.x, ro.y, ro.width, alto), "<color=#FFB561><b>Objetivo:</b></color> " + obj, objetivo);
+            }
+            if (hud && Progreso.Vision)
+            {
+                var rv = new Rect(Screen.width - 4 * (s + 6) - 16, y0 + s + 8, 4 * (s + 6) - 6, h * 0.035f);
+                Anuario.Interfaz.EstiloUI.Panel(rv);
+                var ev = new GUIStyle(estilo) { fontSize = Mathf.RoundToInt(h * 0.019f * esc) };
+                ev.normal.textColor = new Color(0.6f, 0.8f, 1f);
+                GUI.color = Color.white; GUI.Label(rv, $"Visión  {Mathf.CeilToInt(Progreso.VisionQueda)} s", ev);
             }
             if (!string.IsNullOrEmpty(actual))
             {

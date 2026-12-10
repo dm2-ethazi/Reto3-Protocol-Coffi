@@ -3,8 +3,13 @@
 namespace Anuario.Interaccion
 {
     /// <summary>
-    /// Bola de cristal de la torre. Con E la cámara se acerca, la bola se ilumina, una niebla gira
-    /// dentro y aparece una imagen (flotando en el cristal) y un texto, los dos configurables.
+    /// Bola de cristal de la torre. Con E la cámara se acerca, la bola se ilumina, una niebla gira alrededor y en el
+    /// cristal aparece un símbolo mágico: el sello alquímico de la casa que toca (fuego, tierra, aire, agua; un ojo
+    /// cuando ya están las cuatro). Se dibuja encima de la bola en pantalla, así se ve siempre (el quad 3D de antes
+    /// quedaba dentro del cristal y no se veía).
+    /// Además de hablar, mirar la bola empieza la "visión" (<see cref="Anuario.Juego.Progreso.EmpezarVision"/>): durante
+    /// un rato lo escondido brilla en azul (llaves en cofres o dormidas, páginas sueltas), las llaves de Ravenclaw se
+    /// dejan ver para atraparlas con Abrir y el mapa de la galería marca dónde están. El texto dice qué falta y dónde.
     /// E o Esc para volver. La bola está en lo alto del pedestal (altura y radio en el inspector).
     /// </summary>
     public class BolaCristal : InteractuableConFoco
@@ -26,6 +31,13 @@ namespace Anuario.Interaccion
         private MaterialPropertyBlock bloque;
         private float k;
         private GUIStyle estilo;
+
+        [Tooltip("Segundos que dura la visión al mirar la bola")]
+        [SerializeField] private float duracionVision = 90f;
+        private string textoActual;
+        private Anuario.Juego.Casa? casaSimbolo;
+        private static readonly Texture2D[] simbolos = new Texture2D[5];
+        private GUIStyle estiloSimbolo;
 
         public override string Aviso => "E - Mirar la bola de cristal";
 
@@ -57,7 +69,7 @@ namespace Anuario.Interaccion
             luzExtra.shadows = LightShadows.None; luzExtra.intensity = 0f; luzExtra.enabled = false;
 
             CrearNiebla();
-            CrearVision();
+            // la imagen del inspector ya no se pone en un quad 3D (quedaba dentro del cristal): el símbolo se dibuja en OnGUI
         }
 
         private void CrearNiebla()
@@ -145,14 +157,38 @@ namespace Anuario.Interaccion
         {
             luzExtra.enabled = true;
             niebla.Play();
-            if (vision != null) vision.enabled = true;
+            casaSimbolo = null;
+            foreach (var c in Anuario.Juego.Progreso.Orden) if (!Anuario.Juego.Progreso.Colocado(c)) { casaSimbolo = c; break; }
+            textoActual = Pronostico();
+            Anuario.Juego.Progreso.EmpezarVision(duracionVision);
+            Anuario.Ambiente.Efectos.Chispas(Centro, new Color(0.5f, 0.7f, 1f), 30, 0.6f, 1.6f, 0.03f);
+        }
+
+        /// <summary>Lo que dice la bola: qué falta y dónde buscarlo, según la partida.</summary>
+        private string Pronostico()
+        {
+            string casa = casaSimbolo.HasValue ? casaSimbolo.Value.ToString() : null;
+            int llaves = 0; string sala = null;
+            foreach (var l in Anuario.Juego.LlaveAlada.Todas)
+                if (l != null && l.Pendiente && casaSimbolo.HasValue && l.CasaLlave == casaSimbolo.Value) llaves++;
+            int paginas = Anuario.Juego.Progreso.TotalPaginas - Anuario.Juego.Progreso.NumPaginas;
+            string extra = paginas > 0 ? $" Quedan {paginas} páginas sueltas en los cofres: brillan en azul." : "";
+            if (casa == null)
+                return !Anuario.Juego.Progreso.AnuarioEncontrado ? "Un ojo se abre en la niebla: el anuario del atril ya está entero. Cógelo." + extra
+                     : !Anuario.Juego.Progreso.UltimaPagina ? "Un ojo se abre en la niebla: la última página espera en el cofre de las criptas." + extra
+                     : "La bola ve la luz del día al final del túnel de las criptas. Corre." + extra;
+            if (casaSimbolo == Anuario.Juego.Casa.Ravenclaw && llaves > 0)
+                sala = $"Las {llaves} llaves de Ravenclaw se dejan ver mientras dure la visión: atráelas con el hechizo Abrir (tecla 3).";
+            else if (Anuario.Juego.Progreso.EnMano(casaSimbolo.Value)) sala = $"El emblema de {casa} pesa en tu bolsillo: llévalo al atril.";
+            else if (Anuario.Juego.Progreso.JaulaAbierta(casaSimbolo.Value)) sala = $"La jaula de {casa} está abierta: el emblema te espera.";
+            else if (llaves > 0) sala = $"Faltan {llaves} llaves de {casa}; mientras dure la visión brillan en azul, también las escondidas.";
+            return $"El símbolo de {casa} arde en el cristal. {sala}{extra}";
         }
 
         protected override void AlTerminar()
         {
             luzExtra.enabled = false;
             niebla.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-            if (vision != null) vision.enabled = false;
         }
 
         protected override void AlAvanzar(float v) => k = v;
@@ -180,13 +216,87 @@ namespace Anuario.Interaccion
 
         private void OnGUI()
         {
-            if (!Abierto || k < 0.05f || string.IsNullOrEmpty(texto)) return;
+            if (!Abierto || k < 0.05f) return;
+            DibujarSimbolo();
+            string msg = string.IsNullOrEmpty(textoActual) ? this.texto : textoActual;
+            if (string.IsNullOrEmpty(msg)) return;
             Anuario.Interfaz.EstiloUI.Empezar();
-            estilo ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontStyle = FontStyle.Italic, fontSize = Mathf.RoundToInt(Screen.height * 0.032f) };
+            estilo ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontStyle = FontStyle.Italic, fontSize = Mathf.RoundToInt(Screen.height * 0.026f) };
             estilo.normal.textColor = new Color(0.75f, 0.88f, 1f, k);
-            var r = new Rect(Screen.width * 0.15f, Screen.height * 0.08f, Screen.width * 0.7f, Screen.height * 0.12f);
+            var r = new Rect(Screen.width * 0.15f, Screen.height * 0.06f, Screen.width * 0.7f, Screen.height * 0.16f);
             Anuario.Interfaz.EstiloUI.Panel(r, k);
-            GUI.Label(new Rect(r.x + 16, r.y, r.width - 32, r.height), texto, estilo);
+            GUI.Label(new Rect(r.x + 16, r.y, r.width - 32, r.height), msg, estilo);
+        }
+
+        /// <summary>El símbolo, encima de la bola en pantalla: aparece con la niebla, late y gira despacio.</summary>
+        private void DibujarSimbolo()
+        {
+            var cam = Camera.main;
+            if (cam == null || Event.current.type != EventType.Repaint) return;
+            var c = cam.WorldToScreenPoint(Centro);
+            if (c.z <= 0f) return;
+            var borde = cam.WorldToScreenPoint(Centro + cam.transform.right * radioBola * Escala);
+            float rad = Mathf.Abs(borde.x - c.x) * 0.9f;
+            var centro = new Vector2(c.x, Screen.height - c.y);
+            float pulso = 0.8f + 0.2f * Mathf.Sin(Time.time * 2.3f);
+            var tex = Simbolo(casaSimbolo);
+            var matriz = GUI.matrix; var col = GUI.color;
+            GUIUtility.RotateAroundPivot(Time.time * 8f, centro);
+            GUI.color = new Color(0.55f, 0.78f, 1f, k * 0.35f * pulso);
+            GUI.DrawTexture(new Rect(centro.x - rad * 1.25f, centro.y - rad * 1.25f, rad * 2.5f, rad * 2.5f), tex);   // halo
+            GUI.color = new Color(0.8f, 0.92f, 1f, k * pulso);
+            GUI.DrawTexture(new Rect(centro.x - rad, centro.y - rad, rad * 2f, rad * 2f), tex);
+            GUI.matrix = matriz; GUI.color = col;
+        }
+
+        /// <summary>Sello alquímico dibujado a mano (anillos, runas y el triángulo del elemento de la casa).</summary>
+        private static Texture2D Simbolo(Anuario.Juego.Casa? casa)
+        {
+            int i = casa.HasValue ? (int)casa.Value : 4;
+            if (simbolos[i] != null) return simbolos[i];
+            const int N = 256;
+            var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Simbolo_" + i };
+            var px = new Color[N * N];
+            // triángulo del elemento: fuego (arriba), tierra (abajo + barra), aire (arriba + barra), agua (abajo)
+            bool arriba = i == 0 || i == 2, barra = i == 1 || i == 2;
+            float s = arriba ? 1f : -1f;
+            Vector2 a = new Vector2(0f, 0.5f * s), b = new Vector2(-0.43f, -0.25f * s), d = new Vector2(0.43f, -0.25f * s);
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    var p = new Vector2((x + 0.5f) / N * 2f - 1f, (y + 0.5f) / N * 2f - 1f);
+                    float r = p.magnitude, dist = 9f;
+                    dist = Mathf.Min(dist, Mathf.Abs(r - 0.9f), Mathf.Abs(r - 0.78f));
+                    // runas: trazos cortos entre los dos anillos
+                    float ang = Mathf.Atan2(p.y, p.x), paso = Mathf.PI * 2f / 16f;
+                    float ar = Mathf.Round(ang / paso) * paso;
+                    if (r > 0.79f && r < 0.89f) dist = Mathf.Min(dist, Mathf.Abs(Mathf.Sin(ang - ar)) * r * (Mathf.RoundToInt(ar / paso) % 2 == 0 ? 1f : 1.6f));
+                    if (i == 4)
+                    {
+                        // ojo: almendra y pupila
+                        float e = Mathf.Abs(Mathf.Abs(p.y) - 0.32f * (1f - p.x * p.x / 0.36f));
+                        if (Mathf.Abs(p.x) < 0.6f) dist = Mathf.Min(dist, e);
+                        dist = Mathf.Min(dist, Mathf.Abs(r - 0.14f));
+                    }
+                    else
+                    {
+                        dist = Mathf.Min(dist, Segmento(p, a, b), Segmento(p, b, d), Segmento(p, d, a));
+                        if (barra) dist = Mathf.Min(dist, Segmento(p, new Vector2(-0.3f, 0f), new Vector2(0.3f, 0f)));
+                        dist = Mathf.Min(dist, Mathf.Abs(r - 0.06f));
+                    }
+                    float linea = Mathf.Clamp01(1f - dist / 0.018f);
+                    float brillo = Mathf.Clamp01(1f - dist / 0.08f) * 0.35f;
+                    px[y * N + x] = new Color(1f, 1f, 1f, Mathf.Max(linea, brillo));
+                }
+            t.SetPixels(px); t.Apply();
+            simbolos[i] = t;
+            return t;
+        }
+
+        private static float Segmento(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var ab = b - a; float u = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return Vector2.Distance(p, a + ab * u);
         }
     }
 }

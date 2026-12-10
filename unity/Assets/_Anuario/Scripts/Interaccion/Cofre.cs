@@ -83,7 +83,12 @@ namespace Anuario.Interaccion
             if (sentido != 0) return;
             if (Enterrado) { escombros.Interactuar(jugador); return; }
             if (sellado && k < 0.5f) { Anuario.Juego.Progreso.Avisar("Está sellado con magia: prueba con el hechizo Abrir"); return; }
-            if (k < 0.5f && name.Contains("Anuario")) Anuario.Juego.Progreso.EncontrarAnuario();
+            if (k < 0.5f && name.Contains("Anuario"))
+            {
+                // el cofre de las criptas guarda la última página del anuario: se abre con el libro, que se coge del atril
+                if (!Anuario.Juego.Progreso.AnuarioEncontrado) { Anuario.Juego.Progreso.Avisar("La cerradura tiene la forma de un libro: trae el anuario del atril del vestíbulo"); return; }
+                Anuario.Juego.AnuarioPerdido.UltimaPaginaDesde(this);
+            }
             sentido = k > 0.5f ? -1 : 1;
             var clip = sentido > 0 ? sonidoAbrir : sonidoCerrar;
             if (clip != null) { fuente.pitch = Random.Range(0.95f, 1.05f); fuente.PlayOneShot(clip); }

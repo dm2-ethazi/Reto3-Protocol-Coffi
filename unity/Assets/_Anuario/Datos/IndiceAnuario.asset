@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe1d2ba8c80544d280916da8ed85cef1, type: 3}
   m_Name: IndiceAnuario
   m_EditorClassIdentifier: 
-  titulo: Anuario
-  subtitulo: 'Promoción de relleno: cambia estos datos en Assets/_Anuario/Datos/IndiceAnuario.asset'
+  titulo: Anuario de Hogwarts
+  subtitulo: Sala de los Retratos
   casas:
   - nombre: Gryffindor
     lema: Valor ante la oscuridad

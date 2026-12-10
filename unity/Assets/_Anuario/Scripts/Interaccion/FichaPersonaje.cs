@@ -29,14 +29,32 @@ namespace Anuario.Interaccion
         private GUIStyle titulo, etiqueta, texto, contador;
         private int tamBase;
 
-        public static int Descubiertos => descubiertos.Count;
+        public static int Descubiertos { get { CargarDescubiertos(); return descubiertos.Count; } }
         public static int Total => expositores.Count;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reiniciar() { expositores.Clear(); descubiertos.Clear(); slugsSala = null; instancia = null; }
+        private static void Reiniciar() { expositores.Clear(); descubiertos.Clear(); slugsSala = null; instancia = null; cargados = false; }
 
-        /// <summary>Partida nueva: vuelve a 0 retratos descubiertos.</summary>
-        public static void ReiniciarContador() => descubiertos.Clear();
+        /// <summary>Partida nueva: vuelve a 0 retratos descubiertos (y los cuadros vuelven a estar tapados).</summary>
+        public static void ReiniciarContador() { descubiertos.Clear(); cargados = true; PlayerPrefs.DeleteKey(ClaveDescubiertos); }
+
+        // los retratos descubiertos se guardan con la partida: un cuadro descubierto se queda con la cortina abierta
+        private const string ClaveDescubiertos = "Anuario.Retratos.v1";
+        private static bool cargados;
+        private static void CargarDescubiertos()
+        {
+            if (cargados) return;
+            cargados = true;
+            foreach (var s in PlayerPrefs.GetString(ClaveDescubiertos, "").Split(','))
+                if (!string.IsNullOrWhiteSpace(s)) descubiertos.Add(s.Trim());
+        }
+
+        /// <summary>¿Ya se ha mirado este retrato en esta partida?</summary>
+        public static bool EstaDescubierto(string slugPersonaje)
+        {
+            CargarDescubiertos();
+            return !string.IsNullOrEmpty(slugPersonaje) && descubiertos.Contains(slugPersonaje);
+        }
 
         private static FichaPersonaje Instancia
         {
@@ -76,7 +94,12 @@ namespace Anuario.Interaccion
             f.desplazamiento = Vector2.zero;
             f.personaje = ClienteApi.EnMemoria(slugPersonaje);
             f.estado = f.personaje != null ? Estado.Lista : Estado.Cargando;
-            if (!string.IsNullOrEmpty(slugPersonaje)) descubiertos.Add(slugPersonaje);
+            CargarDescubiertos();
+            if (!string.IsNullOrEmpty(slugPersonaje) && descubiertos.Add(slugPersonaje))
+            {
+                PlayerPrefs.SetString(ClaveDescubiertos, string.Join(",", descubiertos));
+                PlayerPrefs.Save();
+            }
 
             int esta = ++f.peticion;
             ClienteApi.PedirFicha(slugPersonaje,
