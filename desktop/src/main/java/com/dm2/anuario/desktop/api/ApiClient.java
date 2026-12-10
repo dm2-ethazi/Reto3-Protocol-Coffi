@@ -27,18 +27,27 @@ import java.util.Map;
  */
 public final class ApiClient {
 
+    /** Tiempo máximo para abrir la conexión con la API. */
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+
+    /** Tiempo máximo de la petición completa; el CSV y los documentos grandes caben de sobra. */
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(20);
+
+    /** {@code Content-Type}/{@code Accept} de todo lo que viaja como JSON. */
     private static final String JSON = "application/json";
     /** Prefijo de las rutas de negocio; /health cuelga de la raíz del servicio (§3). */
     private static final String PREFIX = "/api/v1";
 
+    /** Configuración local de la que se leen la URL base y el token en cada petición. */
     private final AppConfig config;
+
+    /** Cliente HTTP compartido: reutiliza conexiones y sigue las redirecciones normales. */
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(CONNECT_TIMEOUT)
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
+    /** Crea el cliente; cada petición lee de la configuración la URL y el token vigentes. */
     public ApiClient(AppConfig config) {
         this.config = config;
     }
@@ -46,6 +55,7 @@ public final class ApiClient {
     /** Cuerpo sin interpretar: el CSV, el XML y los medios no son JSON. */
     public record Raw(String contentType, byte[] body) {
 
+        /** Cuerpo como texto UTF-8; lo usan el CSV y los documentos XML. */
         public String text() {
             return new String(body, StandardCharsets.UTF_8);
         }
@@ -70,22 +80,27 @@ public final class ApiClient {
         return CharacterPage.from(get("/characters", query));
     }
 
+    /** {@code GET /characters/{slug}}: ficha completa; un slug inexistente lanza 404. */
     public Character character(String slug) {
         return Character.from(get("/characters/" + segment(slug), Map.of()));
     }
 
+    /** {@code POST /characters}: alta con el cuerpo de escritura y ficha creada como respuesta. */
     public Character create(Character character) {
         return Character.from(post("/characters", character.toWriteJson(true)));
     }
 
+    /** {@code PATCH /characters/{slug}} con solo los campos editables de la ficha. */
     public Character update(Character character) {
         return Character.from(patch("/characters/" + segment(character.slug), character.toWriteJson(false)));
     }
 
+    /** {@code DELETE /characters/{slug}}: el servidor deja la lápida y responde 204. */
     public void delete(String slug) {
         sendJson(request("/characters/" + segment(slug), Map.of()).DELETE().build());
     }
 
+    /** {@code GET /houses}: las casas con su número de personajes. */
     public List<House> houses() {
         JsonNode root = get("/houses", Map.of());
         List<House> houses = new ArrayList<>();
@@ -98,14 +113,17 @@ public final class ApiClient {
         return houses;
     }
 
+    /** {@code GET /characters/{slug}/trace}: procedencia de cada campo (PostgreSQL, BaseX, ANR1). */
     public JsonNode trace(String slug) {
         return get("/characters/" + segment(slug) + "/trace", Map.of());
     }
 
+    /** {@code GET /characters/{slug}/media/{tipo}}: bytes del retrato o del vídeo. */
     public byte[] media(String slug, String tipo) {
         return bytes("/characters/" + segment(slug) + "/media/" + segment(tipo), "*/*");
     }
 
+    /** {@code GET /sources/csv/characters}: el CSV de 23 columnas sin pasar por JSON. */
     public byte[] csv() {
         return bytes("/exports/csv/characters", "text/csv");
     }
@@ -146,6 +164,7 @@ public final class ApiClient {
 
     // --- Capas y consultas --------------------------------------------------------------
 
+    /** {@code GET /sources/{capa}/characters[/{slug}]}: documento de la capa como texto. */
     public Raw source(String capa, String slug) {
         String path = "/sources/" + segment(capa) + "/characters";
         if (slug != null && !slug.isBlank()) {
@@ -154,6 +173,7 @@ public final class ApiClient {
         return raw(path);
     }
 
+    /** {@code POST /sources/xml/query}: XQuery con variables enlazadas para la pestaña Capas. */
     public JsonNode xquery(String query, Map<String, String> variables) {
         ObjectNode body = Json.mapper().createObjectNode();
         body.put("query", query);
@@ -162,6 +182,7 @@ public final class ApiClient {
         return post("/sources/xml/query", body);
     }
 
+    /** {@code GET /health}: estado de PostgreSQL, BaseX y el almacén de medios. */
     public JsonNode health() {
         return sendJson(HttpRequest.newBuilder(URI.create(serviceRoot() + "/health"))
                 .timeout(REQUEST_TIMEOUT)
@@ -172,10 +193,12 @@ public final class ApiClient {
 
     // --- Transporte ---------------------------------------------------------------------
 
+    /** GET genérico; la query vacía no añade «?» a la URL. */
     public JsonNode get(String path, Map<String, String> query) {
         return sendJson(request(path, query).GET().build());
     }
 
+    /** POST con cuerpo JSON serializado por Jackson. */
     public JsonNode post(String path, Object body) {
         return sendJson(request(path, Map.of())
                 .header("Content-Type", JSON)
@@ -183,6 +206,7 @@ public final class ApiClient {
                 .build());
     }
 
+    /** PUT con cuerpo JSON; lo usa la reseña de la capa documental. */
     public JsonNode put(String path, Object body) {
         return sendJson(request(path, Map.of())
                 .header("Content-Type", JSON)
@@ -190,6 +214,7 @@ public final class ApiClient {
                 .build());
     }
 
+    /** PATCH con cuerpo JSON (java.net.http no trae atajo como GET/POST). */
     public JsonNode patch(String path, Object body) {
         return sendJson(request(path, Map.of())
                 .header("Content-Type", JSON)
@@ -197,16 +222,19 @@ public final class ApiClient {
                 .build());
     }
 
+    /** DELETE con respuesta JSON; {@link #delete(String)} usa la variante sin cuerpo. */
     private JsonNode deleteJson(String path) {
         return sendJson(request(path, Map.of()).DELETE().build());
     }
 
+    /** GET que devuelve cuerpo y Content-Type sin interpretarlos. */
     public Raw raw(String path) {
         HttpResponse<byte[]> response = send(request(path, Map.of()).GET().build());
         String contentType = response.headers().firstValue("Content-Type").orElse("");
         return new Raw(contentType, response.body());
     }
 
+    /** GET binario anunciando el tipo aceptado (CSV, imágenes o vídeo). */
     public byte[] bytes(String path, String accept) {
         HttpResponse<byte[]> response = send(request(path, Map.of())
                 .header("Accept", accept)
@@ -215,6 +243,7 @@ public final class ApiClient {
         return response.body();
     }
 
+    /** Respuesta JSON; cuerpo vacío o no-JSON se devuelve como objeto vacío. */
     private JsonNode sendJson(HttpRequest request) {
         HttpResponse<byte[]> response = send(request);
         if (response.body().length == 0) {
@@ -227,6 +256,10 @@ public final class ApiClient {
         }
     }
 
+    /**
+     * Transporte común de todas las peticiones: un fallo de red se convierte en
+     * {@code NETWORK_ERROR} y cualquier 4xx/5xx en {@link ApiException} con el catálogo del §3.1.
+     */
     private HttpResponse<byte[]> send(HttpRequest request) {
         HttpResponse<byte[]> response;
         try {
@@ -243,6 +276,7 @@ public final class ApiClient {
         return response;
     }
 
+    /** Lee {code, message, request_id} del error para que la interfaz muestre el código del contrato. */
     private ApiException error(HttpResponse<byte[]> response) {
         String code = "HTTP_" + response.statusCode();
         String message = "";
@@ -264,6 +298,7 @@ public final class ApiClient {
         return new ApiException(code, message, response.statusCode(), requestId);
     }
 
+    /** Monta URL, Accept, timeout y el {@code Authorization: Bearer} si hay token. */
     private HttpRequest.Builder request(String path, Map<String, String> query) {
         StringBuilder url = new StringBuilder(config.normalizedBaseUrl()).append(path);
         if (!query.isEmpty()) {
@@ -289,6 +324,7 @@ public final class ApiClient {
         return builder;
     }
 
+    /** Serializa el cuerpo a JSON UTF-8; fallar aquí es un error de programación, no de red. */
     private static HttpRequest.BodyPublisher jsonBody(Object body) {
         try {
             return HttpRequest.BodyPublishers.ofString(Json.mapper().writeValueAsString(body), StandardCharsets.UTF_8);
@@ -297,6 +333,7 @@ public final class ApiClient {
         }
     }
 
+    /** Ignora valores nulos o en blanco: el backend interpreta ausente como «sin filtro». */
     private static void putIfPresent(Map<String, String> query, String key, String value) {
         if (value != null && !value.isBlank()) {
             query.put(key, value.trim());
@@ -309,10 +346,12 @@ public final class ApiClient {
         return base.endsWith(PREFIX) ? base.substring(0, base.length() - PREFIX.length()) : base;
     }
 
+    /** Codifica un valor de ruta dejando el espacio como %20 (el «+» no vale en un path). */
     private static String segment(String value) {
         return encode(value == null ? "" : value).replace("+", "%20");
     }
 
+    /** Percent-encoding UTF-8 compartido por query y ruta. */
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }

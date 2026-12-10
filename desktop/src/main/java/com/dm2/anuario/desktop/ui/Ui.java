@@ -31,6 +31,7 @@ public final class Ui {
     /** Ancho máximo del texto de un diálogo: más allá, la línea se vuelve incómoda de leer. */
     private static final double DIALOG_TEXT_WIDTH = 548;
 
+    /** Utilidad estática: no se instancia. */
     private Ui() {
     }
 
@@ -66,16 +67,22 @@ public final class Ui {
         return finish(alert, i18n, owner, header, body(message, meta.toString(), hint));
     }
 
+    /** Versión bloqueante de {@link #errorDialog}: construye el diálogo y lo muestra. */
     public static void error(I18n i18n, Window owner, Throwable throwable) {
         errorDialog(i18n, owner, throwable).showAndWait();
     }
 
+    /** Aviso informativo con un único botón de cierre. */
     public static void info(I18n i18n, Window owner, String header, String content) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle(i18n.t("app.shortTitle"));
         finish(alert, i18n, owner, header, body(content, null, null)).showAndWait();
     }
 
+    /**
+     * Pregunta de sí/no. Devuelve {@code true} solo si se pulsa confirmar: la X y Escape cuentan
+     * como cancelar, que es lo seguro para un borrado.
+     */
     public static boolean confirm(I18n i18n, Window owner, String header, String content) {
         ButtonType confirm = new ButtonType(i18n.t("action.confirm"), ButtonBar.ButtonData.OK_DONE);
         ButtonType cancel = new ButtonType(i18n.t("action.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
@@ -89,6 +96,10 @@ public final class Ui {
         return alert.showAndWait().filter(confirm::equals).isPresent();
     }
 
+    /**
+     * Diálogo de texto largo, que es como se edita la reseña de la capa documental. Devuelve el
+     * texto aceptado o vacío si se cancela.
+     */
     public static Optional<String> multilineInput(I18n i18n, Window owner, String header, String current) {
         Dialog<String> dialog = new Dialog<>();
         dialog.initOwner(owner);
@@ -109,6 +120,7 @@ public final class Ui {
         return dialog.showAndWait();
     }
 
+    /** Guarda los bytes (CSV, JSON, XML o medios) donde elija el usuario, avisando si falla. */
     public static void saveFile(I18n i18n, Window owner, String suggestedName, byte[] content) {
         FileChooser chooser = new FileChooser();
         chooser.setInitialFileName(suggestedName);
@@ -139,6 +151,7 @@ public final class Ui {
         dialog.setOnShown(event -> protectDialogButtons(pane));
     }
 
+    /** Rellena un {@link Alert} de un solo botón y lo deja preparado sin recortes. */
     private static Dialog<ButtonType> finish(Alert alert, I18n i18n, Window owner, String header, Node content) {
         alert.initOwner(owner);
         alert.setHeaderText(header);
@@ -148,10 +161,12 @@ public final class Ui {
         return alert;
     }
 
+    /** Botón de cierre con el texto del idioma activo. */
     private static ButtonType closeButton(I18n i18n) {
         return new ButtonType(i18n.t("action.close"), ButtonBar.ButtonData.OK_DONE);
     }
 
+    /** Cuerpo del diálogo: mensaje, metadatos técnicos y sugerencia, en ese orden. */
     private static VBox body(String message, String meta, String hint) {
         VBox box = new VBox(10);
         box.getChildren().addAll(line(message, "value"), line(meta, "muted"), line(hint, "muted"));
@@ -170,6 +185,7 @@ public final class Ui {
         return label;
     }
 
+    /** Los botones del diálogo conservan su ancho preferido: su texto no se recorta. */
     private static void protectDialogButtons(DialogPane pane) {
         for (ButtonType type : pane.getButtonTypes()) {
             if (pane.lookupButton(type) instanceof ButtonBase button) {
@@ -236,10 +252,12 @@ public final class Ui {
         }
     }
 
+    /** Valor para una celda vacía: una raya en vez de un hueco. */
     public static String orDash(String value) {
         return value == null || value.isBlank() ? "—" : value;
     }
 
+    /** Lista lista para mostrar, o raya si viene vacía. */
     public static String list(List<String> values) {
         return values == null || values.isEmpty() ? "—" : String.join(", ", values);
     }

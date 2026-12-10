@@ -14,6 +14,7 @@ import java.util.Map;
  */
 public final class Icons {
 
+    /** Trazados SVG (rejilla de 24 px) indexados por el nombre que usan los controladores. */
     private static final Map<String, String> PATHS = Map.ofEntries(
             Map.entry("search",
                     "M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 "
@@ -42,6 +43,7 @@ public final class Icons {
                             + "1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01"
                             + "-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6"
                             + "-1.62 3.6-3.6 3.6z"),
+            Map.entry("home", "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"),
             Map.entry("book",
                     "M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 "
                             + "4h5v8l-2.5-1.5L6 12V4z"),
@@ -73,6 +75,7 @@ public final class Icons {
             Map.entry("chevronRight", "M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z")
     );
 
+    /** Utilidad estática: no se instancia. */
     private Icons() {
     }
 
@@ -81,6 +84,7 @@ public final class Icons {
         return of(name, 16);
     }
 
+    /** Icono al tamaño pedido; el SVG viene en rejilla de 24 px y se escala en grupo. */
     public static Node of(String name, double size) {
         SVGPath path = new SVGPath();
         path.setContent(PATHS.getOrDefault(name, ""));
