@@ -19,19 +19,17 @@ import javafx.stage.Stage;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/** Ventana principal: navegación lateral, contenido y barra de estado. */
+/** Ventana principal: cabecera, contenido y barra de estado. */
 public final class ShellController extends BaseController implements Navigator {
 
     @FXML private BorderPane root;
     @FXML private StackPane content;
     @FXML private Label brandLabel;
     @FXML private Label brandSubLabel;
-    @FXML private Label screenTitle;
     @FXML private Label apiLabel;
     @FXML private Label statusLabel;
-    @FXML private Label versionLabel;
-    @FXML private Button navAnuario;
-    @FXML private Button navAjustes;
+    @FXML private Button homeButton;
+    @FXML private Button settingsButton;
     @FXML private Button helpButton;
     @FXML private Button aboutButton;
 
@@ -50,12 +48,15 @@ public final class ShellController extends BaseController implements Navigator {
     /** Los atajos de teclado se instalan una sola vez por escena. */
     private boolean shortcutsInstalled;
 
+    /** Vuelta a la portada; la conecta la aplicación al montar el shell. */
+    private Runnable homeAction;
+
     @FXML
-    /** Prepara navegación, textos y la pantalla inicial (Anuario). */
+    /** Prepara navegación y textos; la aplicación abre después la pantalla inicial. */
     private void initialize() {
         loader = new ViewLoader(api, i18n, config, this);
-        Ui.icon(navAnuario, "book");
-        Ui.icon(navAjustes, "settings");
+        Ui.icon(settingsButton, "settings");
+        Ui.icon(homeButton, "home");
         Ui.icon(helpButton, "help");
         Ui.icon(aboutButton, "info");
         applyTexts();
@@ -64,12 +65,28 @@ public final class ShellController extends BaseController implements Navigator {
                 installShortcuts(scene);
             }
         });
-        render(Route.anuario());
     }
 
-    /** Al abrir la ventana, el foco arranca en el menú lateral para poder navegar con teclado. */
+    /** La aplicación conecta aquí la vuelta a la portada. */
+    public void setHomeAction(Runnable homeAction) {
+        this.homeAction = homeAction;
+    }
+
+    @FXML
+    /** Vuelve a la portada desde cualquier pantalla del shell. */
+    private void openHome() {
+        if (homeAction != null) {
+            homeAction.run();
+        }
+    }
+
+    /** Al abrir la ventana, el foco arranca en la pantalla que se está mostrando. */
     public void focusInitial() {
-        navAnuario.requestFocus();
+        if (currentController instanceof AnuarioController anuario) {
+            anuario.focusSearch();
+        } else {
+            settingsButton.requestFocus();
+        }
     }
 
     @FXML
@@ -156,8 +173,9 @@ public final class ShellController extends BaseController implements Navigator {
         content.getChildren().setAll(loaded.root());
         content.setAccessibleText(i18n.t("a11y.content"));
         current = route;
-        screenTitle.setText(i18n.t(route.destination().titleKey()));
-        highlight(route.destination());
+        boolean enAjustes = route.destination() == Destination.AJUSTES;
+        settingsButton.setVisible(!enAjustes);
+        settingsButton.setManaged(!enAjustes);
         statusLabel.setText(i18n.t("status.ready"));
     }
 
@@ -237,18 +255,16 @@ public final class ShellController extends BaseController implements Navigator {
     private void applyTexts() {
         brandLabel.setText(i18n.t("app.brand"));
         brandSubLabel.setText(i18n.t("app.brandSub"));
-        versionLabel.setText(i18n.t("app.version"));
-        navAnuario.setText(i18n.t("nav.anuario"));
-        navAjustes.setText(i18n.t("nav.ajustes"));
+        settingsButton.setText(i18n.t("home.settings"));
+        aboutButton.setText(i18n.t("action.about"));
         apiLabel.setText(config.normalizedBaseUrl());
         apiLabel.setAccessibleText(i18n.t("status.api") + ": " + config.normalizedBaseUrl());
-        screenTitle.setText(i18n.t(current.destination().titleKey()));
         statusLabel.setText(i18n.t("status.ready"));
 
-        navAnuario.setAccessibleText(i18n.t("nav.anuario") + " (Ctrl+1)");
-        navAjustes.setAccessibleText(i18n.t("nav.ajustes") + " (Ctrl+2)");
-        Ui.tooltip(navAnuario, i18n, "tip.navAnuario");
-        Ui.tooltip(navAjustes, i18n, "tip.navAjustes");
+        Ui.tooltip(settingsButton, i18n, "tip.navAjustes");
+        Ui.accessible(settingsButton, i18n.t("home.settings"));
+        Ui.tooltip(homeButton, i18n, "tip.home");
+        Ui.accessible(homeButton, i18n.t("tip.home"));
         Ui.accessible(helpButton, i18n.t("a11y.help"));
         Ui.tooltip(helpButton, i18n, "tip.help");
         Ui.accessible(aboutButton, i18n.t("about.header"));
@@ -261,22 +277,7 @@ public final class ShellController extends BaseController implements Navigator {
     /** Acerca de: quién hace la aplicación, con qué tecnología y en qué versión. */
     @FXML
     private void showAbout() {
-        Ui.info(i18n, stage(), i18n.t("about.header"), i18n.t("about.body", i18n.t("app.version")));
-    }
-
-    /** Marca en el menú la pantalla activa; el resto pierde la marca. */
-    private void highlight(Destination destination) {
-        style(navAnuario, destination == Destination.ANUARIO);
-        style(navAjustes, destination == Destination.AJUSTES);
-    }
-
-    /** Añade o quita la clase CSS «selected» de un botón del menú. */
-    private static void style(Button button, boolean selected) {
-        button.getStyleClass().remove("selected");
-        if (selected) {
-            button.getStyleClass().add("selected");
-            button.setAccessibleHelp(button.getAccessibleText());
-        }
+        Ui.info(i18n, stage(), i18n.t("about.header"), i18n.t("about.body"));
     }
 
     /** Ventana de la escena, o {@code null} si la vista aún no está montada. */
