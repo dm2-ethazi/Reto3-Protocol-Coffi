@@ -60,7 +60,37 @@ Dos avisos que se confunden con «token inválido»:
 - **401 `UNAUTHORIZED`**: el token no llega, va con espacios/saltos de línea o no
   es el del `.env`. La cabecera debe ser exactamente `Bearer ` + los 40 hex.
 
+## Búsqueda y roles
+
+`GET /characters?q=` busca por **palabra o prefijo de palabra** en el nombre y en los
+alias: `harry` encuentra «Harry James Potter» y «Harry Trigg», pero no «Charybdis».
+No distingue mayúsculas ni tildes (`Hermíone` = `hermione`), no interpreta `%`, `_` ni
+comillas como comodines y exige que todos los términos aparezcan. El slug queda fuera
+porque se deriva del nombre y solo añadía ruido. El orden es: nombre exacto, nombre que
+empieza por la consulta, palabra del nombre y, al final, alias. La forma canónica la da
+`f_busqueda()` (migración `008`), con índice trigrama.
+
+`rol` es un campo propio de la aplicación: la importación de PotterDB nunca lo escribe
+(contrato §4.2.2). Para que el anuario tenga alumnado y profesorado hay una siembra
+repetible que solo rellena las filas con `rol` NULL y no pisa una edición manual:
+
+```bash
+python -m app.cli.roles --fuente data/raw/potterdb            # simula
+python -m app.cli.roles --fuente data/raw/potterdb --aplicar  # escribe
+```
+
+La regla: `profesorado` si sus puestos o títulos son de la plantilla de Hogwarts
+(professor, headmaster, teacher, matron, librarian…); `alumnado` si tiene casa; `resto`
+si no es ni una cosa ni la otra. El rol se puede corregir a mano con
+`PATCH /characters/{slug}` y esa edición manda.
+
+`GET /characters` devuelve `retrato_url` y `video_url` absolutas, construidas con
+`X-Forwarded-Host` (el relevo) o `PUBLIC_BASE_URL`; `retrato_ref` sigue siendo la ruta
+relativa a `data/`. El binario exige el mismo Bearer que el resto de la API.
+
 ## Estado
 
-Sprint 2 en curso: API base en `feature/api` (#1) y esquema PostgreSQL en
-`feature/sql` (#2). La CI y los hooks están operativos desde el primer PR.
+Las capas están integradas en `develop`: API FastAPI sobre PostgreSQL 16, ficha
+documental en BaseX 11, medios en `data/media`, snapshot ANR1 y relevo público. La CI y
+los hooks están operativos. Lo que falta son los clientes Android, escritorio y Unity,
+que en este repositorio solo tienen su carpeta reservada.

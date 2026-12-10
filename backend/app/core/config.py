@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     app_name: str = "Anuario Digital de Hogwarts API"
     app_version: str = "0.1.0"
     environment: str = "local"
+    #: URL pública con la que se construyen `retrato_url` y `video_url`. Vacía = la
+    #: del propio request (`request.base_url`), que es lo correcto detrás del relevo.
+    public_base_url: str | None = None
     database_url: str | None = None
     db_timeout_s: int = 3
     api_tokens: dict[str, str] = Field(default_factory=dict)

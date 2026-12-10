@@ -60,6 +60,13 @@ function nuevaPeticion(mensaje) {
   for (const [nombre, valor] of mensaje.headers || []) {
     try { cabeceras.append(nombre, valor); } catch (_) { /* cabecera no válida */ }
   }
+  // El Worker quita `Host` y aquí se pide a 127.0.0.1. La API necesita el host público
+  // para devolver retrato_url y video_url que un móvil pueda abrir.
+  try {
+    const destino = new URL(publico);
+    cabeceras.set('x-forwarded-host', destino.host);
+    cabeceras.set('x-forwarded-proto', destino.protocol.replace(':', ''));
+  } catch (_) { /* RELAY_PUBLIC no es una URL: la API usará su propio host */ }
   const estado = {
     id: mensaje.id,
     method: mensaje.method,

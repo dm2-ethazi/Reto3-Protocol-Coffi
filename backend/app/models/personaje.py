@@ -124,6 +124,10 @@ class Personaje(BaseModel):
     ubicacion: Ubicacion | None
     retrato_ref: str | None
     video_ref: str | None
+    #: URL absoluta que puede pedir un móvil: `retrato_ref` es una ruta de disco
+    #: relativa a `data/`, no una URL. La rellena la ruta HTTP desde esta petición.
+    retrato_url: str | None = None
+    video_url: str | None = None
     video_duracion_s: int | None
     import_id: UUID | None
     actualizado_en: datetime

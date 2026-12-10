@@ -17,6 +17,7 @@ htmlcov/
 data/logs/
 data/raw/
 data/anr1/
+data/persistence/
 data/media/
 data/restored/
 data/uploads/

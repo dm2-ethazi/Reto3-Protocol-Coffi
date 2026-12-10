@@ -8,7 +8,7 @@ personaje borrado, como pide la fila DELETE de §3.
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 
 from app.api.deps import get_app_settings, get_conexion, get_repositorio, get_xml_service
 from app.core.config import Settings
@@ -67,13 +67,18 @@ router = APIRouter(tags=["personajes"], dependencies=[Depends(get_current_client
     response_model=PaginaPersonajes,
     summary="Lista personajes paginados con filtros",
     description=(
-        "Filtra por texto (nombre o slug), casa y rol. Devuelve {items, page, size, total}; "
-        "page empieza en 1, size va de 1 a 100 y vale 25 por defecto (§3)."
+        "Filtra por texto, casa y rol. `q` busca por palabra o prefijo de palabra en el "
+        "nombre y en los alias, sin distinguir mayúsculas ni tildes y sin coincidir con "
+        "trozos de otra palabra; ordena primero el nombre exacto y después el prefijo. "
+        "Devuelve {items, page, size, total}; page empieza en 1, size va de 1 a 100 y "
+        "vale 25 por defecto (§3)."
     ),
     responses={401: _SIN_TOKEN, 409: _SIN_POSTGRES},
 )
 def listar_personajes(
+    request: Request,
     repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
     q: Annotated[str | None, Query(min_length=1, max_length=120)] = None,
     house: Annotated[str | None, Query(max_length=20)] = None,
     role: Annotated[str | None, Query(max_length=30)] = None,
@@ -94,7 +99,12 @@ def listar_personajes(
         orden=sort,
     )
     total = repositorio.contar(casa=house, rol=rol, q=q)
-    return PaginaPersonajes(items=items, page=page, size=size, total=total)
+    return PaginaPersonajes(
+        items=[_con_urls(personaje, request, settings) for personaje in items],
+        page=page,
+        size=size,
+        total=total,
+    )
 
 
 @router.get(
@@ -106,11 +116,13 @@ def listar_personajes(
 )
 def detalle_personaje(
     slug: SlugPath,
+    request: Request,
     repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> Personaje:
     """Devuelve la ficha o CHARACTER_NOT_FOUND si no existe (o está borrada)."""
 
-    return repositorio.detalle(slug)
+    return _con_urls(repositorio.detalle(slug), request, settings)
 
 
 @router.post(
@@ -145,10 +157,12 @@ def detalle_personaje(
 def crear_personaje(
     datos: PersonajeNuevo,
     response: Response,
+    request: Request,
     repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
     conexion: Annotated[Conexion, Depends(get_conexion)],
     cliente: Annotated[ClientIdentity, Depends(get_current_client)],
     xml: Annotated[ServicioXml | None, Depends(get_xml_service)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> Personaje:
     """Escribe la ficha, su marca y su documento XML en la misma transacción (§4.2.2)."""
 
@@ -175,7 +189,7 @@ def crear_personaje(
     conexion.commit()
     response.headers["Location"] = f"/api/v1/characters/{personaje.slug}"
     logger.info("personaje_creado", extra={"slug": personaje.slug, "autor": cliente.name})
-    return personaje
+    return _con_urls(personaje, request, settings)
 
 
 @router.patch(
@@ -198,10 +212,12 @@ def crear_personaje(
 def modificar_personaje(
     slug: SlugPath,
     cambios: PersonajePatch,
+    request: Request,
     repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
     conexion: Annotated[Conexion, Depends(get_conexion)],
     cliente: Annotated[ClientIdentity, Depends(get_current_client)],
     xml: Annotated[ServicioXml | None, Depends(get_xml_service)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> Personaje:
     """Aplica el PATCH y deja la marca del campo con el nombre del cliente."""
 
@@ -220,7 +236,7 @@ def modificar_personaje(
         "personaje_modificado",
         extra={"slug": slug, "autor": cliente.name, "campos": list(cambios.model_fields_set)},
     )
-    return personaje
+    return _con_urls(personaje, request, settings)
 
 
 @router.delete(
@@ -274,6 +290,40 @@ def listar_casas(
     """Conteo por casa resuelto con el LEFT JOIN del repositorio."""
 
     return repositorio.casas()
+
+
+def _con_urls(personaje: Personaje, request: Request, settings: Settings) -> Personaje:
+    """Añade `retrato_url` y `video_url` absolutas a partir de la petición.
+
+    `retrato_ref` es `media/<slug>/retrato.jpg`, una ruta relativa a `data/`: un móvil no
+    puede pedirla y desde otro equipo `127.0.0.1` apunta a otro sitio. La URL sale del
+    host por el que entró la petición (el relevo público) o de `PUBLIC_BASE_URL`.
+    """
+
+    base = _base_publica(request, settings)
+    raiz = f"{base}/api/v1/characters/{personaje.slug}/media"
+    return personaje.model_copy(
+        update={
+            "retrato_url": f"{raiz}/retrato" if personaje.retrato_ref else None,
+            "video_url": f"{raiz}/video" if personaje.video_ref else None,
+        }
+    )
+
+
+def _base_publica(request: Request, settings: Settings) -> str:
+    """Esquema y host con los que el cliente alcanzó la API.
+
+    Detrás del relevo, el agente pide a `127.0.0.1:8000`, así que el `Host` de la
+    petición no sirve: el agente manda `X-Forwarded-Host` y `X-Forwarded-Proto`.
+    """
+
+    if settings.public_base_url:
+        return settings.public_base_url.rstrip("/")
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    if not host:
+        return str(request.base_url).rstrip("/")
+    esquema = request.headers.get("x-forwarded-proto") or request.url.scheme
+    return f"{esquema}://{host}".rstrip("/")
 
 
 def _limpiar_ficheros(settings: Settings, personaje: Personaje) -> None:

@@ -205,7 +205,10 @@ def test_listar_con_casa_rol_y_busqueda() -> None:
     consulta, parametros = conexion.cursores[0].consultas[0]
     assert "p.casa = %s" in consulta
     assert "lower(p.rol) = ANY(%s)" in consulta
-    assert "p.nombre ILIKE %s OR p.slug ILIKE %s" in consulta
+    assert "f_busqueda(p.nombre) LIKE %s ESCAPE" in consulta
+    assert "f_busqueda(array_to_string(p.alias, ' ')) LIKE %s ESCAPE" in consulta
+    assert "p.nombre ILIKE" not in consulta and "p.slug ILIKE" not in consulta
+    assert "ORDER BY CASE WHEN f_busqueda(p.nombre) = %s THEN 0" in consulta
     assert parametros == [
         "Gryffindor",
         [
@@ -219,12 +222,80 @@ def test_listar_con_casa_rol_y_busqueda() -> None:
             "student",
             "students",
         ],
-        "%harr%",
-        "%harr%",
-        "%harr%",
+        "% harr%",
+        "% harr%",
+        " harr",
+        " harr%",
+        "% harr%",
         20,
         40,
     ]
+
+
+def test_busqueda_coincide_por_palabra_no_por_trozo() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    RepositorioPostgres(conexion).listar(q="harry")
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    # El espacio delante del término es lo que impide «Charybdis» o «Harry» dentro
+    # de otra palabra: `% harry%` solo casa al principio de una palabra.
+    assert "% harry%" not in consulta
+    assert parametros[0] == "% harry%"
+    assert "ESCAPE" in consulta
+
+
+def test_busqueda_ignora_tildes_y_mayusculas() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    RepositorioPostgres(conexion).listar(q="HERMÍONE")
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert parametros[:2] == ["% hermione%", "% hermione%"]
+    assert parametros[2:5] == [" hermione", " hermione%", "% hermione%"]
+
+
+def test_busqueda_no_interpreta_comodines_ni_comillas() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    RepositorioPostgres(conexion).listar(q="100%_d'arte")
+
+    _, parametros = conexion.cursores[0].consultas[0]
+    # Los signos se convierten en separadores antes de llegar a LIKE: `%` y `_` de la
+    # consulta son texto, nunca comodines de SQL.
+    assert parametros[:6] == [
+        "% 100%",
+        "% 100%",
+        "% d%",
+        "% d%",
+        "% arte%",
+        "% arte%",
+    ]
+    assert "\\%" not in parametros[0] and "\\_" not in parametros[0]
+
+
+def test_busqueda_con_varios_terminos_exige_todos() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    RepositorioPostgres(conexion).listar(q="harry potter")
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    # Dos términos en el WHERE y dos comprobaciones de prefijo para ordenar.
+    assert consulta.count("f_busqueda(p.nombre) LIKE %s") == 4
+    assert " AND " in consulta.split("WHERE", 1)[1].split("ORDER BY", 1)[0]
+    assert parametros[:4] == ["% harry%", "% harry%", "% potter%", "% potter%"]
+    assert parametros[4:7] == [" harry potter", " harry%", "% harry%"]
+
+
+def test_busqueda_sin_letras_no_devuelve_todo() -> None:
+    conexion = ConexionFalsa(([], None))
+
+    RepositorioPostgres(conexion).listar(q="%%''--")
+
+    consulta, parametros = conexion.cursores[0].consultas[0]
+    assert consulta.endswith("ORDER BY p.nombre, p.id LIMIT %s OFFSET %s")
+    assert "FALSE" in consulta
+    assert parametros == [20, 0]
 
 
 def test_detalle_no_encontrado() -> None:
@@ -471,7 +542,7 @@ def test_contar_comparte_los_filtros_del_listado() -> None:
     consulta, parametros = conexion.cursores[0].consultas[0]
     assert "count(*) AS total" in consulta
     assert "p.borrado_en IS NULL" in consulta
-    assert parametros == ["Gryffindor", "%harr%", "%harr%", "%harr%"]
+    assert parametros == ["Gryffindor", "% harr%", "% harr%"]
     assert total == 7
 
 

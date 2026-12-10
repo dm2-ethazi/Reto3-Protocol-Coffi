@@ -39,8 +39,8 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # Aplica sql/001..006 en orden y se apaga. Idempotente: la segunda vez no
-  # aplica nada (registro en la tabla `migracion`).
+  # Aplica las migraciones de sql/ en orden y se apaga. Idempotente: la segunda
+  # vez no aplica nada (registro en la tabla `migracion`).
   migrator:
     image: postgres:16-alpine
     depends_on:
@@ -70,6 +70,7 @@ services:
       BASEX_PASSWORD: ${BASEX_PASSWORD}
       API_TOKENS: ${API_TOKENS:?Falta API_TOKENS en .env}
       API_SCOPES: ${API_SCOPES:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       POTTERDB_URL: ${POTTERDB_URL:-https://api.potterdb.com/v1}
       DATA_DIR: /app/data
       LOG_DIR: /app/data/logs

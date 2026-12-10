@@ -272,6 +272,58 @@ def test_detalle_devuelve_la_ficha(client: TestClient, auth_headers: dict[str, s
     assert cuerpo["ubicacion"]["nombre_lugar"] == "Vitoria-Gasteiz"
 
 
+def test_detalle_da_una_url_absoluta_del_retrato(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    preparar(client, RepositorioFalso())
+
+    cuerpo = client.get(
+        "/api/v1/characters/harry-potter", headers=auth_headers
+    ).json()
+
+    # `retrato_ref` es una ruta de disco; el móvil necesita una URL que pueda pedir.
+    assert cuerpo["retrato_ref"] == "media/retratos/harry-potter.jpg"
+    assert (
+        cuerpo["retrato_url"]
+        == "http://testserver/api/v1/characters/harry-potter/media/retrato"
+    )
+    assert cuerpo["video_url"] is None
+
+
+def test_listado_da_la_url_de_cada_retrato(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    preparar(client, RepositorioFalso())
+
+    items = client.get("/api/v1/characters", headers=auth_headers).json()["items"]
+
+    assert items[0]["retrato_url"].endswith(
+        "/api/v1/characters/harry-potter/media/retrato"
+    )
+
+
+def test_detalle_usa_el_host_publico_del_relevo(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    preparar(client, RepositorioFalso())
+
+    cuerpo = client.get(
+        "/api/v1/characters/harry-potter",
+        headers={
+            **auth_headers,
+            "x-forwarded-host": "coffi-relay.coffi-anuario.workers.dev",
+            "x-forwarded-proto": "https",
+        },
+    ).json()
+
+    # Desde el móvil, 127.0.0.1 no es la API: la URL sale del host por el que llegó.
+    assert (
+        cuerpo["retrato_url"]
+        == "https://coffi-relay.coffi-anuario.workers.dev"
+        "/api/v1/characters/harry-potter/media/retrato"
+    )
+
+
 def test_detalle_inexistente(client: TestClient, auth_headers: dict[str, str]) -> None:
     preparar(client, RepositorioFalso())
 

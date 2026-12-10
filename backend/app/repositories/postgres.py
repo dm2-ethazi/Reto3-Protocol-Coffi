@@ -11,6 +11,8 @@ misma transacción, como exige §4.2.2.
 
 import hashlib
 import json
+import re
+import unicodedata
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, Final
 from uuid import UUID
@@ -562,6 +564,74 @@ def _parametros_csv(fila: FichaCsv, import_id: UUID) -> dict[str, Any]:
     }
 
 
+# --- búsqueda de §4.3 -------------------------------------------------------
+
+#: Más términos que esto no es una búsqueda: es una consulta abusiva.
+_MAX_TERMINOS: Final[int] = 6
+
+#: La forma canónica la calcula PostgreSQL (`f_busqueda`, migración 008); esta es la
+#: misma regla en Python para preparar el patrón y ordenar por relevancia.
+_HAYSTACK_NOMBRE: Final[str] = "f_busqueda(p.nombre)"
+_HAYSTACK_ALIAS: Final[str] = "f_busqueda(array_to_string(p.alias, ' '))"
+
+
+def _sin_acentos(texto: str) -> str:
+    """Minúsculas, sin tildes y con cualquier signo convertido en separador."""
+
+    plano = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode("ascii")
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", plano.lower()).split())
+
+
+def _escapar_like(texto: str) -> str:
+    """Deja literal un término: `%`, `_` y `\\` no son comodines del usuario."""
+
+    return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _terminos(q: str) -> list[str]:
+    """Palabras normalizadas de la consulta; las comillas y signos no rompen nada."""
+
+    return _sin_acentos(q).split()[:_MAX_TERMINOS]
+
+
+def _condiciones_busqueda(q: str) -> tuple[list[str], list[Any]]:
+    """Cada término debe empezar una palabra de un nombre o de un alias."""
+
+    terminos = _terminos(q)
+    if not terminos:
+        # Solo signos o comodines: no hay nada que buscar, no se devuelve todo.
+        return ["FALSE"], []
+    condiciones: list[str] = []
+    parametros: list[Any] = []
+    for termino in terminos:
+        patron = f"% {_escapar_like(termino)}%"
+        condiciones.append(
+            f"({_HAYSTACK_NOMBRE} LIKE %s ESCAPE '\\'"
+            f" OR {_HAYSTACK_ALIAS} LIKE %s ESCAPE '\\')"
+        )
+        parametros.extend((patron, patron))
+    return condiciones, parametros
+
+
+def _orden_relevancia(q: str) -> tuple[str, list[Any]]:
+    """Nombre exacto, nombre que empieza por la consulta, palabra del nombre, resto."""
+
+    terminos = _terminos(q)
+    exacto = " ".join(terminos)
+    primero = terminos[0] if terminos else ""
+    expresion = (
+        f"CASE WHEN {_HAYSTACK_NOMBRE} = %s THEN 0"
+        f" WHEN {_HAYSTACK_NOMBRE} LIKE %s ESCAPE '\\' THEN 1"
+        f" WHEN {_HAYSTACK_NOMBRE} LIKE %s ESCAPE '\\' THEN 2 ELSE 3 END"
+    )
+    parametros: list[Any] = [
+        f" {_escapar_like(exacto)}",
+        f" {_escapar_like(primero)}%",
+        f"% {_escapar_like(primero)}%",
+    ]
+    return expresion, parametros
+
+
 def _filtros(
     casa: str | None,
     rol: str | None,
@@ -585,13 +655,11 @@ def _filtros(
             condiciones.append("lower(p.rol) = ANY(%s)")
             parametros.append(variantes_rol(rol))
     if q is not None:
-        # Texto por nombre, alias o slug: el anuario busca igual desde el buscador.
-        condiciones.append(
-            "(p.nombre ILIKE %s OR p.slug ILIKE %s"
-            " OR EXISTS (SELECT 1 FROM unnest(p.alias) AS a WHERE a ILIKE %s))"
-        )
-        patron = f"%{q}%"
-        parametros.extend((patron, patron, patron))
+        # Nombre y alias, por palabra o prefijo de palabra; el slug queda fuera
+        # porque se deriva del nombre y solo añadía ruido.
+        condiciones_q, parametros_q = _condiciones_busqueda(q)
+        condiciones.extend(condiciones_q)
+        parametros.extend(parametros_q)
     return condiciones, parametros
 
 
@@ -683,6 +751,11 @@ class RepositorioPostgres:
         if condiciones:
             consulta = f"{consulta} AND {' AND '.join(condiciones)}"
         columna = _ORDEN.get(orden, "p.nombre")
+        if q is not None and _terminos(q):
+            # Con texto manda la relevancia y, dentro de ella, el orden pedido.
+            relevancia, parametros_orden = _orden_relevancia(q)
+            columna = f"{relevancia}, {columna}"
+            parametros.extend(parametros_orden)
         consulta = f"{consulta} ORDER BY {columna}, p.id LIMIT %s OFFSET %s"
         parametros.extend((limite, desde))
         return [a_personaje(fila) for fila in self._filas(consulta, parametros)]

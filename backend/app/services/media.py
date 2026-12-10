@@ -91,9 +91,15 @@ def _sondear(ffprobe: str, ruta: Path) -> dict[str, Any]:
         raise _HerramientaError("ffprobe devolvió un JSON ilegible") from exc
     if not isinstance(datos, dict):
         raise _HerramientaError("ffprobe devolvió un JSON inesperado")
-    pistas = [p for p in datos.get("streams", []) if isinstance(p, dict)]
+    crudo_pistas = datos.get("streams", [])
+    pistas = (
+        [p for p in crudo_pistas if isinstance(p, dict)]
+        if isinstance(crudo_pistas, list)
+        else []
+    )
     video = next((p for p in pistas if p.get("codec_type") == "video"), None)
-    formato = datos.get("format") if isinstance(datos.get("format"), dict) else {}
+    crudo_formato = datos.get("format")
+    formato: dict[str, Any] = crudo_formato if isinstance(crudo_formato, dict) else {}
     duracion = _numero(video.get("duration") if video else None) or _numero(
         formato.get("duration")
     )
