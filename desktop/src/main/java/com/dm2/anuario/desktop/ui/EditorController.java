@@ -30,7 +30,7 @@ public final class EditorController extends BaseController implements RoutedScre
             List.of("Gryffindor", "Slytherin", "Ravenclaw", "Hufflepuff");
 
     /** Especies que ya existen en el anuario; el resto se crea con «Nueva especie». */
-    private static final List<String> SPECIES = List.of(
+    public static final List<String> SPECIES = List.of(
             "Acromantula", "Augurey", "Basilisk", "Boggart", "Bowtruckle", "Cat", "Centaur",
             "Common Welsh Green", "Dementor", "Demiguise", "Dog", "Dragon", "Dwarf", "Elf",
             "Ghost", "Giant", "Goblin", "Hag", "Half-giant", "Hebridean Black", "Hippogriff",
