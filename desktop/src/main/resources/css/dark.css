@@ -186,10 +186,20 @@
 .text-field,
 .password-field,
 .text-area,
-.combo-box {
+.combo-box,
+.date-picker {
     -fx-background-color: #1F2637;
     -fx-text-fill: #F2EDE3;
     -fx-border-color: #3A4460;
+}
+
+.date-picker .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.date-picker .arrow-button {
+    -fx-background-color: transparent;
 }
 
 .text-area .content,
@@ -440,10 +450,10 @@
     -fx-background-color: linear-gradient(to bottom right, #0E1118, #1B2340);
 }
 
-/* Tarjeta partida: sombra más honda sobre la noche, mismo borde dorado. */
+/* Panel partido: sin borde ni sombra de ventana, también de noche. */
 .login-sheet {
-    -fx-border-color: #B08D57;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 30, 0.18, 0, 14);
+    -fx-border-color: transparent;
+    -fx-effect: null;
 }
 
 /* El panel del escudo sigue en verde, un punto más oscuro que en el tema claro. */

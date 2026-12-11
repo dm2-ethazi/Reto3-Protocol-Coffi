@@ -116,12 +116,22 @@ public final class ShellController extends BaseController implements Navigator {
     }
 
     @Override
-    /** Ficha de lectura: guarda la ruta actual para que «Volver» funcione. */
+    /**
+     * Ficha de lectura. El editor nunca entra en el historial: al volver de él se sustituye la
+     * ruta, así el botón de volver de la ficha lleva al Anuario y no al formulario.
+     */
     public void showFicha(String slug) {
         if (slug == null || slug.isBlank()) {
             return;
         }
-        history.push(current);
+        if (current.destination() == Destination.EDITOR) {
+            if (!history.isEmpty() && history.peek().destination() == Destination.FICHA
+                    && slug.equals(history.peek().slug())) {
+                history.pop();
+            }
+        } else {
+            history.push(current);
+        }
         render(Route.ficha(slug));
     }
 
@@ -133,9 +143,13 @@ public final class ShellController extends BaseController implements Navigator {
     }
 
     @Override
-    /** Vuelve a la ruta anterior; desde el Anuario no hay atrás. */
+    /** Vuelve a la ruta anterior; desde el Anuario no hay atrás y desde la ficha, siempre al Anuario. */
     public void back() {
         if (current.destination() == Destination.ANUARIO) {
+            return;
+        }
+        if (current.destination() == Destination.FICHA) {
+            openAnuario();
             return;
         }
         if (history.isEmpty()) {

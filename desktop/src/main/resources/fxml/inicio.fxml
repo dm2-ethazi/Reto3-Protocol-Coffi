@@ -26,11 +26,12 @@
             <Pane fx:id="mapLayer" mouseTransparent="true"/>
 
             <!-- Portada partida: escudo verde a la izquierda, formulario en crema a la derecha. -->
+            <!-- maxHeight -Infinity: la tarjeta se ajusta a su contenido y no se estira en alto. -->
             <HBox fx:id="loginCard" styleClass="login-sheet" alignment="CENTER"
-                  prefWidth="880" maxWidth="880" minHeight="460">
+                  prefWidth="580" maxWidth="580" maxHeight="-Infinity">
 
                 <StackPane styleClass="login-crest-panel"
-                           prefWidth="318" minWidth="318" maxWidth="318">
+                           prefWidth="216" minWidth="216" maxWidth="216">
                     <VBox alignment="CENTER" spacing="14" maxWidth="Infinity">
                         <Pane fx:id="crestSlot"
                               minWidth="146" prefWidth="146" maxWidth="146"

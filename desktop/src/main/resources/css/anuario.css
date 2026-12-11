@@ -86,8 +86,9 @@
     -fx-text-fill: #1E3B2F;
 }
 
+/* Mismo cuerpo que los botones de la cabecera: «de Hogwarts» no queda más pequeño. */
 .app-brand-sub {
-    -fx-font-size: 11.5px;
+    -fx-font-size: 12.5px;
     -fx-text-fill: #8A7B5C;
 }
 
@@ -227,6 +228,28 @@
 
 .check-box {
     -fx-text-fill: #1B1B1B;
+}
+
+/* Calendario del filtro: la misma caja que un desplegable, en los dos temas. */
+.date-picker {
+    -fx-background-color: #FFFDF7;
+    -fx-border-color: #D6C9AC;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+}
+
+.date-picker .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.date-picker .arrow-button {
+    -fx-background-color: transparent;
+}
+
+.date-picker:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
 }
 
 /* --- Iconos, ayudas y foco ---------------------------------------------------- */
@@ -768,21 +791,20 @@
 
 /* Portada partida: escudo verde a la izquierda, formulario en crema a la derecha. */
 
-/* La tarjeta ancha flota sobre el pergamino: borde dorado fino y sombra suave. */
+/* Panel, no ventana: sin borde ni sombra de marco, esquinas suaves. */
 .login-sheet {
     -fx-background-color: transparent;
-    -fx-background-radius: 18;
-    -fx-border-color: #B08D57;
-    -fx-border-radius: 18;
-    -fx-border-width: 1;
-    -fx-effect: dropshadow(gaussian, rgba(16, 28, 23, 0.32), 30, 0.14, 0, 14);
+    -fx-background-radius: 12;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-effect: null;
 }
 
 /* Panel izquierdo: verde profundo, redondeado solo por la izquierda. */
 .login-crest-panel {
     -fx-background-color: linear-gradient(to bottom, #264C3B, #193227);
-    -fx-background-radius: 17 0 0 17;
-    -fx-padding: 32;
+    -fx-background-radius: 11 0 0 11;
+    -fx-padding: 22;
 }
 
 /* Marca bajo el escudo: el nombre en crema y "Hogwarts" en dorado claro. */
@@ -801,11 +823,11 @@
     -fx-background-color: #B08D57;
 }
 
-/* Panel derecho: papel crema, redondeado a la derecha, con aire alrededor del formulario. */
+/* Panel derecho: papel crema, redondeado a la derecha, con aire ajustado al formulario. */
 .login-form-panel {
     -fx-background-color: #FFFDF7;
-    -fx-background-radius: 0 17 17 0;
-    -fx-padding: 38 44 38 42;
+    -fx-background-radius: 0 11 11 0;
+    -fx-padding: 30 30 30 28;
 }
 
 .login-title {
