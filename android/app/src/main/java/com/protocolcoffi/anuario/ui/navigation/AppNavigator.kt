@@ -24,50 +24,43 @@ sealed interface AppDestination {
     fun tabOrNull(): TabId? = (this as? Tab)?.tab
 }
 
-/**
- * Pila mínima de navegación con un solo nivel de profundidad.
- *
- * Guarda el destino anterior completo, de modo que «atrás» desde Ajustes vuelve a la ficha
- * si se abrió desde ella, y desde una ficha vuelve a su pestaña. Se serializa como texto en
- * `rememberSaveable`, por lo que sobrevive a rotaciones sin guardar objetos del dominio.
- */
+/** Guarda la pila completa en rememberSaveable. */
 class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) {
 
     var current: AppDestination by mutableStateOf(initial)
         private set
 
-    private var previous: AppDestination? by mutableStateOf(null)
+    private var backStack: List<AppDestination> by mutableStateOf(emptyList())
 
     /** Pestaña que debe quedar activa en la barra inferior. */
     val activeTab: TabId
-        get() = current.tabOrNull() ?: previous?.tabOrNull() ?: TabId.ANUARIO
+        get() = current.tabOrNull() ?: backStack.lastOrNull { it is AppDestination.Tab }?.tabOrNull() ?: TabId.ANUARIO
 
     /** Estamos en una pestaña raíz (no en ficha ni ajustes). */
     val isRoot: Boolean get() = current is AppDestination.Tab
 
     fun selectTab(tab: TabId) {
-        previous = null
+        backStack = emptyList()
         current = AppDestination.Tab(tab)
     }
 
-    fun openDetail(slug: String) {
-        previous = current
-        current = AppDestination.Detail(slug)
+    fun openDetail(slug: String) = open(AppDestination.Detail(slug))
+
+    fun openSettings() = open(AppDestination.Settings)
+
+    private fun open(destination: AppDestination) {
+        if (destination == current) return
+        backStack = backStack + current
+        current = destination
     }
 
-    fun openSettings() {
-        previous = current
-        current = AppDestination.Settings
-    }
-
-    /** Vuelve a la pantalla desde la que se abrió la actual. */
     fun back() {
-        current = previous ?: AppDestination.Tab(TabId.ANUARIO)
-        previous = null
+        current = backStack.lastOrNull() ?: AppDestination.Tab(TabId.ANUARIO)
+        backStack = backStack.dropLast(1)
     }
 
     fun encode(): String =
-        "${previous?.encodeDestination().orEmpty()}#${current.encodeDestination()}"
+        (backStack + current).joinToString("#") { it.encodeDestination() }
 
     private fun AppDestination.encodeDestination(): String = when (this) {
         is AppDestination.Tab -> "tab:${tab.name}"
@@ -86,12 +79,11 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
         }
 
         fun decode(raw: String): AppNavigator {
-            val parts = raw.split('#', limit = 2)
+            val parts = raw.split('#')
             val navigator = AppNavigator(
-                decodeDestination(parts.getOrNull(1).orEmpty())
-                    ?: AppDestination.Tab(TabId.ANUARIO)
+                decodeDestination(parts.last()) ?: AppDestination.Tab(TabId.ANUARIO)
             )
-            navigator.previous = decodeDestination(parts.firstOrNull().orEmpty())
+            navigator.backStack = parts.dropLast(1).mapNotNull(::decodeDestination)
             return navigator
         }
 

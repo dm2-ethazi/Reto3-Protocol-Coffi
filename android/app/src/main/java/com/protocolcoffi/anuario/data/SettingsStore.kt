@@ -2,6 +2,8 @@ package com.protocolcoffi.anuario.data
 
 import android.content.Context
 import com.protocolcoffi.anuario.BuildConfig
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.net.URI
 import java.util.Locale
 
 /**
@@ -32,7 +34,6 @@ class SettingsStore(context: Context) {
             prefs.getString(KEY_TOKEN_LEGACY, null)?.let { legacy ->
                 val clean = legacy.trim()
                 token = clean
-                prefs.edit().remove(KEY_TOKEN_LEGACY).apply()
                 return clean
             }
             return BuildConfig.DEFAULT_API_TOKEN
@@ -44,7 +45,11 @@ class SettingsStore(context: Context) {
                 if (envelope != null) {
                     putString(KEY_TOKEN, envelope)
                     remove(KEY_TOKEN_LEGACY)
+                } else if (clean.isEmpty()) {
+                    remove(KEY_TOKEN)
+                    putString(KEY_TOKEN_LEGACY, "")
                 } else {
+                    remove(KEY_TOKEN)
                     // Keystore caído: se conserva la sesión aunque sea sin cifrar.
                     putString(KEY_TOKEN_LEGACY, clean)
                 }
@@ -54,7 +59,7 @@ class SettingsStore(context: Context) {
 
     /** `true` si el token está guardado cifrado con una clave no exportable del Keystore. */
     val isTokenEncrypted: Boolean
-        get() = prefs.getString(KEY_TOKEN, null) != null
+        get() = prefs.getString(KEY_TOKEN, null)?.let(TokenVault::decrypt) != null
 
     var language: String
         get() = prefs.getString(KEY_LANGUAGE, defaultLanguage()) ?: defaultLanguage()
@@ -84,20 +89,30 @@ class SettingsStore(context: Context) {
         fun normalizeBaseUrl(raw: String): String {
             var value = raw.trim()
             if (value.isEmpty()) return DEFAULT_API_URL
-            if (!value.startsWith("http://") && !value.startsWith("https://")) {
+            if (!value.contains("://")) {
                 val host = value.substringBefore('/').substringBefore(':')
                 value = if (isLocalHost(host)) "http://$value" else "https://$value"
             }
-            if (!value.contains("/api/v1")) {
-                value = value.trimEnd('/') + "/api/v1"
-            }
-            return value.trimEnd('/')
+            value = value.trimEnd('/')
+            return if (value.endsWith("/api/v1")) value else "$value/api/v1"
+        }
+
+        fun isValidBaseUrl(raw: String): Boolean {
+            val value = raw.trim()
+            if (value.isEmpty() || value.any(Char::isWhitespace)) return false
+            val normalized = normalizeBaseUrl(value)
+            val uri = runCatching { URI(normalized) }.getOrNull() ?: return false
+            if (uri.rawAuthority.isNullOrEmpty() || uri.rawAuthority.endsWith(':') || uri.rawUserInfo != null ||
+                uri.rawQuery != null || uri.rawFragment != null
+            ) return false
+            val url = normalized.toHttpUrlOrNull() ?: return false
+            return url.host.isNotBlank() && (url.scheme == "http" || url.scheme == "https")
         }
 
         /** GET /health vive fuera de /api/v1 (contrato §3). */
         fun healthUrl(baseUrl: String): String {
             val normalized = normalizeBaseUrl(baseUrl)
-            val root = normalized.substringBefore("/api/v1")
+            val root = normalized.removeSuffix("/api/v1")
             return root.trimEnd('/') + "/health"
         }
 

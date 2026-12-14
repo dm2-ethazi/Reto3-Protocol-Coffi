@@ -44,105 +44,122 @@ object PortraitProcessor {
         data class Failed(val message: String) : Result
     }
 
-    fun process(context: Context, uri: Uri, zoom: Float, displayName: String?): Result {
-        val resolver = context.contentResolver
-        val declaredMime = resolver.getType(uri)
+    internal data class CropRect(val left: Int, val top: Int, val size: Int)
 
-        val sniff = ByteArray(12)
-        val sniffed = runCatching {
-            resolver.openInputStream(uri)?.use { it.read(sniff) } ?: 0
-        }.getOrDefault(0)
-        if (sniffed <= 0) return Result.Failed("No se pudo leer la imagen")
-
-        val detected = detectMime(sniff) ?: return Result.Unsupported
-        // El contrato solo acepta JPEG/PNG: WebP se transcodifica a JPEG antes de subir.
-        val mime = if (detected == "image/webp") "image/jpeg" else detected
-        if (declaredMime != null && !declaredMime.startsWith("image/")) {
-            // El servidor valida el MIME real, no la extensión: aquí igual.
-            return Result.Unsupported
-        }
-
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        runCatching {
-            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        }.getOrElse { return Result.Failed(it.message ?: "Imagen ilegible") }
-
-        val sourceShort = min(bounds.outWidth, bounds.outHeight)
-        if (sourceShort <= 0) return Result.Failed("Imagen ilegible")
-
-        val cropFactor = 1f / zoom.coerceIn(1f, 2f)
-        val effectiveSide = (sourceShort * cropFactor).roundToInt()
-        if (effectiveSide < MIN_SIDE) return Result.TooSmall(effectiveSide)
-
-        var sample = 1
-        while (sourceShort / (sample * 2) >= TARGET_SIDE) sample *= 2
-        val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sample }
-        val bitmap = runCatching {
-            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, decodeOptions) }
-        }.getOrNull() ?: return Result.Failed("No se pudo decodificar la imagen")
-
-        val rotation = runCatching {
-            resolver.openInputStream(uri)?.use { stream ->
-                when (ExifInterface(stream).getAttributeInt(
-                    ExifInterface.TAG_ORIENTATION,
-                    ExifInterface.ORIENTATION_NORMAL
-                )) {
-                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                    else -> 0f
-                }
-            } ?: 0f
-        }.getOrDefault(0f)
-
-        val rotated = if (rotation != 0f) {
-            Bitmap.createBitmap(
-                bitmap, 0, 0, bitmap.width, bitmap.height,
-                Matrix().apply { postRotate(rotation) }, true
-            )
-        } else {
-            bitmap
-        }
-
-        val side = (min(rotated.width, rotated.height) * cropFactor).roundToInt()
-            .coerceAtMost(TARGET_SIDE)
-        val left = (rotated.width - side) / 2
-        val top = (rotated.height - side) / 2
-        val cropped = Bitmap.createBitmap(rotated, left, top, side, side)
-
-        val dir = File(context.cacheDir, "capturas").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val output = File(dir, if (mime == "image/png") "autorretrato.png" else "autorretrato.jpg")
-        val format = if (mime == "image/png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
-        FileOutputStream(output).use { stream ->
-            cropped.compress(format, 88, stream)
-        }
-
-        if (output.length() > MAX_BYTES) {
-            val mb = String.format(java.util.Locale.US, "%.1f", output.length() / 1048576.0)
-            output.delete()
-            return Result.TooLarge(mb)
-        }
-
-        val name = displayName
-            ?.substringAfterLast('/')
-            ?.takeIf { it.isNotBlank() }
-            ?: output.name
-
-        return Result.Ok(
-            Processed(
-                file = output,
-                nombre = name,
-                mime = mime,
-                ancho = cropped.width,
-                alto = cropped.height,
-                bytes = output.length()
-            )
-        )
+    internal fun computeSquareCrop(width: Int, height: Int, zoom: Float): CropRect {
+        val scale = if (zoom.isFinite()) zoom.coerceIn(1f, 2f) else 1f
+        val side = (min(width, height) / scale).roundToInt()
+        return CropRect((width - side) / 2, (height - side) / 2, side)
     }
 
-    /** Cabeceras reales: JPEG (FF D8 FF), PNG (89 50 4E 47) y WebP (RIFF....WEBP). */
-    private fun detectMime(header: ByteArray): String? {
+    internal fun computeOutputSide(cropSide: Int, maxSide: Int = TARGET_SIDE): Int =
+        min(cropSide, maxSide)
+
+    @Synchronized
+    fun process(context: Context, uri: Uri, zoom: Float, displayName: String?): Result {
+        val resolver = context.contentResolver
+        val bitmaps = mutableListOf<Bitmap>()
+        var output: File? = null
+        var keep = false
+        try {
+            val header = resolver.openInputStream(uri)?.use { stream ->
+                val bytes = ByteArray(12)
+                var length = 0
+                while (length < bytes.size) {
+                    val count = stream.read(bytes, length, bytes.size - length)
+                    if (count < 0) break
+                    length += count
+                }
+                bytes.copyOf(length)
+            }
+            if (header == null || header.isEmpty()) return Result.Failed("No se pudo leer la imagen")
+            val detected = detectMime(header) ?: return Result.Unsupported
+            val mime = if (detected == "image/webp") "image/jpeg" else detected
+
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                return Result.Failed("Imagen ilegible")
+            }
+            val effectiveSide = computeSquareCrop(bounds.outWidth, bounds.outHeight, zoom).size
+            if (effectiveSide < MIN_SIDE) return Result.TooSmall(effectiveSide)
+
+            var sample = 1
+            while (effectiveSide / sample / 2 > TARGET_SIDE) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                ?: return Result.Failed("No se pudo decodificar la imagen")
+            bitmaps += bitmap
+
+            val orientation = runCatching {
+                resolver.openInputStream(uri)?.use {
+                    ExifInterface(it).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+                    )
+                }
+            }.getOrNull()
+            val matrix = exifMatrix(orientation)
+            val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+            if (rotated !== bitmap) bitmaps += rotated
+
+            val crop = computeSquareCrop(rotated.width, rotated.height, zoom)
+            val cropped = Bitmap.createBitmap(rotated, crop.left, crop.top, crop.size, crop.size)
+            if (cropped !== rotated) bitmaps += cropped
+
+            val target = computeOutputSide(crop.size)
+            val scaled = if (crop.size > target) {
+                Bitmap.createScaledBitmap(cropped, target, target, true).also { bitmaps += it }
+            } else {
+                cropped
+            }
+            val dir = File(context.cacheDir, "capturas").apply { mkdirs() }
+            val png = mime == "image/png"
+            val format = if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+            val file = File.createTempFile(
+                "autorretrato_${System.currentTimeMillis()}_", if (png) ".png" else ".jpg", dir
+            )
+            output = file
+            if (!file.outputStream().use { scaled.compress(format, 88, it) }) {
+                return Result.Failed("No se pudo guardar la imagen")
+            }
+            val bytes = file.length()
+            if (bytes == 0L) return Result.Failed("No se pudo guardar la imagen")
+            if (bytes > MAX_BYTES) return Result.TooLarge(VideoValidator.formatMegabytes(bytes))
+
+            keep = true
+            dir.listFiles()?.filter { it.isFile && it != file }?.forEach { it.delete() }
+            val name = displayName?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: file.name
+            return Result.Ok(Processed(file, name, mime, target, target, bytes))
+        } catch (_: Exception) {
+            return Result.Failed("No se pudo procesar la imagen")
+        } catch (_: OutOfMemoryError) {
+            return Result.Failed("No hay memoria suficiente para procesar la imagen")
+        } finally {
+            bitmaps.asReversed().forEach { it.recycle() }
+            if (!keep) output?.delete()
+        }
+    }
+
+    private fun exifMatrix(orientation: Int?): Matrix = Matrix().apply {
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> setRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> setRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> setRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> setScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                setRotate(90f)
+                postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                setRotate(270f)
+                postScale(-1f, 1f)
+            }
+        }
+    }
+
+    /** Cabeceras reales: JPEG (FF D8 FF), PNG (firma de 8 bytes) y WebP (RIFF....WEBP). */
+    internal fun detectMime(header: ByteArray): String? {
         if (header.size >= 3 &&
             header[0] == 0xFF.toByte() &&
             header[1] == 0xD8.toByte() &&
@@ -150,7 +167,8 @@ object PortraitProcessor {
         ) return "image/jpeg"
         if (header.size >= 8 &&
             header[0] == 0x89.toByte() && header[1] == 0x50.toByte() &&
-            header[2] == 0x4E.toByte() && header[3] == 0x47.toByte()
+            header[2] == 0x4E.toByte() && header[3] == 0x47.toByte() && header[4] == 0x0D.toByte() &&
+            header[5] == 0x0A.toByte() && header[6] == 0x1A.toByte() && header[7] == 0x0A.toByte()
         ) return "image/png"
         if (header.size >= 12 &&
             header[0] == 'R'.code.toByte() && header[1] == 'I'.code.toByte() &&

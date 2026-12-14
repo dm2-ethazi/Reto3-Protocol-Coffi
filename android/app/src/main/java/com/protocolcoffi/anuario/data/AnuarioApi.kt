@@ -1,13 +1,19 @@
 package com.protocolcoffi.anuario.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONException
@@ -16,6 +22,15 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+private object ExplicitAuthorization
+
+internal fun sanitizeErrorMessage(message: String, token: String = ApiHttp.token): String {
+    val secret = token.trim()
+    return if (secret.isEmpty()) message else message.replace(secret, "[redactado]")
+}
 
 /**
  * Cliente HTTP único del anuario.
@@ -37,7 +52,13 @@ object ApiHttp {
             .addInterceptor { chain ->
                 val builder = chain.request().newBuilder()
                 val value = token.trim()
-                if (value.isNotEmpty()) builder.header("Authorization", "Bearer $value")
+                if (chain.request().tag(ExplicitAuthorization::class.java) == null && value.isNotEmpty()) {
+                    try {
+                        builder.header("Authorization", "Bearer $value")
+                    } catch (_: IllegalArgumentException) {
+                        throw IOException("Token no válido")
+                    }
+                }
                 chain.proceed(builder.build())
             }
             .build()
@@ -52,7 +73,7 @@ object ApiHttp {
  * `POST /uploads` abre la sesión, cada `PUT /uploads/{id}?offset=` añade un trozo y
  * `PUT /characters/{slug}/video` publica la sesión ya completa.
  */
-class AnuarioApi {
+class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
 
     suspend fun listCharacters(
         baseUrl: String,
@@ -70,8 +91,8 @@ class AnuarioApi {
         val body = execute(Request.Builder().url(url).get().build())
         try {
             parseCharacterPage(body)
-        } catch (e: JSONException) {
-            throw ApiException("INTERNAL_ERROR", 200, null, e.message ?: "JSON inesperado")
+        } catch (_: JSONException) {
+            throw ApiException("INTERNAL_ERROR", 200, null, "JSON inesperado")
         }
     }
 
@@ -82,8 +103,8 @@ class AnuarioApi {
             )
             try {
                 parsePersonaje(body)
-            } catch (e: JSONException) {
-                throw ApiException("INTERNAL_ERROR", 200, null, e.message ?: "JSON inesperado")
+            } catch (_: JSONException) {
+                throw ApiException("INTERNAL_ERROR", 200, null, "JSON inesperado")
             }
         }
 
@@ -128,22 +149,27 @@ class AnuarioApi {
         file: File,
         onProgress: (Float) -> Unit = {}
     ): VideoUpload = withContext(Dispatchers.IO) {
-        val total = file.length().coerceAtLeast(1L)
-        val session = openUpload(baseUrl, slug, total)
+        val total = file.length()
+        if (!file.isFile || total <= 0) {
+            throw ApiException("VALIDATION_ERROR", 0, null, "Vídeo ilegible")
+        }
+        val token = ApiHttp.token.trim()
+        currentCoroutineContext().ensureActive()
+        // Completar el POST permite conocer el ID y borrarlo si se cancela durante la apertura.
+        val session = withContext(NonCancellable) {
+            openUpload(baseUrl, slug, total, token)
+        }
         try {
+            currentCoroutineContext().ensureActive()
             var offset = 0L
             RandomAccessFile(file, "r").use { raf ->
                 while (offset < total) {
-                    if (!currentCoroutineContext().isActive) {
-                        throw ApiException(
-                            "UPLOAD_CANCELLED", 0, null, "Subida cancelada por el usuario"
-                        )
-                    }
+                    currentCoroutineContext().ensureActive()
                     val length = minOf(session.chunkSize.toLong(), total - offset).toInt()
                     val buffer = ByteArray(length)
                     raf.seek(offset)
                     raf.readFully(buffer)
-                    putChunk(baseUrl, session.subidaId, offset, buffer)
+                    putChunk(baseUrl, session.subidaId, offset, buffer, token)
                     offset += length
                     onProgress(offset.toFloat() / total.toFloat())
                 }
@@ -157,15 +183,21 @@ class AnuarioApi {
                             .toString()
                             .toRequestBody(JSON_MEDIA_TYPE)
                     )
-                    .build()
+                    .build(),
+                token = token
             )
             VideoUpload(
                 duracionS = body.number("duracion_s")?.toInt(),
                 sha256 = body.text("sha256")
             )
-        } catch (e: Throwable) {
-            runCatching { discardUpload(baseUrl, session.subidaId) }
-            throw if (e is ApiException) e else networkError(e)
+        } catch (e: Exception) {
+            withContext(NonCancellable) {
+                runCatching { discardUpload(baseUrl, session.subidaId, token) }
+            }
+            throw when (e) {
+                is CancellationException, is ApiException -> e
+                else -> networkError()
+            }
         }
     }
 
@@ -176,10 +208,14 @@ class AnuarioApi {
         longitud: Double,
         nombreLugar: String
     ): Ubicacion = withContext(Dispatchers.IO) {
+        val name = nombreLugar.trim()
+        if (latitud !in -90.0..90.0 || longitud !in -180.0..180.0 || name.length !in 3..100) {
+            throw ApiException("VALIDATION_ERROR", 0, null, "Ubicación no válida")
+        }
         val json = JSONObject()
             .put("latitud", latitud)
             .put("longitud", longitud)
-            .put("nombre_lugar", nombreLugar)
+            .put("nombre_lugar", name)
         val request = Request.Builder()
             .url(buildUrl(baseUrl, "/characters/$slug/location"))
             .put(json.toString().toRequestBody(JSON_MEDIA_TYPE))
@@ -189,12 +225,13 @@ class AnuarioApi {
         Ubicacion(
             latitud = ubicacion?.number("latitud") ?: latitud,
             longitud = ubicacion?.number("longitud") ?: longitud,
-            nombreLugar = ubicacion?.text("nombre_lugar") ?: nombreLugar
+            nombreLugar = ubicacion?.text("nombre_lugar") ?: name
         )
     }
 
     /** `GET /health` vive en la raíz del backend, fuera de `/api/v1`, y no pide token. */
     suspend fun health(baseUrl: String): Health = withContext(Dispatchers.IO) {
+        requireValidBaseUrl(baseUrl)
         val body = execute(
             Request.Builder().url(SettingsStore.healthUrl(baseUrl)).get().build(),
             requireAuth = false
@@ -204,7 +241,7 @@ class AnuarioApi {
 
     // --- Subida reanudable (§4.7) -----------------------------------------------------
 
-    private fun openUpload(baseUrl: String, slug: String, bytesTotal: Long): UploadSession {
+    private suspend fun openUpload(baseUrl: String, slug: String, bytesTotal: Long, token: String): UploadSession {
         val json = JSONObject()
             .put("slug", slug)
             .put("tipo", MediaUrls.VIDEO)
@@ -213,17 +250,22 @@ class AnuarioApi {
             Request.Builder()
                 .url(buildUrl(baseUrl, "/uploads"))
                 .post(json.toString().toRequestBody(JSON_MEDIA_TYPE))
-                .build()
+                .build(),
+            token = token,
+            timeoutSeconds = SESSION_CALL_TIMEOUT_SECONDS
         )
         val id = body.text("subida_id")
             ?: throw ApiException("INTERNAL_ERROR", 201, null, "Sin subida_id en la sesión")
         return UploadSession(
             subidaId = id,
-            chunkSize = body.number("chunk_size")?.toInt() ?: DEFAULT_CHUNK_BYTES
+            chunkSize = body.number("chunk_size")?.toInt()?.takeIf { it in 1..DEFAULT_CHUNK_BYTES }
+                ?: DEFAULT_CHUNK_BYTES
         )
     }
 
-    private fun putChunk(baseUrl: String, subidaId: String, offset: Long, bytes: ByteArray) {
+    private suspend fun putChunk(
+        baseUrl: String, subidaId: String, offset: Long, bytes: ByteArray, token: String
+    ) {
         val url = buildUrl(baseUrl, "/uploads/$subidaId") {
             addQueryParameter("offset", offset.toString())
         }
@@ -231,13 +273,16 @@ class AnuarioApi {
             Request.Builder()
                 .url(url)
                 .put(bytes.toRequestBody(OCTET_MEDIA_TYPE))
-                .build()
+                .build(),
+            token = token
         )
     }
 
-    private fun discardUpload(baseUrl: String, subidaId: String) {
+    private suspend fun discardUpload(baseUrl: String, subidaId: String, token: String) {
         execute(
-            Request.Builder().url(buildUrl(baseUrl, "/uploads/$subidaId")).delete().build()
+            Request.Builder().url(buildUrl(baseUrl, "/uploads/$subidaId")).delete().build(),
+            token = token,
+            timeoutSeconds = SESSION_CALL_TIMEOUT_SECONDS
         )
     }
 
@@ -246,45 +291,81 @@ class AnuarioApi {
         path: String,
         block: okhttp3.HttpUrl.Builder.() -> Unit = {}
     ): String {
+        requireValidBaseUrl(baseUrl)
         val base = SettingsStore.normalizeBaseUrl(baseUrl)
         val url = (base + path).toHttpUrlOrNull()
-            ?: throw ApiException("VALIDATION_ERROR", 0, null, "URL base inválida: $base")
+            ?: throw ApiException("VALIDATION_ERROR", 0, null, "URL no válida")
         return url.newBuilder().apply(block).build().toString()
     }
 
-    private fun execute(request: Request, requireAuth: Boolean = true): JSONObject {
-        val response = try {
-            ApiHttp.client.newCall(request).execute()
-        } catch (e: IOException) {
-            throw networkError(e)
-        }
-
-        response.use { res ->
-            val raw = res.body?.string().orEmpty()
-            if (!res.isSuccessful) {
-                val error = runCatching { JSONObject(raw) }.getOrNull()
-                throw ApiException(
-                    code = error?.text("code")
-                        ?: if (res.code == 401 && requireAuth) "UNAUTHORIZED" else "INTERNAL_ERROR",
-                    httpStatus = res.code,
-                    requestId = error?.text("request_id"),
-                    message = error?.text("message") ?: res.message
-                )
-            }
-            if (raw.isBlank()) return JSONObject()
-            return try {
-                JSONObject(raw)
-            } catch (e: JSONException) {
-                throw ApiException("INTERNAL_ERROR", res.code, null, "Respuesta no es JSON")
-            }
+    private fun requireValidBaseUrl(baseUrl: String) {
+        if (baseUrl.isNotBlank() && !SettingsStore.isValidBaseUrl(baseUrl)) {
+            throw ApiException("VALIDATION_ERROR", 0, null, "URL base inválida")
         }
     }
 
-    private fun networkError(e: Throwable) = ApiException(
+    private suspend fun execute(
+        request: Request,
+        requireAuth: Boolean = true,
+        token: String = ApiHttp.token.trim(),
+        timeoutSeconds: Long? = null
+    ): JSONObject = suspendCancellableCoroutine { continuation ->
+        val authenticated = request.newBuilder()
+            .tag(ExplicitAuthorization::class.java, ExplicitAuthorization)
+        if (requireAuth && token.isNotEmpty()) {
+            try {
+                authenticated.header("Authorization", "Bearer $token")
+            } catch (_: IllegalArgumentException) {
+                continuation.resumeWithException(ApiException("UNAUTHORIZED", 401, null, "Token no válido"))
+                return@suspendCancellableCoroutine
+            }
+        }
+        val call = client.newCall(authenticated.build())
+        timeoutSeconds?.let { call.timeout().timeout(it, TimeUnit.SECONDS) }
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                continuation.resumeWithException(networkError())
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                try {
+                    continuation.resume(response.use { parseResponse(it, requireAuth, token) })
+                } catch (_: IOException) {
+                    continuation.resumeWithException(networkError())
+                } catch (e: ApiException) {
+                    continuation.resumeWithException(e)
+                }
+            }
+        })
+    }
+
+    private fun parseResponse(response: Response, requireAuth: Boolean, token: String): JSONObject {
+        val raw = response.body?.string().orEmpty()
+        if (!response.isSuccessful) {
+            val error = runCatching { JSONObject(raw) }.getOrNull()
+            val code = error?.text("code")
+                ?: if (response.code == 401 && requireAuth) "UNAUTHORIZED" else "INTERNAL_ERROR"
+            throw ApiException(
+                code = sanitizeErrorMessage(code, token),
+                httpStatus = response.code,
+                requestId = error?.text("request_id")?.let { sanitizeErrorMessage(it, token) },
+                message = sanitizeErrorMessage(error?.text("message") ?: response.message, token)
+            )
+        }
+        if (raw.isBlank()) return JSONObject()
+        return try {
+            JSONObject(raw)
+        } catch (_: JSONException) {
+            throw ApiException("INTERNAL_ERROR", response.code, null, "Respuesta no es JSON")
+        }
+    }
+
+    private fun networkError() = ApiException(
         code = "NETWORK_UNAVAILABLE",
         httpStatus = 0,
         requestId = null,
-        message = e.message ?: "Sin conexión"
+        message = "Sin conexión con el servidor"
     )
 
     private data class UploadSession(val subidaId: String, val chunkSize: Int)
@@ -294,6 +375,7 @@ class AnuarioApi {
         const val ORIGEN_GALERIA = "galeria"
 
         private const val DEFAULT_PAGE_SIZE = 25
+        private const val SESSION_CALL_TIMEOUT_SECONDS = 15L
         private const val DEFAULT_CHUNK_BYTES = 5 * 1024 * 1024
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaTypeOrNull()
         private val OCTET_MEDIA_TYPE = "application/octet-stream".toMediaTypeOrNull()

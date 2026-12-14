@@ -7,13 +7,18 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.protocolcoffi.anuario.data.AnuarioApi
 import com.protocolcoffi.anuario.data.ApiException
+import com.protocolcoffi.anuario.data.CharacterPage
 import com.protocolcoffi.anuario.data.MediaUrls
 import com.protocolcoffi.anuario.data.Personaje
 import com.protocolcoffi.anuario.data.SettingsStore
 import com.protocolcoffi.anuario.ui.state.AppError
 import com.protocolcoffi.anuario.ui.state.AppState
 import com.protocolcoffi.anuario.ui.state.OpOutcome
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +43,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         AppState(
             apiUrl = settingsStore.apiUrl,
             token = settingsStore.token,
-            language = settingsStore.language
+            language = settingsStore.language,
+            isTokenEncrypted = settingsStore.isTokenEncrypted
         )
     )
     val state: StateFlow<AppState> = _state.asStateFlow()
@@ -46,6 +52,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var searchJob: Job? = null
     private var listJob: Job? = null
     private var detailJob: Job? = null
+    private var pickerJob: Job? = null
+    private var pickerQuery: String? = null
+    private var healthJob: Job? = null
+    private var videoUploadJob: Job? = null
 
     /**
      * `sha256` del último retrato subido por esta sesión, por slug.
@@ -60,68 +70,116 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         loadCharacters()
     }
 
-    /**
-     * Carga el listado del anuario.
-     *
-     * @param append `true` para pedir la página siguiente y añadirla a las tarjetas ya visibles.
-     */
-    fun loadCharacters(append: Boolean = false) {
+    fun loadCharacters(append: Boolean = false, isRefresh: Boolean = false) {
         val snapshot = _state.value
+        if (append && (snapshot.loading || snapshot.loadingMore || snapshot.refreshing ||
+                searchJob?.isActive == true || !snapshot.hasMore)
+        ) return
         listJob?.cancel()
+        _state.update {
+            it.copy(
+                loading = !append && (!isRefresh || it.characters.isEmpty()),
+                loadingMore = append,
+                refreshing = isRefresh,
+                error = null
+            )
+        }
         listJob = viewModelScope.launch {
-            _state.update { it.copy(loading = true, loadingMore = append, error = null) }
             try {
-                val nextPage = if (append) snapshot.page + 1 else 1
-                val houseParam = snapshot.house?.takeIf { it != HOUSE_NONE }
-                val page = api.listCharacters(
+                val localFilter = snapshot.house == HOUSE_NONE
+                val page = if (localFilter) loadWithoutHouse(snapshot) else api.listCharacters(
                     baseUrl = snapshot.apiUrl,
                     query = snapshot.query,
-                    house = houseParam,
-                    page = nextPage,
+                    house = snapshot.house,
+                    page = if (append) snapshot.page + 1 else 1,
                     size = AppState.PAGE_SIZE
                 )
-                val incoming = if (snapshot.house == HOUSE_NONE) {
-                    page.items.filter { it.casa == null }
-                } else {
-                    page.items
-                }
                 _state.update { current ->
                     val merged = if (append) {
-                        (current.characters + incoming).distinctBy { it.slug }
+                        (current.characters + page.items)
                     } else {
-                        incoming
-                    }
+                        page.items
+                    }.distinctBy { it.slug }.map { it.withRetratoVersion() }
                     current.copy(
                         characters = merged,
                         total = page.total,
-                        page = nextPage,
+                        page = page.page,
                         size = page.size,
                         loading = false,
                         loadingMore = false,
+                        refreshing = false,
+                        houseFilteredLocal = localFilter,
                         error = null,
-                        selectedSlug = current.selectedSlug
-                            ?.takeIf { slug -> merged.any { it.slug == slug } }
-                            ?: merged.firstOrNull()?.slug
+                        selectedSlug = current.selectedSlug?.takeIf { slug ->
+                            merged.any { it.slug == slug } || current.pickerCharacters.any { it.slug == slug }
+                        } ?: merged.firstOrNull()?.slug
                     )
                 }
             } catch (e: ApiException) {
                 _state.update {
-                    it.copy(loading = false, loadingMore = false, error = e.toAppError())
+                    it.copy(loading = false, loadingMore = false, refreshing = false, error = e.toAppError())
                 }
             }
         }
     }
 
-    /** Pide la página siguiente del listado actual. */
-    fun loadMore() {
-        if (_state.value.loading || _state.value.loadingMore || !_state.value.hasMore) return
-        loadCharacters(append = true)
+    /** Recorre las páginas sin filtro para calcular el total exacto de personajes sin casa. */
+    private suspend fun loadWithoutHouse(snapshot: AppState): CharacterPage {
+        val matches = mutableListOf<Personaje>()
+        var nextPage = 1
+        do {
+            val page = api.listCharacters(snapshot.apiUrl, snapshot.query, null, nextPage, AppState.PAGE_SIZE)
+            matches += page.items.filter { it.casa == null }
+            nextPage++
+        } while (page.items.isNotEmpty() && (nextPage - 1L) * page.size < page.total)
+
+        val items = matches.distinctBy { it.slug }
+        return CharacterPage(items, page = 1, size = items.size.coerceAtLeast(1), total = items.size)
+    }
+
+    fun loadMore() = loadCharacters(append = true)
+
+    fun refreshCharacters() {
+        searchJob?.cancel()
+        loadCharacters(isRefresh = true)
+    }
+
+    fun ensurePickerCharacters(query: String = "") {
+        val value = query.trim()
+        if (pickerQuery == value) return
+        pickerJob?.cancel()
+        pickerQuery = value
+        _state.update {
+            val reuse = value.isEmpty() && it.pickerCharacters.isEmpty() &&
+                it.query.isBlank() && it.house == null && !it.loading && it.error == null
+            it.copy(
+                pickerCharacters = if (reuse) it.characters else it.pickerCharacters,
+                pickerLoading = true
+            )
+        }
+        pickerJob = viewModelScope.launch {
+            try {
+                if (value.isNotEmpty()) delay(SEARCH_DEBOUNCE_MS)
+                val page = api.listCharacters(_state.value.apiUrl, value, null, size = 100)
+                _state.update {
+                    it.copy(
+                        pickerCharacters = page.items.map { character -> character.withRetratoVersion() },
+                        pickerLoading = false
+                    )
+                }
+            } catch (_: ApiException) {
+                pickerQuery = null
+                _state.update { it.copy(pickerLoading = false) }
+            }
+        }
     }
 
     /** Búsqueda con retardo de 300 ms para no lanzar una petición por pulsación. */
     fun setQuery(value: String) {
-        _state.update { it.copy(query = value) }
+        if (_state.value.query == value) return
         searchJob?.cancel()
+        listJob?.cancel()
+        _state.update { it.copy(query = value, loadingMore = false, refreshing = false) }
         searchJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MS)
             loadCharacters()
@@ -146,7 +204,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             st.copy(
                 selectedSlug = slug,
                 detail = st.detail?.takeIf { it.slug == slug }
-                    ?: st.characters.firstOrNull { it.slug == slug },
+                    ?: st.characters.firstOrNull { it.slug == slug }
+                    ?: st.pickerCharacters.firstOrNull { it.slug == slug },
                 detailLoading = true,
                 detailError = null
             )
@@ -164,6 +223,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Guarda URL y token y vuelve a consultar el anuario con la nueva conexión. */
     fun saveSettings(apiUrl: String, token: String) {
+        searchJob?.cancel()
+        pickerJob?.cancel()
+        detailJob?.cancel()
+        healthJob?.cancel()
+        cancelVideoUpload()
+        pickerQuery = null
+        retratoVersions.clear()
         settingsStore.apiUrl = apiUrl
         settingsStore.token = token
         MediaUrls.baseUrl = settingsStore.apiUrl
@@ -171,8 +237,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 apiUrl = settingsStore.apiUrl,
                 token = settingsStore.token,
+                isTokenEncrypted = settingsStore.isTokenEncrypted,
+                characters = emptyList(),
+                total = 0,
+                selectedSlug = null,
+                detail = null,
+                detailLoading = false,
+                detailError = null,
+                pickerCharacters = emptyList(),
+                pickerLoading = false,
                 health = null,
-                healthError = null
+                healthError = null,
+                checkingHealth = false
             )
         }
         loadCharacters()
@@ -221,16 +297,35 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         onProgress: (Float) -> Unit = {},
         onResult: (OpOutcome) -> Unit
     ) {
-        viewModelScope.launch {
+        if (videoUploadJob?.isCompleted == false) {
+            onResult(OpOutcome.Failure("UPLOAD_IN_PROGRESS", 0, null, "Ya hay una subida en curso"))
+            return
+        }
+        _state.update { it.copy(activeVideoUploadCancelable = true) }
+        videoUploadJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             val outcome = try {
                 api.uploadVideo(_state.value.apiUrl, slug, file, onProgress)
+                _state.update { it.copy(activeVideoUploadCancelable = false) }
                 refreshAfterCapture(slug)
                 OpOutcome.Ok
+            } catch (e: CancellationException) {
+                if (videoUploadJob === currentCoroutineContext().job) {
+                    onResult(OpOutcome.Failure("UPLOAD_CANCELLED", 0, null, "Subida cancelada"))
+                }
+                throw e
             } catch (e: ApiException) {
                 e.toOutcome()
+            } finally {
+                _state.update { it.copy(activeVideoUploadCancelable = false) }
             }
             onResult(outcome)
         }
+    }
+
+    fun cancelVideoUpload() {
+        if (!_state.value.activeVideoUploadCancelable) return
+        _state.update { it.copy(activeVideoUploadCancelable = false) }
+        videoUploadJob?.cancel()
     }
 
     fun saveLocation(
@@ -254,7 +349,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Consulta `GET /health` (fuera de `/api/v1`) y expone estado y capas. */
     fun checkHealth() {
-        viewModelScope.launch {
+        healthJob?.cancel()
+        healthJob = viewModelScope.launch {
             _state.update { it.copy(checkingHealth = true, health = null, healthError = null) }
             try {
                 val health = api.health(_state.value.apiUrl)
@@ -274,16 +370,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * aparezcan sin reiniciar la app.
      */
     private suspend fun refreshAfterCapture(slug: String) {
-        runCatching { api.getCharacter(_state.value.apiUrl, slug) }
-            .onSuccess { fetched ->
-                val personaje = fetched.withRetratoVersion()
-                _state.update { st ->
-                    st.copy(
-                        detail = if (st.detail?.slug == slug) personaje else st.detail,
-                        characters = st.characters.map { if (it.slug == slug) personaje else it }
-                    )
-                }
-            }
+        val fetched = try {
+            api.getCharacter(_state.value.apiUrl, slug)
+        } catch (_: ApiException) {
+            return
+        }
+        val personaje = fetched.withRetratoVersion()
+        _state.update { st ->
+            st.copy(
+                detail = if (st.detail?.slug == slug) personaje else st.detail,
+                characters = st.characters.map { if (it.slug == slug) personaje else it },
+                pickerCharacters = st.pickerCharacters.map { if (it.slug == slug) personaje else it }
+            )
+        }
     }
 
     /** Aplica el `sha256` del retrato subido para versionar la caché de Coil. */
@@ -295,7 +394,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun ApiException.toOutcome() = OpOutcome.Failure(code, httpStatus, requestId, message)
 
     companion object {
-        const val HOUSE_NONE = "NONE"
+        const val HOUSE_NONE = HouseFilter.NONE
         private const val SEARCH_DEBOUNCE_MS = 300L
     }
 }

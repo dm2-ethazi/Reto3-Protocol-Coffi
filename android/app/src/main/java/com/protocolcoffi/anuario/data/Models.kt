@@ -88,11 +88,15 @@ data class VideoUpload(
 
 /** Error de la API tal como lo define el contrato: {code, message, request_id}. */
 class ApiException(
-    val code: String,
+    code: String,
     val httpStatus: Int,
-    val requestId: String?,
-    override val message: String
-) : Exception(message)
+    requestId: String?,
+    message: String
+) : Exception(sanitizeErrorMessage(message)) {
+    val code = sanitizeErrorMessage(code)
+    val requestId = requestId?.let { sanitizeErrorMessage(it) }
+    override val message: String get() = super.message.orEmpty()
+}
 
 internal fun JSONObject.text(name: String): String? {
     if (!has(name) || isNull(name)) return null
@@ -102,8 +106,7 @@ internal fun JSONObject.text(name: String): String? {
 
 internal fun JSONObject.number(name: String): Double? {
     if (!has(name) || isNull(name)) return null
-    if (opt(name) is Number) return optDouble(name)
-    return optString(name).trim().toDoubleOrNull()
+    return optString(name).trim().toDoubleOrNull()?.takeIf { it.isFinite() }
 }
 
 internal fun JSONObject.bool(name: String): Boolean? {
@@ -132,12 +135,11 @@ private fun parseVarita(json: JSONObject): Varita? {
         return if (madera == null && nucleo == null && longitud == null) null
         else Varita(madera, nucleo, longitud)
     }
-    val madera = json.text("varita_madera") ?: return null
-    return Varita(
-        madera = madera,
-        nucleo = json.text("varita_nucleo"),
-        longitudCm = json.number("varita_longitud_cm")
-    )
+    val madera = json.text("varita_madera")
+    val nucleo = json.text("varita_nucleo")
+    val longitud = json.number("varita_longitud_cm")
+    return if (madera == null && nucleo == null && longitud == null) null
+    else Varita(madera, nucleo, longitud)
 }
 
 private fun parseUbicacion(json: JSONObject): Ubicacion? {
@@ -160,7 +162,7 @@ internal fun parsePersonaje(json: JSONObject): Personaje {
     val alias = mutableListOf<String>()
     json.firstArray("alias", "alias_names")?.let { array ->
         for (i in 0 until array.length()) {
-            val value = array.optString(i).trim()
+            val value = (array.opt(i) as? String)?.trim().orEmpty()
             if (value.isNotEmpty() && !alias.contains(value)) alias += value
         }
     }
@@ -203,8 +205,8 @@ internal fun parseCharacterPage(body: JSONObject): CharacterPage {
     return CharacterPage(
         items = items,
         page = body.optInt("page", 1).coerceAtLeast(1),
-        size = body.optInt("size", items.size.coerceAtLeast(1)),
-        total = body.optInt("total", items.size)
+        size = body.optInt("size", items.size).coerceAtLeast(1),
+        total = body.optInt("total", items.size).coerceAtLeast(0)
     )
 }
 
@@ -227,7 +229,7 @@ internal fun parseHealth(body: JSONObject): Health {
                     detalle = value.text("detalle")
                 )
                 is Boolean -> layers += CapaEstado(key, if (value) "ok" else "down", null)
-                null -> Unit
+                null, JSONObject.NULL -> Unit
                 else -> layers += CapaEstado(key, value.toString(), null)
             }
         }

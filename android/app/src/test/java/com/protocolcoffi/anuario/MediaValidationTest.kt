@@ -1,0 +1,61 @@
+package com.protocolcoffi.anuario
+
+import com.protocolcoffi.anuario.media.LocationHelper
+import com.protocolcoffi.anuario.media.LocationHelper.ValidationResult
+import com.protocolcoffi.anuario.media.PortraitProcessor
+import com.protocolcoffi.anuario.media.PortraitProcessor.CropRect
+import com.protocolcoffi.anuario.media.VideoValidator
+import com.protocolcoffi.anuario.media.VideoValidator.ValidationStatus
+import org.junit.Assert.*
+import org.junit.Test
+
+class MediaValidationTest {
+    @Test fun sniffsRealMimeAndRejectsRenamedPdf() {
+        assertEquals("image/jpeg", PortraitProcessor.detectMime(byteArrayOf(-1, -40, -1)))
+        assertEquals("image/png",
+            PortraitProcessor.detectMime(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)))
+        assertEquals("image/webp", PortraitProcessor.detectMime("RIFF1234WEBP".toByteArray()))
+        assertNull(PortraitProcessor.detectMime("%PDF-1.7".toByteArray()))
+        assertNull(PortraitProcessor.detectMime("RIFF1234WAVE".toByteArray()))
+        assertNull(PortraitProcessor.detectMime(byteArrayOf(-119, 80, 78, 71, 0, 0, 0, 0)))
+        assertNull(PortraitProcessor.detectMime(byteArrayOf(-1, -40)))
+    }
+
+    @Test fun centersEntireSquareAndSeparatelyCapsOutputSide() {
+        assertEquals(CropRect(500, 0, 3000), PortraitProcessor.computeSquareCrop(4000, 3000, 1f))
+        assertEquals(CropRect(1000, 500, 2000), PortraitProcessor.computeSquareCrop(4000, 3000, 1.5f))
+        assertEquals(CropRect(750, 1250, 1500), PortraitProcessor.computeSquareCrop(3000, 4000, 2f))
+        assertEquals(512, PortraitProcessor.computeSquareCrop(1024, 1024, 2f).size)
+        assertEquals(511, PortraitProcessor.computeSquareCrop(1022, 1022, 2f).size)
+        assertEquals(1024, PortraitProcessor.computeOutputSide(3000))
+        assertEquals(700, PortraitProcessor.computeOutputSide(700))
+    }
+
+    @Test fun enforcesVideoDurationAndOriginalSize() {
+        val max = VideoValidator.MAX_ORIGINAL_BYTES
+        assertEquals(ValidationStatus.OK, VideoValidator.validateMetrics(60_000, max))
+        assertEquals(ValidationStatus.TOO_LONG, VideoValidator.validateMetrics(60_001, 1024))
+        assertEquals(ValidationStatus.TOO_LONG, VideoValidator.validateMetrics(75_000, 1024))
+        assertEquals(ValidationStatus.TOO_LARGE, VideoValidator.validateMetrics(59_000, max + 1))
+        assertEquals(ValidationStatus.UNREADABLE, VideoValidator.validateMetrics(0, 1))
+        assertEquals(ValidationStatus.UNREADABLE, VideoValidator.validateMetrics(1000, 0))
+        assertEquals("01:00", VideoValidator.formatClock(60))
+        assertEquals("200.0", VideoValidator.formatMegabytes(max))
+    }
+
+    @Test fun parsesCoordinatesAndValidatesLocationBoundaries() {
+        assertEquals(-12.5, LocationHelper.parseCoordinate("  -12,5  "))
+        assertEquals(12.5, LocationHelper.parseCoordinate("12.5"))
+        listOf("NaN", "Infinity", "", "1,2.3", "12 34").forEach {
+            assertNull(LocationHelper.parseCoordinate(it))
+        }
+        assertEquals(ValidationResult.Valid(-90.0, 180.0, "Sur"),
+            LocationHelper.validate("-90", "180", " Sur "))
+        assertEquals(ValidationResult.Valid(90.0, -180.0, "N".repeat(100)),
+            LocationHelper.validate("90", "-180", "N".repeat(100)))
+        assertEquals(ValidationResult.InvalidRange, LocationHelper.validate("90,1", "0", "Lugar"))
+        assertEquals(ValidationResult.InvalidRange, LocationHelper.validate("0", "-180.1", "Lugar"))
+        assertEquals(ValidationResult.InvalidName, LocationHelper.validate("0", "0", " a "))
+        assertEquals(ValidationResult.InvalidName, LocationHelper.validate("0", "0", "x".repeat(101)))
+    }
+}

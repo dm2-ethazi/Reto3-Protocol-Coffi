@@ -49,10 +49,18 @@ data class AppState(
     val detailError: AppError? = null,
     val health: Health? = null,
     val healthError: String? = null,
-    val checkingHealth: Boolean = false
+    val checkingHealth: Boolean = false,
+    val refreshing: Boolean = false,
+    val pickerCharacters: List<Personaje> = emptyList(),
+    val pickerLoading: Boolean = false,
+    val isTokenEncrypted: Boolean = true,
+    val activeVideoUploadCancelable: Boolean = false,
+    val houseFilteredLocal: Boolean = false
 ) {
+    override fun toString(): String = "AppState(page=$page, total=$total, loading=$loading)"
+
     /** Quedan páginas por pedir en el listado actual. */
-    val hasMore: Boolean get() = characters.size < total
+    val hasMore: Boolean get() = page.toLong() * size < total
 
     companion object {
         const val PAGE_SIZE = 25

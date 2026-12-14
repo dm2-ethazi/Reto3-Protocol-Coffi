@@ -1,0 +1,113 @@
+package com.protocolcoffi.anuario.media
+
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import java.io.File
+import java.util.Locale
+
+object VideoValidator {
+    const val MAX_DURATION_MS = 60_000L
+    const val MAX_DURATION_TOLERANCE_MS = MAX_DURATION_MS
+    const val MAX_ORIGINAL_BYTES = 200L * 1024L * 1024L
+
+    data class ValidatedVideo(
+        val file: File,
+        val durationS: Int,
+        val bytes: Long,
+        val megabytes: String,
+        val displayName: String
+    )
+
+    sealed interface Result {
+        data class Ok(val video: ValidatedVideo) : Result
+        data class TooLong(val durationS: Int) : Result
+        data class TooLarge(val megabytes: String) : Result
+        data class Unreadable(val message: String) : Result
+    }
+
+    internal enum class ValidationStatus { OK, TOO_LONG, TOO_LARGE, UNREADABLE }
+
+    internal fun validateMetrics(durationMs: Long, bytes: Long): ValidationStatus = when {
+        bytes > MAX_ORIGINAL_BYTES -> ValidationStatus.TOO_LARGE
+        durationMs <= 0 || bytes <= 0 -> ValidationStatus.UNREADABLE
+        durationMs > MAX_DURATION_TOLERANCE_MS -> ValidationStatus.TOO_LONG
+        else -> ValidationStatus.OK
+    }
+
+    fun validateLocalFile(file: File, displayName: String? = null): Result = try {
+        inspect(file, displayName)
+    } catch (_: Exception) {
+        unreadable()
+    }
+
+    private fun inspect(file: File, displayName: String?): Result {
+        if (!file.isFile) return unreadable()
+        val bytes = file.length()
+        if (bytes > MAX_ORIGINAL_BYTES) return Result.TooLarge(formatMegabytes(bytes))
+        if (bytes <= 0) return unreadable()
+
+        val retriever = MediaMetadataRetriever()
+        val durationMs = try {
+            retriever.setDataSource(file.absolutePath)
+            if (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) != "yes") {
+                return unreadable()
+            }
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: return unreadable()
+        } finally {
+            retriever.release()
+        }
+        val durationS = ((durationMs.coerceAtLeast(1) - 1) / 1000 + 1)
+            .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        return when (validateMetrics(durationMs, bytes)) {
+            ValidationStatus.OK -> Result.Ok(
+                ValidatedVideo(file, durationS, bytes, formatMegabytes(bytes),
+                    displayName?.takeIf { it.isNotBlank() } ?: file.name)
+            )
+            ValidationStatus.TOO_LONG -> Result.TooLong(durationS)
+            ValidationStatus.TOO_LARGE -> Result.TooLarge(formatMegabytes(bytes))
+            ValidationStatus.UNREADABLE -> unreadable()
+        }
+    }
+
+    /** Copia y lee el vídeo en el hilo del llamante. Usar Dispatchers.IO desde la UI. */
+    fun importFromUri(context: Context, uri: Uri, displayName: String? = null): Result {
+        var output: File? = null
+        var keep = false
+        try {
+            val directory = File(context.cacheDir, "videos").apply { mkdirs() }
+            val file = File.createTempFile("video_gallery_${System.currentTimeMillis()}_", ".mp4", directory)
+            output = file
+            val input = context.contentResolver.openInputStream(uri) ?: return unreadable()
+            input.use {
+                file.outputStream().buffered().use { stream ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var bytes = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        bytes += count
+                        if (bytes > MAX_ORIGINAL_BYTES) return Result.TooLarge(formatMegabytes(bytes))
+                        stream.write(buffer, 0, count)
+                    }
+                }
+            }
+            return validateLocalFile(file, displayName).also { keep = it is Result.Ok }
+        } catch (_: Exception) {
+            return unreadable()
+        } finally {
+            if (!keep) output?.delete()
+        }
+    }
+
+    fun formatMegabytes(bytes: Long): String =
+        String.format(Locale.US, "%.1f", bytes / 1048576.0)
+
+    fun formatClock(seconds: Int): String {
+        val elapsed = seconds.coerceAtLeast(0)
+        return String.format(Locale.US, "%02d:%02d", elapsed / 60, elapsed % 60)
+    }
+
+    private fun unreadable() = Result.Unreadable("No se pudo leer el vídeo")
+}
