@@ -3,22 +3,26 @@ package com.protocolcoffi.anuario.ui.screens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -29,12 +33,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -48,22 +53,23 @@ import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.data.Personaje
 import com.protocolcoffi.anuario.ui.HouseFilter
+import com.protocolcoffi.anuario.ui.components.CharacterCardSkeleton
 import com.protocolcoffi.anuario.ui.components.EmptyState
 import com.protocolcoffi.anuario.ui.components.ErrorPanel
 import com.protocolcoffi.anuario.ui.components.HouseBadge
-import com.protocolcoffi.anuario.ui.components.HouseDot
+import com.protocolcoffi.anuario.ui.components.HouseCrest
 import com.protocolcoffi.anuario.ui.components.PortraitThumb
 import com.protocolcoffi.anuario.ui.components.SearchField
 import com.protocolcoffi.anuario.ui.components.SecondaryButton
 import com.protocolcoffi.anuario.ui.state.AppState
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
+import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
+import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
+import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
+import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
 
 /**
- * Anuario: búsqueda por nombre/alias, filtro por casa y tarjetas de personaje.
- *
- * El contador es una región viva (`liveRegion`) para que TalkBack anuncie cuántos
- * resultados han aparecido tras cada búsqueda, y el pie permite pedir la página siguiente
- * sin perder las tarjetas ya cargadas.
+ * Anuario: directorio editorial con búsqueda, filtro heráldico por casa y tarjetas táctiles.
  */
 @Composable
 fun AnuarioScreen(
@@ -76,12 +82,14 @@ fun AnuarioScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val showInitialSkeleton = state.loading && !state.loadingMore && state.error == null
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .background(AnuarioColors.Pergamino),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "search") {
             SearchField(value = state.query, onValueChange = onQueryChange)
@@ -92,20 +100,33 @@ fun AnuarioScreen(
         }
 
         item(key = "count") {
-            Text(
-                text = stringResource(
-                    R.string.results_count,
-                    state.characters.size,
-                    state.total,
-                    state.page,
-                    state.size
-                ),
-                fontSize = 12.sp,
-                color = AnuarioColors.Tinta.copy(alpha = 0.7f),
+            Row(
                 modifier = Modifier
+                    .fillMaxWidth()
                     .padding(horizontal = 2.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-            )
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.results_count,
+                        state.characters.size,
+                        state.total,
+                        state.page,
+                        state.size
+                    ),
+                    style = AnuarioTextStyles.TabularMeta,
+                    color = AnuarioColors.TintaSecundaria
+                )
+                if (state.loading && !state.loadingMore) {
+                    CircularProgressIndicator(
+                        color = AnuarioColors.Verde,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
         }
 
         state.error?.let { error ->
@@ -118,33 +139,22 @@ fun AnuarioScreen(
             }
         }
 
-        if (state.loading && state.error == null) {
+        if (showInitialSkeleton) {
             item(key = "loading") {
                 Text(
                     text = stringResource(R.string.loading_label),
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = AnuarioColors.Verde,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 2.dp)
                 )
             }
-            items(3, key = { "skeleton-$it" }) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 88.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(AnuarioColors.TarjetaAlt)
-                        .border(
-                            1.dp,
-                            AnuarioColors.Dorado.copy(alpha = 0.35f),
-                            RoundedCornerShape(12.dp)
-                        )
-                )
+            items(4, key = { "skeleton-$it" }) {
+                CharacterCardSkeleton()
             }
         }
 
-        if (!state.loading && state.error == null && state.characters.isEmpty()) {
+        if (!showInitialSkeleton && state.error == null && state.characters.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
                     title = stringResource(R.string.empty_title),
@@ -158,7 +168,7 @@ fun AnuarioScreen(
             }
         }
 
-        if (!state.loading && state.error == null && state.characters.isNotEmpty()) {
+        if (!showInitialSkeleton && state.error == null && state.characters.isNotEmpty()) {
             items(state.characters, key = { it.slug }) { personaje ->
                 CharacterCard(
                     personaje = personaje,
@@ -168,11 +178,14 @@ fun AnuarioScreen(
 
             if (state.hasMore) {
                 item(key = "more") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.padding(top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         SecondaryButton(
                             text = stringResource(
                                 R.string.load_more,
-                                state.total - state.characters.size
+                                (state.total - state.characters.size).coerceAtLeast(0)
                             ),
                             onClick = onLoadMore,
                             enabled = !state.loadingMore,
@@ -187,7 +200,7 @@ fun AnuarioScreen(
                                 CircularProgressIndicator(
                                     color = AnuarioColors.Verde,
                                     strokeWidth = 2.dp,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -198,40 +211,60 @@ fun AnuarioScreen(
     }
 }
 
-/** Fila de chips de casa con estado de selección anunciado a TalkBack. */
+/** Fila de filtros de casa con escudos heráldicos, acento por casa y altura ≥ 48 dp. */
 @Composable
 private fun HouseFilterRow(selected: String?, onSelect: (String?) -> Unit) {
     val groupDescription = stringResource(R.string.filter_houses)
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.semantics { contentDescription = groupDescription }
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .selectableGroup()
+            .semantics { contentDescription = groupDescription }
     ) {
-        items(HouseFilter.all) { filter ->
+        items(HouseFilter.all, key = { it.value ?: "ALL" }) { filter ->
             val active = if (filter.value == null) selected == null else selected == filter.value
             val label = when (filter.value) {
                 null -> stringResource(R.string.house_all)
                 HouseFilter.NONE -> stringResource(R.string.house_none)
                 else -> filter.value
             }
+            val activeBg = when (filter.value) {
+                null -> AnuarioColors.Verde
+                HouseFilter.NONE -> AnuarioColors.Verde
+                else -> AnuarioColors.casaFondo(filter.value)
+            }
+            val activeFg = when (filter.value) {
+                "Hufflepuff" -> AnuarioColors.Tinta
+                else -> AnuarioColors.Pergamino
+            }
             val background by animateColorAsState(
-                targetValue = if (active) AnuarioColors.Verde else AnuarioColors.Tarjeta,
-                label = "houseChipBackground"
+                targetValue = if (active) activeBg else AnuarioColors.TarjetaElevada,
+                label = "houseChipBg"
             )
             val contentColor by animateColorAsState(
-                targetValue = if (active) AnuarioColors.Pergamino else AnuarioColors.Tinta,
-                label = "houseChipContent"
+                targetValue = if (active) activeFg else AnuarioColors.Tinta,
+                label = "houseChipFg"
+            )
+            val borderColor by animateColorAsState(
+                targetValue = when {
+                    active && filter.value == "Hufflepuff" -> AnuarioColors.DoradoOscuro
+                    active -> AnuarioColors.Dorado
+                    else -> AnuarioColors.BordeTarjeta
+                },
+                label = "houseChipBorder"
             )
 
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(AnuarioRadius.md),
                 color = background,
                 border = BorderStroke(
-                    1.dp,
-                    if (active) AnuarioColors.Verde else AnuarioColors.Dorado.copy(alpha = 0.45f)
+                    if (active) AnuarioStroke.accent else AnuarioStroke.hairline,
+                    borderColor
                 ),
+                shadowElevation = if (active) AnuarioElevation.card else AnuarioElevation.none,
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(AnuarioRadius.md))
                     .selectable(
                         selected = active,
                         role = Role.RadioButton,
@@ -239,18 +272,21 @@ private fun HouseFilterRow(selected: String?, onSelect: (String?) -> Unit) {
                     )
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    if (filter.value != null && filter.value != HouseFilter.NONE) {
-                        HouseDot(casa = filter.value)
+                    if (filter.value != null) {
+                        HouseCrest(
+                            casa = filter.value.takeIf { it != HouseFilter.NONE },
+                            size = 15.dp
+                        )
                     }
                     Text(
                         text = label,
                         color = contentColor,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1
                     )
                 }
@@ -260,10 +296,8 @@ private fun HouseFilterRow(selected: String?, onSelect: (String?) -> Unit) {
 }
 
 /**
- * Tarjeta de personaje.
- *
- * Mantiene todo el texto como descendiente semántico (TalkBack lee nombre, casa, rol y
- * medios) y añade la etiqueta de acción «abrir ficha» sin sustituir el contenido.
+ * Tarjeta editorial de personaje con banda lateral de casa, retrato enmarcado de 72 dp
+ * y píldoras de disponibilidad de retrato, vídeo y lugar muggle.
  */
 @Composable
 private fun CharacterCard(personaje: Personaje, onSelect: () -> Unit) {
@@ -271,109 +305,170 @@ private fun CharacterCard(personaje: Personaje, onSelect: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 88.dp)
+            .semantics(mergeDescendants = true) {}
+            .clip(RoundedCornerShape(AnuarioRadius.md))
             .clickable(
                 role = Role.Button,
                 onClickLabel = openLabel,
                 onClick = onSelect
             ),
-        shape = RoundedCornerShape(12.dp),
-        color = AnuarioColors.Tarjeta,
-        border = BorderStroke(1.dp, AnuarioColors.Dorado.copy(alpha = 0.55f))
+        shape = RoundedCornerShape(AnuarioRadius.md),
+        color = AnuarioColors.TarjetaElevada,
+        border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.BordeTarjeta),
+        shadowElevation = AnuarioElevation.card
     ) {
         Row(
-            modifier = Modifier.padding(11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
         ) {
-            PortraitThumb(personaje = personaje)
+            // Banda heráldica lateral de la casa
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(AnuarioColors.casaFondo(personaje.casa))
+            )
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = personaje.nombre,
-                    color = AnuarioColors.Tinta,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                PortraitThumb(
+                    personaje = personaje,
+                    size = 72.dp,
+                    cornerRadius = AnuarioRadius.sm
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    HouseBadge(casa = personaje.casa)
                     Text(
-                        text = personaje.rol ?: stringResource(R.string.meta_no_data),
-                        color = AnuarioColors.Tinta.copy(alpha = 0.75f),
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.PhotoCamera,
-                        contentDescription = null,
-                        tint = AnuarioColors.Tinta.copy(alpha = 0.7f),
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = if (personaje.tieneRetrato) {
-                            stringResource(R.string.meta_portrait)
-                        } else {
-                            stringResource(R.string.meta_no_data)
-                        },
-                        fontSize = 11.sp,
-                        color = AnuarioColors.Tinta.copy(alpha = 0.7f)
-                    )
-                    Text("·", fontSize = 11.sp, color = AnuarioColors.Tinta.copy(alpha = 0.5f))
-                    Icon(
-                        Icons.Filled.Videocam,
-                        contentDescription = null,
-                        tint = AnuarioColors.Tinta.copy(alpha = 0.7f),
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = personaje.videoDuracionS?.let {
-                            stringResource(R.string.meta_video_seconds, it)
-                        } ?: stringResource(R.string.meta_no_data),
-                        fontSize = 11.sp,
-                        color = AnuarioColors.Tinta.copy(alpha = 0.7f)
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.Place,
-                        contentDescription = null,
-                        tint = AnuarioColors.Tinta.copy(alpha = 0.7f),
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = personaje.ubicacion?.nombreLugar
-                            ?: stringResource(R.string.meta_no_data),
-                        fontSize = 11.sp,
-                        color = AnuarioColors.Tinta.copy(alpha = 0.7f),
+                        text = personaje.nombre,
+                        color = AnuarioColors.Tinta,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
-            }
 
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        HouseBadge(casa = personaje.casa)
+                        Text(
+                            text = personaje.rol ?: stringResource(R.string.meta_no_data),
+                            color = AnuarioColors.TintaSecundaria,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        StatusMicroPill(
+                            icon = Icons.Filled.PhotoCamera,
+                            text = if (personaje.tieneRetrato) {
+                                stringResource(R.string.meta_portrait)
+                            } else {
+                                stringResource(R.string.meta_no_data)
+                            },
+                            active = personaje.tieneRetrato
+                        )
+                        StatusMicroPill(
+                            icon = Icons.Filled.Videocam,
+                            text = personaje.videoDuracionS?.let {
+                                stringResource(R.string.meta_video_seconds, it)
+                            } ?: stringResource(R.string.meta_no_data),
+                            active = personaje.tieneVideo
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Place,
+                            contentDescription = null,
+                            tint = if (personaje.ubicacion != null) {
+                                AnuarioColors.DoradoOscuro
+                            } else {
+                                AnuarioColors.TintaTerciaria
+                            },
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = personaje.ubicacion?.nombreLugar
+                                ?: stringResource(R.string.meta_no_data),
+                            fontSize = 12.sp,
+                            color = if (personaje.ubicacion != null) {
+                                AnuarioColors.TintaSecundaria
+                            } else {
+                                AnuarioColors.TintaTerciaria
+                            },
+                            fontWeight = if (personaje.ubicacion != null) {
+                                FontWeight.Medium
+                            } else {
+                                FontWeight.Normal
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Icon(
+                    imageVector = Icons.Filled.ChevronRight,
+                    contentDescription = null,
+                    tint = AnuarioColors.DoradoOscuro,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusMicroPill(
+    icon: ImageVector,
+    text: String,
+    active: Boolean
+) {
+    Surface(
+        shape = RoundedCornerShape(AnuarioRadius.xs),
+        color = if (active) AnuarioColors.VerdeFondo else Color.Transparent
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = if (active) 6.dp else 2.dp,
+                vertical = 2.dp
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Icon(
-                imageVector = Icons.Filled.ChevronRight,
+                imageVector = icon,
                 contentDescription = null,
-                tint = AnuarioColors.Dorado,
-                modifier = Modifier.size(20.dp)
+                tint = if (active) AnuarioColors.Verde else AnuarioColors.TintaTerciaria,
+                modifier = Modifier.size(12.dp)
+            )
+            Text(
+                text = text,
+                style = AnuarioTextStyles.TabularMeta,
+                fontSize = 11.sp,
+                color = if (active) AnuarioColors.Verde else AnuarioColors.TintaTerciaria,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
             )
         }
     }

@@ -1,12 +1,16 @@
 package com.protocolcoffi.anuario.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,11 +33,7 @@ import com.protocolcoffi.anuario.ui.screens.VideoScreen
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 
 /**
- * Raíz de la interfaz: cabecera, contenido y barra inferior.
- *
- * Este archivo solo compone; la navegación está en [AppNavigator], el estado en
- * [AppViewModel] y cada pantalla en `ui/screens`. Añadir una pantalla nueva no obliga a
- * tocar las demás.
+ * Raíz de la interfaz: cabecera editorial, transición suave entre destinos y barra inferior.
  */
 @Composable
 fun AppRoot(vm: AppViewModel = viewModel()) {
@@ -41,7 +41,6 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
     val navigator = rememberSaveable(saver = AppNavigator.StateSaver) { AppNavigator() }
     val destination = navigator.current
 
-    // El gesto o botón «atrás» del sistema cierra la ficha o los ajustes antes que la app.
     BackHandler(enabled = !navigator.isRoot) { navigator.back() }
 
     val title = when (destination) {
@@ -72,57 +71,65 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
         )
 
         Box(Modifier.weight(1f)) {
-            when (destination) {
-                AppDestination.Settings -> SettingsScreen(state = state, vm = vm)
+            AnimatedContent(
+                targetState = destination,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(170)) togetherWith fadeOut(animationSpec = tween(130))
+                },
+                label = "destinationTransition"
+            ) { currentDest ->
+                when (currentDest) {
+                    AppDestination.Settings -> SettingsScreen(state = state, vm = vm)
 
-                is AppDestination.Detail -> DetailScreen(
-                    state = state,
-                    personaje = state.detail?.takeIf { it.slug == destination.slug }
-                        ?: state.characters.firstOrNull { it.slug == destination.slug },
-                    onRetry = { vm.openDetail(destination.slug) },
-                    onOpenSettings = navigator::openSettings,
-                    onOpenPortrait = { slug ->
-                        vm.selectCharacter(slug)
-                        navigator.selectTab(TabId.RETRATO)
-                    },
-                    onOpenVideo = { slug ->
-                        vm.selectCharacter(slug)
-                        navigator.selectTab(TabId.VIDEO)
-                    },
-                    onOpenGps = { slug ->
-                        vm.selectCharacter(slug)
-                        navigator.selectTab(TabId.GPS)
+                    is AppDestination.Detail -> DetailScreen(
+                        state = state,
+                        personaje = state.detail?.takeIf { it.slug == currentDest.slug }
+                            ?: state.characters.firstOrNull { it.slug == currentDest.slug },
+                        onRetry = { vm.openDetail(currentDest.slug) },
+                        onOpenSettings = navigator::openSettings,
+                        onOpenPortrait = { slug ->
+                            vm.selectCharacter(slug)
+                            navigator.selectTab(TabId.RETRATO)
+                        },
+                        onOpenVideo = { slug ->
+                            vm.selectCharacter(slug)
+                            navigator.selectTab(TabId.VIDEO)
+                        },
+                        onOpenGps = { slug ->
+                            vm.selectCharacter(slug)
+                            navigator.selectTab(TabId.GPS)
+                        }
+                    )
+
+                    is AppDestination.Tab -> when (currentDest.tab) {
+                        TabId.ANUARIO -> AnuarioScreen(
+                            state = state,
+                            onQueryChange = vm::setQuery,
+                            onHouseChange = vm::setHouse,
+                            onLoadMore = vm::loadMore,
+                            onSelect = navigator::openDetail,
+                            onRetry = { vm.loadCharacters() },
+                            onOpenSettings = navigator::openSettings
+                        )
+
+                        TabId.RETRATO -> PortraitScreen(
+                            state = state,
+                            vm = vm,
+                            onOpenDetail = navigator::openDetail
+                        )
+
+                        TabId.VIDEO -> VideoScreen(
+                            state = state,
+                            vm = vm,
+                            onOpenDetail = navigator::openDetail
+                        )
+
+                        TabId.GPS -> GpsScreen(
+                            state = state,
+                            vm = vm,
+                            onOpenDetail = navigator::openDetail
+                        )
                     }
-                )
-
-                is AppDestination.Tab -> when (destination.tab) {
-                    TabId.ANUARIO -> AnuarioScreen(
-                        state = state,
-                        onQueryChange = vm::setQuery,
-                        onHouseChange = vm::setHouse,
-                        onLoadMore = vm::loadMore,
-                        onSelect = navigator::openDetail,
-                        onRetry = { vm.loadCharacters() },
-                        onOpenSettings = navigator::openSettings
-                    )
-
-                    TabId.RETRATO -> PortraitScreen(
-                        state = state,
-                        vm = vm,
-                        onOpenDetail = navigator::openDetail
-                    )
-
-                    TabId.VIDEO -> VideoScreen(
-                        state = state,
-                        vm = vm,
-                        onOpenDetail = navigator::openDetail
-                    )
-
-                    TabId.GPS -> GpsScreen(
-                        state = state,
-                        vm = vm,
-                        onOpenDetail = navigator::openDetail
-                    )
                 }
             }
         }

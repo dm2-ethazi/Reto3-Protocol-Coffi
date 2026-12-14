@@ -17,11 +17,13 @@ import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,13 +36,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -54,25 +61,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.ui.AppViewModel
 import com.protocolcoffi.anuario.ui.components.CharacterPicker
+import com.protocolcoffi.anuario.ui.components.DangerButton
 import com.protocolcoffi.anuario.ui.components.Feedback
 import com.protocolcoffi.anuario.ui.components.FeedbackCard
+import com.protocolcoffi.anuario.ui.components.OverlayCircleButton
 import com.protocolcoffi.anuario.ui.components.PermissionPanel
 import com.protocolcoffi.anuario.ui.components.PrimaryButton
 import com.protocolcoffi.anuario.ui.components.SecondaryButton
+import com.protocolcoffi.anuario.ui.components.SectionCard
+import com.protocolcoffi.anuario.ui.components.SpecCheckPill
+import com.protocolcoffi.anuario.ui.components.VideoProgressTrack
+import com.protocolcoffi.anuario.ui.components.VideoTimerBadge
 import com.protocolcoffi.anuario.ui.components.toFeedback
 import com.protocolcoffi.anuario.ui.state.AppState
 import com.protocolcoffi.anuario.ui.state.OpOutcome
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
+import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
+import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
+import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
+import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
@@ -88,6 +106,11 @@ private fun megabytes(bytes: Long): String {
     return if (value < 0.1) "<0.1" else String.format(Locale.US, "%.1f", value)
 }
 
+/**
+ * Estudio de vídeo mágico (máx. 60 s): visor 16:9 cinema con HUD tabular, barra de aviso
+ * en los últimos 10 s, cambio de lente, vista previa y progreso de subida por trozos.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VideoScreen(
     state: AppState,
@@ -99,6 +122,7 @@ fun VideoScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val selectedSlug = state.selectedSlug ?: state.characters.firstOrNull()?.slug
 
+    var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var cameraGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -138,7 +162,7 @@ fun VideoScreen(
         permissionAsked = true
     }
 
-    DisposableEffect(cameraGranted) {
+    DisposableEffect(cameraGranted, lensFacing) {
         if (!cameraGranted) {
             onDispose { }
         } else {
@@ -151,7 +175,6 @@ fun VideoScreen(
                     val preview = Preview.Builder().build().also {
                         it.setSurfaceProvider(previewView.surfaceProvider)
                     }
-                    // El emulador no siempre ofrece SD: se acepta la mejor calidad disponible.
                     val recorder = Recorder.Builder()
                         .setQualitySelector(
                             QualitySelector.fromOrderedList(
@@ -161,10 +184,13 @@ fun VideoScreen(
                         .build()
                     val capture = VideoCapture.withOutput(recorder)
                     videoCapture = capture
+                    val selector = CameraSelector.Builder()
+                        .requireLensFacing(lensFacing)
+                        .build()
                     cameraProvider.unbindAll()
                     cameraProvider.bindToLifecycle(
                         lifecycleOwner,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        selector,
                         preview,
                         capture
                     )
@@ -212,7 +238,6 @@ fun VideoScreen(
                         )
                     }
                     if (file.exists() && file.length() > 0) {
-                        // Se recalcula el nombre con la duración real, como en el prototipo.
                         val retriever = MediaMetadataRetriever()
                         val durationMs = try {
                             retriever.setDataSource(file.absolutePath)
@@ -231,7 +256,7 @@ fun VideoScreen(
                                 text = context.getString(R.string.video_too_long, durationS),
                                 code = "VIDEO_TOO_LONG (cliente)"
                             )
-                        } else if (file.length() > 64L * 1024L * 1024L) {
+                        } else if (file.length() > 200L * 1024L * 1024L) {
                             feedback = Feedback(
                                 ok = false,
                                 text = context.getString(R.string.video_too_large, mb),
@@ -251,7 +276,6 @@ fun VideoScreen(
         recordingActive = true
     }
 
-    // Cambiar de personaje detiene la grabación y descarta el clip anterior.
     LaunchedEffect(selectedSlug) {
         if (recordingActive) stopRecording()
         clip = null
@@ -278,9 +302,10 @@ fun VideoScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(AnuarioColors.Pergamino)
             .verticalScroll(rememberScrollState())
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         CharacterPicker(
             characters = state.characters,
@@ -311,186 +336,249 @@ fun VideoScreen(
             )
         }
 
-        Box(
+        // Visor cinema 16:9 con HUD tabular y barra de tiempo
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(AnuarioColors.Tinta)
-                .border(1.dp, AnuarioColors.Dorado.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                .aspectRatio(16f / 9f),
+            shape = RoundedCornerShape(AnuarioRadius.lg),
+            color = AnuarioColors.Tinta,
+            border = BorderStroke(AnuarioStroke.accent, AnuarioColors.BordeFuerte),
+            shadowElevation = AnuarioElevation.raised
         ) {
-            when {
-                clip != null && !recordingActive -> {
-                    AndroidView(
-                                                    factory = { ctx ->
-                            VideoView(ctx).apply {
-                                setVideoPath(clip?.file?.absolutePath)
-                                setOnCompletionListener { view ->
-                                    playing = false
-                                    view.seekTo(0)
+            Box(modifier = Modifier.fillMaxSize()) {
+                when {
+                    clip != null && !recordingActive -> {
+                        AndroidView(
+                            factory = { ctx ->
+                                VideoView(ctx).apply {
+                                    setVideoPath(clip?.file?.absolutePath)
+                                    setOnCompletionListener { view ->
+                                        playing = false
+                                        view.seekTo(0)
+                                    }
+                                    setOnErrorListener { _, _, _ -> true }
                                 }
-                                setOnErrorListener { _, _, _ -> true }
+                            },
+                            update = { view ->
+                                if (playing) {
+                                    if (!view.isPlaying) view.start()
+                                } else if (view.isPlaying) {
+                                    view.pause()
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(56.dp),
+                            shape = CircleShape,
+                            color = AnuarioColors.Scrim,
+                            border = BorderStroke(AnuarioStroke.accent, AnuarioColors.Dorado)
+                        ) {
+                            IconButton(onClick = { playing = !playing }) {
+                                Icon(
+                                    imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = stringResource(
+                                        if (playing) R.string.pause_video else R.string.play_video
+                                    ),
+                                    tint = AnuarioColors.Pergamino,
+                                    modifier = Modifier.size(30.dp)
+                                )
                             }
-                        },
-                        update = { view ->
-                            if (playing) {
-                                if (!view.isPlaying) view.start()
-                            } else if (view.isPlaying) {
-                                view.pause()
-                            }
-                        },
+                        }
+                    }
+                    cameraGranted -> AndroidView(
+                        factory = { previewView },
                         modifier = Modifier.fillMaxSize()
                     )
-                    IconButton(
-                        onClick = { playing = !playing },
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(AnuarioColors.Tinta.copy(alpha = 0.55f))
+                    else -> Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = stringResource(
-                                if (playing) R.string.pause_video else R.string.play_video
-                            ),
-                            tint = AnuarioColors.Pergamino,
-                            modifier = Modifier.size(28.dp)
+                        Text(
+                            text = stringResource(R.string.video_empty),
+                            fontSize = 13.sp,
+                            color = AnuarioColors.Pergamino.copy(alpha = 0.85f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(24.dp)
                         )
                     }
                 }
-                cameraGranted -> AndroidView(
-                    factory = { previewView },
-                    modifier = Modifier.fillMaxSize()
-                )
-                else -> Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.video_empty),
-                        fontSize = 12.sp,
-                        color = AnuarioColors.Pergamino.copy(alpha = 0.8f),
-                        modifier = Modifier.padding(24.dp)
-                    )
-                }
-            }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+                // HUD superior: temporizador tabular + límite / botón voltear lente o repetir
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(AnuarioColors.Tinta.copy(alpha = 0.62f))
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    if (recordingActive) {
-                        Box(
-                            Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(AnuarioColors.Error)
-                        )
-                    }
-                    Text(
-                        text = String.format(
-                            Locale.US,
-                            "%02d:%02d / %02d:%02d",
-                            shownSeconds / 60,
-                            shownSeconds % 60,
-                            totalSeconds / 60,
-                            totalSeconds % 60
-                        ),
-                        color = AnuarioColors.Pergamino,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.video_max_tag),
-                    color = AnuarioColors.Pergamino.copy(alpha = 0.8f),
-                    fontSize = 9.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(AnuarioColors.Tinta.copy(alpha = 0.45f))
-                        .padding(horizontal = 5.dp, vertical = 2.dp)
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Box(
-                    Modifier
                         .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(AnuarioColors.Pergamino.copy(alpha = 0.35f))
+                        .align(Alignment.TopCenter)
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(
-                                (shownSeconds.toFloat() / totalSeconds).coerceIn(0f, 1f)
-                            )
-                            .height(5.dp)
-                            .background(AnuarioColors.Dorado)
+                    VideoTimerBadge(
+                        shownSeconds = shownSeconds,
+                        totalSeconds = totalSeconds,
+                        recordingActive = recordingActive
                     )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(AnuarioRadius.xs),
+                            color = AnuarioColors.Scrim
+                        ) {
+                            Text(
+                                text = stringResource(R.string.video_max_tag),
+                                style = AnuarioTextStyles.TabularMeta,
+                                fontSize = 11.sp,
+                                color = AnuarioColors.Pergamino,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                        if (clip != null && !recordingActive) {
+                            OverlayCircleButton(
+                                icon = Icons.Filled.Refresh,
+                                contentDescription = stringResource(R.string.retake_btn),
+                                onClick = {
+                                    playing = false
+                                    clip = null
+                                    seconds = 0
+                                    feedback = null
+                                }
+                            )
+                        } else if (cameraGranted && !recordingActive) {
+                            OverlayCircleButton(
+                                icon = Icons.Filled.Cameraswitch,
+                                contentDescription = stringResource(R.string.flip_camera_cd),
+                                onClick = {
+                                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+                                        CameraSelector.LENS_FACING_FRONT
+                                    } else {
+                                        CameraSelector.LENS_FACING_BACK
+                                    }
+                                }
+                            )
+                        }
+                    }
                 }
+
+                VideoProgressTrack(
+                    shownSeconds = shownSeconds,
+                    totalSeconds = totalSeconds,
+                    recordingActive = recordingActive,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                )
             }
         }
 
-        androidx.compose.material3.Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            color = AnuarioColors.Tarjeta,
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                AnuarioColors.Dorado.copy(alpha = 0.45f)
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+        // Tarjeta de reglas y metadatos del clip
+        SectionCard {
+            val ready = clip != null
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                SpecCheckPill(stringResource(R.string.spec_format_video), verified = ready)
+                SpecCheckPill(stringResource(R.string.spec_max_60s), verified = ready)
+                SpecCheckPill(stringResource(R.string.spec_max_200mb), verified = ready)
+            }
+            val currentClip = clip
+            if (currentClip != null) {
+                Text(
+                    text = stringResource(
+                        R.string.video_meta,
+                        currentClip.duracionS,
+                        currentClip.megabytes
+                    ),
+                    style = AnuarioTextStyles.TabularMeta,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AnuarioColors.Verde
+                )
+            } else {
                 Text(
                     text = stringResource(R.string.video_rules),
                     fontSize = 12.sp,
-                    color = AnuarioColors.Tinta
+                    color = AnuarioColors.TintaSecundaria
                 )
-                clip?.let {
-                    Text(
-                        text = stringResource(R.string.video_meta, it.duracionS, it.megabytes),
-                        fontSize = 12.sp,
-                        color = AnuarioColors.Tinta.copy(alpha = 0.75f)
-                    )
+            }
+
+            if (cameraGranted && !micGranted) {
+                Surface(
+                    shape = RoundedCornerShape(AnuarioRadius.sm),
+                    color = AnuarioColors.AvisoFondo,
+                    border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Dorado.copy(alpha = 0.55f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MicOff,
+                            contentDescription = null,
+                            tint = AnuarioColors.DoradoOscuro,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.permission_mic_body),
+                            fontSize = 12.sp,
+                            color = AnuarioColors.TintaSecundaria
+                        )
+                    }
                 }
             }
         }
 
         feedback?.let { FeedbackCard(it) }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(
-                text = stringResource(
-                    if (recordingActive) R.string.stop_recording else R.string.start_recording
-                ),
-                icon = Icons.Filled.FiberManualRecord,
-                iconTint = AnuarioColors.Error,
-                onClick = {
-                    if (recordingActive) {
-                        stopRecording()
+        if (uploading) {
+            SectionCard(borderColor = AnuarioColors.Verde.copy(alpha = 0.45f)) {
+                Text(
+                    text = if (progress > 0f) {
+                        stringResource(R.string.upload_progress, (progress * 100).toInt())
                     } else {
+                        stringResource(R.string.video_uploading)
+                    },
+                    style = AnuarioTextStyles.TabularMeta,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AnuarioColors.Verde
+                )
+                LinearProgressIndicator(
+                    progress = { progress.coerceIn(0f, 1f) },
+                    color = AnuarioColors.Verde,
+                    trackColor = AnuarioColors.TarjetaAlt,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(50))
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (recordingActive) {
+                DangerButton(
+                    text = stringResource(R.string.stop_recording),
+                    icon = Icons.Filled.Stop,
+                    onClick = { stopRecording() },
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                SecondaryButton(
+                    text = stringResource(R.string.start_recording),
+                    icon = Icons.Filled.FiberManualRecord,
+                    iconTint = AnuarioColors.Error,
+                    enabled = !uploading,
+                    onClick = {
                         if (!cameraGranted) {
                             permissionsLauncher.launch(
                                 arrayOf(
@@ -501,10 +589,11 @@ fun VideoScreen(
                         } else {
                             startRecording()
                         }
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            )
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
             PrimaryButton(
                 text = stringResource(R.string.upload_video_btn),
                 icon = Icons.Filled.Upload,
@@ -529,35 +618,6 @@ fun VideoScreen(
                     }
                 },
                 modifier = Modifier.weight(1f)
-            )
-        }
-
-        if (uploading) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                CircularProgressIndicator(
-                    color = AnuarioColors.Verde,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = if (progress > 0f) {
-                        stringResource(R.string.upload_progress, (progress * 100).toInt())
-                    } else {
-                        stringResource(R.string.video_uploading)
-                    },
-                    fontSize = 12.sp
-                )
-            }
-        }
-
-        if (cameraGranted && !micGranted) {
-            Text(
-                text = stringResource(R.string.permission_mic_body),
-                fontSize = 11.sp,
-                color = AnuarioColors.Tinta.copy(alpha = 0.7f)
             )
         }
     }

@@ -4,13 +4,39 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Marco heráldico exterior dorado -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#B08D57"
+        android:strokeWidth="2.2"
+        android:pathData="M29,28 L79,28 L79,57 C79,71 67,81 54,85 C41,81 29,71 29,57 Z" />
+
+    <!-- Cubierta del libro abierto (dorado) -->
     <path
         android:fillColor="#B08D57"
-        android:pathData="M34,38 C42,34 48,35 54,39 L54,74 C48,70 42,69 34,73 Z" />
+        android:pathData="M34,42 C41,38.5 47.5,39.5 54,43 C60.5,39.5 67,38.5 74,42 L74,70 C67,66.5 60.5,67.5 54,71 C47.5,67.5 41,66.5 34,70 Z" />
+
+    <!-- Página izquierda en pergamino -->
     <path
         android:fillColor="#F5EFE1"
-        android:pathData="M54,39 C60,35 66,34 74,38 L74,73 C66,69 60,70 54,74 Z" />
+        android:pathData="M36.5,43.5 C42,41 47.5,41.8 52.8,44.8 L52.8,67.8 C47.5,65 42,64.2 36.5,66.8 Z" />
+
+    <!-- Página derecha en pergamino -->
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M55.2,44.8 C60.5,41.8 66,41 71.5,43.5 L71.5,66.8 C66,64.2 60.5,65 55.2,67.8 Z" />
+
+    <!-- Líneas de texto sutiles en las páginas -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#856538"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:pathData="M40,50 L49,51.2 M40,55 L49,56.2 M40,60 L47,61 M59,51.2 L68,50 M59,56.2 L68,55 M61,61 L68,60" />
+
+    <!-- Estrella editorial superior (dorado) -->
     <path
         android:fillColor="#B08D57"
-        android:pathData="M52,36 L56,36 L56,76 L52,76 Z" />
+        android:pathData="M54,30.5 L55.4,34.4 L59.3,35.8 L55.4,37.2 L54,41.1 L52.6,37.2 L48.7,35.8 L52.6,34.4 Z" />
 </vector>

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,34 +38,39 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.ui.navigation.TabId
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
+import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
+import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
 
 /**
- * Barra inferior de navegación.
+ * Barra inferior de navegación en pergamino elevado con filete dorado superior.
  *
- * Usa `selectable` con [Role.Tab] y un `selectableGroup`, de modo que TalkBack anuncia
- * «pestaña, seleccionada» y el lector puede saltar entre pestañas con gestos.
+ * Usa `selectable` + [Role.Tab] dentro de `selectableGroup` con objetivos táctiles ≥ 52 dp.
  */
 @Composable
 fun BottomNav(current: TabId, onSelect: (TabId) -> Unit) {
-    Surface(color = AnuarioColors.Tarjeta) {
+    Surface(
+        color = AnuarioColors.TarjetaElevada,
+        shadowElevation = AnuarioElevation.dock
+    ) {
         Column {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(1.dp)
-                    .background(AnuarioColors.Dorado.copy(alpha = 0.45f))
+                    .height(AnuarioStroke.hairline)
+                    .background(AnuarioColors.Dorado.copy(alpha = 0.50f))
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .selectableGroup()
                     .navigationBarsPadding()
-                    .padding(vertical = 4.dp)
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
             ) {
                 BottomItem(
                     tab = TabId.ANUARIO,
@@ -117,41 +123,46 @@ private fun RowScope.BottomItem(
         targetValue = if (active) AnuarioColors.Verde else Color.Transparent,
         label = "bottomNavPill"
     )
-    val contentColor by animateColorAsState(
-        targetValue = if (active) AnuarioColors.Verde else AnuarioColors.Tinta.copy(alpha = 0.72f),
-        label = "bottomNavContent"
+    val labelColor by animateColorAsState(
+        targetValue = if (active) AnuarioColors.Verde else AnuarioColors.TintaSecundaria,
+        label = "bottomNavLabel"
     )
 
     Column(
         modifier = Modifier
             .weight(1f)
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(12.dp))
             .selectable(
                 selected = active,
                 role = Role.Tab,
                 onClick = { onSelect(tab) }
             )
-            .padding(top = 5.dp, bottom = 3.dp),
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
     ) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(pillColor)
-                .padding(horizontal = 17.dp, vertical = 4.dp)
+                .padding(horizontal = 18.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = if (active) icon else iconOutline,
                 contentDescription = null,
-                tint = if (active) AnuarioColors.Pergamino else contentColor,
-                modifier = Modifier.size(20.dp)
+                tint = if (active) AnuarioColors.Pergamino else labelColor,
+                modifier = Modifier.size(21.dp)
             )
         }
         Text(
             text = label,
-            color = contentColor,
+            color = labelColor,
             fontSize = 11.sp,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

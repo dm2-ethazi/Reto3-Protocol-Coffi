@@ -1,7 +1,10 @@
 package com.protocolcoffi.anuario
 
+import android.graphics.Color
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
@@ -12,14 +15,19 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioTheme
 /**
  * Actividad única de la app.
  *
- * Aplica el idioma guardado (ES/EN) antes de componer y delega toda la interfaz en
- * [AppRoot]. Es `AppCompatActivity` porque `AppCompatDelegate` necesita un contexto con
- * preferencias por app para cambiar de idioma sin reiniciar.
+ * Aplica el idioma guardado (ES/EN) antes de componer, habilita dibujo de borde a borde
+ * coordinado con la paleta (verde profundo arriba, pergamino abajo) y delega toda la
+ * interfaz en [AppRoot].
  */
 class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        )
 
         // Idioma de interfaz ES/EN sin reiniciar la app a mano (AppCompat per-app locales).
         val stored = SettingsStore(this).language

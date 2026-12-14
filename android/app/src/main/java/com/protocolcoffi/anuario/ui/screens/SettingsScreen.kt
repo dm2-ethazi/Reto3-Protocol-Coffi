@@ -3,7 +3,6 @@ package com.protocolcoffi.anuario.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,10 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Save
@@ -37,6 +36,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -49,17 +49,20 @@ import com.protocolcoffi.anuario.data.SettingsStore
 import com.protocolcoffi.anuario.ui.AppViewModel
 import com.protocolcoffi.anuario.ui.components.AnuarioTextField
 import com.protocolcoffi.anuario.ui.components.FieldLabel
+import com.protocolcoffi.anuario.ui.components.HealthLayersPanel
 import com.protocolcoffi.anuario.ui.components.PrimaryButton
 import com.protocolcoffi.anuario.ui.components.SectionCard
+import com.protocolcoffi.anuario.ui.components.SegmentOption
+import com.protocolcoffi.anuario.ui.components.SegmentedControl
+import com.protocolcoffi.anuario.ui.components.TokenSecurityBadge
 import com.protocolcoffi.anuario.ui.state.AppState
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
+import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
+import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
+import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
 
 /**
- * Ajustes de conexión, idioma y diagnóstico de `/health`.
- *
- * Antes se guardaba con un `LaunchedEffect` que disparaba una petición por cada pausa al
- * teclear y no daba ninguna confirmación; ahora hay un botón explícito, validación de URL y
- * un mensaje que se anuncia por TalkBack.
+ * Ajustes de conexión, idioma ES/EN y panel visual de diagnóstico de las 5 capas `/health`.
  */
 @Composable
 fun SettingsScreen(
@@ -75,16 +78,25 @@ fun SettingsScreen(
     var urlError by remember { mutableStateOf(false) }
 
     val dirty = apiUrl != state.apiUrl || token != state.token
+    val invalidUrlMessage = stringResource(R.string.settings_url_invalid)
 
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(AnuarioColors.Pergamino)
             .verticalScroll(rememberScrollState())
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Tarjeta de conexión (URL + Token + Keystore)
         SectionCard {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(
+                text = stringResource(R.string.settings_section_connection).uppercase(),
+                style = AnuarioTextStyles.Eyebrow,
+                modifier = Modifier.semantics { heading() }
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FieldLabel(stringResource(R.string.settings_api_url))
                 AnuarioTextField(
                     value = apiUrl,
@@ -93,17 +105,22 @@ fun SettingsScreen(
                         urlError = false
                         saved = false
                     },
-                    placeholder = "http://192.168.1.42:8000/api/v1"
+                    placeholder = "https://coffi-relay.coffi-anuario.workers.dev/api/v1",
+                    isError = urlError,
+                    contentDescriptionLabel = stringResource(R.string.settings_api_url),
+                    errorDescription = invalidUrlMessage
                 )
                 if (urlError) {
                     Text(
-                        text = stringResource(R.string.settings_url_invalid),
-                        fontSize = 11.sp,
+                        text = invalidUrlMessage,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                         color = AnuarioColors.Error
                     )
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FieldLabel(stringResource(R.string.settings_token))
                 AnuarioTextField(
                     value = token,
@@ -116,11 +133,9 @@ fun SettingsScreen(
                     } else {
                         PasswordVisualTransformation()
                     },
+                    contentDescriptionLabel = stringResource(R.string.settings_token),
                     trailing = {
-                        IconButton(
-                            onClick = { tokenVisible = !tokenVisible },
-                            modifier = Modifier.size(40.dp)
-                        ) {
+                        IconButton(onClick = { tokenVisible = !tokenVisible }) {
                             Icon(
                                 imageVector = if (tokenVisible) {
                                     Icons.Filled.VisibilityOff
@@ -130,16 +145,20 @@ fun SettingsScreen(
                                 contentDescription = stringResource(
                                     if (tokenVisible) R.string.token_hide else R.string.token_show
                                 ),
-                                tint = AnuarioColors.Tinta.copy(alpha = 0.7f),
-                                modifier = Modifier.size(18.dp)
+                                tint = AnuarioColors.TintaSecundaria,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 )
+                TokenSecurityBadge(
+                    encrypted = true,
+                    label = stringResource(R.string.settings_token_encrypted)
+                )
                 Text(
                     text = stringResource(R.string.settings_token_hint),
-                    fontSize = 11.sp,
-                    color = AnuarioColors.Tinta.copy(alpha = 0.7f)
+                    fontSize = 12.sp,
+                    color = AnuarioColors.TintaTerciaria
                 )
             }
 
@@ -163,51 +182,74 @@ fun SettingsScreen(
             )
 
             if (saved && !dirty) {
-                Text(
-                    text = stringResource(R.string.settings_saved),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AnuarioColors.Verde,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                )
+                Surface(
+                    shape = RoundedCornerShape(AnuarioRadius.sm),
+                    color = AnuarioColors.VerdeFondo,
+                    border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Verde.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = AnuarioColors.Verde,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_saved),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AnuarioColors.Verde
+                        )
+                    }
+                }
             }
         }
 
+        // Tarjeta de idioma con selector segmentado accesible
         SectionCard {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                modifier = Modifier.semantics { heading() }
             ) {
                 Icon(
-                    Icons.Filled.Language,
+                    imageVector = Icons.Filled.Language,
                     contentDescription = null,
-                    tint = AnuarioColors.Dorado,
-                    modifier = Modifier.size(15.dp)
+                    tint = AnuarioColors.DoradoOscuro,
+                    modifier = Modifier.size(16.dp)
                 )
                 Text(
                     text = stringResource(R.string.settings_language),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
                     color = AnuarioColors.Verde
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LanguageButton(
-                    label = stringResource(R.string.settings_lang_es),
-                    active = state.language == "es",
-                    onClick = { vm.setLanguage("es") },
-                    modifier = Modifier.weight(1f)
-                )
-                LanguageButton(
-                    label = stringResource(R.string.settings_lang_en),
-                    active = state.language == "en",
-                    onClick = { vm.setLanguage("en") },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            SegmentedControl(
+                options = listOf(
+                    SegmentOption("es", stringResource(R.string.settings_lang_es)),
+                    SegmentOption("en", stringResource(R.string.settings_lang_en))
+                ),
+                selected = state.language,
+                onSelect = vm::setLanguage,
+                role = Role.RadioButton
+            )
         }
 
+        // Tarjeta de diagnóstico visual de las 5 capas de persistencia
         SectionCard {
+            Text(
+                text = stringResource(R.string.settings_section_diagnostics).uppercase(),
+                style = AnuarioTextStyles.Eyebrow,
+                modifier = Modifier.semantics { heading() }
+            )
             PrimaryButton(
                 text = stringResource(R.string.settings_health_btn),
                 icon = Icons.Filled.Layers,
@@ -218,104 +260,64 @@ fun SettingsScreen(
             when {
                 state.checkingHealth -> Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     CircularProgressIndicator(
                         color = AnuarioColors.Verde,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = stringResource(R.string.health_checking),
-                        fontSize = 12.sp,
-                        color = AnuarioColors.Tinta.copy(alpha = 0.7f)
+                        fontSize = 13.sp,
+                        color = AnuarioColors.TintaSecundaria
                     )
                 }
 
-                state.health != null -> {
+                state.health != null -> HealthLayersPanel(health = state.health)
+
+                state.healthError != null -> Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    shape = RoundedCornerShape(AnuarioRadius.sm),
+                    color = AnuarioColors.ErrorFondo,
+                    border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Error.copy(alpha = 0.45f))
+                ) {
                     Text(
-                        text = stringResource(
-                            R.string.health_ok,
-                            state.health.capas.size,
-                            state.health.version ?: stringResource(R.string.meta_no_data)
-                        ),
+                        text = stringResource(R.string.health_fail, state.healthError.orEmpty()),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AnuarioColors.Verde,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        fontWeight = FontWeight.Medium,
+                        color = AnuarioColors.Error,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                     )
-                    if (state.health.capas.isNotEmpty()) {
-                        Text(
-                            text = stringResource(
-                                R.string.health_layers,
-                                state.health.capas.joinToString(" · ") {
-                                    "${it.nombre}: ${it.estado}"
-                                }
-                            ),
-                            fontSize = 11.sp,
-                            color = AnuarioColors.Tinta.copy(alpha = 0.75f)
-                        )
-                    }
                 }
-
-                state.healthError != null -> Text(
-                    text = stringResource(R.string.health_fail, state.healthError.orEmpty()),
-                    fontSize = 11.sp,
-                    color = AnuarioColors.Error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                )
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                text = stringResource(R.string.settings_footer_build),
-                fontSize = 11.sp,
-                color = AnuarioColors.Tinta.copy(alpha = 0.7f)
-            )
-            Text(
-                text = stringResource(R.string.settings_footer_data),
-                fontSize = 11.sp,
-                color = AnuarioColors.Tinta.copy(alpha = 0.7f)
-            )
-        }
-    }
-}
-
-/** Botón de idioma como opción seleccionable (`Role.RadioButton`) para TalkBack. */
-@Composable
-private fun LanguageButton(
-    label: String,
-    active: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier.selectable(
-            selected = active,
-            role = Role.RadioButton,
-            onClick = onClick
-        ),
-        shape = RoundedCornerShape(8.dp),
-        color = if (active) AnuarioColors.Verde else AnuarioColors.Tarjeta,
-        border = BorderStroke(
-            if (active) 2.dp else 1.dp,
-            if (active) AnuarioColors.Verde else AnuarioColors.Dorado.copy(alpha = 0.45f)
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(if (active) AnuarioColors.Verde else AnuarioColors.Tarjeta)
-                .padding(horizontal = 10.dp, vertical = 13.dp),
-            contentAlignment = Alignment.Center
+        // Pie de arquitectura y contrato
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(AnuarioRadius.md),
+            color = AnuarioColors.TarjetaAlt.copy(alpha = 0.7f),
+            border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Divisor)
         ) {
-            Text(
-                text = label,
-                color = if (active) AnuarioColors.Pergamino else AnuarioColors.Tinta,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_footer_build),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AnuarioColors.TintaSecundaria
+                )
+                Text(
+                    text = stringResource(R.string.settings_footer_data),
+                    fontSize = 12.sp,
+                    color = AnuarioColors.TintaTerciaria
+                )
+            }
         }
     }
 }

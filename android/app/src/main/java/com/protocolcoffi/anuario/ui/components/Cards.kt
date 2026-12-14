@@ -1,81 +1,115 @@
 package com.protocolcoffi.anuario.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.ui.state.AppError
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
+import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
+import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
+import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
+import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
 
-/** Tarjeta base de contenido: fondo pergamino claro, borde dorado tenue y 12 dp de radio. */
+/** Tarjeta editorial elevada sobre pergamino con filete dorado fino y radio de 14 dp. */
 @Composable
 fun SectionCard(
     modifier: Modifier = Modifier,
-    borderColor: Color = AnuarioColors.Dorado.copy(alpha = 0.45f),
+    borderColor: Color = AnuarioColors.BordeTarjeta,
+    containerColor: Color = AnuarioColors.TarjetaElevada,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = AnuarioColors.Tarjeta,
-        border = BorderStroke(1.dp, borderColor)
+        shape = RoundedCornerShape(AnuarioRadius.md),
+        color = containerColor,
+        border = BorderStroke(AnuarioStroke.hairline, borderColor),
+        shadowElevation = AnuarioElevation.card
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content
         )
     }
 }
 
-/** Insignia de casa: fondo y texto con contraste comprobado en las cinco variantes. */
+/**
+ * Insignia heráldica de casa: escudo geométrico + nombre siempre escrito con contraste AA.
+ */
 @Composable
-fun HouseBadge(casa: String?, modifier: Modifier = Modifier) {
+fun HouseBadge(
+    casa: String?,
+    modifier: Modifier = Modifier,
+    showCrest: Boolean = true
+) {
     val label = casa ?: stringResource(R.string.house_none)
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(4.dp),
-        color = AnuarioColors.casaFondo(casa)
+        shape = RoundedCornerShape(AnuarioRadius.xs),
+        color = AnuarioColors.casaFondo(casa),
+        border = if (casa == null || casa == "Hufflepuff") {
+            BorderStroke(AnuarioStroke.hairline, AnuarioColors.casaBorde(casa))
+        } else {
+            null
+        }
     ) {
-        Text(
-            text = label,
-            color = AnuarioColors.casaTexto(casa),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (showCrest) {
+                HouseCrest(
+                    casa = casa,
+                    size = 12.dp,
+                    tintOverride = if (casa == "Hufflepuff" || casa == null) null else AnuarioColors.casaFondo(casa)
+                )
+            }
+            Text(
+                text = label,
+                color = AnuarioColors.casaTexto(casa),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
     }
 }
 
 /**
- * Panel de error con la traza del contrato (`code` + `request_id`).
- *
- * Si el error es de token ofrece ir directo a Ajustes; si es de red, permite reintentar
- * o revisar la URL. Nunca deja al usuario sin una acción posible.
+ * Panel de error editorial con la traza del contrato (`code` + `request_id`) y acciones claras.
  */
 @Composable
 fun ErrorPanel(
@@ -102,30 +136,61 @@ fun ErrorPanel(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = AnuarioColors.Tarjeta,
-        border = BorderStroke(2.dp, AnuarioColors.Error)
+        shape = RoundedCornerShape(AnuarioRadius.md),
+        color = AnuarioColors.ErrorFondo,
+        border = BorderStroke(AnuarioStroke.accent, AnuarioColors.Error.copy(alpha = 0.75f))
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(
-                    imageVector = Icons.Filled.Warning,
-                    contentDescription = null,
-                    tint = AnuarioColors.Error,
-                    modifier = Modifier.size(20.dp)
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(AnuarioColors.Error.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Warning,
+                        contentDescription = null,
+                        tint = AnuarioColors.Error,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
-                        title,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        text = title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AnuarioColors.Tinta,
                         modifier = Modifier.semantics { heading() }
                     )
-                    Text(body, fontSize = 13.sp, color = AnuarioColors.Tinta.copy(alpha = 0.8f))
-                    Text(trace, fontSize = 11.sp, color = AnuarioColors.Error)
+                    Text(
+                        text = body,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = AnuarioColors.TintaSecundaria
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(AnuarioRadius.xs),
+                        color = AnuarioColors.TarjetaElevada,
+                        border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Error.copy(alpha = 0.25f))
+                    ) {
+                        Text(
+                            text = trace,
+                            style = AnuarioTextStyles.TabularMeta,
+                            color = AnuarioColors.Error,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -157,7 +222,7 @@ fun ErrorPanel(
     }
 }
 
-/** Panel de permiso denegado o pendiente, con acción primaria y salida alternativa. */
+/** Panel de permiso contextual con fondo dorado cálido y salida alternativa. */
 @Composable
 fun PermissionPanel(
     title: String,
@@ -170,24 +235,49 @@ fun PermissionPanel(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = AnuarioColors.Tarjeta,
-        border = BorderStroke(2.dp, AnuarioColors.Dorado)
+        shape = RoundedCornerShape(AnuarioRadius.md),
+        color = AnuarioColors.AvisoFondo,
+        border = BorderStroke(AnuarioStroke.accent, AnuarioColors.Dorado)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(
-                    imageVector = Icons.Filled.Info,
-                    contentDescription = null,
-                    tint = AnuarioColors.Verde,
-                    modifier = Modifier.size(20.dp)
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text(body, fontSize = 12.sp, color = AnuarioColors.Tinta.copy(alpha = 0.8f))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(AnuarioColors.Verde.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = null,
+                        tint = AnuarioColors.Verde,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AnuarioColors.Tinta,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = body,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = AnuarioColors.TintaSecundaria
+                    )
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -208,34 +298,59 @@ fun PermissionPanel(
     }
 }
 
-/** Estado vacío reutilizable (sin datos, sin resultados, sin conexión). */
+/** Estado vacío editorial con emblema central y acción de recuperación. */
 @Composable
 fun EmptyState(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.AutoMirrored.Filled.MenuBook,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
     SectionCard(modifier = modifier) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(AnuarioColors.VerdeFondo),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = AnuarioColors.Verde,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
             Text(
                 text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = AnuarioColors.Tinta,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() }
             )
             Text(
                 text = body,
-                fontSize = 13.sp,
-                color = AnuarioColors.Tinta.copy(alpha = 0.75f)
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = AnuarioColors.TintaSecundaria,
+                textAlign = TextAlign.Center
             )
             if (actionLabel != null && onAction != null) {
-                PrimaryButton(text = actionLabel, onClick = onAction)
+                PrimaryButton(
+                    text = actionLabel,
+                    onClick = onAction,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
         }
     }

@@ -1,11 +1,14 @@
 package com.protocolcoffi.anuario.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -34,12 +38,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
+import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
+import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
+import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
 
 /**
- * Cabecera común de todas las pantallas.
+ * Cabecera editorial común de todas las pantallas.
  *
- * Mantiene el mismo alto y la misma jerarquía en pestañas y pantallas hijas: título a la
- * izquierda (con «atrás» cuando procede), selector de idioma y acceso a ajustes.
+ * Usa un degradado sutil en verde bosque profundo con filete dorado inferior de 1 dp,
+ * título en Inter Bold y controles de 48 dp (volver, idioma ES/EN y ajustes).
  */
 @Composable
 fun AnuarioTopBar(
@@ -47,62 +54,97 @@ fun AnuarioTopBar(
     languageTag: String,
     onBack: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
-    onToggleLanguage: () -> Unit
+    onToggleLanguage: () -> Unit,
+    subtitle: String? = null
 ) {
-    Surface(color = AnuarioColors.Verde) {
-        Row(
+    Surface(
+        color = AnuarioColors.Verde,
+        shadowElevation = AnuarioElevation.raised
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(AnuarioColors.VerdeClaro, AnuarioColors.Verde)
+                    )
+                )
         ) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
-                        tint = AnuarioColors.Pergamino,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            } else {
-                Box(Modifier.width(10.dp))
-            }
-
-            Text(
-                text = title,
-                color = AnuarioColors.Pergamino,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.2).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(start = if (onBack != null) 2.dp else 6.dp)
-            )
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .heightIn(min = 60.dp)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                            tint = AnuarioColors.Pergamino,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                } else {
+                    Box(Modifier.width(10.dp))
+                }
 
-            LanguageTagButton(tag = languageTag, onClick = onToggleLanguage)
-
-            if (onSettings != null) {
-                IconButton(onClick = onSettings) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = stringResource(R.string.action_settings),
-                        tint = AnuarioColors.Pergamino,
-                        modifier = Modifier.size(21.dp)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = if (onBack != null) 2.dp else 4.dp, end = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Text(
+                        text = title,
+                        color = AnuarioColors.Pergamino,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.25).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            color = AnuarioColors.Pergamino.copy(alpha = 0.82f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                LanguageTagButton(tag = languageTag, onClick = onToggleLanguage)
+
+                if (onSettings != null) {
+                    IconButton(onClick = onSettings) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.action_settings),
+                            tint = AnuarioColors.Pergamino,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
+
+            // Filete dorado característico del anuario
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(AnuarioStroke.hairline)
+                    .background(AnuarioColors.Dorado.copy(alpha = 0.55f))
+            )
         }
     }
 }
 
 /**
- * Selector ES/EN. Conserva el aspecto de etiqueta del prototipo, pero con un área táctil
- * de 48 dp y descripción para TalkBack (antes era un `Box` de ~28 dp sin etiqueta).
+ * Selector ES/EN en píldora refinada con área táctil garantizada de 48 dp.
  */
 @Composable
 private fun LanguageTagButton(tag: String, onClick: () -> Unit) {
@@ -110,19 +152,24 @@ private fun LanguageTagButton(tag: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(8.dp))
-            .border(1.dp, AnuarioColors.Dorado, RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(AnuarioRadius.sm))
+            .background(AnuarioColors.VerdeOscuro.copy(alpha = 0.55f))
+            .border(
+                AnuarioStroke.hairline,
+                AnuarioColors.Dorado.copy(alpha = 0.85f),
+                RoundedCornerShape(AnuarioRadius.sm)
+            )
             .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .padding(horizontal = 11.dp, vertical = 6.dp)
             .semantics { contentDescription = "$description · ${tag.uppercase()}" },
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = tag.uppercase(),
             color = AnuarioColors.Pergamino,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.6.sp
+            letterSpacing = 0.8.sp
         )
     }
 }
