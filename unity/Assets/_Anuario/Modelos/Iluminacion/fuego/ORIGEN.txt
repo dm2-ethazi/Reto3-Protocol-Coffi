@@ -1,3 +1,0 @@
-Modelo: fuego
-Categoria: Iluminacion
-Origen: Hecho por codigo en Herramientas (piezas.py: llamas (las anima el shader Anuario/LlamaVela y FuegoParticulas)), sin recursos de terceros
