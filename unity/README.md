@@ -1,8 +1,64 @@
-# Unity: la sala del anuario
+# Unity: La Sala de los Retratos
 
-Escape room en primera persona (Unity 6, URP). Escena única: `Assets/_Anuario/Escenas/Sala.unity`.
+Escape room en primera persona hecho con Unity 6 (URP) para el anuario de la clase. El jugador cae en una mazmorra
+bajo el colegio, consigue los emblemas de las cuatro casas, libera a Dobby, junta las páginas del anuario y escapa.
+Los retratos de las paredes son los alumnos: sus fotos y fichas vienen de la API del anuario.
+
 Todo se trabaja **a mano en el editor**: la escena y los prefabs son la fuente de verdad. Los scripts de Python de
 `Herramientas/` los generaron al principio y están retirados (ver [Herramientas retiradas](#herramientas-retiradas)).
+
+## Primeros pasos
+
+1. Instala **Unity 6000.3.24f1** desde Unity Hub (la versión exacta está en `ProjectSettings/ProjectVersion.txt`).
+2. En Unity Hub: *Add > Add project from disk* y elige la carpeta `unity/` del repositorio (no la raíz).
+3. La primera vez tarda varios minutos en importar. Los paquetes (URP, Input System…) se bajan solos.
+4. Abre la escena `Assets/_Anuario/Escenas/Sala.unity`. Es la única y la que va en la build.
+5. Pulsa **Play**. Sale el menú principal con la sala de fondo: *Nueva partida* empieza desde cero y *Continuar*
+   sigue la partida guardada.
+
+Para saltarte el menú al probar algo: en Play, *Anuario > Vista previa UI > Empezar partida (sin menú principal)*.
+
+## Controles
+
+| Acción | Teclado y ratón | Mando (Xbox / PlayStation) |
+|---|---|---|
+| Moverse / mirar | WASD / ratón | Stick izquierdo / stick derecho (la velocidad sigue a la inclinación) |
+| Correr | Mayús | Pulsar el stick izquierdo (o inclinarlo a tope) |
+| Saltar | Espacio | A / Cruz |
+| Usar, hablar, coger | E | X / Cuadrado |
+| Rayo, Lumos, Abrir | 1, 2, 3 para elegir y clic para lanzar | RT, Y / Triángulo, LT (cada botón lanza el suyo) |
+| Pausa | Esc | Menú / Options |
+| Cambiar la calidad gráfica | F1 | Select / Share |
+
+La leyenda de controles se ve siempre abajo a la derecha y cambia sola entre teclado y mando. Todo está definido en
+`Resources/Anuario.inputactions` y se puede consultar en el juego en *Ajustes > Controles*.
+
+## Guardado
+
+La partida se guarda sola en `PlayerPrefs` (emblemas, llaves derribadas, páginas, Dobby, tiempo jugado). Para
+empezar de cero en el editor: *Anuario > Borrar progreso*. Los ajustes (gráficos, sonido, controles) se guardan aparte
+y no se borran con eso.
+
+## API del anuario (retratos)
+
+Los retratos piden nombre, foto y ficha de cada alumno a la API. La dirección y el token se buscan en este orden:
+
+1. Lo que se haya puesto en el juego en *Ajustes* (tiene prioridad).
+2. Un fichero `api.local.json` junto al `.exe` (o en la carpeta `unity/` en el editor), para cambiarlo sin recompilar.
+3. `Resources/ApiAnuario.json`, que va dentro de la build.
+
+Formato: `{"url": "https://...", "token": "..."}`. **Sin conexión el juego funciona igual**: usa los retratos que
+guardó la última vez o un lienzo de repuesto. *Ajustes* tiene un botón para probar la conexión.
+
+## Tests
+
+*Window > General > Test Runner > EditMode > Run All*. Están en `Assets/_Anuario/Tests/EditMode` (limpieza de los
+textos que llegan de la API).
+
+## Hacer una build
+
+*File > Build Profiles*, plataforma **Windows**, comprueba que `Sala.unity` está en la lista de escenas y pulsa
+*Build*. Si quieres otra API sin recompilar, deja un `api.local.json` junto al `.exe`.
 
 ## Dónde está cada cosa (`Assets/_Anuario`)
 
@@ -72,8 +128,11 @@ Sala
 
 - Hay que conseguir los 4 emblemas, ir a ver a Dobby para liberarlo, juntar todas las páginas sueltas, coger el
   anuario del atril, leer la última página y salir por la cripta. `Juego/Progreso.cs` lleva el orden y el guardado.
-- Cada cofre normal guarda una página: si añades o quitas cofres, revisa que el número de páginas siga cuadrando.
-- Los controles están en `Resources/Anuario.inputactions` (teclado y mando).
+- Al cargar la escena, cada cofre (menos `Cofre_Anuario`, que guarda el libro) recibe una página suelta por código.
+  Añadir un cofre es añadir una página que hay que encontrar para poder coger el anuario.
+- Las llaves aladas de cada casa abren la jaula de su emblema; colocar un emblema rompe una cadena de Dobby.
+- Los controles están en `Resources/Anuario.inputactions` (teclado y mando): si añades una acción, ponle tecla y
+  botón de mando.
 
 ## Recursos y créditos
 
