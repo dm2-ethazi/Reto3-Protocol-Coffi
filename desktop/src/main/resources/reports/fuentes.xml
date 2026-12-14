@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Familia de letra de los informes: la Alegreya Sans que ya usa la aplicación. -->
+<fontFamilies>
+    <fontFamily name="Alegreya Sans">
+        <normal>fonts/AlegreyaSans-Regular.ttf</normal>
+        <bold>fonts/AlegreyaSans-Bold.ttf</bold>
+        <italic>fonts/AlegreyaSans-Italic.ttf</italic>
+        <boldItalic>fonts/AlegreyaSans-BoldItalic.ttf</boldItalic>
+        <pdfEncoding>Identity-H</pdfEncoding>
+        <pdfEmbedded>true</pdfEmbedded>
+    </fontFamily>
+</fontFamilies>

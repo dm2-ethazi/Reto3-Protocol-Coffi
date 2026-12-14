@@ -24,6 +24,7 @@
         <HBox spacing="10" alignment="CENTER_LEFT">
             <Button fx:id="backButton" text="%action.back" onAction="#goBack" styleClass="back-button"/>
             <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="reportButton" text="%anuario.report" onAction="#downloadReport"/>
             <Button fx:id="refreshButton" text="%action.refresh" onAction="#refresh"/>
             <Button fx:id="deleteButton" text="%action.delete" onAction="#deleteCharacter" styleClass="danger"/>
             <Button fx:id="editButton" text="%action.edit" onAction="#editCharacter" styleClass="primary"/>

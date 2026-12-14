@@ -30,6 +30,7 @@ import javafx.scene.layout.VBox;
 import java.text.Collator;
 import java.text.Normalizer;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -354,55 +355,74 @@ public final class AnuarioController extends BaseController implements RoutedScr
     }
 
     /**
-     * Genera el informe de la búsqueda actual en PDF y lo guarda donde elija la persona. Trae todas
-     * las filas de la búsqueda, no solo la página visible, y aplica los mismos filtros de la tabla.
+     * Abre la ventana del informe: se elige una casa o un patrónus y se genera el PDF de esos
+     * personajes. El anuario completo nunca se puede generar.
      */
     @FXML
-    private void downloadReport() {
+    private void openReport() {
         if (busy) {
             return;
         }
+        List<FiltrosDialog.Option> houses = houseOptions();
+        if (houses.isEmpty()) {
+            return;
+        }
+        InformeDialog.show(i18n, window(), houses, patronusOptions()).ifPresent(this::buildReport);
+    }
+
+    /** Casas del índice, sin «Todas» ni «Sin casa»: el informe siempre es de una casa concreta. */
+    private List<FiltrosDialog.Option> houseOptions() {
+        List<FiltrosDialog.Option> options = new ArrayList<>();
+        for (Node node : houseIndex.getChildren()) {
+            if (node instanceof ToggleButton item) {
+                String value = String.valueOf(item.getUserData());
+                if (!value.isBlank() && !NO_HOUSE.equals(value)) {
+                    options.add(new FiltrosDialog.Option(value, item.getText()));
+                }
+            }
+        }
+        return options;
+    }
+
+    /**
+     * Genera el informe de la casa o el patrónus elegido y lo guarda donde elija la persona. Cada
+     * personaje va con su ficha completa, así que se piden sus datos y su retrato al servidor.
+     */
+    private void buildReport(InformeDialog.Choice choice) {
         busy = true;
         setBusy(true);
-        String q = searchText();
-        String house = houseParameter();
-        String role = serverRole();
-        String sort = sortParameter();
-        boolean local = localMode();
-        String summary = filterSummary();
-        String filters = i18n.t("anuario.filter").equals(summary)
-                ? i18n.t("report.noFilters") : summary;
-        String generated = java.time.LocalDateTime.now().format(DateTimeFormatter
+        String generated = LocalDateTime.now().format(DateTimeFormatter
                 .ofPattern("dd/MM/yyyy HH:mm", Locale.of(i18n.language())));
 
-        Map<String, String> texts = new LinkedHashMap<>();
-        texts.put("title", i18n.t("report.title"));
-        texts.put("subtitle", i18n.t("report.subtitle", generated));
-        texts.put("filters", i18n.t("report.filters", filters));
-        texts.put("footer", i18n.t("report.footer"));
-        texts.put("colNombre", i18n.t("anuario.col.name"));
-        texts.put("colCasa", i18n.t("anuario.col.house"));
-        texts.put("colRol", i18n.t("anuario.col.role"));
-        texts.put("colEspecie", i18n.t("anuario.col.species"));
-        texts.put("colActualizado", i18n.t("anuario.col.updated"));
-
         Async.run(() -> {
-            List<Character> rows = fetchAll(q, house, role, sort);
-            if (local) {
-                rows = rows.stream().filter(this::matches).toList();
+            List<Character> rows = fetchAll("", choice.byHouse() ? choice.value() : null, null, null);
+            List<InformePdf.Ficha> fichas = new ArrayList<>();
+            for (Character summary : rows) {
+                if (!choice.byHouse()
+                        && !choice.value().equals(patronusKey(summary.patronus))) {
+                    continue;
+                }
+                Character full = summary;
+                try {
+                    full = api.character(summary.slug);
+                } catch (RuntimeException ignored) {
+                    // Sin la ficha completa se usa lo que trae la lista: nunca se pierde la página.
+                }
+                fichas.add(InformePdf.of(full, i18n, InformePdf.retrato(api, full)));
             }
-            List<InformePdf.Fila> data = new ArrayList<>();
-            for (Character character : rows) {
-                data.add(new InformePdf.Fila(Ui.orDash(character.nombre), i18n.house(character.casa),
-                        i18n.role(character.rol), Ui.orDash(character.especie),
-                        updated(character.actualizadoEn)));
+            if (fichas.isEmpty()) {
+                return null;
             }
-            texts.put("total", i18n.t("report.total", data.size()));
-            return InformePdf.build(data, texts);
+            return InformePdf.grupo(fichas, i18n, choice.coverTitle(i18n), choice.label(),
+                    generated);
         }, bytes -> {
             busy = false;
             setBusy(false);
-            Ui.saveFile(i18n, window(), "informe-anuario.pdf", bytes);
+            if (bytes == null) {
+                Ui.info(i18n, window(), i18n.t("anuario.report"), i18n.t("report.empty"));
+                return;
+            }
+            Ui.saveFile(i18n, window(), choice.fileName(i18n), bytes);
         }, error -> {
             busy = false;
             setBusy(false);
