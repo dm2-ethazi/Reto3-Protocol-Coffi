@@ -61,26 +61,6 @@ def normal_from_h(h, k):
     n = np.dstack([-dx, dy, np.ones_like(h)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
     return Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8))
 
-def ladrillo():
-    """Ladrillo viejo de bodega: periodo 2 m, ladrillos de 0.25 x 0.065 m (aprox) con llaga gruesa."""
-    rows, cols = 24, 8
-    yy, xx = np.mgrid[0:N, 0:N].astype(float); rh = N / rows; cw = N / cols
-    row = (yy // rh).astype(int); ly = yy - row * rh
-    xs = (xx + (row % 2) * cw / 2) % N; col = (xs // cw).astype(int); lx = xs - col * cw
-    d = np.minimum(np.minimum(lx, cw - lx), np.minimum(ly, rh - ly))
-    bid = row * cols + col; r = np.random.default_rng(31); bv = r.random(rows * cols)[bid]; bw = r.random(rows * cols)[bid]
-    n1 = fnoise(N, 1.5, 32); n2 = fnoise(N, 0.8, 33)
-    llaga = d < 5
-    edge = np.clip(d / 7.0, 0, 1) ** 0.7
-    h = edge * (0.75 + 0.25 * bw) + 0.06 * n1 + 0.03 * n2; h[llaga] = 0.05 * n2[llaga]
-    base = np.array([0.36, 0.17, 0.11]) * (0.75 + 0.45 * bv[..., None])
-    hollin = np.clip(0.5 + 0.35 * fnoise(N, 2.2, 34), 0, 1)[..., None]   # manchas de humo
-    alb = base * (0.85 + 0.1 * n1[..., None]) * (0.65 + 0.35 * edge[..., None]) * (0.6 + 0.4 * hollin)
-    alb[llaga] = np.array([0.22, 0.2, 0.18]) * (0.9 + 0.1 * n2[llaga, None])
-    Image.fromarray(np.clip(alb * 255, 0, 255).astype(np.uint8)).save(TEX + '/T_Ladrillo_Albedo.png')
-    normal_from_h(h, 5.0).save(TEX + '/T_Ladrillo_Normal.png')
-    return meta_tex(TEX + '/T_Ladrillo_Albedo.png'), meta_tex(TEX + '/T_Ladrillo_Normal.png', normal=True)
-
 def rayo():
     """Haz de luz: blanco con alfa suave en los bordes (u) y que se apaga a lo largo (v)."""
     n = 256; u = (np.arange(n) + 0.5) / n
@@ -433,9 +413,6 @@ def manchas():
     return meta_tex(p1, alpha=True), meta_tex(p2, alpha=True, clamp=True)
 
 def crear():
-    alb, nor = ladrillo()
-    piedra_alb = re.search(r'guid: (\w+)', open(TEX + '/T_Piedra_Albedo.png.meta').read()).group(1)
-    piedra_nor = re.search(r'guid: (\w+)', open(TEX + '/T_Piedra_Normal.png.meta').read()).group(1)
     G = {n: guid_mat('M_' + n) for n in ('Madera',)}
     # terciopelo rojo real (Poly Haven velour_velvet, 28 cm): cortina de los retratos y cojines; sin relieve (es tela)
     G['Terciopelo'] = mat_pbr('M_Terciopelo', 'velour_velvet', 0.284, tinte=(0.5, 0.42, 0.42), suavidad=0.22, relieve=0.0)   # oscuro y mate: si no parece plastico

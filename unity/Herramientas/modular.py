@@ -344,13 +344,8 @@ class OBJ:
     def __init__(s,name,carpeta='Modelos/Arquitectura'):
         p=BASE+f'/{carpeta}/{name}.obj'
         s.guid=re.search(r'guid: (\w+)',open(p+'.meta').read()).group(1); s.root=FBX.R
-O={n:OBJ(n,rutas.carpeta_pieza(n)) for n in ('SM_Suelo_4x4','SM_Techo_4x4','SM_Muro_4m','SM_Muro_Arco_4m','SM_Zocalo_4m','SM_Cornisa_4m','SM_Pilastra','SM_Esquina','SM_Columna','SM_Velo')}
-suelo=Prefab(KIT,'KIT_Suelo_4x4'); PI(O['SM_Suelo_4x4'],'Malla',suelo.root); suelo.save()
-techo=Prefab(KIT,'KIT_Techo_4x4'); PI(O['SM_Techo_4x4'],'Malla',techo.root); techo.save()
-muro=Prefab(KIT,'KIT_Muro_4m'); PI(O['SM_Muro_4m'],'Malla',muro.root); PI(O['SM_Zocalo_4m'],'Zocalo',muro.root); PI(O['SM_Cornisa_4m'],'Cornisa',muro.root); muro.save()
-puerta=Prefab(KIT,'KIT_Muro_Puerta_4m'); PI(O['SM_Muro_Arco_4m'],'Malla',puerta.root); PI(O['SM_Cornisa_4m'],'Cornisa',puerta.root); puerta.save()
-pil=Prefab(KIT,'KIT_Pilastra'); PI(O['SM_Pilastra'],'Malla',pil.root); pil.save()
-esq=Prefab(KIT,'KIT_Esquina'); PI(O['SM_Esquina'],'Malla',esq.root); esq.save()
+# el kit de muros, suelos y columnas de 4 m ya no se usa: cada sala es una malla entera (salas.py)
+O={n:OBJ(n,rutas.carpeta_pieza(n)) for n in ('SM_Velo',)}
 ant=Prefab(KIT,'KIT_Antorcha')
 import piezas as _pz
 _ta=f'{BASE}/{rutas.carpeta("antorcha")}/antorcha.obj'
@@ -387,12 +382,6 @@ PI(O['SM_Velo'],'Velo',marco.root)   # barra y soportes; la tela es CortinaTerci
 _MT=re.search(r'guid: (\w+)',open(BASE+'/Materiales/Kit/M_Terciopelo.mat.meta').read()).group(1)
 GO('Cortina',marco.root,static=False,scripts=[(SC['CortinaTerciopelo'],{'material':f'{{fileID: 2100000, guid: {_MT}, type: 2}}'})])
 marco.save()
-nicho=Prefab(KIT,'KIT_Muro_Nicho_4m')
-PI(muro,'Muro',nicho.root)
-PI(marco,'Marco_Retrato',nicho.root,(0,1.6,0))
-PI(ant,'Antorcha_A',nicho.root,(-1.2,2.2,0)); PI(ant,'Antorcha_B',nicho.root,(1.2,2.2,0))
-nicho.save()
-col=Prefab(KIT,'KIT_Columna'); PI(O['SM_Columna'],'Malla',col.root); col.save()
 import salas
 reja=Prefab(KIT,'KIT_Reja_3m'); reja.root.static=False
 reja.root.scripts.append((SI['Reja'],{'sonidoSubir':CLIP('Reja_Subir'),'sonidoGolpe':CLIP('Reja_Golpe'),'altura':round(3.1*salas.ESCALA,2)},next(ids)))   # E - Abrir reja
@@ -408,7 +397,6 @@ atril.root.static=False; atril.root.scripts.append((SI['Atril'],{'indice':'{file
 # ---------- PIEZAS GENERADAS (brasero, sarcofagos, trono, estatua, velas...) -> KIT_Pieza_*
 import importlib, types, props, piezas, salas
 for _m in (props, piezas, salas): importlib.reload(_m)
-colq=Prefab(KIT,'KIT_Columna_Esquina'); PI(O['SM_Columna'],'Malla',colq.root,scale=0.8); colq.save()
 def FBX_PARTE(nombre,zup):
     """Pieza del cofre (cuerpo o tapa): OBJ del de Sketchfab si esta, si no el FBX partido en Blender del de Tripo."""
     o=FBX.__new__(FBX); p=BASE+'/'+rutas.carpeta('cofre')+f'/{nombre}.obj'; zup=False

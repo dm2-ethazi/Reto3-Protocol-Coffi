@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &2000002047
+--- !u!1 &2000001519
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,7 +8,7 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2000002058}
+  - component: {fileID: 2000001530}
   m_Layer: 0
   m_Name: KIT_Prop_Candelabro
   m_TagString: Untagged
@@ -16,30 +16,30 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 4294967295
   m_IsActive: 1
---- !u!4 &2000002058
+--- !u!4 &2000001530
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2000002047}
+  m_GameObject: {fileID: 2000001519}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.0, z: 0, w: 1.0}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2000002080}
-  - {fileID: 2000002124}
+  - {fileID: 2000001552}
+  - {fileID: 2000001596}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &2000002069
+--- !u!1001 &2000001541
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 2000002058}
+    m_TransformParent: {fileID: 2000001530}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 15ab3f7f7aec2854082ed9cefffbdb81, type: 3}
       propertyPath: m_LocalPosition.x
@@ -102,12 +102,12 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 15ab3f7f7aec2854082ed9cefffbdb81, type: 3}
---- !u!4 &2000002080 stripped
+--- !u!4 &2000001552 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 15ab3f7f7aec2854082ed9cefffbdb81, type: 3}
-  m_PrefabInstance: {fileID: 2000002069}
+  m_PrefabInstance: {fileID: 2000001541}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &2000002113
+--- !u!1 &2000001585
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -115,9 +115,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2000002124}
-  - component: {fileID: 2000002091}
-  - component: {fileID: 2000002102}
+  - component: {fileID: 2000001596}
+  - component: {fileID: 2000001563}
+  - component: {fileID: 2000001574}
   m_Layer: 0
   m_Name: Luz
   m_TagString: Untagged
@@ -125,28 +125,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &2000002124
+--- !u!4 &2000001596
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2000002113}
+  m_GameObject: {fileID: 2000001585}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.0, z: 0, w: 1.0}
   m_LocalPosition: {x: 0, y: 0.78, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 2000002058}
+  m_Father: {fileID: 2000001530}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!108 &2000002091
+--- !u!108 &2000001563
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2000002113}
+  m_GameObject: {fileID: 2000001585}
   m_Enabled: 1
   serializedVersion: 11
   m_Type: 2
@@ -173,13 +173,13 @@ Light:
   m_CullingMask:
     serializedVersion: 2
     m_Bits: 4294967295
---- !u!114 &2000002102
+--- !u!114 &2000001574
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2000002113}
+  m_GameObject: {fileID: 2000001585}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f279f71bc29c4129a858c7c9c5581d1f, type: 3}
