@@ -32,6 +32,10 @@ class AccessibilityContrastTest {
         }
     }
 
+    @Test fun unknownHouseUsesLegibleNeutralPalette() = with(AnuarioColors) {
+        checkContrast("Unknown house", casaTexto("Other"), casaFondo("Other"), 4.5)
+    }
+
     private fun checkContrast(pair: String, foreground: Color, background: Color, minimum: Double) {
         val ratio = contrastRatio(foreground.toArgb(), background.toArgb())
         assertTrue("$pair: $ratio < $minimum", ratio >= minimum)

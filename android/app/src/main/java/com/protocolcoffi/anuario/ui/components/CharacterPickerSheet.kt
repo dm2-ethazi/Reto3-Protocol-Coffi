@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -129,6 +131,7 @@ fun CharacterPickerSheet(
                             text = selected.nombre,
                             color = AnuarioColors.Tinta,
                             fontSize = 15.sp,
+                            lineHeight = 19.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = if (scale >= 1.5f) Int.MAX_VALUE else 1,
                             overflow = TextOverflow.Ellipsis
@@ -142,6 +145,7 @@ fun CharacterPickerSheet(
                                 text = selected.casa ?: noneLabel,
                                 color = AnuarioColors.TintaSecundaria,
                                 fontSize = 12.sp,
+                                lineHeight = 16.sp,
                                 maxLines = if (scale >= 1.5f) Int.MAX_VALUE else 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -167,6 +171,8 @@ fun CharacterPickerSheet(
     }
 
     if (open) {
+        val windowHeight = LocalConfiguration.current.screenHeightDp.dp
+        val listMaxHeight = minOf(380.dp, windowHeight * 0.6f)
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val filtered = remember(characters, localQuery) {
             val needle = localQuery.trim()
@@ -191,6 +197,7 @@ fun CharacterPickerSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .imePadding()
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -223,7 +230,7 @@ fun CharacterPickerSheet(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 380.dp)
+                        .heightIn(max = listMaxHeight)
                         .selectableGroup(),
                     contentPadding = PaddingValues(bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -266,6 +273,7 @@ fun CharacterPickerSheet(
                                         text = personaje.nombre,
                                         color = AnuarioColors.Tinta,
                                         fontSize = 15.sp,
+                                        lineHeight = 19.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = if (scale >= 1.5f) Int.MAX_VALUE else 1,
                                         overflow = TextOverflow.Ellipsis
@@ -279,6 +287,7 @@ fun CharacterPickerSheet(
                                             text = personaje.casa ?: noneLabel,
                                             color = AnuarioColors.TintaSecundaria,
                                             fontSize = 12.sp,
+                                            lineHeight = 16.sp,
                                             maxLines = if (scale >= 1.5f) Int.MAX_VALUE else 1,
                                             overflow = TextOverflow.Ellipsis
                                         )

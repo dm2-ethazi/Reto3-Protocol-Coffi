@@ -1,5 +1,6 @@
 package com.protocolcoffi.anuario.media
 
+import java.util.concurrent.atomic.AtomicBoolean
 import android.content.Context
 import android.location.Address
 import android.location.Geocoder
@@ -46,17 +47,19 @@ object LocationHelper {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 withTimeoutOrNull(GEOCODE_TIMEOUT_MS) {
                     suspendCancellableCoroutine { continuation ->
+                        val delivered = AtomicBoolean()
+                        fun deliver(address: Address?) {
+                            if (continuation.isActive && delivered.compareAndSet(false, true)) {
+                                continuation.resume(address)
+                            }
+                        }
                         geocoder.getFromLocation(lat, lon, 1, object : Geocoder.GeocodeListener {
                             override fun onGeocode(addresses: MutableList<Address>) {
-                                if (continuation.isActive) {
-                                    continuation.resume(addresses.firstOrNull())
-                                }
+                                deliver(addresses.firstOrNull())
                             }
 
                             override fun onError(errorMessage: String?) {
-                                if (continuation.isActive) {
-                                    continuation.resume(null)
-                                }
+                                deliver(null)
                             }
                         })
                     }

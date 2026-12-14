@@ -1,5 +1,6 @@
 package com.protocolcoffi.anuario.ui.components
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,13 +8,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,6 +68,32 @@ fun AnuarioTopBar(
     onToggleLanguage: () -> Unit,
     subtitle: String? = null
 ) {
+    val largeText = LocalDensity.current.fontScale >= 1.5f
+    val stackedTitle = largeText && LocalConfiguration.current.screenWidthDp < 380
+    val titleBlock: @Composable (Modifier) -> Unit = { titleModifier ->
+        Column(titleModifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                color = AnuarioColors.Pergamino,
+                fontSize = 19.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.25).sp,
+                modifier = Modifier.semantics { heading() },
+                maxLines = if (largeText) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    color = AnuarioColors.Pergamino.copy(alpha = 0.82f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+
     Surface(
         color = AnuarioColors.Verde,
         shadowElevation = AnuarioElevation.raised
@@ -79,6 +111,7 @@ fun AnuarioTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                     .heightIn(min = 60.dp)
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -100,32 +133,13 @@ fun AnuarioTopBar(
                     Box(Modifier.width(10.dp))
                 }
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = if (onBack != null) 2.dp else 4.dp, end = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    Text(
-                        text = title,
-                        color = AnuarioColors.Pergamino,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.25).sp,
-                        modifier = Modifier.semantics { heading() },
-                        maxLines = if (LocalDensity.current.fontScale >= 1.5f) Int.MAX_VALUE else 1,
-                        overflow = TextOverflow.Ellipsis
+                if (stackedTitle) {
+                    Box(Modifier.weight(1f))
+                } else {
+                    titleBlock(
+                        Modifier.weight(1f)
+                            .padding(start = if (onBack != null) 2.dp else 4.dp, end = 6.dp)
                     )
-                    if (!subtitle.isNullOrBlank()) {
-                        Text(
-                            text = subtitle,
-                            color = AnuarioColors.Pergamino.copy(alpha = 0.82f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
 
                 LanguageTagButton(tag = languageTag, onClick = onToggleLanguage)
@@ -144,6 +158,15 @@ fun AnuarioTopBar(
                         )
                     }
                 }
+            }
+
+            if (stackedTitle) {
+                titleBlock(
+                    Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                )
             }
 
             // Filete dorado característico del anuario

@@ -1,5 +1,6 @@
 package com.protocolcoffi.anuario.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.net.Uri
 import android.view.View
 import android.widget.VideoView
@@ -56,6 +57,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +70,7 @@ import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.data.MediaUrls
 import com.protocolcoffi.anuario.data.Personaje
 import com.protocolcoffi.anuario.data.mediaUrl
+import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
 import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
 import com.protocolcoffi.anuario.ui.components.ActionTile
 import com.protocolcoffi.anuario.ui.components.ErrorPanel
@@ -124,7 +127,7 @@ fun DetailScreen(
         return
     }
 
-    var showPortraitLightbox by remember(personaje.slug) { mutableStateOf(false) }
+    var showPortraitLightbox by rememberSaveable(personaje.slug) { mutableStateOf(false) }
 
     if (showPortraitLightbox && personaje.tieneRetrato) {
         PortraitLightboxDialog(
@@ -470,12 +473,14 @@ fun DetailScreen(
 }
 
 /** Cabecera editorial hero con banda superior verde/casa y retrato ampliable de 108 dp. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailHeroCard(
     personaje: Personaje,
     onZoomPortrait: () -> Unit
 ) {
     val zoomLabel = stringResource(R.string.portrait_zoom_cd, personaje.nombre)
+    val largeText = LocalDensity.current.fontScale >= 1.5f
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(AnuarioRadius.lg),
@@ -505,119 +510,122 @@ private fun DetailHeroCard(
                     .background(AnuarioColors.Dorado.copy(alpha = 0.65f))
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(106.dp)
-                        .clip(RoundedCornerShape(AnuarioRadius.md))
-                        .background(AnuarioColors.casaTinte(personaje.casa))
-                        .border(
-                            AnuarioStroke.accent,
-                            AnuarioColors.Dorado,
-                            RoundedCornerShape(AnuarioRadius.md)
-                        )
-                        .then(
-                            if (personaje.tieneRetrato) {
-                                Modifier.anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.md)).clickable(
-                                    role = Role.Button,
-                                    onClickLabel = zoomLabel,
-                                    onClick = onZoomPortrait
-                                )
-                            } else {
-                                Modifier
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = if (largeText) Alignment.Top else Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = personaje.nombre.take(1).uppercase(),
-                        color = AnuarioColors.Verde,
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (personaje.tieneRetrato) {
-                        MediaImage(
-                            url = mediaUrl(personaje.slug, MediaUrls.RETRATO),
-                            cacheKey = personaje.retratoSha256 ?: personaje.retratoRef,
-                            contentDescription = stringResource(
-                                R.string.character_portrait_cd,
-                                personaje.nombre
+                    Box(
+                        modifier = Modifier
+                            .size(if (largeText) 72.dp else 88.dp)
+                            .clip(RoundedCornerShape(AnuarioRadius.md))
+                            .background(AnuarioColors.casaTinte(personaje.casa))
+                            .border(
+                                AnuarioStroke.accent,
+                                AnuarioColors.Dorado,
+                                RoundedCornerShape(AnuarioRadius.md)
+                            )
+                            .then(
+                                if (personaje.tieneRetrato) {
+                                    Modifier.anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.md)).clickable(
+                                        role = Role.Button,
+                                        onClickLabel = zoomLabel,
+                                        onClick = onZoomPortrait
+                                    )
+                                } else {
+                                    Modifier
+                                }
                             ),
-                            modifier = Modifier.fillMaxSize()
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = personaje.nombre.take(1).uppercase(),
+                            color = AnuarioColors.Verde,
+                            fontSize = if (largeText) 24.sp else 34.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clearAndSetSemantics {}
                         )
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(6.dp)
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(AnuarioColors.Scrim),
-                            contentAlignment = Alignment.Center
+                        if (personaje.tieneRetrato) {
+                            MediaImage(
+                                url = mediaUrl(personaje.slug, MediaUrls.RETRATO),
+                                cacheKey = personaje.retratoSha256 ?: personaje.retratoRef,
+                                contentDescription = stringResource(
+                                    R.string.character_portrait_cd,
+                                    personaje.nombre
+                                ),
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(6.dp)
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(AnuarioColors.Scrim),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ZoomIn,
+                                    contentDescription = null,
+                                    tint = AnuarioColors.Pergamino,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = personaje.nombre,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 25.sp,
+                            letterSpacing = (-0.3).sp,
+                            color = AnuarioColors.Tinta,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        personaje.nombreOriginal
+                            ?.takeIf { it != personaje.nombre }
+                            ?.let {
+                                Text(
+                                    text = it,
+                                    style = AnuarioTextStyles.EditorialItalic,
+                                )
+                            }
+                    }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    HouseBadge(casa = personaje.casa)
+                    personaje.vivo?.let { vivo ->
+                        Surface(
+                            shape = RoundedCornerShape(AnuarioRadius.xs),
+                            color = if (vivo) AnuarioColors.VerdeFondo else AnuarioColors.TarjetaAlt
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.ZoomIn,
-                                contentDescription = null,
-                                tint = AnuarioColors.Pergamino,
-                                modifier = Modifier.size(14.dp)
+                            Text(
+                                text = stringResource(if (vivo) R.string.alive else R.string.deceased),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (vivo) AnuarioColors.Verde else AnuarioColors.TintaSecundaria,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
                     }
                 }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                personaje.rol?.takeIf { it.isNotBlank() }?.let { role ->
                     Text(
-                        text = personaje.nombre,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 25.sp,
-                        letterSpacing = (-0.3).sp,
-                        color = AnuarioColors.Tinta,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    personaje.nombreOriginal
-                        ?.takeIf { it != personaje.nombre }
-                        ?.let {
-                            Text(
-                                text = it,
-                                style = AnuarioTextStyles.EditorialItalic,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        HouseBadge(casa = personaje.casa)
-                        personaje.vivo?.let { vivo ->
-                            Surface(
-                                shape = RoundedCornerShape(AnuarioRadius.xs),
-                                color = if (vivo) AnuarioColors.VerdeFondo else AnuarioColors.TarjetaAlt
-                            ) {
-                                Text(
-                                    text = stringResource(if (vivo) R.string.alive else R.string.deceased),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (vivo) AnuarioColors.Verde else AnuarioColors.TintaSecundaria,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = personaje.rol ?: stringResource(R.string.meta_no_data),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AnuarioColors.Verde
+                        text = role,
+                        style = AnuarioTextStyles.EditorialBody,
+                        color = AnuarioColors.TintaSecundaria
                     )
                 }
             }
@@ -770,7 +778,10 @@ private fun DetailVideoSession(
             ) {
                 IconButton(
                     enabled = !playbackError,
-                    modifier = Modifier.anuarioFocusBorder(CircleShape),
+                    modifier = Modifier.anuarioFocusBorder(CircleShape).accessibleFieldSemantics(
+                        label = stringResource(if (playing) R.string.pause_video else R.string.play_video),
+                        stateDescription = if (playing && !prepared) stringResource(R.string.loading_label) else null
+                    ),
                     onClick = {
                         val view = videoView ?: return@IconButton
                         if (playing) {
@@ -791,9 +802,7 @@ private fun DetailVideoSession(
                     } else {
                         Icon(
                             imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = stringResource(
-                                if (playing) R.string.pause_video else R.string.play_video
-                            ),
+                            contentDescription = null,
                             tint = AnuarioColors.Pergamino,
                             modifier = Modifier.size(30.dp)
                         )
@@ -801,21 +810,14 @@ private fun DetailVideoSession(
                 }
             }
 
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(10.dp),
-                shape = RoundedCornerShape(AnuarioRadius.xs),
-                color = AnuarioColors.Scrim
-            ) {
-                Text(
-                    text = "${formatMs(positionMs)} / ${formatMs(durationMs)}",
-                    style = AnuarioTextStyles.TabularMeta,
-                    color = AnuarioColors.Pergamino,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
         }
+
+        Text(
+            text = "${formatMs(positionMs)} / ${formatMs(durationMs)}",
+            style = AnuarioTextStyles.TabularMeta,
+            color = AnuarioColors.TintaSecundaria,
+            modifier = Modifier.align(Alignment.End)
+        )
 
         Box(
             Modifier
@@ -838,15 +840,14 @@ private fun DetailVideoSession(
             )
         }
 
-        Text(
-            text = stringResource(
-                R.string.video_source_line,
-                videoRef ?: stringResource(R.string.meta_no_data)
-            ),
-            style = AnuarioTextStyles.TabularMeta,
-            fontSize = 11.sp,
-            color = AnuarioColors.TintaTerciaria
-        )
+        videoRef?.takeIf { it.isNotBlank() }?.let {
+            Text(
+                text = stringResource(R.string.video_source_line, it),
+                style = AnuarioTextStyles.TabularMeta,
+                fontSize = 11.sp,
+                color = AnuarioColors.TintaTerciaria
+            )
+        }
 
         if (playbackError) {
             Text(

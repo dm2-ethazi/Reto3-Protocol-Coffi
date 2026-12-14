@@ -1,7 +1,9 @@
 package com.protocolcoffi.anuario.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -58,6 +61,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -363,125 +367,115 @@ fun PortraitScreen(
             )
         }
 
-        // Visor de estudio 1:1 con escuadras doradas y controles flotantes
+        val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f),
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+                    .widthIn(max = if (landscape) 300.dp else 550.dp)
+                    .fillMaxWidth(),
                 shape = RoundedCornerShape(AnuarioRadius.lg),
                 color = AnuarioColors.TarjetaElevada,
-                border = BorderStroke(AnuarioStroke.accent, AnuarioColors.BordeFuerte),
-                shadowElevation = AnuarioElevation.raised
+                border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.BordeTarjeta),
+                shadowElevation = AnuarioElevation.card
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    when {
-                        sourcePhoto != null -> AsyncImage(
-                            model = sourcePhoto?.uri,
-                            contentDescription = stringResource(R.string.preview_tag),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().clipToBounds().graphicsLayer {
-                                scaleX = cropZoom
-                                scaleY = cropZoom
-                            }
-                        )
-                        source == "camara" && cameraGranted && active -> AndroidView(
-                            factory = { previewView },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        else -> Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(28.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(AnuarioRadius.md),
-                                color = AnuarioColors.VerdeFondo,
-                                modifier = Modifier.size(64.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (source == "galeria") {
-                                            Icons.Filled.PhotoLibrary
-                                        } else {
-                                            Icons.Filled.PhotoCamera
-                                        },
-                                        contentDescription = null,
-                                        tint = AnuarioColors.Verde,
-                                        modifier = Modifier.size(30.dp)
-                                    )
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().background(AnuarioColors.Verde)
+                            .heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(
+                                when {
+                                    sourcePhoto != null -> R.string.preview_tag
+                                    source == "galeria" -> R.string.gallery_tab
+                                    else -> R.string.camera_tag
                                 }
-                            }
-                            Text(
-                                text = stringResource(
-                                    if (source == "galeria") R.string.portrait_empty
-                                    else R.string.portrait_hint
-                                ),
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                color = AnuarioColors.TintaSecundaria,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(top = 12.dp)
+                            ),
+                            style = AnuarioTextStyles.TabularMeta,
+                            color = AnuarioColors.Pergamino,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (sourcePhoto != null && !uploading) {
+                            OverlayCircleButton(
+                                icon = Icons.Filled.Refresh,
+                                contentDescription = stringResource(R.string.retake_btn),
+                                onClick = {
+                                    clearPhoto()
+                                    cropZoom = 1f
+                                }
+                            )
+                        } else if (sourcePhoto == null && source == "camara" && cameraGranted &&
+                            captureFile == null
+                        ) {
+                            OverlayCircleButton(
+                                icon = Icons.Filled.Cameraswitch,
+                                contentDescription = stringResource(R.string.flip_camera_cd),
+                                onClick = {
+                                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
+                                        CameraSelector.LENS_FACING_BACK
+                                    } else {
+                                        CameraSelector.LENS_FACING_FRONT
+                                    }
+                                }
                             )
                         }
                     }
-
-                    StudioCropOverlay(showThirdsGrid = sourcePhoto == null && source == "camara" && cameraGranted)
-
-                    // Etiqueta flotante limpia en esquina superior izquierda
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(12.dp),
-                        shape = RoundedCornerShape(AnuarioRadius.sm),
-                        color = AnuarioColors.Scrim,
-                        border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Dorado.copy(alpha = 0.55f))
-                    ) {
-                        Text(
-                            text = if (sourcePhoto != null) {
-                                "${stringResource(R.string.preview_tag)} · 1:1"
-                            } else {
-                                stringResource(R.string.camera_tag)
-                            },
-                            style = AnuarioTextStyles.TabularMeta,
-                            fontSize = 11.sp,
-                            color = AnuarioColors.Pergamino,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                        )
-                    }
-
-                    // Botón flotante de 48 dp: repetir si hay captura o voltear lente si la cámara está viva
-                    if (sourcePhoto != null && !uploading) {
-                        OverlayCircleButton(
-                            icon = Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.retake_btn),
-                            onClick = {
-                                clearPhoto()
-                                cropZoom = 1f
-                            },
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(10.dp)
-                        )
-                    } else if (sourcePhoto == null && source == "camara" && cameraGranted &&
-                        captureFile == null
-                    ) {
-                        OverlayCircleButton(
-                            icon = Icons.Filled.Cameraswitch,
-                            contentDescription = stringResource(R.string.flip_camera_cd),
-                            onClick = {
-                                lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
-                                    CameraSelector.LENS_FACING_BACK
-                                } else {
-                                    CameraSelector.LENS_FACING_FRONT
+                    Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
+                        when {
+                            sourcePhoto != null -> AsyncImage(
+                                model = sourcePhoto?.uri,
+                                contentDescription = stringResource(R.string.preview_tag),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clipToBounds().graphicsLayer {
+                                    scaleX = cropZoom
+                                    scaleY = cropZoom
                                 }
-                            },
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(10.dp)
-                        )
+                            )
+                            source == "camara" && cameraGranted && active -> AndroidView(
+                                factory = { previewView },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            else -> Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                if (LocalDensity.current.fontScale < 1.5f) Surface(
+                                    shape = RoundedCornerShape(AnuarioRadius.md),
+                                    color = AnuarioColors.VerdeFondo,
+                                    modifier = Modifier.size(64.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (source == "galeria") {
+                                                Icons.Filled.PhotoLibrary
+                                            } else {
+                                                Icons.Filled.PhotoCamera
+                                            },
+                                            contentDescription = null,
+                                            tint = AnuarioColors.Verde,
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = stringResource(
+                                        if (source == "galeria") R.string.portrait_empty
+                                        else R.string.portrait_hint
+                                    ),
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    color = AnuarioColors.TintaSecundaria,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(top = 12.dp)
+                                )
+                            }
+                        }
+                        StudioCropOverlay(showThirdsGrid = sourcePhoto == null && source == "camara" && cameraGranted)
                     }
                 }
             }

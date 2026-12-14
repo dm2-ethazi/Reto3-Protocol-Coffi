@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +50,9 @@ fun HealthLayersPanel(
     health: Health,
     modifier: Modifier = Modifier
 ) {
+    val operational = health.estado.equals("ok", ignoreCase = true) &&
+        health.capas.all { it.estado.equals("ok", ignoreCase = true) }
+    val color = if (operational) AnuarioColors.Verde else AnuarioColors.DoradoOscuro
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -57,8 +62,8 @@ fun HealthLayersPanel(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(AnuarioRadius.sm),
-            color = AnuarioColors.VerdeFondo,
-            border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Verde.copy(alpha = 0.35f))
+            color = if (operational) AnuarioColors.VerdeFondo else AnuarioColors.AvisoFondo,
+            border = BorderStroke(AnuarioStroke.hairline, color.copy(alpha = 0.35f))
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -66,21 +71,22 @@ fun HealthLayersPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.CheckCircle,
+                    imageVector = if (operational) Icons.Filled.CheckCircle else Icons.Filled.Warning,
                     contentDescription = null,
-                    tint = AnuarioColors.Verde,
+                    tint = color,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = pluralStringResource(
-                        R.plurals.health_ok,
+                        if (operational) R.plurals.health_ok else R.plurals.health_attention,
                         health.capas.size,
                         health.capas.size,
                         health.version ?: stringResource(R.string.meta_no_data)
                     ),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = AnuarioColors.Verde
+                    color = color,
+                    modifier = Modifier.semantics { heading() }
                 )
             }
         }
@@ -120,18 +126,20 @@ private fun LayerStatusChip(capa: CapaEstado) {
                 tint = if (ok) AnuarioColors.Verde else AnuarioColors.Error,
                 modifier = Modifier.size(14.dp)
             )
-            Text(
-                text = capa.nombre.uppercase(),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = AnuarioColors.Tinta
-            )
-            Text(
-                text = capa.estado,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (ok) AnuarioColors.Verde else AnuarioColors.Error
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = capa.nombre.uppercase(),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AnuarioColors.Tinta
+                )
+                Text(
+                    text = capa.estado,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (ok) AnuarioColors.Verde else AnuarioColors.Error
+                )
+            }
         }
     }
 }

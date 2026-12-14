@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -391,7 +392,7 @@ private fun CharacterCard(personaje: Personaje, onSelect: () -> Unit) {
                 PortraitThumb(
                     modifier = Modifier.clearAndSetSemantics {},
                     personaje = personaje,
-                    size = 72.dp,
+                    size = if (LocalDensity.current.fontScale >= 1.5f) 56.dp else 72.dp,
                     cornerRadius = AnuarioRadius.sm
                 )
 
@@ -406,22 +407,19 @@ private fun CharacterCard(personaje: Personaje, onSelect: () -> Unit) {
                         fontWeight = FontWeight.Bold,
                     )
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         HouseBadge(casa = personaje.casa)
-                        Text(
-                            text = personaje.rol ?: stringResource(R.string.meta_no_data),
-                            color = AnuarioColors.TintaSecundaria,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).then(
-                                if (personaje.rol == null) Modifier.clearAndSetSemantics {} else Modifier
+                        personaje.rol?.takeIf { it.isNotBlank() }?.let { role ->
+                            Text(
+                                text = role,
+                                color = AnuarioColors.TintaSecundaria,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
                             )
-                        )
+                        }
                     }
 
                     FlowRow(
@@ -476,8 +474,6 @@ private fun CharacterCard(personaje: Personaje, onSelect: () -> Unit) {
                             } else {
                                 FontWeight.Normal
                             },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

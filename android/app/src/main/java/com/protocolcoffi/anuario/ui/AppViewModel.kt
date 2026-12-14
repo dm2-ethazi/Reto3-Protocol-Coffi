@@ -310,9 +310,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         _state.update { it.copy(activeVideoUploadCancelable = true) }
         videoUploadJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val uploadJob = currentCoroutineContext().job
             val outcome = try {
                 api.uploadVideo(_state.value.apiUrl, slug, file) { fraction ->
-                    viewModelScope.launch { onProgress(fraction) }
+                    viewModelScope.launch {
+                        if (uploadJob.isActive) onProgress(fraction)
+                    }
                 }
                 _state.update { it.copy(activeVideoUploadCancelable = false) }
                 refreshAfterCapture(slug)

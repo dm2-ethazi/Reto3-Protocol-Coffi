@@ -79,7 +79,7 @@
     <string name="no_video">No introduction video uploaded yet (max 60 s).</string>
     <string name="play_video">Play video</string>
     <string name="pause_video">Pause video</string>
-    <string name="video_source_line">MP4/H.264 · HTTP 206 Range · %1$s</string>
+    <string name="video_source_line">Video reference: %1$s</string>
     <string name="portrait_trace">Trace: %1$s · origin: %2$s · sha256: %3$s…</string>
     <string name="detail_load_error">Could not refresh profile: %1$s</string>
     <string name="portrait_zoom_cd">Zoom portrait of %1$s</string>
@@ -142,7 +142,6 @@
     <string name="video_camera_title">Camera view</string>
     <string name="stop">Stop</string>
     <string name="video_playback_error">Could not play the video from the API.</string>
-    <string name="video_max_tag">Max 01:00</string>
 
     <!-- GPS -->
     <string name="gps_rules">WGS84 coordinates · lat [-90, 90], lon [-180, 180]</string>
@@ -214,4 +213,12 @@
     <string name="video_upload_cancelled">Upload cancelled.</string>
     <string name="media_completed_cd">Available</string>
     <string name="video_camera_permission_body">The camera is used to record the presentation video. You can also choose a clip from the gallery.</string>
+    <string name="gps_manual_cd">Manual location</string>
+    <string name="close_portrait_cd">Close portrait</string>
+    <plurals name="health_attention">
+        <item quantity="one">Check service status · v%2$s · %1$d layer</item>
+        <item quantity="other">Check service status · v%2$s · %1$d layers</item>
+    </plurals>
+    <string name="tab_anuario_compact">Index</string>
+    <string name="tab_retrato_compact">Photo</string>
 </resources>

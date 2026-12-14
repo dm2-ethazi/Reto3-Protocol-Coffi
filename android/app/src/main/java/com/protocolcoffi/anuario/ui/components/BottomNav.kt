@@ -1,5 +1,9 @@
 package com.protocolcoffi.anuario.ui.components
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
+import androidx.compose.ui.platform.LocalDensity
+import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -9,12 +13,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,12 +46,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.R
@@ -76,6 +84,7 @@ fun BottomNav(current: TabId, onSelect: (TabId) -> Unit) {
                     .fillMaxWidth()
                     .selectableGroup()
                     .navigationBarsPadding()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                     .padding(horizontal = 6.dp, vertical = 6.dp)
             ) {
                 BottomItem(
@@ -137,26 +146,32 @@ private fun RowScope.BottomItem(
         label = "bottomNavLabel"
     )
 
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .anuarioFocusBorder(RoundedCornerShape(12.dp))
-            .selectable(
-                selected = active,
-                role = Role.Tab,
-                onClick = { onSelect(tab) }
-            )
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
-    ) {
+    val config = LocalConfiguration.current
+    val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val narrowWithLargeText = config.screenWidthDp < 380 && LocalDensity.current.fontScale >= 1.5f
+    val captionLabel = if (narrowWithLargeText) {
+        when (tab) {
+            TabId.ANUARIO -> stringResource(R.string.tab_anuario_compact)
+            TabId.RETRATO -> stringResource(R.string.tab_retrato_compact)
+            else -> label
+        }
+    } else {
+        label
+    }
+    val itemModifier = Modifier
+        .weight(1f)
+        .heightIn(min = 52.dp)
+        .clip(RoundedCornerShape(12.dp))
+        .anuarioFocusBorder(RoundedCornerShape(12.dp), AnuarioColors.DoradoOscuro)
+        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
+        .accessibleFieldSemantics(label)
+        .padding(vertical = 4.dp)
+    val symbol: @Composable () -> Unit = {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(pillColor)
-                .padding(horizontal = 18.dp, vertical = 5.dp),
+                .padding(horizontal = if (landscape) 9.dp else 18.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -166,14 +181,36 @@ private fun RowScope.BottomItem(
                 modifier = Modifier.size(21.dp)
             )
         }
+    }
+    val caption: @Composable () -> Unit = {
         Text(
-            text = label,
+            text = captionLabel,
+            modifier = Modifier.clearAndSetSemantics {},
             color = labelColor,
             fontSize = 11.sp,
+            lineHeight = 14.sp,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-            textAlign = TextAlign.Center,
-            maxLines = if (LocalDensity.current.fontScale >= 1.5f) Int.MAX_VALUE else 1,
-            overflow = TextOverflow.Ellipsis
+            textAlign = TextAlign.Center
         )
+    }
+
+    if (landscape) {
+        Row(
+            modifier = itemModifier.padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+        ) {
+            symbol()
+            caption()
+        }
+    } else {
+        Column(
+            modifier = itemModifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+        ) {
+            symbol()
+            caption()
+        }
     }
 }

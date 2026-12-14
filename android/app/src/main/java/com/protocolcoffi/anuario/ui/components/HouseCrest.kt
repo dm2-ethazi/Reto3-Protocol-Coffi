@@ -28,8 +28,8 @@ fun HouseCrest(
 ) {
     val fill = tintOverride ?: AnuarioColors.casaFondo(casa)
     val detail = when {
-        tintOverride != null -> AnuarioColors.Pergamino
         casa == "Hufflepuff" -> AnuarioColors.Tinta
+        tintOverride != null -> AnuarioColors.Pergamino
         casa == null -> AnuarioColors.TintaSecundaria
         else -> AnuarioColors.Dorado
     }
@@ -87,7 +87,7 @@ fun HouseCrest(
                     lineTo(w * 0.32f, h * 0.50f)
                     close()
                 }
-                drawPath(diamond, color = detail, style = Stroke(width = stroke))
+                drawPath(diamond, color = detail, style = innerStroke)
             }
             "Hufflepuff" -> {
                 // Dos barras paralelas de lealtad

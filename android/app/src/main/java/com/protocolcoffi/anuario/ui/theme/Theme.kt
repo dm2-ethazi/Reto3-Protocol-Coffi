@@ -3,7 +3,10 @@ package com.protocolcoffi.anuario.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import com.protocolcoffi.anuario.ui.a11y.LocalReducedMotion
+import com.protocolcoffi.anuario.ui.a11y.rememberReducedMotion
 
 /**
  * Paleta oficial del contrato técnico v3.5 (§7.1).
@@ -66,15 +69,14 @@ object AnuarioColors {
     }
 
     fun casaTexto(casa: String?): Color = when (casa) {
-        "Hufflepuff" -> Tinta
-        null -> Tinta
-        else -> Pergamino
+        "Gryffindor", "Slytherin", "Ravenclaw" -> Pergamino
+        else -> Tinta
     }
 
     fun casaBorde(casa: String?): Color = when (casa) {
         "Hufflepuff" -> DoradoOscuro
-        null -> SinCasaBorde
-        else -> casaFondo(casa)
+        "Gryffindor", "Slytherin", "Ravenclaw" -> casaFondo(casa)
+        else -> SinCasaBorde
     }
 
     /** Tinte ultra sutil de casa para fondos de miniatura y cabeceras editoriales. */
@@ -92,8 +94,8 @@ private val AnuarioColorScheme = lightColorScheme(
     onPrimary = AnuarioColors.Pergamino,
     primaryContainer = AnuarioColors.VerdeFondo,
     onPrimaryContainer = AnuarioColors.VerdeOscuro,
-    secondary = AnuarioColors.Dorado,
-    onSecondary = AnuarioColors.Tinta,
+    secondary = AnuarioColors.DoradoOscuro,
+    onSecondary = AnuarioColors.Pergamino,
     secondaryContainer = AnuarioColors.AvisoFondo,
     onSecondaryContainer = AnuarioColors.Tinta,
     background = AnuarioColors.Pergamino,
@@ -112,10 +114,13 @@ private val AnuarioColorScheme = lightColorScheme(
 
 @Composable
 fun AnuarioTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = AnuarioColorScheme,
-        typography = AnuarioTypography,
-        shapes = AnuarioShapes,
-        content = content
-    )
+    val reducedMotion = rememberReducedMotion()
+    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+        MaterialTheme(
+            colorScheme = AnuarioColorScheme,
+            typography = AnuarioTypography,
+            shapes = AnuarioShapes,
+            content = content
+        )
+    }
 }

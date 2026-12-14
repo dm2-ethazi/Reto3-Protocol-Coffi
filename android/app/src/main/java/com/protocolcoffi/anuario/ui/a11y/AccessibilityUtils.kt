@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.onFocusChanged
@@ -25,8 +26,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.pow
 
+internal val LocalReducedMotion = staticCompositionLocalOf<Boolean?> { null }
+
 @Composable
 fun rememberReducedMotion(): Boolean {
+    LocalReducedMotion.current?.let { return it }
     val resolver = LocalContext.current.contentResolver
     val scale = Settings.Global.ANIMATOR_DURATION_SCALE
     fun readSetting() = runCatching {

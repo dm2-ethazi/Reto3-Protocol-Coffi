@@ -1,5 +1,7 @@
 package com.protocolcoffi.anuario.ui
 
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -11,14 +13,24 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.protocolcoffi.anuario.R
@@ -45,6 +57,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
     val navigator = rememberSaveable(saver = AppNavigator.StateSaver) { AppNavigator() }
     val destination = navigator.current
     val reducedMotion = rememberReducedMotion()
+    val showBottomNav = navigator.isRoot && WindowInsets.ime.getBottom(LocalDensity.current) == 0
 
     LaunchedEffect(destination) {
         when (destination) {
@@ -72,6 +85,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
             .fillMaxSize()
             .background(AnuarioColors.Pergamino)
             .imePadding()
+            .then(if (navigator.isRoot) Modifier else Modifier.navigationBarsPadding())
     ) {
         AnuarioTopBar(
             title = title,
@@ -83,9 +97,16 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
             }
         )
 
-        Box(Modifier.weight(1f)) {
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+            contentAlignment = Alignment.TopCenter
+        ) {
             AnimatedContent(
                 targetState = destination,
+                modifier = Modifier.widthIn(max = 760.dp).fillMaxSize(),
                 transitionSpec = {
                     if (reducedMotion) {
                         EnterTransition.None togetherWith ExitTransition.None
@@ -165,7 +186,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
             }
         }
 
-        if (navigator.isRoot) {
+        if (showBottomNav) {
             BottomNav(current = navigator.activeTab, onSelect = navigator::selectTab)
         }
     }

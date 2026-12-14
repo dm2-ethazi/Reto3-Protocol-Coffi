@@ -12,8 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -36,19 +37,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
-import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
@@ -63,6 +62,7 @@ import kotlin.math.sin
  * Dibuja curvas topográficas, retícula de meridianos, rosa de los vientos en marca de agua
  * y un pulso de radar verde/dorado cuando el GPS en directo está activo.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ParchmentMapCard(
     placeName: String,
@@ -91,195 +91,122 @@ fun ParchmentMapCard(
         0f
     }
 
-    val largeText = LocalDensity.current.fontScale >= 1.5f
-    val mapHeight = if (largeText) maxOf(height, 260.dp) else height
     val displayName = placeName.ifBlank { stringResource(R.string.gps_waiting) }
-    val unavailable = stringResource(R.string.gps_waiting)
+    val startStop = stringResource(if (followGps) R.string.gps_stop_cd else R.string.gps_start_cd)
     val status = stringResource(
         when {
             followGps -> R.string.gps_live_short
             locationGranted -> R.string.gps_inactive_cd
-            else -> R.string.permission_location_title
+            else -> R.string.gps_manual_cd
         }
     )
+    val unavailable = stringResource(R.string.gps_waiting)
     val mapSummary = stringResource(
         R.string.gps_map_cd, displayName, latText.ifBlank { unavailable },
         lonText.ifBlank { unavailable }, status
     )
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(mapHeight),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(AnuarioRadius.lg),
         color = AnuarioColors.TarjetaAlt,
-        border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.BordeFuerte),
+        border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.BordeTarjeta),
         shadowElevation = AnuarioElevation.card
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(
-                            AnuarioColors.TarjetaElevada,
-                            AnuarioColors.Pergamino,
-                            AnuarioColors.TarjetaAlt
-                        )
+                        colors = listOf(AnuarioColors.TarjetaElevada, AnuarioColors.Pergamino, AnuarioColors.TarjetaAlt)
                     )
                 )
         ) {
             CartographicCanvas(
                 followGps = followGps,
                 pulse = pulse,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.matchParentSize()
             )
-
-            // Cabecera sutil de datum y estado GPS
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .clearAndSetSemantics {}
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (followGps) AnuarioColors.VerdeFondo else AnuarioColors.Tarjeta.copy(alpha = 0.9f),
-                    border = BorderStroke(
-                        AnuarioStroke.hairline,
-                        if (followGps) AnuarioColors.Verde.copy(alpha = 0.4f) else AnuarioColors.BordeTarjeta
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (followGps) AnuarioColors.Verde else AnuarioColors.Dorado
-                                )
-                        )
-                        Text(
-                            text = if (followGps) {
-                                stringResource(R.string.gps_live_short)
-                            } else {
-                                stringResource(R.string.gps_datum)
-                            },
-                            color = if (followGps) AnuarioColors.Verde else AnuarioColors.DoradoOscuro,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                Text(
-                    text = stringResource(R.string.gps_datum),
-                    style = AnuarioTextStyles.Eyebrow,
-                    color = AnuarioColors.DoradoOscuro
-                )
-            }
-
-            // Chincheta central y coordenadas tabulares
             Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .clearAndSetSemantics { contentDescription = mapSummary }
-                    .padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = height).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = AnuarioColors.Verde,
-                    border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Dorado.copy(alpha = 0.7f)),
-                    shadowElevation = AnuarioElevation.raised
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Place,
-                            contentDescription = null,
-                            tint = AnuarioColors.Dorado,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = displayName,
-                            color = AnuarioColors.Pergamino,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = if (largeText) 2 else 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(AnuarioRadius.sm),
-                    color = AnuarioColors.Tarjeta.copy(alpha = 0.92f),
-                    border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.BordeTarjeta)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${latText.ifBlank { "—" }}  ·  ${lonText.ifBlank { "—" }}",
+                        text = status,
+                        modifier = Modifier.weight(1f),
                         style = AnuarioTextStyles.TabularMeta,
-                        color = AnuarioColors.Tinta,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (followGps) AnuarioColors.Verde else AnuarioColors.TintaSecundaria
+                    )
+                    Text(
+                        text = stringResource(R.string.gps_datum),
+                        style = AnuarioTextStyles.Eyebrow
                     )
                 }
-            }
 
-            // Control GPS en directo con área táctil >= 48 dp
-            if (locationGranted) {
-                Surface(
-                    onClick = onToggleFollowGps,
-                    shape = RoundedCornerShape(AnuarioRadius.sm),
-                    color = if (followGps) AnuarioColors.Verde else AnuarioColors.Tarjeta,
-                    border = BorderStroke(
-                        if (followGps) AnuarioStroke.accent else AnuarioStroke.hairline,
-                        if (followGps) AnuarioColors.Dorado else AnuarioColors.BordeFuerte
-                    ),
-                    shadowElevation = AnuarioElevation.card,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(10.dp)
-                        .heightIn(min = 48.dp)
-                        .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.sm))
-                        .accessibleFieldSemantics(
-                            label = stringResource(if (followGps) R.string.gps_stop_cd else R.string.gps_start_cd),
-                            stateDescription = status
-                        )
+                Column(
+                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = mapSummary },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Surface(
+                        shape = RoundedCornerShape(AnuarioRadius.md),
+                        color = AnuarioColors.Verde,
+                        shadowElevation = AnuarioElevation.card
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.MyLocation,
-                            contentDescription = null,
-                            tint = if (followGps) AnuarioColors.Dorado else AnuarioColors.Verde,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = if (followGps) {
-                                stringResource(R.string.gps_live_short)
-                            } else {
-                                stringResource(R.string.tab_gps)
-                            },
-                            color = if (followGps) AnuarioColors.Pergamino else AnuarioColors.Verde,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Place,
+                                contentDescription = null,
+                                tint = AnuarioColors.Dorado,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = displayName,
+                                color = AnuarioColors.Pergamino,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(
+                            stringResource(R.string.latitude_label) to latText,
+                            stringResource(R.string.longitude_label) to lonText
+                        ).forEach { (label, coordinate) ->
+                            Text(
+                                text = "$label ${coordinate.ifBlank { "—" }}",
+                                style = AnuarioTextStyles.TabularMeta,
+                                color = AnuarioColors.Tinta,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.background(
+                                    AnuarioColors.Tarjeta, RoundedCornerShape(AnuarioRadius.xs)
+                                ).padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (locationGranted) {
+                    SecondaryButton(
+                        text = startStop,
+                        icon = Icons.Filled.MyLocation,
+                        onClick = onToggleFollowGps,
+                        modifier = Modifier.align(Alignment.End)
+                            .accessibleFieldSemantics(startStop, stateDescription = status)
+                    )
                 }
             }
         }
@@ -304,16 +231,17 @@ fun MiniLocationCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(92.dp)
+                .heightIn(min = 92.dp)
         ) {
             CartographicCanvas(
                 followGps = false,
                 pulse = 0f,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.matchParentSize()
             )
             Row(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .align(Alignment.CenterStart)
+                    .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -341,15 +269,11 @@ fun MiniLocationCard(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = AnuarioColors.Tinta,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = coordinatesLine,
                         style = AnuarioTextStyles.TabularMeta,
                         color = AnuarioColors.TintaSecundaria,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

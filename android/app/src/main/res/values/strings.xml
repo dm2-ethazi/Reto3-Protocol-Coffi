@@ -79,7 +79,7 @@
     <string name="no_video">Todavía no tiene vídeo de presentación (máx. 60 s).</string>
     <string name="play_video">Reproducir vídeo</string>
     <string name="pause_video">Pausar vídeo</string>
-    <string name="video_source_line">MP4/H.264 · HTTP 206 Range · %1$s</string>
+    <string name="video_source_line">Referencia del vídeo: %1$s</string>
     <string name="portrait_trace">Traza: %1$s · origen: %2$s · sha256: %3$s…</string>
     <string name="detail_load_error">No se pudo actualizar la ficha: %1$s</string>
     <string name="portrait_zoom_cd">Ampliar retrato de %1$s</string>
@@ -142,7 +142,6 @@
     <string name="video_camera_title">Vista de cámara</string>
     <string name="stop">Detener</string>
     <string name="video_playback_error">No se pudo reproducir el vídeo desde la API.</string>
-    <string name="video_max_tag">Máx. 01:00</string>
 
     <!-- GPS -->
     <string name="gps_rules">Coordenadas WGS84 · lat [-90, 90], lon [-180, 180]</string>
@@ -214,4 +213,12 @@
     <string name="video_upload_cancelled">Subida cancelada.</string>
     <string name="media_completed_cd">Disponible</string>
     <string name="video_camera_permission_body">La cámara se usa para grabar el vídeo de presentación. También puedes elegir un clip de la galería.</string>
+    <string name="gps_manual_cd">Ubicación manual</string>
+    <string name="close_portrait_cd">Cerrar retrato</string>
+    <plurals name="health_attention">
+        <item quantity="one">Revisar el estado del servicio · v%2$s · %1$d capa</item>
+        <item quantity="other">Revisar el estado del servicio · v%2$s · %1$d capas</item>
+    </plurals>
+    <string name="tab_anuario_compact">Índice</string>
+    <string name="tab_retrato_compact">Foto</string>
 </resources>
