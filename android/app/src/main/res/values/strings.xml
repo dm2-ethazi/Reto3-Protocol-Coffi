@@ -178,8 +178,8 @@
     <string name="settings_advanced_collapse">Ocultar ajustes avanzados</string>
     <string name="settings_api_url">Dirección del servidor</string>
     <string name="settings_token_new">Nueva clave de acceso</string>
-    <string name="settings_token_new_placeholder">Dejar vacío para mantener la clave actual</string>
-    <string name="settings_token_hint">La clave se guarda cifrada de forma irreversible para la interfaz y nunca se muestra.</string>
+    <string name="settings_token_new_placeholder">Déjala vacía para conservar la clave de este servidor</string>
+    <string name="settings_token_hint">La clave guardada está protegida y nunca se muestra. Si cambias de servidor, introduce una clave para ese servidor.</string>
     <string name="settings_security_active">Conexión segura protegida</string>
     <string name="settings_security_missing">Acceso pendiente de configurar</string>
     <string name="settings_language">Idioma</string>
@@ -228,4 +228,15 @@
     <string name="close_portrait_cd">Cerrar retrato</string>
     <string name="tab_anuario_compact">Índice</string>
     <string name="tab_retrato_compact">Foto</string>
+    <string name="portrait_input_too_large">Elige una imagen original de 50 MB o menos.</string>
+    <string name="crop_pan_left">Mover la imagen a la izquierda</string>
+    <string name="crop_pan_right">Mover la imagen a la derecha</string>
+    <string name="crop_pan_up">Mover la imagen hacia arriba</string>
+    <string name="crop_pan_down">Mover la imagen hacia abajo</string>
+    <string name="settings_key_invalid">Introduce una clave sin espacios ni caracteres incompatibles (hasta 256 caracteres).</string>
+    <string name="house_scan_continue">Buscar en más páginas</string>
+    <plurals name="house_scan_count">
+        <item quantity="one">%1$d personaje encontrado hasta ahora</item>
+        <item quantity="other">%1$d personajes encontrados hasta ahora</item>
+    </plurals>
 </resources>

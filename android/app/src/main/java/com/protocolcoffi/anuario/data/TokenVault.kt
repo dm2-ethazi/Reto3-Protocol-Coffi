@@ -16,9 +16,8 @@ import javax.crypto.spec.GCMParameterSpec
  * Cifra el token de acceso antes de persistirlo en `SharedPreferences`.
  *
  * Usa una clave AES-256-GCM **no exportable** generada dentro de **Android Keystore**
- * (StrongBox hardware cuando el dispositivo dispone de chip de seguridad dedicado, con
- * respaldo automático al TEE del sistema) y datos autenticados adicionales (AAD) vinculados
- * al identificador de la aplicación.
+ * (StrongBox cuando está disponible, proveedor de Keystore del sistema en los demás casos).
+ * Los datos autenticados adicionales (AAD) vinculan la credencial a la app y a su origen.
  */
 object TokenVault {
 
@@ -32,25 +31,23 @@ object TokenVault {
     private const val IV_BYTES = 12
     private const val TAG_BITS = 128
 
-    private val aadV2: ByteArray by lazy {
-        "${BuildConfig.APPLICATION_ID}:keystore:v2".toByteArray(Charsets.UTF_8)
+    private fun aadV2(origin: String?): ByteArray {
+        val purpose = "${BuildConfig.APPLICATION_ID}:keystore:v2"
+        return (if (origin == null) purpose else "$purpose|$origin").toByteArray(Charsets.UTF_8)
     }
 
-    private val keyStore: KeyStore? by lazy {
-        runCatching { KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) } }.getOrNull()
-    }
+    private fun openKeyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
-    val isAvailable: Boolean
-        get() = runCatching { secretKeyV2(); true }.getOrDefault(false)
+    private fun existingKey(alias: String): SecretKey? = openKeyStore().getKey(alias, null) as? SecretKey
 
     /** Devuelve `v2:<base64(iv||ciphertext)>` o `null` si el Keystore no está disponible. */
-    fun encrypt(plain: String): String? {
+    fun encrypt(plain: String, origin: String): String? {
         if (plain.isEmpty()) return null
         val plainBytes = plain.toByteArray(Charsets.UTF_8)
         return try {
             val cipher = Cipher.getInstance(TRANSFORMATION).apply {
                 init(Cipher.ENCRYPT_MODE, secretKeyV2())
-                updateAAD(aadV2)
+                updateAAD(aadV2(origin))
             }
             val encrypted = cipher.doFinal(plainBytes)
             PREFIX_V2 + Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
@@ -62,23 +59,21 @@ object TokenVault {
     }
 
     /** Descifra sobres `v2:` (y `v1:` heredados para migración transparente). */
-    fun decrypt(envelope: String): String? {
+    fun decrypt(envelope: String, origin: String? = null): String? {
         return when {
             envelope.startsWith(PREFIX_V2) -> decryptInternal(
                 payload = envelope.removePrefix(PREFIX_V2),
-                keyProvider = ::secretKeyV2,
-                aad = aadV2
+                keyProvider = { existingKey(KEY_ALIAS_V2) },
+                aad = aadV2(origin)
             )
             envelope.startsWith(PREFIX_V1) -> decryptInternal(
                 payload = envelope.removePrefix(PREFIX_V1),
-                keyProvider = ::existingKeyV1,
+                keyProvider = { if (origin == null) existingKey(KEY_ALIAS_V1) else null },
                 aad = null
             )
             else -> null
         }
     }
-
-    internal fun needsUpgrade(envelope: String): Boolean = envelope.startsWith(PREFIX_V1)
 
     private fun decryptInternal(
         payload: String,
@@ -90,7 +85,7 @@ object TokenVault {
         return try {
             val key = keyProvider() ?: return null
             raw = Base64.decode(payload, Base64.NO_WRAP)
-            if (raw.size <= IV_BYTES) return null
+            if (raw.size <= IV_BYTES + TAG_BITS / 8) return null
             val cipher = Cipher.getInstance(TRANSFORMATION).apply {
                 init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, raw, 0, IV_BYTES))
                 if (aad != null) updateAAD(aad)
@@ -105,15 +100,9 @@ object TokenVault {
         }
     }
 
-    private fun existingKeyV1(): SecretKey? {
-        val store = keyStore ?: return null
-        return (store.getEntry(KEY_ALIAS_V1, null) as? KeyStore.SecretKeyEntry)?.secretKey
-    }
-
     @Synchronized
     private fun secretKeyV2(): SecretKey {
-        val store = keyStore ?: error("Android Keystore no disponible")
-        (store.getEntry(KEY_ALIAS_V2, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        existingKey(KEY_ALIAS_V2)?.let { return it }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             runCatching { return generateKey(strongBox = true) }
         }

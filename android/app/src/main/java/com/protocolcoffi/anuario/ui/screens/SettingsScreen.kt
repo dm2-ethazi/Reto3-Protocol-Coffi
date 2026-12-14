@@ -1,5 +1,8 @@
 package com.protocolcoffi.anuario.ui.screens
 
+import android.view.View
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.input.KeyboardType
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -84,27 +87,31 @@ fun SettingsScreen(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     var advancedExpanded by rememberSaveable { mutableStateOf(!state.hasToken) }
-    var apiUrl by rememberSaveable(state.apiUrl) { mutableStateOf(state.apiUrl) }
+    var apiUrl by remember(state.apiUrl) { mutableStateOf(state.apiUrl) }
     // Campo estrictamente de solo escritura y únicamente en memoria (nunca rememberSaveable).
     var newAccessKey by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(false) }
     var urlError by remember { mutableStateOf(false) }
+    var keyError by remember { mutableStateOf(false) }
+    val canChangeConnection = !state.uploadingPortrait && !state.uploadingVideo && !state.savingLocation
+    val focusedView = LocalView.current
 
-    // Bloquea capturas y grabaciones de pantalla mientras se muestran los ajustes avanzados.
-    DisposableEffect(advancedExpanded, context) {
+    // Mantener la protección hasta que desaparezca también la animación de salida.
+    DisposableEffect(context, focusedView) {
         val window = context.findActivity()?.window
-        if (advancedExpanded && window != null) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
+        val hadProtection = window?.attributes?.flags?.and(WindowManager.LayoutParams.FLAG_SECURE) != 0
+        val priorAutofill = focusedView.importantForAutofill
+        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        focusedView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         onDispose {
-            if (advancedExpanded && window != null) {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            }
+            focusedView.importantForAutofill = priorAutofill
+            if (!hadProtection) window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 
     val dirty = apiUrl.trim() != state.apiUrl || newAccessKey.trim().isNotEmpty()
     val invalidUrlMessage = stringResource(R.string.settings_url_invalid)
+    val keyErrorMessage = stringResource(R.string.settings_key_invalid)
     val connectionProtected = state.hasToken && state.isTokenEncrypted
 
     Column(
@@ -231,7 +238,14 @@ fun SettingsScreen(
                     .clickable(
                         role = Role.Button,
                         onClickLabel = toggleLabel,
-                        onClick = { advancedExpanded = !advancedExpanded }
+                        onClick = {
+                            if (advancedExpanded) {
+                                newAccessKey = ""
+                                keyError = false
+                                focusManager.clearFocus()
+                            }
+                            advancedExpanded = !advancedExpanded
+                        }
                     )
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -301,14 +315,24 @@ fun SettingsScreen(
                         AnuarioTextField(
                             value = newAccessKey,
                             onValueChange = { raw ->
-                                newAccessKey = raw.filter { ch -> ch.code in 0x21..0x7E }
-                                    .take(SettingsStore.MAX_TOKEN_LENGTH)
+                                newAccessKey = raw.take(SettingsStore.MAX_TOKEN_LENGTH + 1)
+                                keyError = false
                                 saved = false
                             },
                             placeholder = stringResource(R.string.settings_token_new_placeholder),
                             visualTransformation = PasswordVisualTransformation(),
+                            keyboardType = KeyboardType.Password,
+                            isError = keyError,
+                            errorDescription = keyErrorMessage,
                             contentDescriptionLabel = stringResource(R.string.settings_token_new)
                         )
+                        if (keyError) {
+                            Text(
+                                text = keyErrorMessage,
+                                color = AnuarioColors.Error,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                            )
+                        }
                         Text(
                             text = stringResource(R.string.settings_token_hint),
                             fontSize = 12.sp,
@@ -319,18 +343,23 @@ fun SettingsScreen(
                     PrimaryButton(
                         text = stringResource(R.string.settings_save_btn),
                         icon = Icons.Filled.Save,
-                        enabled = dirty || urlError,
+                        enabled = canChangeConnection && (dirty || urlError),
                         onClick = {
                             focusManager.clearFocus()
                             if (!SettingsStore.isValidBaseUrl(apiUrl)) {
                                 urlError = true
+                            } else if (newAccessKey.isNotEmpty() && SettingsStore.sanitizeToken(newAccessKey).isEmpty()) {
+                                keyError = true
                             } else {
                                 val normalized = SettingsStore.normalizeBaseUrl(apiUrl)
                                 val pendingKey = newAccessKey.trim().takeIf { it.isNotEmpty() }
-                                apiUrl = normalized
-                                newAccessKey = ""
-                                vm.saveSettings(normalized, pendingKey)
-                                saved = true
+                                if (vm.saveSettings(normalized, pendingKey)) {
+                                    apiUrl = normalized
+                                    newAccessKey = ""
+                                    saved = true
+                                } else {
+                                    urlError = true
+                                }
                             }
                         },
                         modifier = Modifier.fillMaxWidth()

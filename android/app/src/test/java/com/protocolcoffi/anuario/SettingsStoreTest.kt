@@ -28,10 +28,11 @@ class SettingsStoreTest {
 
     @Test fun validatesBaseUrls() {
         listOf("localhost:8000", "10.0.2.2:8080", " HTTPS://example.org/api/v1 ",
-            "https://dev.trycloudflare.com", "http://[::1]:8000", "https://example.com/prefix")
+            "https://dev.trycloudflare.com", "https://example.com/prefix")
             .forEach { assertTrue(it, SettingsStore.isValidBaseUrl(it)) }
         listOf("", "https://", "https:///example.org", "ftp://example.org", "http://:8080",
-            "http://example.org/api/v1", "http://evil.attacker.net",
+            "http://example.org/api/v1", "http://10.example.org", "http://attacker.local",
+            "http://192.168.1.10:8080", "http://[::1]:8000",
             "https://exa mple.org", "http://example.org/a b", "http://example.org:70000",
             "https://user@example.org", "https://example.org?a=b", "https://example.org/#path",
             "https://example.org/%invalid", "https://example.org/<invalid>",
@@ -40,7 +41,13 @@ class SettingsStoreTest {
     }
 
     @Test fun sanitizesTokensStrippingControlCharactersAndSpaces() {
-        assertEquals("abc123", SettingsStore.sanitizeToken("  abc\n123\r\t\u0000  "))
-        assertEquals(SettingsStore.MAX_TOKEN_LENGTH, SettingsStore.sanitizeToken("x".repeat(400)).length)
+        assertEquals("", SettingsStore.sanitizeToken("  abc\n123\r\t\u0000  "))
+        assertEquals("abc123", SettingsStore.sanitizeToken("  abc123  "))
+        assertEquals("", SettingsStore.sanitizeToken("x".repeat(400)))
+    }
+    @Test fun credentialOriginIgnoresPathButKeepsSchemeAndEffectivePort() {
+        assertEquals("https://example.org/", SettingsStore.credentialOrigin("https://example.org:443/prefix"))
+        assertEquals("https://example.org:8443/", SettingsStore.credentialOrigin("https://example.org:8443"))
+        assertEquals(null, SettingsStore.credentialOrigin("http://10.example.org"))
     }
 }

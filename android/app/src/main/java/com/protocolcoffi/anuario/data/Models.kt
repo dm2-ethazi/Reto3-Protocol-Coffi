@@ -203,7 +203,7 @@ internal fun parsePersonaje(json: JSONObject): Personaje {
     )
 }
 
-internal fun parseCharacterPage(body: JSONObject): CharacterPage {
+internal fun parseCharacterPage(body: JSONObject, maxItems: Int = 100): CharacterPage {
     val array = body.optJSONArray("items")
         ?: body.optJSONArray("data")
         ?: JSONArray()
@@ -218,7 +218,7 @@ internal fun parseCharacterPage(body: JSONObject): CharacterPage {
     return CharacterPage(
         items = items.distinctBy { it.slug },
         page = body.optInt("page", 1).coerceAtLeast(1),
-        size = body.optInt("size", items.size).coerceAtLeast(1),
+        size = body.optInt("size", maxItems).coerceIn(1, maxItems),
         total = body.optInt("total", items.size).coerceAtLeast(0)
     )
 }

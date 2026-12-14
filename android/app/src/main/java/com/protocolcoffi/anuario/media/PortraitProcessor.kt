@@ -1,11 +1,15 @@
 package com.protocolcoffi.anuario.media
 
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Rect
+import java.io.IOException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import kotlin.math.max
@@ -106,112 +110,143 @@ object PortraitProcessor {
         return sample
     }
 
-    /** Lee las dimensiones reales tras aplicar la orientación EXIF, sin decodificar píxeles. */
-    fun inspectOrientedBounds(context: Context, uri: Uri): Pair<Int, Int>? = runCatching {
-        val resolver = context.contentResolver
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (!isSafeInputDimensions(bounds.outWidth, bounds.outHeight)) return@runCatching null
-        val orientation = resolver.openInputStream(uri)?.use {
-            ExifInterface(it).getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL
-            )
+    internal fun orientedBounds(width: Int, height: Int, orientation: Int): Pair<Int, Int> =
+        if (orientation in ExifInterface.ORIENTATION_TRANSPOSE..ExifInterface.ORIENTATION_ROTATE_270) {
+            height to width
+        } else {
+            width to height
         }
-        val swapsAxes = orientation == ExifInterface.ORIENTATION_ROTATE_90 ||
-            orientation == ExifInterface.ORIENTATION_ROTATE_270 ||
-            orientation == ExifInterface.ORIENTATION_TRANSPOSE ||
-            orientation == ExifInterface.ORIENTATION_TRANSVERSE
-        if (swapsAxes) bounds.outHeight to bounds.outWidth else bounds.outWidth to bounds.outHeight
-    }.getOrNull()
 
-    @Synchronized
+    /** Traduce el recorte mostrado al rectángulo que hay que decodificar antes de aplicar EXIF. */
+    internal fun sourceCrop(width: Int, height: Int, orientation: Int, crop: CropRect): CropRect {
+        val (x, y, side) = crop
+        val leftFromRight = width - x - side
+        val topFromBottom = height - y - side
+        val transposedLeft = width - y - side
+        val transposedTop = height - x - side
+        return when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> CropRect(leftFromRight, y, side)
+            ExifInterface.ORIENTATION_ROTATE_180 -> CropRect(leftFromRight, topFromBottom, side)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> CropRect(x, topFromBottom, side)
+            ExifInterface.ORIENTATION_TRANSPOSE -> CropRect(y, x, side)
+            ExifInterface.ORIENTATION_ROTATE_90 -> CropRect(y, transposedTop, side)
+            ExifInterface.ORIENTATION_TRANSVERSE -> CropRect(transposedLeft, transposedTop, side)
+            ExifInterface.ORIENTATION_ROTATE_270 -> CropRect(transposedLeft, x, side)
+            else -> crop
+        }
+    }
+
+    private data class InputInfo(val width: Int, val height: Int, val orientation: Int, val mime: String)
+
+    private fun readInfo(file: File): InputInfo? {
+        val mime = detectMime(file.inputStream().use { it.readNBytesCompat(12) }) ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        if (!isSafeInputDimensions(bounds.outWidth, bounds.outHeight)) throw IOException("Dimensiones inválidas")
+        val orientation = runCatching {
+            ExifInterface(file).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        return InputInfo(bounds.outWidth, bounds.outHeight, orientation, mime)
+    }
+
+    internal class RawInputTooLarge : IOException()
+    internal class UnsupportedInput : IOException()
+
+    /** Importa una única copia acotada, aunque el proveedor omita o falsee el tamaño del URI. */
+    internal suspend fun importGalleryFile(context: Context, uri: Uri): File {
+        val local = File.createTempFile("IMG_GALLERY_", ".img",
+            File(context.cacheDir, "camara").apply { mkdirs() })
+        var success = false
+        try {
+            val job = currentCoroutineContext()
+            val source = context.contentResolver.openInputStream(uri) ?: throw IOException("Sin imagen")
+            source.use { input ->
+                local.outputStream().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var size = 0L
+                    while (true) {
+                        job.ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        size += count
+                        if (size > MAX_RAW_INPUT_BYTES) throw RawInputTooLarge()
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            success = true
+            return local
+        } finally {
+            if (!success) local.delete()
+        }
+    }
+
+    internal fun inspectOrientedBounds(file: File): Pair<Int, Int> {
+        if (file.length() > MAX_RAW_INPUT_BYTES) throw RawInputTooLarge()
+        val info = readInfo(file) ?: throw UnsupportedInput()
+        return orientedBounds(info.width, info.height, info.orientation)
+    }
+
     fun process(
         context: Context,
-        uri: Uri,
+        file: File,
         zoom: Float,
         displayName: String?,
         panX: Float = 0f,
-        panY: Float = 0f,
-        protectedFile: File? = null
+        panY: Float = 0f
     ): Result {
-        val resolver = context.contentResolver
         val bitmaps = mutableListOf<Bitmap>()
         var output: File? = null
         var keep = false
         try {
-            val declaredSize = queryUriSize(context, uri)
-            if (declaredSize != null && declaredSize > MAX_RAW_INPUT_BYTES) {
-                return Result.TooLarge(VideoValidator.formatMegabytes(declaredSize))
+            if (file.length() > MAX_RAW_INPUT_BYTES) {
+                return Result.TooLarge(VideoValidator.formatMegabytes(file.length()))
             }
+            val info = readInfo(file) ?: return Result.Unsupported
+            val (width, height) = orientedBounds(info.width, info.height, info.orientation)
+            val crop = computeSquareCrop(width, height, zoom, panX, panY)
+            if (crop.size < MIN_SIDE) return Result.TooSmall(crop.size)
 
-            val header = resolver.openInputStream(uri)?.use { stream ->
-                val bytes = ByteArray(12)
-                var length = 0
-                while (length < bytes.size) {
-                    val count = stream.read(bytes, length, bytes.size - length)
-                    if (count < 0) break
-                    length += count
-                }
-                bytes.copyOf(length)
+            val source = sourceCrop(info.width, info.height, info.orientation, crop)
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = computeSampleSize(crop.size, crop.size, 1f)
             }
-            if (header == null || header.isEmpty()) return Result.Failed("No se pudo leer la imagen")
-            val detected = detectMime(header) ?: return Result.Unsupported
-            val mime = if (detected == "image/webp") "image/jpeg" else detected
+            @Suppress("DEPRECATION")
+            val decoder = BitmapRegionDecoder.newInstance(file.path, false)
+            val square = try {
+                decoder?.decodeRegion(
+                    Rect(source.left, source.top, source.left + source.size, source.top + source.size),
+                    options
+                )
+            } finally {
+                decoder?.recycle()
+            } ?: return Result.Failed("No se pudo decodificar la imagen")
+            bitmaps += square
 
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            if (!isSafeInputDimensions(bounds.outWidth, bounds.outHeight)) {
-                return Result.Failed("Dimensiones de imagen no válidas")
-            }
-            val effectiveSide = computeSquareCrop(bounds.outWidth, bounds.outHeight, zoom, panX, panY).size
-            if (effectiveSide < MIN_SIDE) return Result.TooSmall(effectiveSide)
-
-            val sample = computeSampleSize(bounds.outWidth, bounds.outHeight, zoom)
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-                ?: return Result.Failed("No se pudo decodificar la imagen")
-            bitmaps += bitmap
-
-            val orientation = runCatching {
-                resolver.openInputStream(uri)?.use {
-                    ExifInterface(it).getAttributeInt(
-                        ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
-                    )
-                }
-            }.getOrNull()
-            val matrix = exifMatrix(orientation)
-            val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-            if (rotated !== bitmap) bitmaps += rotated
-
-            val crop = computeSquareCrop(rotated.width, rotated.height, zoom, panX, panY)
-            val cropped = Bitmap.createBitmap(rotated, crop.left, crop.top, crop.size, crop.size)
-            if (cropped !== rotated) bitmaps += cropped
-
+            val oriented = Bitmap.createBitmap(square, 0, 0, square.width, square.height, exifMatrix(info.orientation), true)
+            if (oriented !== square) bitmaps += oriented
             val target = computeOutputSide(crop.size)
-            val scaled = if (crop.size > target) {
-                Bitmap.createScaledBitmap(cropped, target, target, true).also { bitmaps += it }
+            val scaled = if (oriented.width != target || oriented.height != target) {
+                Bitmap.createScaledBitmap(oriented, target, target, true).also { bitmaps += it }
             } else {
-                cropped
+                oriented
             }
             val dir = File(context.cacheDir, "capturas").apply { mkdirs() }
-            val png = mime == "image/png"
+            val png = info.mime == "image/png"
             val format = if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
-            val file = File.createTempFile(
-                "autorretrato_${System.currentTimeMillis()}_", if (png) ".png" else ".jpg", dir
-            )
-            output = file
-            if (!file.outputStream().use { scaled.compress(format, 88, it) }) {
+            val resultFile = File.createTempFile("autorretrato_", if (png) ".png" else ".jpg", dir)
+            output = resultFile
+            if (!resultFile.outputStream().use { scaled.compress(format, 88, it) }) {
                 return Result.Failed("No se pudo guardar la imagen")
             }
-            val bytes = file.length()
+            val bytes = resultFile.length()
             if (bytes == 0L) return Result.Failed("No se pudo guardar la imagen")
             if (bytes > MAX_BYTES) return Result.TooLarge(VideoValidator.formatMegabytes(bytes))
 
             keep = true
-            dir.listFiles()?.filter { it.isFile && it != file && it != protectedFile }?.forEach { it.delete() }
-            val name = displayName?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: file.name
-            return Result.Ok(Processed(file, name, mime, target, target, bytes))
+            val name = displayName?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: resultFile.name
+            val mime = if (png) "image/png" else "image/jpeg"
+            return Result.Ok(Processed(resultFile, name, mime, target, target, bytes))
         } catch (_: Exception) {
             return Result.Failed("No se pudo procesar la imagen")
         } catch (_: OutOfMemoryError) {
@@ -222,17 +257,16 @@ object PortraitProcessor {
         }
     }
 
-    private fun queryUriSize(context: Context, uri: Uri): Long? = runCatching {
-        if (uri.scheme == "file") {
-            return@runCatching uri.path?.let { File(it).takeIf(File::isFile)?.length() }
+    private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
+        val bytes = ByteArray(max)
+        var filled = 0
+        while (filled < max) {
+            val count = read(bytes, filled, max - filled)
+            if (count <= 0) break
+            filled += count
         }
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val index = cursor.getColumnIndex(OpenableColumns.SIZE)
-                if (index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else null
-            } else null
-        }
-    }.getOrNull()
+        return bytes.copyOf(filled)
+    }
 
     private fun exifMatrix(orientation: Int?): Matrix = Matrix().apply {
         when (orientation) {

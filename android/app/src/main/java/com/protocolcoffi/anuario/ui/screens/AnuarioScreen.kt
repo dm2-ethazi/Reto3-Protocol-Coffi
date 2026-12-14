@@ -145,7 +145,9 @@ fun AnuarioScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = pluralStringResource(
+                        text = if (state.houseFilteredLocal && state.hasMore) {
+                            pluralStringResource(R.plurals.house_scan_count, state.total, state.total)
+                        } else pluralStringResource(
                             R.plurals.results_count,
                             state.total,
                             state.characters.size,
@@ -189,7 +191,7 @@ fun AnuarioScreen(
                 }
             }
 
-            if (!showInitialSkeleton && state.error == null && state.characters.isEmpty()) {
+            if (!showInitialSkeleton && state.error == null && state.characters.isEmpty() && !state.hasMore) {
                 item(key = "empty") {
                     EmptyState(
                         title = stringResource(R.string.empty_title),
@@ -208,31 +210,33 @@ fun AnuarioScreen(
                     )
                 }
 
-                if (state.hasMore) {
-                    item(key = "more") {
-                        Column(
-                            modifier = Modifier.padding(top = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            val remaining = (state.total - state.characters.size).coerceAtLeast(0)
-                            SecondaryButton(
-                                text = pluralStringResource(R.plurals.load_more, remaining, remaining),
-                                onClick = onLoadMore,
-                                enabled = !state.loadingMore && !state.refreshing,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            if (state.loadingMore) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = AnuarioColors.Verde,
-                                        strokeWidth = 2.dp,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
+            }
+
+            if (!showInitialSkeleton && state.hasMore) {
+                item(key = "more") {
+                    Column(
+                        modifier = Modifier.padding(top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val remaining = (state.total - state.characters.size).coerceAtLeast(0)
+                        SecondaryButton(
+                            text = if (state.houseFilteredLocal) stringResource(R.string.house_scan_continue)
+                            else pluralStringResource(R.plurals.load_more, remaining, remaining),
+                            onClick = onLoadMore,
+                            enabled = !state.loadingMore && !state.refreshing,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (state.loadingMore) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CircularProgressIndicator(
+                                    color = AnuarioColors.Verde,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }

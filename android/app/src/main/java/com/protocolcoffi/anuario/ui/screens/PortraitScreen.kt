@@ -1,5 +1,11 @@
 package com.protocolcoffi.anuario.ui.screens
 
+import coil.request.ImageRequest
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
+import java.io.IOException
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -128,7 +134,6 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
 import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -136,7 +141,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
 
-private data class PortraitSource(val uri: Uri, val name: String, val origin: String)
+private data class PortraitSource(val file: File, val name: String, val origin: String)
 private data class CropTransform(val zoom: Float, val panX: Float, val panY: Float)
 
 /**
@@ -160,7 +165,7 @@ fun PortraitScreen(
 
     var source by remember { mutableStateOf("camara") }
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_FRONT) }
-    var canSwitchCamera by remember { mutableStateOf(true) }
+    var canSwitchCamera by remember { mutableStateOf(false) }
     var cameraGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -171,7 +176,7 @@ fun PortraitScreen(
     var processed by remember { mutableStateOf<PortraitProcessor.Processed?>(null) }
     var sourcePhoto by remember { mutableStateOf<PortraitSource?>(null) }
     var imageBounds by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var sourceCameraFile by remember { mutableStateOf<File?>(null) }
+    var pendingGallery by remember { mutableStateOf<Uri?>(null) }
     var captureFile by remember { mutableStateOf<File?>(null) }
     var processedTransform by remember { mutableStateOf<CropTransform?>(null) }
     var processing by remember { mutableStateOf(false) }
@@ -196,12 +201,17 @@ fun PortraitScreen(
         cropPanY = 0f
     }
 
-    fun clearPhoto() {
-        sourceCameraFile?.delete()
-        sourceCameraFile = null
-        captureFile = null
+    fun discardCrop() {
+        processed?.file?.let(vm::releasePortraitDraft)
         processed = null
         processedTransform = null
+    }
+
+    fun clearPhoto() {
+        sourcePhoto?.file?.delete()
+        pendingGallery = null
+        captureFile = null
+        discardCrop()
         sourcePhoto = null
         imageBounds = null
         processing = false
@@ -223,16 +233,14 @@ fun PortraitScreen(
     LaunchedEffect(selectedSlug) {
         val old = previousSlug
         previousSlug = selectedSlug
-        if (old != null && selectedSlug != old) {
+        if (old != selectedSlug) {
             clearPhoto()
         }
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            sourceCameraFile?.delete()
-            sourceCameraFile = null
-            captureFile = null
+            clearPhoto()
         }
     }
 
@@ -248,54 +256,85 @@ fun PortraitScreen(
     }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
 
+    LaunchedEffect(pendingGallery) {
+        val uri = pendingGallery ?: return@LaunchedEffect
+        var imported: File? = null
+        try {
+            val file = withContext(Dispatchers.IO) {
+                PortraitProcessor.importGalleryFile(context, uri).also { imported = it }
+            }
+            sourcePhoto = PortraitSource(file, context.getString(R.string.gallery_tab), "galeria")
+        } catch (_: PortraitProcessor.RawInputTooLarge) {
+            feedback = Feedback(false, context.getString(R.string.portrait_input_too_large))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            feedback = Feedback(false, context.getString(R.string.portrait_read_error))
+        } finally {
+            if (sourcePhoto?.file != imported) imported?.delete()
+            if (pendingGallery == uri) pendingGallery = null
+        }
+    }
+
     LaunchedEffect(sourcePhoto) {
         val photo = sourcePhoto ?: return@LaunchedEffect
-        imageBounds = withContext(Dispatchers.IO) {
-            PortraitProcessor.inspectOrientedBounds(context, photo.uri)
+        val bounds = try {
+            withContext(Dispatchers.IO) { PortraitProcessor.inspectOrientedBounds(photo.file) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = when (e) {
+                is PortraitProcessor.UnsupportedInput -> R.string.portrait_unsupported
+                is PortraitProcessor.RawInputTooLarge -> R.string.portrait_input_too_large
+                else -> R.string.portrait_read_error
+            }
+            feedback = Feedback(false, context.getString(message))
+            return@LaunchedEffect
         }
+        val shortSide = minOf(bounds.first, bounds.second)
+        if (shortSide < PortraitProcessor.MIN_SIDE) {
+            feedback = Feedback(false, context.getString(R.string.portrait_too_small, shortSide))
+            return@LaunchedEffect
+        }
+        imageBounds = bounds
         snapshotFlow { CropTransform(cropZoom, cropPanX, cropPanY) }
             .debounce(180)
-            .collectLatest { transform ->
+            .collect { transform ->
                 processing = true
-                val result = withContext(Dispatchers.IO) {
-                    PortraitProcessor.process(
-                        context = context,
-                        uri = photo.uri,
-                        zoom = transform.zoom,
-                        displayName = photo.name,
-                        panX = transform.panX,
-                        panY = transform.panY,
-                        protectedFile = vm.activePortraitUploadFile
-                    )
+                var generated: File? = null
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        PortraitProcessor.process(context, photo.file, transform.zoom, photo.name,
+                            transform.panX, transform.panY).also {
+                            generated = (it as? PortraitProcessor.Result.Ok)?.processed?.file
+                        }
+                    }
+                    val current = CropTransform(cropZoom, cropPanX, cropPanY)
+                    if (sourcePhoto != photo || current != transform) return@collect
+                    discardCrop()
+                    when (result) {
+                        is PortraitProcessor.Result.Ok -> {
+                            processed = result.processed
+                            processedTransform = transform
+                            feedback = null
+                        }
+                        is PortraitProcessor.Result.TooSmall -> feedback = Feedback(
+                            false, context.getString(R.string.portrait_too_small, result.side)
+                        )
+                        is PortraitProcessor.Result.TooLarge -> feedback = Feedback(
+                            false, context.getString(R.string.portrait_too_large, result.megabytes)
+                        )
+                        PortraitProcessor.Result.Unsupported -> feedback = Feedback(
+                            false, context.getString(R.string.portrait_unsupported)
+                        )
+                        is PortraitProcessor.Result.Failed -> feedback = Feedback(
+                            false, context.getString(R.string.portrait_read_error)
+                        )
+                    }
+                } finally {
+                    if (processed?.file != generated) generated?.delete()
+                    if (sourcePhoto == photo) processing = false
                 }
-                when (result) {
-                    is PortraitProcessor.Result.Ok -> {
-                        processed = result.processed
-                        processedTransform = transform
-                        feedback = null
-                    }
-                    is PortraitProcessor.Result.TooSmall -> {
-                        processed = null
-                        processedTransform = null
-                        feedback = Feedback(false, context.getString(R.string.portrait_too_small, result.side))
-                    }
-                    is PortraitProcessor.Result.TooLarge -> {
-                        processed = null
-                        processedTransform = null
-                        feedback = Feedback(false, context.getString(R.string.portrait_too_large, result.megabytes))
-                    }
-                    is PortraitProcessor.Result.Unsupported -> {
-                        processed = null
-                        processedTransform = null
-                        feedback = Feedback(false, context.getString(R.string.portrait_unsupported))
-                    }
-                    is PortraitProcessor.Result.Failed -> {
-                        processed = null
-                        processedTransform = null
-                        feedback = Feedback(false, context.getString(R.string.portrait_read_error))
-                    }
-                }
-                processing = false
             }
     }
 
@@ -312,12 +351,12 @@ fun PortraitScreen(
         if (uri != null) {
             clearPhoto()
             source = "galeria"
-            sourcePhoto = PortraitSource(uri, context.getString(R.string.gallery_tab), source)
+            pendingGallery = uri
         }
     }
 
-    DisposableEffect(cameraGranted, source, lensFacing, lifecycleOwner, active) {
-        if (!active || !cameraGranted || source != "camara") {
+    DisposableEffect(cameraGranted, source, lensFacing, lifecycleOwner, active, sourcePhoto) {
+        if (!active || !cameraGranted || source != "camara" || sourcePhoto != null) {
             onDispose { }
         } else {
             val future = ProcessCameraProvider.getInstance(context)
@@ -360,7 +399,6 @@ fun PortraitScreen(
                         .requireLensFacing(resolvedLens)
                         .build()
                     boundUseCases = listOf(preview, capture)
-                    currentProvider.unbindAll()
                     currentProvider.bindToLifecycle(
                         lifecycleOwner,
                         selector,
@@ -403,8 +441,7 @@ fun PortraitScreen(
                         return
                     }
                     captureFile = null
-                    sourceCameraFile = file
-                    sourcePhoto = PortraitSource(Uri.fromFile(file), file.name, "camara")
+                    sourcePhoto = PortraitSource(file, file.name, "camara")
                 }
 
                 override fun onError(exception: ImageCaptureException) {
@@ -418,7 +455,7 @@ fun PortraitScreen(
     }
 
     val currentTransform = CropTransform(cropZoom, cropPanX, cropPanY)
-    val cropReady = processed != null && processedTransform == currentTransform && !processing
+    val cropReady = processed != null && processedTransform == currentTransform && !processing && !cropInteracting
     val isAdjusted = cropZoom > 1.02f || abs(cropPanX) > 0.01f || abs(cropPanY) > 0.01f
 
     Column(
@@ -535,7 +572,7 @@ fun PortraitScreen(
                                 onClick = { clearPhoto() }
                             )
                         } else if (sourcePhoto == null && source == "camara" && cameraGranted &&
-                            captureFile == null && canSwitchCamera
+                            captureFile == null && canSwitchCamera && imageCapture != null
                         ) {
                             CameraSwitchPill(
                                 compact = largeText,
@@ -558,14 +595,14 @@ fun PortraitScreen(
                             .clipToBounds()
                     ) {
                         when {
-                            sourcePhoto != null -> InteractivePortraitCropper(
-                                uri = sourcePhoto!!.uri,
+                            sourcePhoto != null && imageBounds != null -> InteractivePortraitCropper(
+                                uri = Uri.fromFile(checkNotNull(sourcePhoto).file),
                                 imageBounds = imageBounds,
                                 zoom = cropZoom,
                                 panX = cropPanX,
                                 panY = cropPanY,
                                 maxZoom = maxSafeZoom,
-                                enabled = !uploading,
+                                enabled = !uploading && imageBounds != null,
                                 interacting = cropInteracting,
                                 onInteractingChange = { cropInteracting = it },
                                 onTransform = { z, px, py ->
@@ -630,7 +667,7 @@ fun PortraitScreen(
                     }
 
                     // Barra compacta de ayuda táctil + ajuste fino accesible (solo al encuadrar foto).
-                    if (sourcePhoto != null) {
+                    if (sourcePhoto != null && imageBounds != null) {
                         CropGestureBar(
                             zoom = cropZoom,
                             maxZoom = maxSafeZoom,
@@ -707,7 +744,7 @@ fun PortraitScreen(
                     if (source == "camara") R.string.capture_btn else R.string.pick_gallery_btn
                 ),
                 icon = if (source == "camara") Icons.Filled.PhotoCamera else Icons.Filled.PhotoLibrary,
-                enabled = !uploading && captureFile == null && !processing &&
+                enabled = !uploading && captureFile == null && pendingGallery == null && !processing &&
                     (source == "galeria" || !cameraGranted || imageCapture != null),
                 onClick = {
                     if (source == "camara") {
@@ -729,7 +766,11 @@ fun PortraitScreen(
                 icon = Icons.Filled.Upload,
                 enabled = cropReady && !uploading && selectedSlug != null,
                 onClick = {
+                    if (cropInteracting || processing ||
+                        processedTransform != CropTransform(cropZoom, cropPanX, cropPanY)
+                    ) return@PrimaryButton
                     val file = processed ?: return@PrimaryButton
+                    if (!file.file.isFile) return@PrimaryButton
                     val origin = sourcePhoto?.origin ?: return@PrimaryButton
                     val slug = selectedSlug ?: return@PrimaryButton
                     feedback = null
@@ -839,7 +880,7 @@ private fun InteractivePortraitCropper(
         contentAlignment = Alignment.Center
     ) {
         val outerSizePx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val insetPx = with(density) { insetDp.toPx() }
+        val insetPx = with(density) { insetDp.toPx() }.coerceAtMost(outerSizePx / 4f)
         val cropSidePx = (outerSizePx - insetPx * 2f).coerceAtLeast(1f)
         val srcW = (imageBounds?.first ?: 1024).coerceAtLeast(1)
         val srcH = (imageBounds?.second ?: 1024).coerceAtLeast(1)
@@ -848,10 +889,19 @@ private fun InteractivePortraitCropper(
         val baseW = srcW * baseScale
         val baseH = srcH * baseScale
 
-        val maxPanX = ((baseW * zoom - cropSidePx) / 2f).coerceAtLeast(0f)
-        val maxPanY = ((baseH * zoom - cropSidePx) / 2f).coerceAtLeast(0f)
-        val translationX = panX * maxPanX
-        val translationY = panY * maxPanY
+        val crop = PortraitProcessor.computeSquareCrop(srcW, srcH, zoom, panX, panY)
+        val cropScale = cropSidePx / crop.size
+        val displayZoom = cropScale / baseScale
+        val translationX = ((srcW - crop.size) / 2f - crop.left) * cropScale
+        val translationY = ((srcH - crop.size) / 2f - crop.top) * cropScale
+        val context = LocalContext.current
+        val preview = remember(uri, context) {
+            ImageRequest.Builder(context).data(uri).size(2048).diskCachePolicy(coil.request.CachePolicy.DISABLED).build()
+        }
+        val leftLabel = stringResource(R.string.crop_pan_left)
+        val rightLabel = stringResource(R.string.crop_pan_right)
+        val upLabel = stringResource(R.string.crop_pan_up)
+        val downLabel = stringResource(R.string.crop_pan_down)
 
         val latestZoom by rememberUpdatedState(zoom)
         val latestPanX by rememberUpdatedState(panX)
@@ -870,33 +920,67 @@ private fun InteractivePortraitCropper(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(uri) {
+                .semantics {
+                    customActions = if (!enabled) emptyList() else buildList {
+                        if (srcW > crop.size && panX > -1f) add(CustomAccessibilityAction(leftLabel) {
+                            onTransform(zoom, (panX - 0.25f).coerceAtLeast(-1f), panY); true
+                        })
+                        if (srcW > crop.size && panX < 1f) add(CustomAccessibilityAction(rightLabel) {
+                            onTransform(zoom, (panX + 0.25f).coerceAtMost(1f), panY); true
+                        })
+                        if (srcH > crop.size && panY > -1f) add(CustomAccessibilityAction(upLabel) {
+                            onTransform(zoom, panX, (panY - 0.25f).coerceAtLeast(-1f)); true
+                        })
+                        if (srcH > crop.size && panY < 1f) add(CustomAccessibilityAction(downLabel) {
+                            onTransform(zoom, panX, (panY + 0.25f).coerceAtMost(1f)); true
+                        })
+                    }
+                }
+                .pointerInput(uri, enabled) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
                         if (!latestEnabled) return@awaitEachGesture
                         latestOnInteractingChange(true)
                         var moved = false
+                        var handedOff = false
+                        var gestureZoom = latestZoom
+                        var gesturePanX = latestPanX
+                        var gesturePanY = latestPanY
                         var totalDrag = Offset.Zero
                         try {
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val pressed = event.changes.filter { it.pressed }
                                 if (pressed.isEmpty()) break
+                                if (event.changes.any { it.isConsumed }) {
+                                    handedOff = true
+                                    break
+                                }
 
                                 val zoomChange = event.calculateZoom()
-                                val panChange = event.calculatePan()
+                                var panChange = event.calculatePan()
                                 val centroid = event.calculateCentroid(useCurrent = false)
                                 val isMultiTouch = pressed.size >= 2
 
-                                if (isMultiTouch || moved || (totalDrag + panChange).getDistance() > 4f) {
+                                val initialDrag = totalDrag + panChange
+                                if (!moved && !isMultiTouch &&
+                                    abs(initialDrag.y) > viewConfiguration.touchSlop &&
+                                    abs(initialDrag.y) >= abs(initialDrag.x) &&
+                                    latestBaseH * gestureZoom - latestCropSidePx < 1f
+                                ) {
+                                    handedOff = true
+                                    break
+                                }
+                                if (isMultiTouch || moved || initialDrag.getDistance() > viewConfiguration.touchSlop) {
+                                    if (!moved && !isMultiTouch) panChange = initialDrag
                                     moved = true
-                                    val curZoom = latestZoom
+                                    val curZoom = gestureZoom
                                     val newZoom = (curZoom * zoomChange).coerceIn(1f, latestMaxZoom)
 
                                     val oldMaxPanX = ((latestBaseW * curZoom - latestCropSidePx) / 2f).coerceAtLeast(0f)
                                     val oldMaxPanY = ((latestBaseH * curZoom - latestCropSidePx) / 2f).coerceAtLeast(0f)
-                                    val oldTx = latestPanX * oldMaxPanX
-                                    val oldTy = latestPanY * oldMaxPanY
+                                    val oldTx = gesturePanX * oldMaxPanX
+                                    val oldTy = gesturePanY * oldMaxPanY
 
                                     val center = Offset(latestOuterSizePx / 2f, latestOuterSizePx / 2f)
                                     val focus = if (isMultiTouch && centroid != Offset.Unspecified) {
@@ -916,6 +1000,9 @@ private fun InteractivePortraitCropper(
                                     val newPanX = if (newMaxPanX > 0.5f) (clampedTx / newMaxPanX).coerceIn(-1f, 1f) else 0f
                                     val newPanY = if (newMaxPanY > 0.5f) (clampedTy / newMaxPanY).coerceIn(-1f, 1f) else 0f
 
+                                    gestureZoom = newZoom
+                                    gesturePanX = newPanX
+                                    gesturePanY = newPanY
                                     latestOnTransform(newZoom, newPanX, newPanY)
                                     event.changes.forEach { if (it.positionChanged()) it.consume() }
                                 } else {
@@ -923,7 +1010,7 @@ private fun InteractivePortraitCropper(
                                 }
                             }
 
-                            if (!moved) {
+                            if (!moved && !handedOff) {
                                 val now = System.nanoTime() / 1_000_000L
                                 if (now - lastTapMs <= 300L) {
                                     lastTapMs = 0L
@@ -944,7 +1031,7 @@ private fun InteractivePortraitCropper(
             contentAlignment = Alignment.Center
         ) {
             AsyncImage(
-                model = uri,
+                model = preview,
                 contentDescription = stringResource(R.string.preview_tag),
                 contentScale = ContentScale.FillBounds,
                 modifier = Modifier
@@ -953,8 +1040,8 @@ private fun InteractivePortraitCropper(
                         height = with(density) { baseH.toDp() }
                     )
                     .graphicsLayer {
-                        scaleX = zoom
-                        scaleY = zoom
+                        scaleX = displayZoom
+                        scaleY = displayZoom
                         this.translationX = translationX
                         this.translationY = translationY
                     }

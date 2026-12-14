@@ -142,7 +142,7 @@ fun VideoScreen(
     var source by remember { mutableStateOf(VideoSource.RECORD) }
 
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
-    var canSwitchCamera by remember { mutableStateOf(true) }
+    var canSwitchCamera by remember { mutableStateOf(false) }
     var cameraGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -198,7 +198,7 @@ fun VideoScreen(
             galleryUri = null
             playing = false
             seconds = 0
-            if (!uploading && clip?.file != vm.activeVideoUploadFile) clip?.file?.delete()
+            clip?.file?.let(vm::releaseVideoDraft)
             clip = null
             feedback = null
         }
@@ -207,10 +207,7 @@ fun VideoScreen(
     DisposableEffect(Unit) {
         onDispose {
             // Si el envío sigue abierto, el ViewModel conserva el archivo hasta que termine.
-            val currentFile = clip?.file
-            if (currentFile != null && currentFile != vm.activeVideoUploadFile && !state.uploadingVideo) {
-                currentFile.delete()
-            }
+            clip?.file?.let(vm::releaseVideoDraft)
             clip = null
         }
     }
@@ -267,8 +264,7 @@ fun VideoScreen(
             val result = withContext(Dispatchers.IO) {
                 VideoValidator.importFromUri(
                     context = context,
-                    uri = uri,
-                    protectedFile = vm.activeVideoUploadFile
+                    uri = uri
                 ).also {
                     imported = (it as? VideoValidator.Result.Ok)?.video
                 }
@@ -335,7 +331,6 @@ fun VideoScreen(
                     val capture = VideoCapture.withOutput(recorder)
                     val selector = CameraSelector.Builder().requireLensFacing(resolvedLens).build()
                     boundUseCases = listOf(preview, capture)
-                    currentProvider.unbindAll()
                     currentProvider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
                     videoCapture = capture
                 } catch (_: Exception) {
@@ -530,7 +525,7 @@ fun VideoScreen(
                             }
                         )
                     } else if (clip == null && source == VideoSource.RECORD && cameraGranted &&
-                        !recordingActive && !preparing && canSwitchCamera
+                        !recordingActive && !preparing && canSwitchCamera && videoCapture != null
                     ) {
                         OverlayCircleButton(
                             icon = Icons.Filled.Cameraswitch,

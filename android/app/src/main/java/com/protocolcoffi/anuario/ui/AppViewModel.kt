@@ -5,6 +5,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.protocolcoffi.anuario.data.ApiHttp
 import com.protocolcoffi.anuario.data.AnuarioApi
 import com.protocolcoffi.anuario.data.ApiException
 import com.protocolcoffi.anuario.data.CharacterPage
@@ -52,6 +53,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var portraitUploadJob: Job? = null
     private var videoUploadJob: Job? = null
     private var locationSaveJob: Job? = null
+    private var deletePortraitAfterUpload = false
+    private var deleteVideoAfterUpload = false
 
     @Volatile
     var activePortraitUploadFile: File? = null
@@ -66,6 +69,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var lastDetailSlug: String? = null
     private var lastDetailFetchMs: Long = 0L
     private var rateLimitedUntilMs: Long = 0L
+    private var lastHouseScanPage = emptyList<String>()
 
     /**
      * `sha256` del último retrato subido por esta sesión, por slug, para invalidar Coil.
@@ -73,13 +77,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val retratoVersions = mutableMapOf<String, String>()
 
     init {
-        settingsStore.loadIntoSession()
+        val session = settingsStore.loadIntoSession()
         _state = MutableStateFlow(
             AppState(
                 apiUrl = settingsStore.apiUrl,
-                hasToken = settingsStore.hasToken,
+                hasToken = session.hasToken,
                 language = settingsStore.language,
-                isTokenEncrypted = settingsStore.isTokenEncrypted
+                isTokenEncrypted = session.encrypted
             )
         )
         state = _state.asStateFlow()
@@ -115,7 +119,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         listJob = viewModelScope.launch {
             try {
                 val localFilter = snapshot.house == HOUSE_NONE
-                val page = if (localFilter) loadWithoutHouse(snapshot) else api.listCharacters(
+                val scan = if (localFilter) loadWithoutHouse(snapshot, append) else null
+                val page = scan?.page ?: api.listCharacters(
                     baseUrl = snapshot.apiUrl,
                     query = snapshot.query,
                     house = snapshot.house,
@@ -130,13 +135,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     }.distinctBy { it.slug }.map { it.withRetratoVersion() }
                     current.copy(
                         characters = merged,
-                        total = page.total,
+                        total = if (scan != null || (append && merged.size == current.characters.size)) {
+                            merged.size
+                        } else {
+                            page.total
+                        },
                         page = page.page,
                         size = page.size,
                         loading = false,
                         loadingMore = false,
                         refreshing = false,
                         houseFilteredLocal = localFilter,
+                        houseScanHasMore = scan?.hasMore == true,
                         error = null,
                         selectedSlug = current.selectedSlug?.takeIf { slug ->
                             merged.any { it.slug == slug } || current.pickerCharacters.any { it.slug == slug }
@@ -152,31 +162,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * Recorre páginas sin filtro de casa con límite de seguridad y detección de progreso
-     * para impedir bucles infinitos ante respuestas anómalas del servidor.
-     */
-    private suspend fun loadWithoutHouse(snapshot: AppState): CharacterPage {
-        val matches = mutableListOf<Personaje>()
-        val seenSlugs = HashSet<String>()
-        var nextPage = 1
-        while (nextPage <= MAX_UNFILTERED_PAGES) {
-            val page = api.listCharacters(snapshot.apiUrl, snapshot.query, null, nextPage, AppState.PAGE_SIZE)
-            if (page.items.isEmpty()) break
-            var newItems = 0
-            for (item in page.items) {
-                if (seenSlugs.add(item.slug)) {
-                    newItems++
-                    if (item.casa == null) matches += item
-                }
-            }
-            if (newItems == 0) break
-            if (nextPage.toLong() * page.size >= page.total) break
-            nextPage++
-        }
+    private data class HouseScan(val page: CharacterPage, val hasMore: Boolean)
 
-        val items = matches.distinctBy { it.slug }
-        return CharacterPage(items, page = 1, size = items.size.coerceAtLeast(1), total = items.size)
+    /** Busca «Sin casa» en lotes acotados y continúa a petición del usuario. */
+    private suspend fun loadWithoutHouse(snapshot: AppState, append: Boolean): HouseScan {
+        val matches = mutableListOf<Personaje>()
+        var previous = if (append) lastHouseScanPage else emptyList()
+        var lastPage = if (append) snapshot.page else 0
+        var hasMore = true
+        repeat(HOUSE_SCAN_BATCH) {
+            if (!hasMore) return@repeat
+            val nextPage = lastPage + 1
+            val page = api.listCharacters(snapshot.apiUrl, snapshot.query, null, nextPage, AppState.PAGE_SIZE)
+            val signature = page.items.map { it.slug }
+            if (signature.isEmpty() || signature == previous) {
+                hasMore = false
+                return@repeat
+            }
+            previous = signature
+            lastPage = nextPage
+            matches += page.items.filter { it.casa == null }
+            hasMore = nextPage < AnuarioApi.MAX_PAGE_NUMBER && nextPage.toLong() * page.size < page.total
+        }
+        lastHouseScanPage = previous
+        return HouseScan(CharacterPage(matches, lastPage.coerceAtLeast(1), AppState.PAGE_SIZE, matches.size), hasMore)
     }
 
     fun loadMore() = loadCharacters(append = true)
@@ -326,8 +335,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * Guarda la URL del servidor y, solo si el usuario introdujo una clave nueva, sella la nueva
      * credencial en Android Keystore sin mostrar nunca la anterior.
      */
-    fun saveSettings(apiUrl: String, newToken: String? = null) {
+    fun saveSettings(apiUrl: String, newToken: String? = null): Boolean {
+        val snapshot = _state.value
+        if (snapshot.uploadingPortrait || snapshot.uploadingVideo || snapshot.savingLocation ||
+            !SettingsStore.isValidBaseUrl(apiUrl) ||
+            ApiHttp.token.takeIf { it.isNotEmpty() }?.let(apiUrl::contains) == true
+        ) return false
+        if (newToken != null && newToken.isNotBlank() && SettingsStore.sanitizeToken(newToken).isEmpty()) return false
         searchJob?.cancel()
+        listJob?.cancel()
         pickerJob?.cancel()
         detailJob?.cancel()
         healthJob?.cancel()
@@ -336,23 +352,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         lastPickerFailureMs = 0L
         lastDetailSlug = null
         lastDetailFetchMs = 0L
-        rateLimitedUntilMs = 0L
+        if (SettingsStore.credentialOrigin(apiUrl) != SettingsStore.credentialOrigin(snapshot.apiUrl)) {
+            rateLimitedUntilMs = 0L
+        }
         retratoVersions.clear()
 
-        settingsStore.apiUrl = apiUrl
-        val cleanNewToken = newToken?.trim().orEmpty()
-        if (cleanNewToken.isNotEmpty()) {
-            settingsStore.token = cleanNewToken
-        } else {
-            settingsStore.loadIntoSession()
-        }
+        val session = settingsStore.saveConnection(apiUrl, newToken)
 
         _state.update {
             it.copy(
                 apiUrl = settingsStore.apiUrl,
-                hasToken = settingsStore.hasToken,
+                hasToken = session.hasToken,
                 authEpoch = it.authEpoch + 1,
-                isTokenEncrypted = settingsStore.isTokenEncrypted,
+                isTokenEncrypted = session.encrypted,
                 characters = emptyList(),
                 total = 0,
                 selectedSlug = null,
@@ -367,6 +379,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         loadCharacters()
+        return true
     }
 
     /** Cambia el idioma de la interfaz en caliente (AppCompat per-app locales). */
@@ -381,6 +394,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Sube el autorretrato evitando envíos duplicados concurrentes y protegiendo el archivo activo.
      */
+    fun releasePortraitDraft(file: File) {
+        if (activePortraitUploadFile == file) deletePortraitAfterUpload = true else file.delete()
+    }
+
+    fun releaseVideoDraft(file: File) {
+        if (activeVideoUploadFile == file) deleteVideoAfterUpload = true else file.delete()
+    }
+
     fun uploadPortrait(
         slug: String,
         file: File,
@@ -408,6 +429,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 recordRateLimitIfNeeded(e)
                 e.toOutcome()
             } finally {
+                if (deletePortraitAfterUpload) file.delete()
+                deletePortraitAfterUpload = false
                 activePortraitUploadFile = null
                 _state.update { it.copy(uploadingPortrait = false) }
             }
@@ -464,6 +487,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 recordRateLimitIfNeeded(e)
                 e.toOutcome()
             } finally {
+                if (deleteVideoAfterUpload) file.delete()
+                deleteVideoAfterUpload = false
                 activeVideoUploadFile = null
                 _state.update {
                     it.copy(
@@ -518,7 +543,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun checkHealth() {
         val now = nowMs()
         if (_state.value.checkingHealth) return
-        if (now - lastHealthCheckMs < HEALTH_COOLDOWN_MS && _state.value.health != null) return
+        if (lastHealthCheckMs != 0L && now - lastHealthCheckMs < HEALTH_COOLDOWN_MS) return
         remainingRateLimitSeconds()?.let { wait ->
             _state.update {
                 it.copy(checkingHealth = false, health = null, healthError = rateLimitAppError(wait))
@@ -542,7 +567,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun refreshAfterCapture(slug: String) {
         val fetched = try {
             api.getCharacter(_state.value.apiUrl, slug)
-        } catch (_: ApiException) {
+        } catch (e: ApiException) {
+            recordRateLimitIfNeeded(e)
             return
         }
         val personaje = fetched.withRetratoVersion()
@@ -562,8 +588,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun recordRateLimitIfNeeded(e: ApiException) {
         if (e.httpStatus == 429 || e.code == "RATE_LIMITED") {
-            val seconds = (e.retryAfterSeconds ?: 15).coerceIn(2, 60)
-            rateLimitedUntilMs = nowMs() + seconds * 1000L
+            val seconds = (e.retryAfterSeconds ?: 15).coerceIn(2, AnuarioApi.MAX_RATE_LIMIT_SECONDS)
+            rateLimitedUntilMs = maxOf(rateLimitedUntilMs, nowMs() + seconds * 1000L)
         }
     }
 
@@ -599,6 +625,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private const val HEALTH_COOLDOWN_MS = 2_000L
         private const val DETAIL_FRESHNESS_MS = 2_500L
         private const val PICKER_ERROR_COOLDOWN_MS = 3_000L
-        private const val MAX_UNFILTERED_PAGES = 20
+        private const val HOUSE_SCAN_BATCH = 4
     }
 }

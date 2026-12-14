@@ -1,5 +1,11 @@
 package com.protocolcoffi.anuario.data
 
+import java.util.UUID
+import com.protocolcoffi.anuario.media.PortraitProcessor
+import com.protocolcoffi.anuario.media.VideoValidator
+import java.time.Clock
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -43,39 +49,37 @@ internal fun sanitizeErrorMessage(message: String, token: String = ApiHttp.token
  */
 object ApiHttp {
 
-    private data class Origin(val scheme: String, val host: String, val port: Int)
-
-    @Volatile
-    var token: String = ""
-
-    @Volatile
-    private var authorizedOrigin: Origin? = null
-
-    fun setAuthorizedBaseUrl(baseUrl: String?) {
-        val parsed = baseUrl?.trim()?.takeIf { it.isNotEmpty() }
-            ?.let { SettingsStore.normalizeBaseUrl(it).toHttpUrlOrNull() }
-        authorizedOrigin = parsed?.let { Origin(it.scheme, it.host, it.port) }
+    private data class Session(val origin: String?, val token: String, val mediaPartition: String = UUID.randomUUID().toString()) {
+        override fun toString() = "Session"
     }
+
+    @Volatile
+    private var session = Session(null, "")
+
+    internal var token: String
+        get() = session.token
+        set(value) { session = session.copy(token = value) }
 
     fun configureSession(baseUrl: String, newToken: String) {
-        setAuthorizedBaseUrl(baseUrl)
-        token = newToken.trim()
+        val origin = SettingsStore.credentialOrigin(baseUrl)
+        val clean = newToken.trim()
+        val previous = session
+        if (previous.origin != origin || previous.token != clean) session = Session(origin, clean)
     }
 
-    internal fun isAuthorizedUrl(url: HttpUrl): Boolean {
-        val origin = authorizedOrigin
-        if (origin != null) {
-            return url.scheme == origin.scheme && url.host == origin.host && url.port == origin.port
-        }
-        return url.scheme == "https" || SettingsStore.isLocalHost(url.host)
+    internal val mediaPartition: String get() = session.mediaPartition
+
+    internal fun isAuthorizedUrl(url: HttpUrl): Boolean =
+        session.origin == SettingsStore.credentialOrigin(url)
+
+    internal fun tokenFor(url: HttpUrl): String {
+        val active = session
+        return if (active.origin == SettingsStore.credentialOrigin(url)) active.token else ""
     }
 
-    /** Cabeceras seguras para `VideoView`, sin exponer el token en el estado de Compose. */
-    fun authHeadersFor(url: String): Map<String, String> {
-        val parsed = url.toHttpUrlOrNull() ?: return emptyMap()
-        if (!isAuthorizedUrl(parsed)) return emptyMap()
-        val value = token.trim()
-        if (value.isEmpty() || value.any { it.code !in 0x21..0x7E }) return emptyMap()
+    internal fun authHeadersFor(url: String): Map<String, String> {
+        val value = url.toHttpUrlOrNull()?.let(::tokenFor).orEmpty()
+        if (value.isEmpty() || SettingsStore.sanitizeToken(value) != value) return emptyMap()
         return mapOf("Authorization" to "Bearer $value")
     }
 
@@ -84,16 +88,13 @@ object ApiHttp {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(120, TimeUnit.SECONDS)
-            .followRedirects(true)
+            .followRedirects(false)
             .followSslRedirects(false)
             .addInterceptor { chain ->
                 val request = chain.request()
                 val builder = request.newBuilder()
-                val value = token.trim()
-                if (request.tag(ExplicitAuthorization::class.java) == null &&
-                    value.isNotEmpty() &&
-                    isAuthorizedUrl(request.url)
-                ) {
+                val value = tokenFor(request.url)
+                if (request.tag(ExplicitAuthorization::class.java) == null && value.isNotEmpty()) {
                     try {
                         builder.header("Authorization", "Bearer $value")
                     } catch (_: IllegalArgumentException) {
@@ -104,11 +105,11 @@ object ApiHttp {
             }
             .addNetworkInterceptor { chain ->
                 val request = chain.request()
-                if (request.header("Authorization") != null && !isAuthorizedUrl(request.url)) {
-                    chain.proceed(request.newBuilder().removeHeader("Authorization").build())
-                } else {
-                    chain.proceed(request)
+                val header = request.header("Authorization")
+                if (header != null && header != authHeadersFor(request.url.toString())["Authorization"]) {
+                    throw IOException("Credencial no autorizada para la solicitud")
                 }
+                chain.proceed(request)
             }
             .build()
     }
@@ -142,7 +143,7 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         }
         val body = execute(Request.Builder().url(url).get().build())
         try {
-            parseCharacterPage(body)
+            parseCharacterPage(body, maxItems = safeSize).copy(page = safePage)
         } catch (_: JSONException) {
             throw ApiException("INTERNAL_ERROR", 200, null, "JSON inesperado")
         }
@@ -174,6 +175,12 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         val safeSlug = requireValidSegment(slug)
         if (!file.isFile || file.length() <= 0L) {
             throw ApiException("VALIDATION_ERROR", 0, null, "Imagen ilegible")
+        }
+        if (file.length() > PortraitProcessor.MAX_BYTES) {
+            throw ApiException("PAYLOAD_TOO_LARGE", 413, null, "Imagen demasiado grande")
+        }
+        if (mime != "image/jpeg" && mime != "image/png") {
+            throw ApiException("UNSUPPORTED_MEDIA_TYPE", 415, null, "Tipo no admitido")
         }
         val url = buildUrl(baseUrl, listOf("characters", safeSlug, "portrait")) {
             if (origen == ORIGEN_CAMARA || origen == ORIGEN_GALERIA) {
@@ -208,7 +215,12 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         if (!file.isFile || total <= 0L) {
             throw ApiException("VALIDATION_ERROR", 0, null, "Vídeo ilegible")
         }
-        val token = ApiHttp.token.trim()
+        if (total > VideoValidator.MAX_ORIGINAL_BYTES) {
+            throw ApiException("PAYLOAD_TOO_LARGE", 413, null, "Vídeo demasiado grande")
+        }
+        val target = buildUrl(baseUrl, listOf("uploads")).toHttpUrlOrNull()
+            ?: throw ApiException("VALIDATION_ERROR", 0, null, "URL no válida")
+        val token = ApiHttp.tokenFor(target)
         currentCoroutineContext().ensureActive()
         // Completar el POST permite conocer el ID y borrarlo si se cancela durante la apertura.
         val session = withContext(NonCancellable) {
@@ -386,21 +398,28 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
     private suspend fun execute(
         request: Request,
         requireAuth: Boolean = true,
-        token: String = ApiHttp.token.trim(),
+        token: String? = null,
         timeoutSeconds: Long? = null
     ): JSONObject = suspendCancellableCoroutine { continuation ->
         val authenticated = request.newBuilder()
             .tag(ExplicitAuthorization::class.java, ExplicitAuthorization)
-        if (requireAuth && token.isNotEmpty()) {
+        val currentToken = ApiHttp.tokenFor(request.url)
+        val requestToken = token ?: currentToken
+        if (requireAuth && (!ApiHttp.isAuthorizedUrl(request.url) || requestToken != currentToken)) {
+            continuation.resumeWithException(ApiException("UNAUTHORIZED", 401, null, "Conexión no autorizada"))
+            return@suspendCancellableCoroutine
+        }
+        if (requireAuth && requestToken.isNotEmpty()) {
             try {
-                authenticated.header("Authorization", "Bearer $token")
+                authenticated.header("Authorization", "Bearer $requestToken")
             } catch (_: IllegalArgumentException) {
                 continuation.resumeWithException(ApiException("UNAUTHORIZED", 401, null, "Token no válido"))
                 return@suspendCancellableCoroutine
             }
         }
         val call = client.newCall(authenticated.build())
-        timeoutSeconds?.let { call.timeout().timeout(it, TimeUnit.SECONDS) }
+        val timeout = timeoutSeconds ?: if (request.method == "GET") 35L else 150L
+        call.timeout().timeout(timeout, TimeUnit.SECONDS)
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
@@ -415,7 +434,7 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
                     return
                 }
                 try {
-                    val parsed = response.use { parseResponse(it, requireAuth, token) }
+                    val parsed = response.use { parseResponse(it, requireAuth, requestToken) }
                     if (continuation.isActive) {
                         continuation.resume(parsed)
                     }
@@ -433,7 +452,13 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
     }
 
     private fun parseResponse(response: Response, requireAuth: Boolean, token: String): JSONObject {
-        val raw = readBoundedBody(response)
+        val body = try {
+            readBoundedBody(response)
+        } catch (e: ApiException) {
+            if (response.isSuccessful) throw e
+            ""
+        }
+        val raw = body.takeIf(::hasBoundedJsonNesting).orEmpty()
         if (!response.isSuccessful) {
             val error = runCatching { JSONObject(raw) }.getOrNull()
             val retryAfter = if (response.code == 429) {
@@ -459,7 +484,8 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
                 retryAfterSeconds = retryAfter
             )
         }
-        if (raw.isBlank()) return JSONObject()
+        if (body.isBlank()) return JSONObject()
+        if (raw.isEmpty()) throw ApiException("INTERNAL_ERROR", response.code, null, "JSON demasiado anidado")
         return try {
             JSONObject(raw)
         } catch (_: JSONException) {
@@ -480,11 +506,6 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         return source.buffer.readUtf8()
     }
 
-    private fun parseRetryAfterSeconds(header: String?): Int {
-        val numeric = header?.trim()?.toIntOrNull()
-        return (numeric ?: DEFAULT_RATE_LIMIT_SECONDS).coerceIn(2, 60)
-    }
-
     private fun networkError() = ApiException(
         code = "NETWORK_UNAVAILABLE",
         httpStatus = 0,
@@ -501,15 +522,44 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
 
         private const val DEFAULT_PAGE_SIZE = 25
         private const val MAX_PAGE_SIZE = 100
-        private const val MAX_PAGE_NUMBER = 1000
+        internal const val MAX_PAGE_NUMBER = 1000
         private const val SESSION_CALL_TIMEOUT_SECONDS = 15L
         private const val DEFAULT_CHUNK_BYTES = 5 * 1024 * 1024
         internal const val MIN_CHUNK_BYTES = 64 * 1024
         private const val MAX_UPLOAD_CHUNKS = 500
         internal const val MAX_JSON_RESPONSE_BYTES = 4L * 1024L * 1024L
-        private const val DEFAULT_RATE_LIMIT_SECONDS = 15
+        internal const val MAX_RATE_LIMIT_SECONDS = 86_400
+
+        internal fun parseRetryAfterSeconds(header: String?, clock: Clock = Clock.systemUTC()): Int {
+            val value = header?.trim()
+            val seconds = value?.toLongOrNull() ?: value?.let {
+                runCatching {
+                    val deadline = ZonedDateTime.parse(it, DateTimeFormatter.RFC_1123_DATE_TIME)
+                    deadline.toEpochSecond() - clock.instant().epochSecond
+                }.getOrNull()
+            }
+            return (seconds ?: 15L).coerceIn(2L, MAX_RATE_LIMIT_SECONDS.toLong()).toInt()
+        }
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaTypeOrNull()
         private val OCTET_MEDIA_TYPE = "application/octet-stream".toMediaTypeOrNull()
+
+        internal fun hasBoundedJsonNesting(raw: String): Boolean {
+            var depth = 0
+            var quoted = false
+            var escaped = false
+            for (char in raw) {
+                when {
+                    escaped -> escaped = false
+                    quoted && char == '\\' -> escaped = true
+                    char == '"' -> quoted = !quoted
+                    !quoted && (char == '[' || char == '{') -> {
+                        if (++depth > 64) return false
+                    }
+                    !quoted && (char == ']' || char == '}') -> if (--depth < 0) return false
+                }
+            }
+            return true
+        }
 
         internal fun isValidPathSegment(segment: String): Boolean {
             if (segment.isEmpty() || segment.length > 128) return false

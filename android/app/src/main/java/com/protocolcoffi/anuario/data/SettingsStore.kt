@@ -6,132 +6,114 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.net.URI
 import java.util.Locale
 
-/**
- * Ajustes de conexión y credencial protegida del cliente Android.
- *
- * El token nunca se escribe en claro en disco ni en preferencias: se sella automáticamente en
- * Android Keystore ([TokenVault]) al primer arranque o al guardar una nueva clave, y cualquier
- * entrada heredada en claro (`KEY_TOKEN_LEGACY`) se migra y elimina de inmediato.
- */
+/** Credencial de un único origen y ajustes de conexión. El texto plano solo vive en memoria. */
 class SettingsStore(context: Context) {
-
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("anuario_settings", Context.MODE_PRIVATE)
 
-    @Volatile
-    private var memoryFallbackToken: String = ""
-
-    var apiUrl: String
+    val apiUrl: String
         get() = prefs.getString(KEY_API_URL, null)
             ?.takeIf(::isValidBaseUrl)
             ?.let(::normalizeBaseUrl)
-            ?: normalizeBaseUrl(BuildConfig.DEFAULT_API_URL)
-        set(value) {
-            val normalized = normalizeBaseUrl(value)
-            prefs.edit().putString(KEY_API_URL, normalized).apply()
-            MediaUrls.baseUrl = normalized
-            ApiHttp.setAuthorizedBaseUrl(normalized)
-        }
+            ?: normalizeBaseUrl(BuildConfig.DEFAULT_API_URL.takeIf(::isValidBaseUrl) ?: DEFAULT_API_URL)
 
-    /**
-     * Recupera el token de acceso activo y garantiza que esté sellado en Android Keystore.
-     * Nunca se expone en el estado de la UI ni se guarda en texto plano en preferencias.
-     */
-    var token: String
-        get() {
-            // 1. Sobre cifrado vigente en Android Keystore.
-            prefs.getString(KEY_TOKEN, null)?.let { envelope ->
-                val decrypted = TokenVault.decrypt(envelope)
-                if (decrypted != null) {
-                    if (TokenVault.needsUpgrade(envelope)) {
-                        sealIntoVault(decrypted)
-                    }
-                    purgeLegacyPlaintext()
-                    return decrypted
-                }
-            }
-
-            // 2. Migración desde una instalación antigua en claro: cifrar y borrar en claro.
-            prefs.getString(KEY_TOKEN_LEGACY, null)?.let { legacy ->
-                val clean = sanitizeToken(legacy)
-                purgeLegacyPlaintext()
-                if (clean.isNotEmpty()) {
-                    sealIntoVault(clean)
-                    return clean
-                }
-            }
-
-            // 3. Provisión inicial sellada desde BootstrapVault al primer arranque.
-            val provisioned = sanitizeToken(BootstrapVault.unseal(appContext.packageName))
-            if (provisioned.isNotEmpty()) {
-                sealIntoVault(provisioned)
-                return provisioned
-            }
-
-            return memoryFallbackToken
-        }
-        set(value) {
-            val clean = sanitizeToken(value)
-            purgeLegacyPlaintext()
-            if (clean.isEmpty()) {
-                memoryFallbackToken = ""
-                prefs.edit().remove(KEY_TOKEN).apply()
-            } else {
-                sealIntoVault(clean)
-            }
-            ApiHttp.configureSession(apiUrl, clean)
-        }
-
-    /** `true` si hay una clave de acceso configurada y disponible para la sesión. */
-    val hasToken: Boolean
-        get() = token.isNotEmpty()
-
-    /** `true` si el token está persistido cifrado con una clave no exportable del Keystore. */
-    val isTokenEncrypted: Boolean
-        get() {
-            // Asegura la migración/sellado inicial antes de consultar el estado.
-            val active = token
-            if (active.isEmpty()) return false
-            return prefs.getString(KEY_TOKEN, null)?.let(TokenVault::decrypt) != null
-        }
+    data class SessionStatus(val hasToken: Boolean, val encrypted: Boolean)
 
     var language: String
         get() = prefs.getString(KEY_LANGUAGE, defaultLanguage()) ?: defaultLanguage()
         set(value) {
-            val normalized = if (value == "en") "en" else "es"
-            prefs.edit().putString(KEY_LANGUAGE, normalized).apply()
+            prefs.edit().putString(KEY_LANGUAGE, if (value == "en") "en" else "es").apply()
         }
 
-    /** Carga URL autorizada y token sellado antes de que se componga la primera pantalla. */
-    fun loadIntoSession() {
-        val url = apiUrl
-        val activeToken = token
-        MediaUrls.baseUrl = url
-        ApiHttp.configureSession(url, activeToken)
-    }
-
-    private fun sealIntoVault(cleanToken: String) {
-        val envelope = TokenVault.encrypt(cleanToken)
-        if (envelope != null) {
-            memoryFallbackToken = ""
-            prefs.edit()
-                .putString(KEY_TOKEN, envelope)
+    fun saveConnection(url: String, newToken: String?): SessionStatus = synchronized(credentialLock) {
+        require(isValidBaseUrl(url))
+        val normalized = normalizeBaseUrl(url)
+        val origin = checkNotNull(credentialOrigin(normalized))
+        val clean = newToken?.trim()
+        require(clean == null || clean.isEmpty() || sanitizeToken(clean) == clean)
+        if (clean != null) {
+            val envelope = clean.takeIf { it.isNotEmpty() }?.let { TokenVault.encrypt(it, origin) }
+            val change = prefs.edit().putString(KEY_API_URL, normalized)
+                .putBoolean(KEY_MANAGED, true)
                 .remove(KEY_TOKEN_LEGACY)
-                .apply()
+            if (envelope != null) {
+                change.putString(KEY_TOKEN, envelope).putString(KEY_TOKEN_ORIGIN, origin)
+            } else {
+                change.remove(KEY_TOKEN).remove(KEY_TOKEN_ORIGIN)
+            }
+            memoryFallback = if (envelope == null && clean.isNotEmpty()) MemoryCredential(origin, clean) else null
+            change.apply()
+            activate(normalized, clean, encrypted = envelope != null)
         } else {
-            // Política estricta: nunca escribir el token en claro en disco.
-            memoryFallbackToken = cleanToken
-            prefs.edit()
-                .remove(KEY_TOKEN)
-                .remove(KEY_TOKEN_LEGACY)
-                .apply()
+            // Asociar o retirar un sobre antiguo antes de mutar la URL evita trasladarlo a otro origen.
+            loadIntoSession()
+            prefs.edit().putString(KEY_API_URL, normalized).apply()
+            loadIntoSession()
         }
     }
 
-    private fun purgeLegacyPlaintext() {
-        if (prefs.contains(KEY_TOKEN_LEGACY)) {
-            prefs.edit().remove(KEY_TOKEN_LEGACY).apply()
+    /** Migra los estados anteriores sin reenviar una credencial a un origen distinto. */
+    fun loadIntoSession(): SessionStatus = synchronized(credentialLock) {
+        val url = apiUrl
+        val origin = checkNotNull(credentialOrigin(url))
+        val officialOrigin = credentialOrigin(DEFAULT_API_URL)
+        val storedOrigin = prefs.getString(KEY_TOKEN_ORIGIN, null)
+        val envelope = prefs.getString(KEY_TOKEN, null)
+        val legacy = prefs.getString(KEY_TOKEN_LEGACY, null)
+        if (legacy != null) prefs.edit().remove(KEY_TOKEN_LEGACY).apply()
+
+        memoryFallback?.takeIf { it.origin == origin }?.let {
+            return@synchronized activate(url, it.token, encrypted = false)
         }
+        if (envelope != null) {
+            val plaintext = when {
+                storedOrigin == origin -> TokenVault.decrypt(envelope, origin)
+                storedOrigin == null && origin == officialOrigin -> TokenVault.decrypt(envelope)
+                else -> null
+            }
+            val active = plaintext?.let(::sanitizeToken).orEmpty()
+            return@synchronized when {
+                active.isEmpty() -> activate(url, "", encrypted = false)
+                storedOrigin == origin -> activate(url, active, encrypted = true)
+                else -> migrate(url, origin, active)
+            }
+        }
+        if (legacy != null) {
+            val active = sanitizeToken(legacy)
+            return@synchronized if (origin == officialOrigin && active.isNotEmpty()) {
+                migrate(url, origin, active)
+            } else {
+                prefs.edit().putBoolean(KEY_MANAGED, true).apply()
+                activate(url, "", encrypted = false)
+            }
+        }
+        if (BuildConfig.DEBUG && !prefs.getBoolean(KEY_MANAGED, false) &&
+            origin == credentialOrigin(BuildConfig.DEFAULT_API_URL)
+        ) {
+            val active = sanitizeToken(BootstrapVault.unseal(appContext.packageName))
+            if (active.isNotEmpty()) return@synchronized migrate(url, origin, active)
+        }
+        activate(url, "", encrypted = false)
+    }
+
+    private fun migrate(url: String, origin: String, token: String): SessionStatus {
+        val sealed = TokenVault.encrypt(token, origin)
+        val edit = prefs.edit().putBoolean(KEY_MANAGED, true)
+        if (sealed != null) {
+            edit.putString(KEY_TOKEN, sealed).putString(KEY_TOKEN_ORIGIN, origin)
+            memoryFallback = null
+        } else {
+            // Conservar un sobre anterior cifrado ante un fallo transitorio del Keystore.
+            memoryFallback = MemoryCredential(origin, token)
+        }
+        edit.apply()
+        return activate(url, token, encrypted = sealed != null)
+    }
+
+    private fun activate(url: String, token: String, encrypted: Boolean): SessionStatus {
+        ApiHttp.configureSession(url, token)
+        MediaUrls.baseUrl = url
+        return SessionStatus(token.isNotEmpty(), encrypted)
     }
 
     companion object {
@@ -144,11 +126,25 @@ class SettingsStore(context: Context) {
         private const val KEY_TOKEN = "token_cifrado"
         private const val KEY_TOKEN_LEGACY = "token"
         private const val KEY_LANGUAGE = "language"
+        private const val KEY_TOKEN_ORIGIN = "token_origin"
+        private const val KEY_MANAGED = "token_provisioned"
+        private val credentialLock = Any()
+        private data class MemoryCredential(val origin: String, val token: String) {
+            override fun toString() = "MemoryCredential"
+        }
+        private var memoryFallback: MemoryCredential? = null
 
         internal fun sanitizeToken(raw: String): String =
-            raw.trim()
-                .filter { ch -> ch.code in 0x21..0x7E }
-                .take(MAX_TOKEN_LENGTH)
+            raw.trim().takeIf { candidate ->
+                candidate.length in 1..MAX_TOKEN_LENGTH && candidate.all { it.code in 0x21..0x7E }
+            }.orEmpty()
+
+        internal fun credentialOrigin(raw: String): String? =
+            raw.takeIf(::isValidBaseUrl)?.let(::normalizeBaseUrl)?.toHttpUrlOrNull()?.let(::credentialOrigin)
+
+        internal fun credentialOrigin(url: okhttp3.HttpUrl): String =
+            url.newBuilder().username("").password("").encodedPath("/").query(null).fragment(null)
+                .build().toString()
 
         /**
          * Acepta "https://host/api/v1", "host:8000" y le añade esquema y ruta si faltan.
@@ -180,7 +176,7 @@ class SettingsStore(context: Context) {
             if (url.host.isBlank()) return false
             return when (url.scheme) {
                 "https" -> true
-                "http" -> isLocalHost(url.host)
+                "http" -> BuildConfig.DEBUG && url.host in setOf("localhost", "127.0.0.1", "10.0.2.2")
                 else -> false
             }
         }

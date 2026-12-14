@@ -50,7 +50,7 @@ fun OpOutcome.toFeedback(context: Context, successText: String): Feedback = when
         val localizedText = when {
             code == "UPLOAD_CANCELLED" -> context.getString(R.string.video_upload_cancelled)
             code == "UPLOAD_IN_PROGRESS" -> context.getString(R.string.upload_in_progress)
-            code == "NETWORK_UNAVAILABLE" || httpStatus == 0 -> context.getString(R.string.upload_offline)
+            code == "NETWORK_UNAVAILABLE" -> context.getString(R.string.upload_offline)
             code == "RATE_LIMITED" || httpStatus == 429 -> context.getString(
                 R.string.error_rate_limit_body,
                 (retryAfterSeconds ?: 15).coerceAtLeast(1)

@@ -1,9 +1,16 @@
 package com.protocolcoffi.anuario.ui.screens
 
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.PlayerView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.saveable.rememberSaveable
-import android.net.Uri
 import android.view.View
-import android.widget.VideoView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -682,7 +689,6 @@ private fun DetailVideoPlayer(url: String, authEpoch: Int, duracionS: Int?, vide
             url = url,
             authEpoch = authEpoch,
             duracionS = duracionS,
-            videoRef = videoRef,
             onRetry = {
                 val now = System.nanoTime() / 1_000_000L
                 if (now - lastRetryMs >= 1_500L) {
@@ -694,43 +700,69 @@ private fun DetailVideoPlayer(url: String, authEpoch: Int, duracionS: Int?, vide
     }
 }
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun DetailVideoSession(
     url: String,
     authEpoch: Int,
     duracionS: Int?,
-    videoRef: String?,
     onRetry: () -> Unit
 ) {
+    val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var videoView by remember { mutableStateOf<VideoView?>(null) }
+    val player = remember(context, url, authEpoch) { ExoPlayer.Builder(context).build() }
     var prepared by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var positionMs by remember { mutableIntStateOf(0) }
     var durationMs by remember { mutableIntStateOf((duracionS ?: 0) * 1000) }
-    var playbackError by remember { mutableStateOf(false) }
+    var playbackError by remember { mutableStateOf(url.isBlank()) }
 
-    DisposableEffect(url, videoRef, authEpoch, lifecycle) {
+    DisposableEffect(player, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
-                videoView?.pause()
-                playing = false
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> player.pause()
+                Lifecycle.Event.ON_STOP -> player.stop()
+                else -> Unit
             }
         }
+        val listener = object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                playing = playWhenReady
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                prepared = playbackState == Player.STATE_READY
+                if (player.duration > 0) durationMs = player.duration.toInt()
+                if (playbackState == Player.STATE_ENDED) {
+                    player.pause()
+                    player.seekTo(0L)
+                    positionMs = 0
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                player.pause()
+                playbackError = true
+            }
+        }
+        if (url.isNotBlank()) {
+            player.setMediaSource(
+                ProgressiveMediaSource.Factory(OkHttpDataSource.Factory(ApiHttp.client))
+                    .createMediaSource(MediaItem.fromUri(url))
+            )
+        }
+        player.addListener(listener)
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            videoView?.stopPlayback()
+            player.removeListener(listener)
+            player.release()
         }
     }
 
     LaunchedEffect(playing) {
         while (playing) {
-            val view = videoView
-            if (view?.isPlaying == true) {
-                positionMs = view.currentPosition
-                if (view.duration > 0) durationMs = view.duration
-            }
+            positionMs = player.currentPosition.toInt()
             delay(250)
         }
     }
@@ -746,31 +778,12 @@ private fun DetailVideoSession(
         ) {
             AndroidView(
                 factory = { ctx ->
-                    VideoView(ctx).apply {
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                        setOnPreparedListener {
-                            prepared = true
-                            durationMs = if (it.duration > 0) it.duration else durationMs
-                            if (playing && !isPlaying) start()
-                        }
-                        setOnCompletionListener {
-                            playing = false
-                            positionMs = 0
-                            seekTo(0)
-                        }
-                        setOnErrorListener { _, _, _ ->
-                            prepared = false
-                            playing = false
-                            playbackError = true
-                            true
-                        }
-                        if (url.isNotBlank()) {
-                            setVideoURI(Uri.parse(url), ApiHttp.authHeadersFor(url))
-                        } else {
-                            playbackError = true
-                        }
-                    }.also { videoView = it }
+                    PlayerView(ctx).apply {
+                        useController = false
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    }
                 },
+                update = { it.player = player },
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -789,13 +802,11 @@ private fun DetailVideoSession(
                         stateDescription = if (playing && !prepared) stringResource(R.string.loading_label) else null
                     ),
                     onClick = {
-                        val view = videoView ?: return@IconButton
                         if (playing) {
-                            view.pause()
-                            playing = false
+                            player.pause()
                         } else {
-                            view.start()
-                            playing = true
+                            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                            player.play()
                         }
                     }
                 ) {

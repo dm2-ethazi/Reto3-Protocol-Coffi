@@ -1,5 +1,8 @@
 package com.protocolcoffi.anuario
 
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import com.protocolcoffi.anuario.data.AnuarioApi
 import com.protocolcoffi.anuario.data.ApiException
 import com.protocolcoffi.anuario.data.ApiHttp
@@ -32,18 +35,15 @@ class AnuarioApiTest {
     private val client = OkHttpClient()
     private val api = AnuarioApi(client)
     private lateinit var baseUrl: String
-    private var originalToken = ""
 
     @Before fun setUp() {
-        originalToken = ApiHttp.token
         server.start()
         baseUrl = "http://127.0.0.1:${server.port}/api/v1"
         ApiHttp.configureSession(baseUrl, TOKEN)
     }
 
     @After fun tearDown() {
-        ApiHttp.token = originalToken
-        ApiHttp.setAuthorizedBaseUrl(null)
+        ApiHttp.configureSession("", "")
         server.shutdown()
         client.connectionPool.evictAll()
         client.dispatcher.executorService.shutdown()
@@ -232,7 +232,7 @@ class AnuarioApiTest {
         foreignServer.start()
         try {
             foreignServer.enqueue(MockResponse().setBody("ok"))
-            val foreignUrl = "http://127.0.0.1:${foreignServer.port}/steal"
+            val foreignUrl = "http://127.0.0.1:${foreignServer.port}/characters/luna/media/video"
             assertTrue(ApiHttp.authHeadersFor(foreignUrl).isEmpty())
             assertEquals("Bearer $TOKEN", ApiHttp.authHeadersFor("$baseUrl/characters/luna/media/video")["Authorization"])
 
@@ -280,6 +280,38 @@ class AnuarioApiTest {
             .exceptionOrNull() as ApiException
         assertEquals("INTERNAL_ERROR", error.code)
         request()
+    }
+
+    @Test fun unsetOriginAndInjectedClientCannotSendCredential() = runTest {
+        ApiHttp.configureSession("", TOKEN)
+        assertTrue(ApiHttp.authHeadersFor("$baseUrl/characters/luna/media/video").isEmpty())
+        val error = runCatching { api.getCharacter(baseUrl, "luna") }.exceptionOrNull() as ApiException
+        assertEquals(401, error.httpStatus)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test fun authenticatedMediaDoesNotFollowRedirects() = runTest {
+        MockWebServer().use { other ->
+            other.start()
+            server.enqueue(MockResponse().setResponseCode(307).setHeader("Location", other.url("/video")))
+            val request = Request.Builder().url("$baseUrl/characters/luna/media/video").build()
+            ApiHttp.client.newCall(request).execute().use { assertEquals(307, it.code) }
+            request()
+            assertEquals(0, other.requestCount)
+        }
+    }
+
+    @Test fun retryAfterAcceptsHttpDateAndWaitsBeyondOneMinute() {
+        val clock = Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC)
+        assertEquals(120, AnuarioApi.parseRetryAfterSeconds("Thu, 01 Jan 2026 12:02:00 GMT", clock))
+        assertEquals(900, AnuarioApi.parseRetryAfterSeconds("900", clock))
+    }
+
+    @Test fun checksNestingBeforeJsonParser() = runTest {
+        val nested = "[".repeat(513) + "0" + "]".repeat(513)
+        respond("""{"ignored":$nested}""")
+        assertTrue(runCatching { api.getCharacter(baseUrl, "luna") }.exceptionOrNull() is ApiException)
+        assertTrue(AnuarioApi.hasBoundedJsonNesting("""{"nombre":"[[[[{{{{"}"""))
     }
 
     private fun respond(body: String, status: Int = 200) {

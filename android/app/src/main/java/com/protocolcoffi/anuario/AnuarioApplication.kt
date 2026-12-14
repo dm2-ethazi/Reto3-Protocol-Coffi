@@ -8,7 +8,6 @@ import coil.memory.MemoryCache
 import com.protocolcoffi.anuario.data.ApiHttp
 import com.protocolcoffi.anuario.data.SettingsStore
 import java.io.File
-import java.util.concurrent.Executors
 
 /**
  * Punto de arranque del proceso.
@@ -43,12 +42,13 @@ class AnuarioApplication : Application() {
 
     private fun cleanupOrphanMediaCache() {
         val cacheRoot = cacheDir
-        Executors.newSingleThreadExecutor().execute {
+        val startup = System.currentTimeMillis()
+        Thread({
             listOf("videos", "camara", "capturas").forEach { folder ->
                 File(cacheRoot, folder).listFiles()?.forEach { file ->
-                    if (file.isFile) runCatching { file.delete() }
+                    if (file.isFile && file.lastModified() < startup) file.delete()
                 }
             }
-        }
+        }, "anuario-cache-cleanup").start()
     }
 }

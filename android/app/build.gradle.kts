@@ -12,9 +12,8 @@ plugins {
 }
 
 // La URL y el token de desarrollo NO viven en el repositorio: se leen de local.properties,
-// que está ignorado por git. El token nunca se escribe en claro en BuildConfig ni en discos
-// del dispositivo: se sella cifrado en tiempo de compilación y al primer arranque pasa al
-// Android Keystore (StrongBox/TEE).
+// ignorado por git. Solo debug incluye un arranque de desarrollo ofuscado.
+// Release necesita una credencial introducida en el dispositivo.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -62,7 +61,12 @@ val generateBootstrapVault by tasks.registering {
             init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
             updateAAD(aad)
         }
-        val payload = cipher.doFinal(rawDevToken.toByteArray(Charsets.UTF_8))
+        val plaintext = rawDevToken.toByteArray(Charsets.UTF_8)
+        val payload = try {
+            cipher.doFinal(plaintext)
+        } finally {
+            plaintext.fill(0)
+        }
 
         val maskedKey = IntArray(key.size) { i ->
             ((key[i].toInt() and 0xFF) xor (mask[i].toInt() and 0xFF) xor ((i * 37 + 19) and 0xFF))
@@ -73,6 +77,10 @@ val generateBootstrapVault by tasks.registering {
             (payload[i].toInt() and 0xFF) xor (mask[i % mask.size].toInt() and 0xFF)
         }
 
+        key.fill(0)
+        mask.fill(0)
+        iv.fill(0)
+        payload.fill(0)
         outFile.writeText(
             """
             package com.protocolcoffi.anuario.data
@@ -146,12 +154,16 @@ android {
         )
     }
 
-    sourceSets["main"].java.srcDir(vaultOutputDir)
+    sourceSets["debug"].java.srcDir(vaultOutputDir)
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            buildConfigField(
+                "String", "DEFAULT_API_URL",
+                "https://coffi-relay.coffi-anuario.workers.dev/api/v1".asBuildConfigString()
+            )
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -179,7 +191,7 @@ android {
 }
 
 tasks.configureEach {
-    if (name == "preBuild" || (name.startsWith("compile") && name.contains("Kotlin"))) {
+    if (name.startsWith("compileDebug") && name.endsWith("Kotlin")) {
         dependsOn(generateBootstrapVault)
     }
 }
@@ -211,6 +223,9 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.5.1")
+    implementation("androidx.media3:media3-ui:1.5.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

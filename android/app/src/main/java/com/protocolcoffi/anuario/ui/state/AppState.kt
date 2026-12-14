@@ -1,5 +1,6 @@
 package com.protocolcoffi.anuario.ui.state
 
+import com.protocolcoffi.anuario.data.AnuarioApi
 import com.protocolcoffi.anuario.data.Health
 import com.protocolcoffi.anuario.data.Personaje
 import com.protocolcoffi.anuario.data.SettingsStore
@@ -21,7 +22,7 @@ data class AppError(
     val isAuthError: Boolean get() = code == "UNAUTHORIZED" || httpStatus == 401 || httpStatus == 403
 
     /** No se ha podido llegar al backend (sin red, DNS, timeout, URL inválida…). */
-    val isNetworkError: Boolean get() = code == "NETWORK_UNAVAILABLE" || httpStatus == 0
+    val isNetworkError: Boolean get() = code == "NETWORK_UNAVAILABLE"
 
     /** El servidor o el cliente limitaron temporalmente las solicitudes repetidas. */
     val isRateLimitError: Boolean get() = code == "RATE_LIMITED" || httpStatus == 429
@@ -63,12 +64,14 @@ data class AppState(
     val videoUploadProgress: Float = 0f,
     val activeVideoUploadCancelable: Boolean = false,
     val savingLocation: Boolean = false,
-    val houseFilteredLocal: Boolean = false
+    val houseFilteredLocal: Boolean = false,
+    val houseScanHasMore: Boolean = false
 ) {
     override fun toString(): String = "AppState(page=$page, total=$total, loading=$loading)"
 
     /** Quedan páginas por pedir en el listado actual. */
-    val hasMore: Boolean get() = page.toLong() * size < total
+    val hasMore: Boolean get() = if (houseFilteredLocal) houseScanHasMore
+        else page < AnuarioApi.MAX_PAGE_NUMBER && page.toLong() * size < total
 
     companion object {
         const val PAGE_SIZE = 25

@@ -1,5 +1,6 @@
 package com.protocolcoffi.anuario.ui.components
 
+import com.protocolcoffi.anuario.data.ApiHttp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.safeDrawing
@@ -78,16 +79,13 @@ fun MediaImage(
 ) {
     val context = LocalContext.current
     val reducedMotion = rememberReducedMotion()
-    val request = remember(url, cacheKey, context, reducedMotion) {
+    val partition = ApiHttp.mediaPartition
+    val request = remember(url, cacheKey, context, reducedMotion, partition) {
         ImageRequest.Builder(context)
             .data(url)
             .crossfade(!reducedMotion)
-            .apply {
-                cacheKey?.takeIf { it.isNotBlank() }?.let { version ->
-                    memoryCacheKey("$url#$version")
-                    diskCacheKey("$url#$version")
-                }
-            }
+            .memoryCacheKey("$partition|$url|${cacheKey.orEmpty()}")
+            .diskCacheKey("$partition|$url|${cacheKey.orEmpty()}")
             .build()
     }
     AsyncImage(

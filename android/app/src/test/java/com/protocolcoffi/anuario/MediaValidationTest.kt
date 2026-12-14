@@ -1,5 +1,6 @@
 package com.protocolcoffi.anuario
 
+import androidx.exifinterface.media.ExifInterface
 import com.protocolcoffi.anuario.media.LocationHelper
 import com.protocolcoffi.anuario.media.LocationHelper.ValidationResult
 import com.protocolcoffi.anuario.media.PortraitProcessor
@@ -78,5 +79,22 @@ class MediaValidationTest {
         assertFalse(PortraitProcessor.isSafeInputDimensions(12_000, 12_000))
         assertFalse(PortraitProcessor.isSafeInputDimensions(0, 800))
         assertTrue(PortraitProcessor.computeSampleSize(12_000, 1000, 1f) >= 4)
+    }
+    @Test fun orientedSquareMapsBackToTheOriginalPixelRegion() {
+        val crop = CropRect(100, 300, 512)
+        val width = 3000
+        val height = 1000
+        assertEquals(1000 to 3000, PortraitProcessor.orientedBounds(width, height, ExifInterface.ORIENTATION_ROTATE_90))
+        assertEquals(CropRect(300, 388, 512),
+            PortraitProcessor.sourceCrop(width, height, ExifInterface.ORIENTATION_ROTATE_90, crop))
+        assertEquals(CropRect(2188, 100, 512),
+            PortraitProcessor.sourceCrop(width, height, ExifInterface.ORIENTATION_ROTATE_270, crop))
+        assertEquals(CropRect(300, 100, 512),
+            PortraitProcessor.sourceCrop(width, height, ExifInterface.ORIENTATION_TRANSPOSE, crop))
+        assertEquals(CropRect(2188, 388, 512),
+            PortraitProcessor.sourceCrop(width, height, ExifInterface.ORIENTATION_TRANSVERSE, crop))
+        val pano = PortraitProcessor.computeSquareCrop(16_384, 512, 1f, 1f, -1f)
+        assertEquals(CropRect(0, 0, 512), pano)
+        assertEquals(1, PortraitProcessor.computeSampleSize(pano.size, pano.size, 1f))
     }
 }

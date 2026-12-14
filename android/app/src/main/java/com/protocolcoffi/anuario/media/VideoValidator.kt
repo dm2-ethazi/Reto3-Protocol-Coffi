@@ -1,5 +1,8 @@
 package com.protocolcoffi.anuario.media
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -74,11 +77,10 @@ object VideoValidator {
     }
 
     /** Copia y lee el vídeo en el hilo del llamante. Usar Dispatchers.IO desde la UI. */
-    fun importFromUri(
+    suspend fun importFromUri(
         context: Context,
         uri: Uri,
-        displayName: String? = null,
-        protectedFile: File? = null
+        displayName: String? = null
     ): Result {
         var output: File? = null
         var keep = false
@@ -90,7 +92,6 @@ object VideoValidator {
             }
 
             val directory = File(context.cacheDir, "videos").apply { mkdirs() }
-            cleanupTempDir(directory, protectedFile)
 
             val requiredSpace = (declaredSize ?: (64L * 1024L * 1024L)) + MIN_FREE_STORAGE_BYTES
             if (directory.usableSpace < requiredSpace) {
@@ -100,11 +101,13 @@ object VideoValidator {
             val file = File.createTempFile("video_gallery_${System.currentTimeMillis()}_", ".mp4", directory)
             output = file
             val input = context.contentResolver.openInputStream(uri) ?: return unreadable()
+            val importContext = currentCoroutineContext()
             input.use {
                 file.outputStream().buffered().use { stream ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     var bytes = 0L
                     while (true) {
+                        importContext.ensureActive()
                         val count = input.read(buffer)
                         if (count < 0) break
                         bytes += count
@@ -114,6 +117,8 @@ object VideoValidator {
                 }
             }
             return validateLocalFile(file, displayName).also { keep = it is Result.Ok }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             return unreadable()
         } finally {
@@ -121,13 +126,6 @@ object VideoValidator {
         }
     }
 
-    fun cleanupTempDir(directory: File, keepFile: File? = null) {
-        directory.listFiles()?.forEach { candidate ->
-            if (candidate.isFile && candidate != keepFile) {
-                runCatching { candidate.delete() }
-            }
-        }
-    }
 
     private fun queryUriSize(context: Context, uri: Uri): Long? = runCatching {
         if (uri.scheme == "file") {

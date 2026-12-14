@@ -178,8 +178,8 @@
     <string name="settings_advanced_collapse">Hide advanced settings</string>
     <string name="settings_api_url">Server address</string>
     <string name="settings_token_new">New access key</string>
-    <string name="settings_token_new_placeholder">Leave blank to keep current key</string>
-    <string name="settings_token_hint">Your key is stored encrypted and is never shown again in the interface.</string>
+    <string name="settings_token_new_placeholder">Leave empty to keep the key for this server</string>
+    <string name="settings_token_hint">The stored key is protected and never displayed. To connect to a different server, enter a key for that server.</string>
     <string name="settings_security_active">Secure connection protected</string>
     <string name="settings_security_missing">Access setup required</string>
     <string name="settings_language">Language</string>
@@ -228,4 +228,15 @@
     <string name="close_portrait_cd">Close portrait</string>
     <string name="tab_anuario_compact">Index</string>
     <string name="tab_retrato_compact">Photo</string>
+    <string name="portrait_input_too_large">Choose a source image of 50 MB or less.</string>
+    <string name="crop_pan_left">Move image left</string>
+    <string name="crop_pan_right">Move image right</string>
+    <string name="crop_pan_up">Move image up</string>
+    <string name="crop_pan_down">Move image down</string>
+    <string name="settings_key_invalid">Enter a credential without spaces or unsupported characters (up to 256 characters).</string>
+    <string name="house_scan_continue">Search more pages</string>
+    <plurals name="house_scan_count">
+        <item quantity="one">%1$d character found so far</item>
+        <item quantity="other">%1$d characters found so far</item>
+    </plurals>
 </resources>
