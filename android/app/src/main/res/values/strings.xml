@@ -30,6 +30,7 @@
     <string name="empty_body">Prueba a limpiar el filtro de casa o a buscar otro nombre o alias.</string>
     <string name="clear_filters">Limpiar filtros</string>
     <string name="loading_label">Consultando /api/v1/characters…</string>
+    <string name="load_more">Cargar más (%1$d restantes)</string>
     <string name="meta_portrait">Retrato</string>
     <string name="meta_no_data">—</string>
     <string name="meta_video_seconds">%1$d s</string>
@@ -44,6 +45,7 @@
     <string name="error_generic_title">Servicio no disponible temporalmente</string>
     <string name="error_generic_body">El backend devolvió un error controlado sin perder tus datos locales.</string>
     <string name="error_code_line">%1$s · %2$s</string>
+    <string name="request_id_none">sin request_id</string>
     <string name="retry">Reintentar</string>
     <string name="open_settings">Abrir Ajustes</string>
     <string name="upload_offline">Sin conexión. La captura se mantiene en pantalla para reintentar.</string>
@@ -57,6 +59,9 @@
     <string name="record_video">Vídeo ≤ 60 s</string>
     <string name="set_location">Fijar GPS</string>
     <string name="aliases_label">Alias registrados</string>
+    <string name="species_label">Especie</string>
+    <string name="gender_label">Género</string>
+    <string name="patronus_label">Patronus</string>
     <string name="wand_label">Varita (TIPO_VARITA)</string>
     <string name="no_wand">Sin varita registrada</string>
     <string name="location_label">Lugar muggle favorito (TIPO_UBICACION)</string>
@@ -108,11 +113,13 @@
     <string name="video_too_large">El vídeo pesa %1$s MB y el máximo permitido es 64 MB.</string>
     <string name="video_success">Vídeo verificado por ffprobe y publicado en la ficha.</string>
     <string name="video_uploading">Subiendo clip…</string>
+    <string name="upload_progress">Subiendo clip… %1$d %% (5 MB por trozo)</string>
     <string name="permission_mic_title">Permiso de micrófono denegado</string>
     <string name="permission_mic_body">Puedes grabar sin audio o conceder el permiso del micrófono.</string>
     <string name="video_camera_title">Vista de la cámara</string>
     <string name="stop">Detener</string>
     <string name="video_playback_error">No se pudo cargar el vídeo desde la API.</string>
+    <string name="video_max_tag">Máx. 01:00</string>
 
     <!-- GPS -->
     <string name="gps_rules">FusedLocationProviderClient · rango lat [-90, 90], lon [-180, 180]</string>
@@ -126,6 +133,7 @@
     <string name="gps_datum">WGS84</string>
     <string name="gps_waiting">Esperando señal GPS…</string>
     <string name="gps_live">En directo · %1$s</string>
+    <string name="gps_live_short">Directo</string>
     <string name="gps_presets">Lugares de ejemplo</string>
     <string name="location_success">Ubicación compuesta actualizada en PostgreSQL y visible en la ficha.</string>
     <string name="location_range_error">Latitud debe estar en [-90, 90] y longitud en [-180, 180].</string>
@@ -138,7 +146,7 @@
     <!-- Ajustes -->
     <string name="settings_api_url">URL base del backend (/api/v1)</string>
     <string name="settings_token">Token Bearer del cliente Android</string>
-    <string name="settings_token_hint">Token propio del cliente Android (revocable sin afectar a JavaFX ni a Unity).</string>
+    <string name="settings_token_hint">Token propio del cliente Android (revocable sin afectar a JavaFX ni a Unity). Se guarda cifrado con Android Keystore.</string>
     <string name="settings_language">Idioma de la interfaz</string>
     <string name="settings_lang_es">Español (ES)</string>
     <string name="settings_lang_en">English (EN)</string>
@@ -146,8 +154,10 @@
     <string name="settings_footer_build">Kotlin Nativo · AGP 8.7 · compileSdk/targetSdk 35 · minSdk 26</string>
     <string name="settings_footer_data">Sin copia local del anuario; solo caché de imágenes.</string>
     <string name="settings_saved">Ajustes guardados.</string>
+    <string name="settings_save_btn">Guardar y conectar</string>
+    <string name="settings_url_invalid">Escribe una URL válida, por ejemplo https://coffi-relay.coffi-anuario.workers.dev/api/v1</string>
     <string name="health_checking">Comprobando /health…</string>
-    <string name="health_ok">API operativa · %1$d capas</string>
+    <string name="health_ok">API operativa · v%2$s · %1$d capas</string>
     <string name="health_layers">Capas: %1$s</string>
     <string name="health_fail">No se pudo contactar con /health: %1$s</string>
     <string name="token_show">Mostrar token</string>

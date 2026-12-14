@@ -54,7 +54,9 @@ object PortraitProcessor {
         }.getOrDefault(0)
         if (sniffed <= 0) return Result.Failed("No se pudo leer la imagen")
 
-        val mime = detectMime(sniff) ?: return Result.Unsupported
+        val detected = detectMime(sniff) ?: return Result.Unsupported
+        // El contrato solo acepta JPEG/PNG: WebP se transcodifica a JPEG antes de subir.
+        val mime = if (detected == "image/webp") "image/jpeg" else detected
         if (declaredMime != null && !declaredMime.startsWith("image/")) {
             // El servidor valida el MIME real, no la extensión: aquí igual.
             return Result.Unsupported

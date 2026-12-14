@@ -1,23 +1,31 @@
 package com.protocolcoffi.anuario.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit
 
 /**
- * Cliente HTTP único del anuario. Ningún cliente conoce PostgreSQL ni BaseX:
- * todo pasa por /api/v1 con Authorization: Bearer (contrato §2, §3).
+ * Cliente HTTP único del anuario.
+ *
+ * Ninguna pantalla conoce PostgreSQL ni BaseX: todo pasa por `/api/v1` con
+ * `Authorization: Bearer` (contrato §2, §3). Coil reutiliza el mismo [OkHttpClient] para
+ * descargar retratos y vídeos con la cabecera ya puesta.
  */
 object ApiHttp {
+
     @Volatile
     var token: String = ""
 
@@ -36,6 +44,14 @@ object ApiHttp {
     }
 }
 
+/**
+ * Endpoints de `/api/v1` y traducción de errores al contrato.
+ *
+ * Todas las funciones son `suspend` y ejecutan la llamada en [Dispatchers.IO]. El vídeo se
+ * envía con la **subida reanudable de 5 MB por trozo** que define el contrato (§4.7):
+ * `POST /uploads` abre la sesión, cada `PUT /uploads/{id}?offset=` añade un trozo y
+ * `PUT /characters/{slug}/video` publica la sesión ya completa.
+ */
 class AnuarioApi {
 
     suspend fun listCharacters(
@@ -43,7 +59,7 @@ class AnuarioApi {
         query: String,
         house: String?,
         page: Int = 1,
-        size: Int = 25
+        size: Int = DEFAULT_PAGE_SIZE
     ): CharacterPage = withContext(Dispatchers.IO) {
         val url = buildUrl(baseUrl, "/characters") {
             if (query.isNotBlank()) addQueryParameter("q", query.trim())
@@ -59,47 +75,98 @@ class AnuarioApi {
         }
     }
 
-    suspend fun getCharacter(baseUrl: String, slug: String): Personaje = withContext(Dispatchers.IO) {
-        val body = execute(Request.Builder().url(buildUrl(baseUrl, "/characters/$slug")).get().build())
-        try {
-            parsePersonajeDetalle(body)
-        } catch (e: JSONException) {
-            throw ApiException("INTERNAL_ERROR", 200, null, e.message ?: "JSON inesperado")
+    suspend fun getCharacter(baseUrl: String, slug: String): Personaje =
+        withContext(Dispatchers.IO) {
+            val body = execute(
+                Request.Builder().url(buildUrl(baseUrl, "/characters/$slug")).get().build()
+            )
+            try {
+                parsePersonaje(body)
+            } catch (e: JSONException) {
+                throw ApiException("INTERNAL_ERROR", 200, null, e.message ?: "JSON inesperado")
+            }
         }
-    }
 
+    /**
+     * `PUT /characters/{slug}/portrait` con el binario y el origen `camara`/`galeria`.
+     *
+     * @param origen valor del enum del contrato (§6.1); `null` deja que el backend use su
+     *   valor por defecto.
+     */
     suspend fun uploadPortrait(
         baseUrl: String,
         slug: String,
-        bytes: ByteArray,
-        mime: String
+        file: File,
+        mime: String,
+        origen: String? = null
     ): PortraitUpload = withContext(Dispatchers.IO) {
+        val url = buildUrl(baseUrl, "/characters/$slug/portrait") {
+            if (origen == ORIGEN_CAMARA || origen == ORIGEN_GALERIA) {
+                addQueryParameter("origen", origen)
+            }
+        }
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, "/characters/$slug/portrait"))
-            .put(bytes.toRequestBody(mime.toMediaTypeOrNull()))
+            .url(url)
+            .put(file.asRequestBody(mime.toMediaTypeOrNull()))
             .build()
         val body = execute(request)
         PortraitUpload(
             sha256 = body.text("sha256"),
-            ancho = (body.number("ancho") ?: body.number("width"))?.toInt(),
-            alto = (body.number("alto") ?: body.number("height"))?.toInt()
+            ancho = body.number("ancho")?.toInt(),
+            alto = body.number("alto")?.toInt()
         )
     }
 
+    /**
+     * Sube un MP4 con la sesión reanudable del contrato.
+     *
+     * @param onProgress fracción `0..1` de bytes confirmados por el servidor.
+     */
     suspend fun uploadVideo(
         baseUrl: String,
         slug: String,
-        bytes: ByteArray
+        file: File,
+        onProgress: (Float) -> Unit = {}
     ): VideoUpload = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url(buildUrl(baseUrl, "/characters/$slug/video"))
-            .put(bytes.toRequestBody("video/mp4".toMediaTypeOrNull()))
-            .build()
-        val body = execute(request)
-        VideoUpload(
-            duracionS = (body.number("duracion_s") ?: body.number("duracion"))?.toInt(),
-            sha256 = body.text("sha256")
-        )
+        val total = file.length().coerceAtLeast(1L)
+        val session = openUpload(baseUrl, slug, total)
+        try {
+            var offset = 0L
+            RandomAccessFile(file, "r").use { raf ->
+                while (offset < total) {
+                    if (!currentCoroutineContext().isActive) {
+                        throw ApiException(
+                            "UPLOAD_CANCELLED", 0, null, "Subida cancelada por el usuario"
+                        )
+                    }
+                    val length = minOf(session.chunkSize.toLong(), total - offset).toInt()
+                    val buffer = ByteArray(length)
+                    raf.seek(offset)
+                    raf.readFully(buffer)
+                    putChunk(baseUrl, session.subidaId, offset, buffer)
+                    offset += length
+                    onProgress(offset.toFloat() / total.toFloat())
+                }
+            }
+            val body = execute(
+                Request.Builder()
+                    .url(buildUrl(baseUrl, "/characters/$slug/video"))
+                    .put(
+                        JSONObject()
+                            .put("subida_id", session.subidaId)
+                            .toString()
+                            .toRequestBody(JSON_MEDIA_TYPE)
+                    )
+                    .build()
+            )
+            VideoUpload(
+                duracionS = body.number("duracion_s")?.toInt(),
+                sha256 = body.text("sha256")
+            )
+        } catch (e: Throwable) {
+            runCatching { discardUpload(baseUrl, session.subidaId) }
+            throw if (e is ApiException) e else networkError(e)
+        }
     }
 
     suspend fun putLocation(
@@ -126,6 +193,7 @@ class AnuarioApi {
         )
     }
 
+    /** `GET /health` vive en la raíz del backend, fuera de `/api/v1`, y no pide token. */
     suspend fun health(baseUrl: String): Health = withContext(Dispatchers.IO) {
         val body = execute(
             Request.Builder().url(SettingsStore.healthUrl(baseUrl)).get().build(),
@@ -134,8 +202,44 @@ class AnuarioApi {
         parseHealth(body)
     }
 
-    fun mediaUrl(baseUrl: String, slug: String, tipo: String): String =
-        buildUrl(baseUrl, "/characters/$slug/media/$tipo")
+    // --- Subida reanudable (§4.7) -----------------------------------------------------
+
+    private fun openUpload(baseUrl: String, slug: String, bytesTotal: Long): UploadSession {
+        val json = JSONObject()
+            .put("slug", slug)
+            .put("tipo", MediaUrls.VIDEO)
+            .put("bytes_total", bytesTotal)
+        val body = execute(
+            Request.Builder()
+                .url(buildUrl(baseUrl, "/uploads"))
+                .post(json.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+        )
+        val id = body.text("subida_id")
+            ?: throw ApiException("INTERNAL_ERROR", 201, null, "Sin subida_id en la sesión")
+        return UploadSession(
+            subidaId = id,
+            chunkSize = body.number("chunk_size")?.toInt() ?: DEFAULT_CHUNK_BYTES
+        )
+    }
+
+    private fun putChunk(baseUrl: String, subidaId: String, offset: Long, bytes: ByteArray) {
+        val url = buildUrl(baseUrl, "/uploads/$subidaId") {
+            addQueryParameter("offset", offset.toString())
+        }
+        execute(
+            Request.Builder()
+                .url(url)
+                .put(bytes.toRequestBody(OCTET_MEDIA_TYPE))
+                .build()
+        )
+    }
+
+    private fun discardUpload(baseUrl: String, subidaId: String) {
+        execute(
+            Request.Builder().url(buildUrl(baseUrl, "/uploads/$subidaId")).delete().build()
+        )
+    }
 
     private fun buildUrl(
         baseUrl: String,
@@ -152,12 +256,7 @@ class AnuarioApi {
         val response = try {
             ApiHttp.client.newCall(request).execute()
         } catch (e: IOException) {
-            throw ApiException(
-                code = "NETWORK_UNAVAILABLE",
-                httpStatus = 0,
-                requestId = null,
-                message = e.message ?: "Sin conexión"
-            )
+            throw networkError(e)
         }
 
         response.use { res ->
@@ -165,7 +264,8 @@ class AnuarioApi {
             if (!res.isSuccessful) {
                 val error = runCatching { JSONObject(raw) }.getOrNull()
                 throw ApiException(
-                    code = error?.text("code") ?: if (res.code == 401) "UNAUTHORIZED" else "INTERNAL_ERROR",
+                    code = error?.text("code")
+                        ?: if (res.code == 401 && requireAuth) "UNAUTHORIZED" else "INTERNAL_ERROR",
                     httpStatus = res.code,
                     requestId = error?.text("request_id"),
                     message = error?.text("message") ?: res.message
@@ -180,10 +280,22 @@ class AnuarioApi {
         }
     }
 
-    @Suppress("unused")
-    private fun JSONArray.toList(): List<String> = (0 until length()).map { optString(it) }
+    private fun networkError(e: Throwable) = ApiException(
+        code = "NETWORK_UNAVAILABLE",
+        httpStatus = 0,
+        requestId = null,
+        message = e.message ?: "Sin conexión"
+    )
 
-    private companion object {
-        val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaTypeOrNull()
+    private data class UploadSession(val subidaId: String, val chunkSize: Int)
+
+    companion object {
+        const val ORIGEN_CAMARA = "camara"
+        const val ORIGEN_GALERIA = "galeria"
+
+        private const val DEFAULT_PAGE_SIZE = 25
+        private const val DEFAULT_CHUNK_BYTES = 5 * 1024 * 1024
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaTypeOrNull()
+        private val OCTET_MEDIA_TYPE = "application/octet-stream".toMediaTypeOrNull()
     }
 }

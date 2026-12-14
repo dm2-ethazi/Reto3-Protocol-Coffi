@@ -1,9 +1,9 @@
 package com.protocolcoffi.anuario.ui
 
-import com.protocolcoffi.anuario.data.SettingsStore
-
 /** Filtros del anuario: todas, las cuatro casas y «Sin casa» (casa NULL). */
 object HouseFilter {
+
+    /** Valor especial que la UI envía para pedir los personajes sin casa. */
     const val NONE = "NONE"
 
     data class Option(val value: String?)
@@ -17,14 +17,3 @@ object HouseFilter {
         Option(NONE)
     )
 }
-
-/** URL de los medios servidos por la API con Range/ETag. */
-object MediaUrls {
-    @Volatile
-    var baseUrl: String = SettingsStore.DEFAULT_API_URL
-
-    fun of(slug: String, tipo: String): String =
-        SettingsStore.normalizeBaseUrl(baseUrl) + "/characters/$slug/media/$tipo"
-}
-
-fun mediaUrlFor(slug: String, tipo: String): String = MediaUrls.of(slug, tipo)

@@ -9,6 +9,13 @@ import com.protocolcoffi.anuario.data.SettingsStore
 import com.protocolcoffi.anuario.ui.AppRoot
 import com.protocolcoffi.anuario.ui.theme.AnuarioTheme
 
+/**
+ * Actividad única de la app.
+ *
+ * Aplica el idioma guardado (ES/EN) antes de componer y delega toda la interfaz en
+ * [AppRoot]. Es `AppCompatActivity` porque `AppCompatDelegate` necesita un contexto con
+ * preferencias por app para cambiar de idioma sin reiniciar.
+ */
 class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {

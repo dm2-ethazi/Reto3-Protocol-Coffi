@@ -54,7 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,15 +62,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.protocolcoffi.anuario.R
-import com.protocolcoffi.anuario.ui.AppState
 import com.protocolcoffi.anuario.ui.AppViewModel
-import com.protocolcoffi.anuario.ui.OpOutcome
 import com.protocolcoffi.anuario.ui.components.CharacterPicker
 import com.protocolcoffi.anuario.ui.components.Feedback
 import com.protocolcoffi.anuario.ui.components.FeedbackCard
 import com.protocolcoffi.anuario.ui.components.PermissionPanel
 import com.protocolcoffi.anuario.ui.components.PrimaryButton
 import com.protocolcoffi.anuario.ui.components.SecondaryButton
+import com.protocolcoffi.anuario.ui.components.toFeedback
+import com.protocolcoffi.anuario.ui.state.AppState
+import com.protocolcoffi.anuario.ui.state.OpOutcome
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import kotlinx.coroutines.delay
 import java.io.File
@@ -117,6 +118,7 @@ fun VideoScreen(
     var clip by remember { mutableStateOf<Clip?>(null) }
     var feedback by remember { mutableStateOf<Feedback?>(null) }
     var uploading by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0f) }
     var playing by remember { mutableStateOf(false) }
 
     val previewView = remember {
@@ -249,6 +251,14 @@ fun VideoScreen(
         recordingActive = true
     }
 
+    // Cambiar de personaje detiene la grabación y descarta el clip anterior.
+    LaunchedEffect(selectedSlug) {
+        if (recordingActive) stopRecording()
+        clip = null
+        playing = false
+        feedback = null
+    }
+
     LaunchedEffect(recordingActive) {
         if (recordingActive) {
             while (recordingActive) {
@@ -315,7 +325,10 @@ fun VideoScreen(
                                                     factory = { ctx ->
                             VideoView(ctx).apply {
                                 setVideoPath(clip?.file?.absolutePath)
-                                setOnCompletionListener { playing = false }
+                                setOnCompletionListener { view ->
+                                    playing = false
+                                    view.seekTo(0)
+                                }
                                 setOnErrorListener { _, _, _ -> true }
                             }
                         },
@@ -401,7 +414,7 @@ fun VideoScreen(
                     )
                 }
                 Text(
-                    text = "maxDuration(60_000)",
+                    text = stringResource(R.string.video_max_tag),
                     color = AnuarioColors.Pergamino.copy(alpha = 0.8f),
                     fontSize = 9.sp,
                     modifier = Modifier
@@ -418,16 +431,6 @@ fun VideoScreen(
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Text(
-                    text = clip?.file?.name ?: "video_magico.mp4",
-                    color = AnuarioColors.Pergamino,
-                    fontSize = 10.sp,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(AnuarioColors.Tinta.copy(alpha = 0.5f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                )
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -510,21 +513,18 @@ fun VideoScreen(
                     val current = clip ?: return@PrimaryButton
                     val slug = selectedSlug ?: return@PrimaryButton
                     uploading = true
+                    progress = 0f
                     feedback = null
-                    vm.uploadVideo(slug, current.file) { outcome ->
+                    vm.uploadVideo(
+                        slug = slug,
+                        file = current.file,
+                        onProgress = { fraction -> progress = fraction }
+                    ) { outcome ->
                         uploading = false
-                        feedback = when (outcome) {
-                            OpOutcome.Ok -> Feedback(
-                                ok = true,
-                                text = context.getString(R.string.video_success)
-                            )
-                            is OpOutcome.Failure -> Feedback(
-                                ok = false,
-                                text = outcome.serverMessage ?: outcome.code,
-                                code = "${outcome.httpStatus} ${outcome.code}" +
-                                    (outcome.requestId?.let { " · $it" } ?: "")
-                            )
-                        }
+                        feedback = outcome.toFeedback(
+                            context,
+                            context.getString(R.string.video_success)
+                        )
                         if (outcome == OpOutcome.Ok) onOpenDetail(slug)
                     }
                 },
@@ -542,7 +542,14 @@ fun VideoScreen(
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(16.dp)
                 )
-                Text(stringResource(R.string.video_uploading), fontSize = 12.sp)
+                Text(
+                    text = if (progress > 0f) {
+                        stringResource(R.string.upload_progress, (progress * 100).toInt())
+                    } else {
+                        stringResource(R.string.video_uploading)
+                    },
+                    fontSize = 12.sp
+                )
             }
         }
 

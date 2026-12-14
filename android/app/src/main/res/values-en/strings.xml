@@ -30,6 +30,7 @@
     <string name="empty_body">Try clearing the house filter or searching for another name or alias.</string>
     <string name="clear_filters">Clear filters</string>
     <string name="loading_label">Fetching /api/v1/characters…</string>
+    <string name="load_more">Load more (%1$d left)</string>
     <string name="meta_portrait">Portrait</string>
     <string name="meta_no_data">—</string>
     <string name="meta_video_seconds">%1$d s</string>
@@ -44,6 +45,7 @@
     <string name="error_generic_title">Service temporarily unavailable</string>
     <string name="error_generic_body">The backend returned a controlled error without losing local state.</string>
     <string name="error_code_line">%1$s · %2$s</string>
+    <string name="request_id_none">no request_id</string>
     <string name="retry">Retry</string>
     <string name="open_settings">Open Settings</string>
     <string name="upload_offline">No network. Capture stays ready to retry.</string>
@@ -57,6 +59,9 @@
     <string name="record_video">Video ≤ 60 s</string>
     <string name="set_location">Set GPS</string>
     <string name="aliases_label">Registered aliases</string>
+    <string name="species_label">Species</string>
+    <string name="gender_label">Gender</string>
+    <string name="patronus_label">Patronus</string>
     <string name="wand_label">Wand (TIPO_VARITA)</string>
     <string name="no_wand">No wand recorded</string>
     <string name="location_label">Favorite Muggle place (TIPO_UBICACION)</string>
@@ -108,11 +113,13 @@
     <string name="video_too_large">Video size is %1$s MB; maximum allowed is 64 MB.</string>
     <string name="video_success">Video verified by ffprobe and published to the profile.</string>
     <string name="video_uploading">Uploading clip…</string>
+    <string name="upload_progress">Uploading clip… %1$d %% (5 MB chunks)</string>
     <string name="permission_mic_title">Microphone permission denied</string>
     <string name="permission_mic_body">You can record without audio or grant the microphone permission.</string>
     <string name="video_camera_title">Camera view</string>
     <string name="stop">Stop</string>
     <string name="video_playback_error">Could not load the video from the API.</string>
+    <string name="video_max_tag">Max 01:00</string>
 
     <!-- GPS -->
     <string name="gps_rules">FusedLocationProviderClient · lat range [-90, 90], lon [-180, 180]</string>
@@ -126,6 +133,7 @@
     <string name="gps_datum">WGS84</string>
     <string name="gps_waiting">Waiting for GPS signal…</string>
     <string name="gps_live">Live · %1$s</string>
+    <string name="gps_live_short">Live</string>
     <string name="gps_presets">Sample places</string>
     <string name="location_success">Composite location updated in PostgreSQL and visible on the profile.</string>
     <string name="location_range_error">Latitude must be within [-90, 90] and longitude within [-180, 180].</string>
@@ -138,7 +146,7 @@
     <!-- Settings -->
     <string name="settings_api_url">Backend Base URL (/api/v1)</string>
     <string name="settings_token">Android Client Bearer Token</string>
-    <string name="settings_token_hint">Android client token only (revocable without affecting JavaFX or Unity).</string>
+    <string name="settings_token_hint">Android client token only (revocable without affecting JavaFX or Unity). Stored encrypted with Android Keystore.</string>
     <string name="settings_language">Interface language</string>
     <string name="settings_lang_es">Español (ES)</string>
     <string name="settings_lang_en">English (EN)</string>
@@ -146,8 +154,10 @@
     <string name="settings_footer_build">Native Kotlin · AGP 8.7 · compileSdk/targetSdk 35 · minSdk 26</string>
     <string name="settings_footer_data">No local copy of the yearbook; image cache only.</string>
     <string name="settings_saved">Settings saved.</string>
+    <string name="settings_save_btn">Save &amp; connect</string>
+    <string name="settings_url_invalid">Enter a valid URL, e.g. https://coffi-relay.coffi-anuario.workers.dev/api/v1</string>
     <string name="health_checking">Checking /health…</string>
-    <string name="health_ok">API online · %1$d layers</string>
+    <string name="health_ok">API online · v%2$s · %1$d layers</string>
     <string name="health_layers">Layers: %1$s</string>
     <string name="health_fail">Could not reach /health: %1$s</string>
     <string name="token_show">Show token</string>

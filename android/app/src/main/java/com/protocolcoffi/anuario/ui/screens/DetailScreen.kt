@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,33 +39,43 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import coil.compose.AsyncImage
 import com.protocolcoffi.anuario.R
+import com.protocolcoffi.anuario.data.MediaUrls
 import com.protocolcoffi.anuario.data.Personaje
-import com.protocolcoffi.anuario.ui.AppState
+import com.protocolcoffi.anuario.data.mediaUrl
+import com.protocolcoffi.anuario.ui.components.ActionTile
 import com.protocolcoffi.anuario.ui.components.ErrorPanel
 import com.protocolcoffi.anuario.ui.components.FieldLabel
 import com.protocolcoffi.anuario.ui.components.HouseBadge
-import com.protocolcoffi.anuario.ui.components.PrimaryButton
+import com.protocolcoffi.anuario.ui.components.MediaImage
 import com.protocolcoffi.anuario.ui.components.SectionCard
-import com.protocolcoffi.anuario.ui.mediaUrlFor
+import com.protocolcoffi.anuario.ui.state.AppState
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import kotlinx.coroutines.delay
 import java.util.Locale
 
+/**
+ * Ficha del personaje.
+ *
+ * Reúne los datos del contrato (alias, varita, ubicación compuesta) y las tres acciones de
+ * captura. El retrato usa el `sha256` como clave de caché, así que una subida nueva se ve
+ * al volver a la ficha sin reiniciar la app.
+ */
 @Composable
 fun DetailScreen(
     state: AppState,
     personaje: Personaje?,
     onRetry: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenPortrait: (String) -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenGps: (String) -> Unit,
@@ -72,7 +84,12 @@ fun DetailScreen(
     if (personaje == null) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (state.detailError != null) {
-                ErrorPanel(error = state.detailError, onRetry = onRetry)
+                ErrorPanel(
+                    error = state.detailError,
+                    onRetry = onRetry,
+                    onOpenSettings = onOpenSettings,
+                    modifier = Modifier.padding(14.dp)
+                )
             } else {
                 CircularProgressIndicator(color = AnuarioColors.Verde)
             }
@@ -81,11 +98,13 @@ fun DetailScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(AnuarioColors.Pergamino),
+        modifier = modifier
+            .fillMaxSize()
+            .background(AnuarioColors.Pergamino),
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "header") {
             SectionCard {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
@@ -106,15 +125,17 @@ fun DetailScreen(
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        AsyncImage(
-                            model = mediaUrlFor(personaje.slug, "portrait"),
-                            contentDescription = stringResource(
-                                R.string.character_portrait_cd,
-                                personaje.nombre
-                            ),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        if (personaje.tieneRetrato) {
+                            MediaImage(
+                                url = mediaUrl(personaje.slug, MediaUrls.RETRATO),
+                                cacheKey = personaje.retratoSha256 ?: personaje.retratoRef,
+                                contentDescription = stringResource(
+                                    R.string.character_portrait_cd,
+                                    personaje.nombre
+                                ),
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                     Column(
                         modifier = Modifier.weight(1f),
@@ -124,7 +145,8 @@ fun DetailScreen(
                             text = personaje.nombre,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            lineHeight = 21.sp
+                            lineHeight = 21.sp,
+                            modifier = Modifier.semantics { heading() }
                         )
                         personaje.nombreOriginal
                             ?.takeIf { it != personaje.nombre }
@@ -144,16 +166,14 @@ fun DetailScreen(
                             HouseBadge(casa = personaje.casa)
                             personaje.vivo?.let { vivo ->
                                 Text(
-                                    text = stringResource(
-                                        if (vivo) R.string.alive else R.string.deceased
-                                    ),
+                                    text = stringResource(if (vivo) R.string.alive else R.string.deceased),
                                     fontSize = 12.sp,
                                     color = AnuarioColors.Tinta.copy(alpha = 0.75f)
                                 )
                             }
                         }
                         Text(
-                            text = personaje.rol ?: "—",
+                            text = personaje.rol ?: stringResource(R.string.meta_no_data),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = AnuarioColors.Verde
@@ -163,24 +183,27 @@ fun DetailScreen(
             }
         }
 
-        item {
+        item(key = "actions") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FieldLabel(stringResource(R.string.quick_actions), modifier = Modifier.padding(start = 2.dp))
+                FieldLabel(
+                    stringResource(R.string.quick_actions),
+                    modifier = Modifier.padding(start = 2.dp)
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(
-                        text = stringResource(R.string.update_portrait),
+                    ActionTile(
+                        label = stringResource(R.string.update_portrait),
                         icon = Icons.Filled.PhotoCamera,
                         onClick = { onOpenPortrait(personaje.slug) },
                         modifier = Modifier.weight(1f)
                     )
-                    PrimaryButton(
-                        text = stringResource(R.string.record_video),
+                    ActionTile(
+                        label = stringResource(R.string.record_video),
                         icon = Icons.Filled.Videocam,
                         onClick = { onOpenVideo(personaje.slug) },
                         modifier = Modifier.weight(1f)
                     )
-                    PrimaryButton(
-                        text = stringResource(R.string.set_location),
+                    ActionTile(
+                        label = stringResource(R.string.set_location),
                         icon = Icons.Filled.Place,
                         onClick = { onOpenGps(personaje.slug) },
                         modifier = Modifier.weight(1f)
@@ -189,21 +212,26 @@ fun DetailScreen(
             }
         }
 
-        item {
+        item(key = "description") {
             SectionCard {
                 Text(
-                    text = personaje.descripcion ?: "—",
+                    text = personaje.descripcion ?: stringResource(R.string.meta_no_data),
                     fontSize = 14.sp,
                     lineHeight = 20.sp
                 )
                 if (personaje.retratoRef != null) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(AnuarioColors.Dorado.copy(alpha = 0.25f)))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(AnuarioColors.Dorado.copy(alpha = 0.25f))
+                    )
                     Text(
                         text = stringResource(
                             R.string.portrait_trace,
                             personaje.retratoRef,
-                            personaje.retratoOrigen ?: "—",
-                            personaje.retratoSha256?.take(8) ?: "—"
+                            personaje.retratoOrigen ?: stringResource(R.string.meta_no_data),
+                            personaje.retratoSha256?.take(8) ?: stringResource(R.string.meta_no_data)
                         ),
                         fontSize = 11.sp,
                         color = AnuarioColors.Tinta.copy(alpha = 0.65f)
@@ -212,77 +240,50 @@ fun DetailScreen(
             }
         }
 
-        item {
+        item(key = "attributes") {
             SectionCard {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            Icons.Filled.Person,
-                            contentDescription = null,
-                            tint = AnuarioColors.Dorado,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            stringResource(R.string.aliases_label),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = AnuarioColors.Verde
-                        )
-                    }
+                    CardLabel(icon = Icons.Filled.Person, text = stringResource(R.string.aliases_label))
                     Text(
-                        text = personaje.alias.joinToString(" · ").ifEmpty { "—" },
+                        text = personaje.alias.joinToString(" · ")
+                            .ifEmpty { stringResource(R.string.meta_no_data) },
                         fontSize = 13.sp
                     )
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(AnuarioColors.Dorado.copy(alpha = 0.25f)))
+                Divider()
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            Icons.Filled.AutoAwesome,
-                            contentDescription = null,
-                            tint = AnuarioColors.Dorado,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            stringResource(R.string.wand_label),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = AnuarioColors.Verde
-                        )
-                    }
+                    CardLabel(icon = Icons.Filled.AutoAwesome, text = stringResource(R.string.wand_label))
                     Text(
                         text = personaje.varita?.resumen() ?: stringResource(R.string.no_wand),
                         fontSize = 13.sp
                     )
                 }
+                Divider()
+                // Campos de fuente del contrato que antes se descartaban al parsear.
+                KeyValueRow(
+                    label = stringResource(R.string.species_label),
+                    value = personaje.especie ?: stringResource(R.string.meta_no_data)
+                )
+                KeyValueRow(
+                    label = stringResource(R.string.gender_label),
+                    value = personaje.genero ?: stringResource(R.string.meta_no_data)
+                )
+                KeyValueRow(
+                    label = stringResource(R.string.patronus_label),
+                    value = personaje.patronus ?: stringResource(R.string.meta_no_data)
+                )
             }
         }
 
-        item {
+        item(key = "video") {
             SectionCard {
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Filled.Videocam,
-                        contentDescription = null,
-                        tint = AnuarioColors.Dorado,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        stringResource(R.string.video_card_title),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AnuarioColors.Verde
-                    )
-                }
+                CardLabel(
+                    icon = Icons.Filled.Videocam,
+                    text = stringResource(R.string.video_card_title)
+                )
                 if (personaje.tieneVideo) {
                     DetailVideoPlayer(
-                        url = mediaUrlFor(personaje.slug, "video"),
+                        url = mediaUrl(personaje.slug, MediaUrls.VIDEO),
                         token = state.token,
                         duracionS = personaje.videoDuracionS,
                         videoRef = personaje.videoRef
@@ -297,22 +298,9 @@ fun DetailScreen(
             }
         }
 
-        item {
+        item(key = "location") {
             SectionCard {
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Filled.Place,
-                        contentDescription = null,
-                        tint = AnuarioColors.Dorado,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        stringResource(R.string.location_label),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AnuarioColors.Verde
-                    )
-                }
+                CardLabel(icon = Icons.Filled.Place, text = stringResource(R.string.location_label))
                 val ubicacion = personaje.ubicacion
                 if (ubicacion != null) {
                     Text(ubicacion.nombreLugar, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -337,6 +325,60 @@ fun DetailScreen(
     }
 }
 
+/** Fila `etiqueta: valor` de los campos de fuente. */
+@Composable
+private fun KeyValueRow(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = AnuarioColors.Tinta.copy(alpha = 0.75f)
+        )
+        Text(text = value, fontSize = 12.sp, color = AnuarioColors.Tinta)
+    }
+}
+
+@Composable
+private fun CardLabel(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = AnuarioColors.Dorado,
+            modifier = Modifier.size(14.dp)
+        )
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = AnuarioColors.Verde
+        )
+    }
+}
+
+@Composable
+private fun Divider() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(AnuarioColors.Dorado.copy(alpha = 0.25f))
+    )
+}
+
+/**
+ * Reproductor del vídeo de presentación.
+ *
+ * `VideoView` reproduce con `Range` y la cabecera Bearer; el control es un único botón
+ * central (más claro que el botón de texto anterior) y la traza técnica queda como pie.
+ */
 @Composable
 private fun DetailVideoPlayer(url: String, token: String, duracionS: Int?, videoRef: String?) {
     val context = LocalContext.current
@@ -363,7 +405,7 @@ private fun DetailVideoPlayer(url: String, token: String, duracionS: Int?, video
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(160.dp)
+                .height(190.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(AnuarioColors.Tinta)
         ) {
@@ -387,49 +429,47 @@ private fun DetailVideoPlayer(url: String, token: String, duracionS: Int?, video
                         }
                     }.also { videoView = it }
                 },
-                update = { videoView = it },
                 modifier = Modifier.fillMaxSize()
             )
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(
-                            R.string.video_source_line,
-                            videoRef ?: "media/videos"
-                        ),
-                        fontSize = 10.sp,
-                        color = AnuarioColors.Pergamino.copy(alpha = 0.85f)
-                    )
-                    if (playbackError) {
-                        Text(
-                            text = stringResource(R.string.video_playback_error),
-                            fontSize = 10.sp,
-                            color = AnuarioColors.Pergamino.copy(alpha = 0.85f)
-                        )
+
+            IconButton(
+                onClick = {
+                    val view = videoView ?: return@IconButton
+                    if (playing) {
+                        view.pause()
+                        playing = false
+                    } else {
+                        view.start()
+                        playing = true
                     }
-                }
-                PrimaryButton(
-                    text = stringResource(
+                },
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(AnuarioColors.Tinta.copy(alpha = 0.55f))
+            ) {
+                Icon(
+                    imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(
                         if (playing) R.string.pause_video else R.string.play_video
                     ),
-                    icon = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    onClick = {
-                        val view = videoView ?: return@PrimaryButton
-                        if (playing) {
-                            view.pause()
-                            playing = false
-                        } else {
-                            view.start()
-                            playing = true
-                        }
-                    }
+                    tint = AnuarioColors.Pergamino,
+                    modifier = Modifier.size(28.dp)
                 )
             }
+
+            Text(
+                text = "${formatMs(positionMs)} / ${formatMs(durationMs)}",
+                color = AnuarioColors.Pergamino,
+                fontSize = 10.sp,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(AnuarioColors.Tinta.copy(alpha = 0.55f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
         }
 
         Box(
@@ -441,7 +481,9 @@ private fun DetailVideoPlayer(url: String, token: String, duracionS: Int?, video
         ) {
             val fraction = if (durationMs > 0) {
                 (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-            } else 0f
+            } else {
+                0f
+            }
             Box(
                 Modifier
                     .fillMaxWidth(fraction)
@@ -449,5 +491,28 @@ private fun DetailVideoPlayer(url: String, token: String, duracionS: Int?, video
                     .background(AnuarioColors.Dorado)
             )
         }
+
+        Text(
+            text = stringResource(
+                R.string.video_source_line,
+                videoRef ?: stringResource(R.string.meta_no_data)
+            ),
+            fontSize = 10.sp,
+            color = AnuarioColors.Tinta.copy(alpha = 0.65f)
+        )
+
+        if (playbackError) {
+            Text(
+                text = stringResource(R.string.video_playback_error),
+                fontSize = 11.sp,
+                color = AnuarioColors.Error
+            )
+        }
     }
+}
+
+/** `mm:ss` a partir de milisegundos, sin depender del locale del dispositivo. */
+private fun formatMs(milliseconds: Int): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0)) / 1000
+    return String.format(Locale.US, "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
 }

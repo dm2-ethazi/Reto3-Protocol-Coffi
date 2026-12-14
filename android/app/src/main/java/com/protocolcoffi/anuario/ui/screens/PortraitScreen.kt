@@ -50,7 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,9 +61,7 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.media.PortraitProcessor
-import com.protocolcoffi.anuario.ui.AppState
 import com.protocolcoffi.anuario.ui.AppViewModel
-import com.protocolcoffi.anuario.ui.OpOutcome
 import com.protocolcoffi.anuario.ui.components.CharacterPicker
 import com.protocolcoffi.anuario.ui.components.Feedback
 import com.protocolcoffi.anuario.ui.components.FeedbackCard
@@ -71,8 +69,12 @@ import com.protocolcoffi.anuario.ui.components.PermissionPanel
 import com.protocolcoffi.anuario.ui.components.PrimaryButton
 import com.protocolcoffi.anuario.ui.components.SecondaryButton
 import com.protocolcoffi.anuario.ui.components.dashedBorder
+import com.protocolcoffi.anuario.ui.components.toFeedback
+import com.protocolcoffi.anuario.ui.state.AppState
+import com.protocolcoffi.anuario.ui.state.OpOutcome
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -107,6 +109,14 @@ fun PortraitScreen(
     var feedback by remember { mutableStateOf<Feedback?>(null) }
     var uploading by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
+
+    // Al cambiar el personaje destino se descarta la captura anterior: así no se puede
+    // enviar por error el retrato de un alumno a la ficha de otro.
+    LaunchedEffect(selectedSlug) {
+        processed = null
+        sourceUri = null
+        feedback = null
+    }
 
     val previewView = remember {
         PreviewView(context).apply {
@@ -204,8 +214,11 @@ fun PortraitScreen(
         }
     }
 
-    LaunchedEffect(cropZoom, sourceUri) {
+    // El recorte se recalcula al mover el slider, con un retardo corto para no decodificar
+    // la imagen completa en cada fotograma del gesto (antes se hacía en cada tick).
+    LaunchedEffect(cropZoom) {
         val uri = sourceUri ?: return@LaunchedEffect
+        delay(160)
         val result = withContext(Dispatchers.IO) {
             PortraitProcessor.process(context, uri, cropZoom, processed?.nombre)
         }
@@ -473,23 +486,14 @@ fun PortraitScreen(
                     val slug = selectedSlug ?: return@PrimaryButton
                     uploading = true
                     feedback = null
+                    // `?origen=` del contrato: cámara o galería, según la pestaña activa.
                     vm.uploadPortrait(slug, file.file, file.mime, source) { outcome ->
                         uploading = false
-                        feedback = when (outcome) {
-                            OpOutcome.Ok -> Feedback(
-                                ok = true,
-                                text = context.getString(R.string.portrait_success)
-                            )
-                            is OpOutcome.Failure -> Feedback(
-                                ok = false,
-                                text = outcome.serverMessage ?: outcome.code,
-                                code = "${outcome.httpStatus} ${outcome.code}" +
-                                    (outcome.requestId?.let { " · $it" } ?: "")
-                            )
-                        }
-                        if (outcome == OpOutcome.Ok) {
-                            onOpenDetail(slug)
-                        }
+                        feedback = outcome.toFeedback(
+                            context,
+                            context.getString(R.string.portrait_success)
+                        )
+                        if (outcome == OpOutcome.Ok) onOpenDetail(slug)
                     }
                 },
                 modifier = Modifier.weight(1f)

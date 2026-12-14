@@ -57,9 +57,7 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.protocolcoffi.anuario.R
-import com.protocolcoffi.anuario.ui.AppState
 import com.protocolcoffi.anuario.ui.AppViewModel
-import com.protocolcoffi.anuario.ui.OpOutcome
 import com.protocolcoffi.anuario.ui.components.AnuarioTextField
 import com.protocolcoffi.anuario.ui.components.CharacterPicker
 import com.protocolcoffi.anuario.ui.components.Feedback
@@ -68,6 +66,9 @@ import com.protocolcoffi.anuario.ui.components.FieldLabel
 import com.protocolcoffi.anuario.ui.components.PermissionPanel
 import com.protocolcoffi.anuario.ui.components.PrimaryButton
 import com.protocolcoffi.anuario.ui.components.SecondaryButton
+import com.protocolcoffi.anuario.ui.components.toFeedback
+import com.protocolcoffi.anuario.ui.state.AppState
+import com.protocolcoffi.anuario.ui.state.OpOutcome
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -125,6 +126,12 @@ fun GpsScreen(
             latText = coord(ubicacion.latitud)
             lonText = coord(ubicacion.longitud)
             placeName = ubicacion.nombreLugar
+        } else {
+            // Sin ubicación guardada no se arrastran las coordenadas del personaje anterior.
+            val preset = PRESETS.first()
+            latText = coord(preset.lat)
+            lonText = coord(preset.lon)
+            placeName = preset.nombre
         }
         followGps = false
         feedback = null
@@ -281,13 +288,12 @@ fun GpsScreen(
                         ) {
                             Icon(
                                 Icons.Filled.MyLocation,
-                                contentDescription = stringResource(R.string.gps_live, ""),
+                                contentDescription = stringResource(R.string.gps_live_short),
                                 tint = if (followGps) AnuarioColors.Pergamino else AnuarioColors.Verde,
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = if (followGps) stringResource(R.string.gps_live, "")
-                                    .trim().trimEnd('·').trim()
+                                text = if (followGps) stringResource(R.string.gps_live_short)
                                 else "GPS",
                                 color = if (followGps) AnuarioColors.Pergamino else AnuarioColors.Verde,
                                 fontSize = 10.sp
@@ -315,6 +321,7 @@ fun GpsScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            FieldLabel(stringResource(R.string.gps_presets))
             PRESETS.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     row.forEach { preset ->
@@ -416,18 +423,10 @@ fun GpsScreen(
                             feedback = null
                             vm.saveLocation(slug, lat, lon, name) { outcome ->
                                 saving = false
-                                feedback = when (outcome) {
-                                    OpOutcome.Ok -> Feedback(
-                                        ok = true,
-                                        text = context.getString(R.string.location_success)
-                                    )
-                                    is OpOutcome.Failure -> Feedback(
-                                        ok = false,
-                                        text = outcome.serverMessage ?: outcome.code,
-                                        code = "${outcome.httpStatus} ${outcome.code}" +
-                                            (outcome.requestId?.let { " · $it" } ?: "")
-                                    )
-                                }
+                                feedback = outcome.toFeedback(
+                                    context,
+                                    context.getString(R.string.location_success)
+                                )
                                 if (outcome == OpOutcome.Ok) onOpenDetail(slug)
                             }
                         }

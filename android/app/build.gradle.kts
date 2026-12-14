@@ -1,8 +1,20 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// La URL y el token de desarrollo NO viven en el repositorio: se leen de local.properties,
+// que está ignorado por git. Dentro del APK el token se guarda cifrado con Android Keystore.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun String.asBuildConfigString(): String =
+    "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 android {
     namespace = "com.protocolcoffi.anuario"
@@ -15,6 +27,20 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         resourceConfigurations += listOf("es", "en")
+
+        buildConfigField(
+            "String",
+            "DEFAULT_API_URL",
+            localProperties.getProperty(
+                "anuario.apiUrl",
+                "https://coffi-relay.coffi-anuario.workers.dev/api/v1"
+            ).trim().asBuildConfigString()
+        )
+        buildConfigField(
+            "String",
+            "DEFAULT_API_TOKEN",
+            localProperties.getProperty("anuario.token", "").trim().asBuildConfigString()
+        )
     }
 
     buildTypes {
@@ -38,6 +64,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {

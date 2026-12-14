@@ -23,14 +23,22 @@ data class Ubicacion(
     val nombreLugar: String
 )
 
-/** Ficha operativa servida por GET /api/v1/characters y /characters/{slug}. */
+/**
+ * Ficha operativa servida por GET /api/v1/characters y /characters/{slug}.
+ *
+ * Reproduce el schema `Personaje` del contrato. `retratoSha256` no viene en la ficha: se
+ * rellena en memoria con la respuesta de `PUT /portrait` para invalidar la caché de Coil.
+ */
 data class Personaje(
     val slug: String,
     val nombre: String,
     val nombreOriginal: String?,
+    val especie: String?,
+    val genero: String?,
     val casa: String?,
     val rol: String?,
     val descripcion: String?,
+    val patronus: String?,
     val vivo: Boolean?,
     val alias: List<String>,
     val varita: Varita?,
@@ -39,7 +47,8 @@ data class Personaje(
     val retratoOrigen: String?,
     val retratoSha256: String?,
     val videoRef: String?,
-    val videoDuracionS: Int?
+    val videoDuracionS: Int?,
+    val actualizadoEn: String?
 ) {
     val tieneRetrato: Boolean get() = retratoRef != null || retratoSha256 != null
     val tieneVideo: Boolean get() = videoRef != null || (videoDuracionS ?: 0) > 0
@@ -52,9 +61,18 @@ data class CharacterPage(
     val total: Int
 )
 
+/** Una capa de persistencia del backend (`json`, `csv`, `xml`, `binary`, `relational`). */
+data class CapaEstado(
+    val nombre: String,
+    val estado: String,
+    val detalle: String?
+)
+
+/** Respuesta de `GET /health`: estado global, versión y estado de cada capa. */
 data class Health(
     val estado: String,
-    val capas: List<String>
+    val version: String?,
+    val capas: List<CapaEstado>
 )
 
 data class PortraitUpload(
@@ -155,9 +173,12 @@ internal fun parsePersonaje(json: JSONObject): Personaje {
         slug = json.text("slug") ?: json.text("id") ?: "",
         nombre = json.text("nombre") ?: json.text("name") ?: "",
         nombreOriginal = json.text("nombre_original"),
+        especie = json.text("especie"),
+        genero = json.text("genero"),
         casa = casa,
         rol = json.text("rol") ?: json.text("role"),
         descripcion = json.text("descripcion") ?: json.text("description"),
+        patronus = json.text("patronus"),
         vivo = json.bool("vivo"),
         alias = alias,
         varita = parseVarita(json),
@@ -166,7 +187,8 @@ internal fun parsePersonaje(json: JSONObject): Personaje {
         retratoOrigen = json.text("retrato_origen"),
         retratoSha256 = json.text("retrato_sha256"),
         videoRef = json.text("video_ref"),
-        videoDuracionS = (json.number("video_duracion_s") ?: json.number("duracion_s"))?.toInt()
+        videoDuracionS = json.number("video_duracion_s")?.toInt(),
+        actualizadoEn = json.text("actualizado_en")
     )
 }
 
@@ -186,22 +208,33 @@ internal fun parseCharacterPage(body: JSONObject): CharacterPage {
     )
 }
 
-internal fun parsePersonajeDetalle(body: JSONObject): Personaje {
-    val wrapped = body.optJSONObject("item") ?: body.optJSONObject("data") ?: body
-    return parsePersonaje(wrapped)
-}
-
+/**
+ * Parsea `GET /health`.
+ *
+ * `capas` es un objeto `{nombre: {estado, detalle}}` en el contrato; se acepta también el
+ * formato plano antiguo para no romper contra backends sin actualizar.
+ */
 internal fun parseHealth(body: JSONObject): Health {
     val estado = body.text("estado") ?: body.text("status") ?: "desconocido"
-    val layers = mutableListOf<String>()
-    val capas = body.opt("capas")
-    when (capas) {
+    val version = body.text("version")
+    val layers = mutableListOf<CapaEstado>()
+    when (val capas = body.opt("capas")) {
         is JSONObject -> capas.keys().forEach { key ->
-            val value = capas.opt(key)
-            layers += if (value is Boolean) "$key: ${if (value) "ok" else "error"}" else "$key: $value"
+            when (val value = capas.opt(key)) {
+                is JSONObject -> layers += CapaEstado(
+                    nombre = key,
+                    estado = value.text("estado") ?: "desconocido",
+                    detalle = value.text("detalle")
+                )
+                is Boolean -> layers += CapaEstado(key, if (value) "ok" else "down", null)
+                null -> Unit
+                else -> layers += CapaEstado(key, value.toString(), null)
+            }
         }
-        is JSONArray -> for (i in 0 until capas.length()) layers += capas.optString(i)
-        is String -> if (capas.isNotBlank()) layers += capas
+        is JSONArray -> for (i in 0 until capas.length()) {
+            layers += CapaEstado(capas.optString(i), "ok", null)
+        }
+        is String -> if (capas.isNotBlank()) layers += CapaEstado(capas, "ok", null)
     }
-    return Health(estado, layers)
+    return Health(estado, version, layers)
 }
