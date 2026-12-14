@@ -3,6 +3,7 @@ package com.protocolcoffi.anuario.media
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.provider.OpenableColumns
 import java.io.File
 import java.util.Locale
 
@@ -10,6 +11,7 @@ object VideoValidator {
     const val MAX_DURATION_MS = 60_000L
     const val MAX_DURATION_TOLERANCE_MS = MAX_DURATION_MS
     const val MAX_ORIGINAL_BYTES = 200L * 1024L * 1024L
+    private const val MIN_FREE_STORAGE_BYTES = 32L * 1024L * 1024L
 
     data class ValidatedVideo(
         val file: File,
@@ -72,11 +74,29 @@ object VideoValidator {
     }
 
     /** Copia y lee el vídeo en el hilo del llamante. Usar Dispatchers.IO desde la UI. */
-    fun importFromUri(context: Context, uri: Uri, displayName: String? = null): Result {
+    fun importFromUri(
+        context: Context,
+        uri: Uri,
+        displayName: String? = null,
+        protectedFile: File? = null
+    ): Result {
         var output: File? = null
         var keep = false
         try {
+            // Rechaza vídeos de > 200 MB antes de copiar un solo byte a caché.
+            val declaredSize = queryUriSize(context, uri)
+            if (declaredSize != null && declaredSize > MAX_ORIGINAL_BYTES) {
+                return Result.TooLarge(formatMegabytes(declaredSize))
+            }
+
             val directory = File(context.cacheDir, "videos").apply { mkdirs() }
+            cleanupTempDir(directory, protectedFile)
+
+            val requiredSpace = (declaredSize ?: (64L * 1024L * 1024L)) + MIN_FREE_STORAGE_BYTES
+            if (directory.usableSpace < requiredSpace) {
+                return unreadable()
+            }
+
             val file = File.createTempFile("video_gallery_${System.currentTimeMillis()}_", ".mp4", directory)
             output = file
             val input = context.contentResolver.openInputStream(uri) ?: return unreadable()
@@ -100,6 +120,26 @@ object VideoValidator {
             if (!keep) output?.delete()
         }
     }
+
+    fun cleanupTempDir(directory: File, keepFile: File? = null) {
+        directory.listFiles()?.forEach { candidate ->
+            if (candidate.isFile && candidate != keepFile) {
+                runCatching { candidate.delete() }
+            }
+        }
+    }
+
+    private fun queryUriSize(context: Context, uri: Uri): Long? = runCatching {
+        if (uri.scheme == "file") {
+            return@runCatching uri.path?.let { File(it).takeIf(File::isFile)?.length() }
+        }
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else null
+            } else null
+        }
+    }.getOrNull()
 
     fun formatMegabytes(bytes: Long): String =
         String.format(Locale.US, "%.1f", bytes / 1048576.0)

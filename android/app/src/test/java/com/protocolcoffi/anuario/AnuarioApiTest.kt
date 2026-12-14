@@ -36,13 +36,14 @@ class AnuarioApiTest {
 
     @Before fun setUp() {
         originalToken = ApiHttp.token
-        ApiHttp.token = TOKEN
         server.start()
-        baseUrl = server.url("/api/v1").toString()
+        baseUrl = "http://127.0.0.1:${server.port}/api/v1"
+        ApiHttp.configureSession(baseUrl, TOKEN)
     }
 
     @After fun tearDown() {
         ApiHttp.token = originalToken
+        ApiHttp.setAuthorizedBaseUrl(null)
         server.shutdown()
         client.connectionPool.evictAll()
         client.dispatcher.executorService.shutdown()
@@ -214,6 +215,71 @@ class AnuarioApiTest {
         assertEquals("NETWORK_UNAVAILABLE", error.code)
         assertEquals(0, error.httpStatus)
         assertFalse(error.stackTraceToString().contains(TOKEN))
+    }
+
+    @Test fun rejectsPathTraversalSlugsBeforeSendingHttp() = runTest {
+        listOf("../admin", "harry/../../secret", "luna?x=1", "luna#frag", "..", ".", " ")
+            .forEach { badSlug ->
+                val error = runCatching { api.getCharacter(baseUrl, badSlug) }
+                    .exceptionOrNull() as ApiException
+                assertEquals("VALIDATION_ERROR", error.code)
+            }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test fun pinsAuthorizationHeaderStrictlyToConfiguredOrigin() = runTest {
+        val foreignServer = MockWebServer()
+        foreignServer.start()
+        try {
+            foreignServer.enqueue(MockResponse().setBody("ok"))
+            val foreignUrl = "http://127.0.0.1:${foreignServer.port}/steal"
+            assertTrue(ApiHttp.authHeadersFor(foreignUrl).isEmpty())
+            assertEquals("Bearer $TOKEN", ApiHttp.authHeadersFor("$baseUrl/characters/luna/media/video")["Authorization"])
+
+            val req = Request.Builder().url(foreignUrl).build()
+            ApiHttp.client.newCall(req).execute().close()
+            val recorded = checkNotNull(foreignServer.takeRequest(5, TimeUnit.SECONDS))
+            assertNull("Bearer token must NEVER be sent to another origin", recorded.getHeader("Authorization"))
+        } finally {
+            foreignServer.shutdown()
+        }
+    }
+
+    @Test fun parsesRateLimit429WithClampedRetryAfter() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(429)
+                .setHeader("Retry-After", "12")
+                .setBody("""{"code":"RATE_LIMITED","message":"Slow down"}""")
+        )
+        val error = runCatching { api.getCharacter(baseUrl, "luna") }
+            .exceptionOrNull() as ApiException
+        assertEquals(429, error.httpStatus)
+        assertEquals("RATE_LIMITED", error.code)
+        assertEquals(12, error.retryAfterSeconds)
+        request()
+    }
+
+    @Test fun ignoresTinyMaliciousChunkSizeFromServer() = runTest {
+        respond("""{"subida_id":"session-1","chunk_size":1}""", 201)
+        respond("{}")
+        respond("""{"duracion_s":10,"sha256":"xyz"}""")
+        val file = video(200)
+        val result = api.uploadVideo(baseUrl, "luna", file)
+        assertEquals(10, result.duracionS)
+        assertEquals("POST", request().method)
+        checkChunk(request(), 0, 200)
+        assertEquals("PUT", request().method)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test fun rejectsOversizedJsonResponseWithoutOom() = runTest {
+        val hugeBody = "x".repeat((AnuarioApi.MAX_JSON_RESPONSE_BYTES + 1024L).toInt())
+        respond(hugeBody, 200)
+        val error = runCatching { api.getCharacter(baseUrl, "luna") }
+            .exceptionOrNull() as ApiException
+        assertEquals("INTERNAL_ERROR", error.code)
+        request()
     }
 
     private fun respond(body: String, status: Int = 200) {

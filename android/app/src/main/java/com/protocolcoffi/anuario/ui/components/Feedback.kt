@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -35,32 +36,41 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
 import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
 
-/** Mensaje de resultado de una acción (subida, guardado…) listo para pintar. */
+/** Mensaje de resultado de una acción (subida, guardado…) sin jerga técnica expuesta. */
 data class Feedback(
     val ok: Boolean,
     val text: String,
-    val code: String? = null
+    val reference: String? = null
 )
 
-/** Traduce el resultado del ViewModel a un mensaje localizado con traza del contrato. */
+/** Traduce el resultado del ViewModel a un mensaje claro y localizado para el usuario final. */
 fun OpOutcome.toFeedback(context: Context, successText: String): Feedback = when (this) {
     OpOutcome.Ok -> Feedback(ok = true, text = successText)
     is OpOutcome.Failure -> {
-        val localizedText = when (code) {
-            "UPLOAD_CANCELLED" -> context.getString(R.string.video_upload_cancelled)
-            "UPLOAD_IN_PROGRESS" -> context.getString(R.string.upload_in_progress)
-            "NETWORK_UNAVAILABLE" -> context.getString(R.string.upload_offline)
-            else -> serverMessage?.takeIf { it.isNotBlank() }
-                ?: context.getString(R.string.error_generic_title)
+        val localizedText = when {
+            code == "UPLOAD_CANCELLED" -> context.getString(R.string.video_upload_cancelled)
+            code == "UPLOAD_IN_PROGRESS" -> context.getString(R.string.upload_in_progress)
+            code == "NETWORK_UNAVAILABLE" || httpStatus == 0 -> context.getString(R.string.upload_offline)
+            code == "RATE_LIMITED" || httpStatus == 429 -> context.getString(
+                R.string.error_rate_limit_body,
+                (retryAfterSeconds ?: 15).coerceAtLeast(1)
+            )
+            code == "UNAUTHORIZED" || httpStatus == 401 || httpStatus == 403 ->
+                context.getString(R.string.error_token_body)
+            code == "PAYLOAD_TOO_LARGE" || httpStatus == 413 ->
+                context.getString(R.string.error_file_too_large)
+            code == "UNSUPPORTED_MEDIA_TYPE" || httpStatus == 415 ->
+                context.getString(R.string.error_unsupported_media)
+            code == "NOT_FOUND" || httpStatus == 404 ->
+                context.getString(R.string.error_not_found)
+            code == "VALIDATION_ERROR" || httpStatus == 422 ->
+                context.getString(R.string.error_validation_generic)
+            else -> context.getString(R.string.error_generic_body)
         }
         Feedback(
             ok = false,
             text = localizedText,
-            code = buildString {
-                if (httpStatus > 0) append(httpStatus).append(' ')
-                append(code)
-                requestId?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
-            }
+            reference = requestId?.takeIf { it.isNotBlank() }
         )
     }
 }
@@ -112,11 +122,11 @@ fun FeedbackCard(feedback: Feedback, modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Medium,
                     color = AnuarioColors.Tinta
                 )
-                feedback.code?.let {
+                feedback.reference?.let { ref ->
                     Text(
-                        text = it,
+                        text = stringResource(R.string.error_support_ref, ref),
                         style = AnuarioTextStyles.TabularMeta,
-                        color = accent
+                        color = AnuarioColors.TintaTerciaria
                     )
                 }
             }

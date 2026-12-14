@@ -2,9 +2,11 @@ package com.protocolcoffi.anuario.ui.screens
 
 import androidx.compose.foundation.layout.heightIn
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,6 +78,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.protocolcoffi.anuario.R
@@ -107,6 +111,7 @@ import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.withContext
 
@@ -148,9 +153,20 @@ fun PortraitScreen(
     var processing by remember { mutableStateOf(false) }
     var cropZoom by remember { mutableFloatStateOf(1f) }
     var feedback by remember { mutableStateOf<Feedback?>(null) }
-    var uploading by remember { mutableStateOf(false) }
-    var cameraError by remember { mutableStateOf<String?>(null) }
+    val uploading = state.uploadingPortrait
+    var cameraError by remember { mutableStateOf(false) }
     var previousSlug by remember { mutableStateOf(selectedSlug) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                cameraGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                    PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     fun clearPhoto() {
         sourceCameraFile?.delete()
@@ -188,10 +204,16 @@ fun PortraitScreen(
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     LaunchedEffect(sourcePhoto) {
         val photo = sourcePhoto ?: return@LaunchedEffect
-        snapshotFlow { cropZoom }.debounce(160).collect { zoom ->
+        snapshotFlow { cropZoom }.debounce(160).collectLatest { zoom ->
             processing = true
             val result = withContext(Dispatchers.IO) {
-                PortraitProcessor.process(context, photo.uri, zoom, photo.name)
+                PortraitProcessor.process(
+                    context = context,
+                    uri = photo.uri,
+                    zoom = zoom,
+                    displayName = photo.name,
+                    protectedFile = vm.activePortraitUploadFile
+                )
             }
             when (result) {
                 is PortraitProcessor.Result.Ok -> {
@@ -199,18 +221,26 @@ fun PortraitScreen(
                     processedZoom = zoom
                     feedback = null
                 }
-                is PortraitProcessor.Result.TooSmall -> feedback = Feedback(
-                    false, context.getString(R.string.portrait_too_small, result.side), "VALIDATION_ERROR"
-                )
-                is PortraitProcessor.Result.TooLarge -> feedback = Feedback(
-                    false, context.getString(R.string.portrait_too_large, result.megabytes), "MEDIA_TOO_LARGE"
-                )
-                is PortraitProcessor.Result.Unsupported -> feedback = Feedback(
-                    false, context.getString(R.string.portrait_unsupported), "MEDIA_TYPE_UNSUPPORTED"
-                )
-                is PortraitProcessor.Result.Failed -> feedback = Feedback(
-                    false, context.getString(R.string.portrait_read_error), "VALIDATION_ERROR"
-                )
+                is PortraitProcessor.Result.TooSmall -> {
+                    processed = null
+                    processedZoom = null
+                    feedback = Feedback(false, context.getString(R.string.portrait_too_small, result.side))
+                }
+                is PortraitProcessor.Result.TooLarge -> {
+                    processed = null
+                    processedZoom = null
+                    feedback = Feedback(false, context.getString(R.string.portrait_too_large, result.megabytes))
+                }
+                is PortraitProcessor.Result.Unsupported -> {
+                    processed = null
+                    processedZoom = null
+                    feedback = Feedback(false, context.getString(R.string.portrait_unsupported))
+                }
+                is PortraitProcessor.Result.Failed -> {
+                    processed = null
+                    processedZoom = null
+                    feedback = Feedback(false, context.getString(R.string.portrait_read_error))
+                }
             }
             processing = false
         }
@@ -264,15 +294,15 @@ fun PortraitScreen(
                         capture
                     )
                     imageCapture = capture
-                    cameraError = null
-                } catch (e: Exception) {
-                    cameraError = e.message ?: e.javaClass.simpleName
+                    cameraError = false
+                } catch (_: Exception) {
+                    cameraError = true
                 }
             }, executor)
             onDispose {
                 disposed = true
                 imageCapture = null
-                cameraError = null
+                cameraError = false
                 cameraProvider?.unbind(*boundUseCases.toTypedArray())
             }
         }
@@ -307,7 +337,7 @@ fun PortraitScreen(
                     file.delete()
                     if (captureFile != file) return
                     captureFile = null
-                    feedback = Feedback(false, context.getString(R.string.portrait_read_error), "CAMERA_ERROR")
+                    feedback = Feedback(false, context.getString(R.string.portrait_read_error))
                 }
             }
         )
@@ -360,8 +390,23 @@ fun PortraitScreen(
                     if (permissionAsked) R.string.permission_denied_body
                     else R.string.permission_camera_body
                 ),
-                primaryLabel = stringResource(R.string.grant_permission),
-                onPrimary = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
+                primaryLabel = stringResource(
+                    if (permissionAsked) R.string.open_app_settings else R.string.grant_permission
+                ),
+                onPrimary = {
+                    if (permissionAsked) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null)
+                                )
+                            )
+                        }
+                    } else {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                },
                 secondaryLabel = stringResource(R.string.use_gallery),
                 onSecondary = { source = "galeria" }
             )
@@ -480,9 +525,9 @@ fun PortraitScreen(
                 }
             }
 
-            cameraError?.let {
+            if (cameraError) {
                 Text(
-                    text = stringResource(R.string.camera_error, it),
+                    text = stringResource(R.string.camera_error_generic),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = AnuarioColors.Error,
@@ -575,21 +620,18 @@ fun PortraitScreen(
             if (info != null && valid) {
                 Text(
                     text = stringResource(
-                        R.string.file_meta,
-                        info.nombre,
-                        info.mime,
+                        R.string.portrait_file_summary,
+                        info.formatLabel,
+                        info.ancho,
+                        info.alto,
                         info.megabytes
                     ),
+                    style = AnuarioTextStyles.TabularMeta,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AnuarioColors.Tinta,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AnuarioColors.Verde,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${info.ancho} × ${info.alto} px",
-                    style = AnuarioTextStyles.TabularMeta,
-                    color = AnuarioColors.TintaSecundaria
                 )
             } else {
                 Text(
@@ -633,10 +675,8 @@ fun PortraitScreen(
                     val file = processed ?: return@PrimaryButton
                     val origin = sourcePhoto?.origin ?: return@PrimaryButton
                     val slug = selectedSlug ?: return@PrimaryButton
-                    uploading = true
                     feedback = null
                     vm.uploadPortrait(slug, file.file, file.mime, origin) { outcome ->
-                        uploading = false
                         feedback = outcome.toFeedback(
                             context,
                             context.getString(R.string.portrait_success)

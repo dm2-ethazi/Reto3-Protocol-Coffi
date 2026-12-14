@@ -96,6 +96,10 @@ fun AnuarioScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = onRetry,
+    onClearFilters: () -> Unit = {
+        onQueryChange("")
+        onHouseChange(null)
+    },
     reducedMotion: Boolean = false
 ) {
     val showInitialSkeleton = state.loading && !state.loadingMore && state.error == null
@@ -145,9 +149,7 @@ fun AnuarioScreen(
                             R.plurals.results_count,
                             state.total,
                             state.characters.size,
-                            state.total,
-                            state.page,
-                            state.size
+                            state.total
                         ),
                         style = AnuarioTextStyles.TabularMeta,
                         color = AnuarioColors.TintaSecundaria
@@ -193,10 +195,7 @@ fun AnuarioScreen(
                         title = stringResource(R.string.empty_title),
                         body = stringResource(R.string.empty_body),
                         actionLabel = stringResource(R.string.clear_filters),
-                        onAction = {
-                            onQueryChange("")
-                            onHouseChange(null)
-                        }
+                        onAction = onClearFilters
                     )
                 }
             }

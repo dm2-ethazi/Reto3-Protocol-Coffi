@@ -150,8 +150,9 @@ fun PortraitLightboxDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        val window = (LocalView.current.parent as DialogWindowProvider).window
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
+            if (window == null) return@SideEffect
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             val attributes = window.attributes

@@ -124,7 +124,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                         personaje = state.detail?.takeIf { it.slug == currentDest.slug }
                             ?: state.characters.firstOrNull { it.slug == currentDest.slug }
                             ?: state.pickerCharacters.firstOrNull { it.slug == currentDest.slug },
-                        onRetry = { vm.openDetail(currentDest.slug) },
+                        onRetry = { vm.openDetail(currentDest.slug, force = true) },
                         onOpenSettings = navigator::openSettings,
                         onOpenPortrait = { slug ->
                             vm.selectCharacter(slug)
@@ -149,6 +149,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                             onHouseChange = vm::setHouse,
                             onLoadMore = vm::loadMore,
                             onSelect = navigator::openDetail,
+                            onClearFilters = vm::clearFilters,
                             onRetry = { vm.loadCharacters() },
                             onOpenSettings = navigator::openSettings
                         )

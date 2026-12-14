@@ -7,32 +7,36 @@ import com.protocolcoffi.anuario.data.SettingsStore
 /**
  * Error de la API ya normalizado para la interfaz.
  *
- * Conserva `code`, estado HTTP y `request_id` del contrato técnico v3.5 (§2.4) para que
- * cualquier pantalla muestre la misma traza sin volver a interpretar el JSON de error.
+ * La interfaz traduce cada error a mensajes comprensibles para el usuario final; solo muestra
+ * una referencia discreta de soporte si el servidor incluye un `request_id` real.
  */
 data class AppError(
     val code: String,
     val httpStatus: Int,
     val requestId: String?,
-    val serverMessage: String?
+    val serverMessage: String?,
+    val retryAfterSeconds: Int? = null
 ) {
-    /** El backend ha rechazado la cabecera `Authorization: Bearer`. */
-    val isAuthError: Boolean get() = code == "UNAUTHORIZED" || httpStatus == 401
+    /** El backend ha rechazado la autenticación del cliente. */
+    val isAuthError: Boolean get() = code == "UNAUTHORIZED" || httpStatus == 401 || httpStatus == 403
 
     /** No se ha podido llegar al backend (sin red, DNS, timeout, URL inválida…). */
     val isNetworkError: Boolean get() = code == "NETWORK_UNAVAILABLE" || httpStatus == 0
+
+    /** El servidor o el cliente limitaron temporalmente las solicitudes repetidas. */
+    val isRateLimitError: Boolean get() = code == "RATE_LIMITED" || httpStatus == 429
 }
 
 /**
  * Estado inmutable que consumen todas las pantallas.
  *
- * Hay un único `AppState` para toda la app: la navegación vive en
- * [com.protocolcoffi.anuario.ui.navigation.AppNavigator] y el estado de cámara o GPS es local
- * a cada pantalla, de modo que cambiar de pestaña no arrastra recursos pesados.
+ * Nunca contiene el token en claro: solo indicadores de estado (`hasToken`, `isTokenEncrypted`)
+ * y un contador `authEpoch` para refrescar sesiones multimedia cuando cambian los ajustes.
  */
 data class AppState(
     val apiUrl: String = SettingsStore.DEFAULT_API_URL,
-    val token: String = "",
+    val hasToken: Boolean = false,
+    val authEpoch: Int = 0,
     val language: String = "es",
     val characters: List<Personaje> = emptyList(),
     val total: Int = 0,
@@ -48,13 +52,17 @@ data class AppState(
     val detailLoading: Boolean = false,
     val detailError: AppError? = null,
     val health: Health? = null,
-    val healthError: String? = null,
+    val healthError: AppError? = null,
     val checkingHealth: Boolean = false,
     val refreshing: Boolean = false,
     val pickerCharacters: List<Personaje> = emptyList(),
     val pickerLoading: Boolean = false,
     val isTokenEncrypted: Boolean = true,
+    val uploadingPortrait: Boolean = false,
+    val uploadingVideo: Boolean = false,
+    val videoUploadProgress: Float = 0f,
     val activeVideoUploadCancelable: Boolean = false,
+    val savingLocation: Boolean = false,
     val houseFilteredLocal: Boolean = false
 ) {
     override fun toString(): String = "AppState(page=$page, total=$total, loading=$loading)"
@@ -75,6 +83,7 @@ sealed interface OpOutcome {
         val code: String,
         val httpStatus: Int,
         val requestId: String?,
-        val serverMessage: String?
+        val serverMessage: String?,
+        val retryAfterSeconds: Int? = null
     ) : OpOutcome
 }

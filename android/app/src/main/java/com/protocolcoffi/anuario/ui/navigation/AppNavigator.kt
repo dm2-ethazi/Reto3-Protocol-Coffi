@@ -12,8 +12,7 @@ enum class TabId { ANUARIO, RETRATO, VIDEO, GPS }
  * Destino único de la app.
  *
  * La navegación es deliberadamente plana (sin `navigation-compose`): un destino raíz por
- * pestaña y dos pantallas hijas, [Detail] y [Settings]. Así el botón «atrás» del sistema y
- * el de la cabecera comparten exactamente la misma lógica.
+ * pestaña y dos pantallas hijas, [Detail] y [Settings].
  */
 sealed interface AppDestination {
     data class Tab(val tab: TabId) : AppDestination
@@ -24,7 +23,7 @@ sealed interface AppDestination {
     fun tabOrNull(): TabId? = (this as? Tab)?.tab
 }
 
-/** Guarda la pila completa en rememberSaveable. */
+/** Guarda la pila completa en rememberSaveable con profundidad acotada y escape seguro de delimitadores. */
 class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) {
 
     var current: AppDestination by mutableStateOf(initial)
@@ -39,6 +38,8 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
     /** Estamos en una pestaña raíz (no en ficha ni ajustes). */
     val isRoot: Boolean get() = current is AppDestination.Tab
 
+    internal val depth: Int get() = backStack.size + 1
+
     fun selectTab(tab: TabId) {
         backStack = emptyList()
         current = AppDestination.Tab(tab)
@@ -50,7 +51,20 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
 
     private fun open(destination: AppDestination) {
         if (destination == current) return
-        backStack = backStack + current
+        val existingIndex = backStack.indexOf(destination)
+        if (existingIndex >= 0) {
+            backStack = backStack.take(existingIndex)
+            current = destination
+            return
+        }
+        val nextStack = backStack + current
+        backStack = if (nextStack.size > MAX_BACKSTACK) {
+            val root = nextStack.firstOrNull { it is AppDestination.Tab }
+            val tail = nextStack.takeLast(MAX_BACKSTACK - if (root != null) 1 else 0)
+            if (root != null && tail.firstOrNull() != root) listOf(root) + tail else tail
+        } else {
+            nextStack
+        }
         current = destination
     }
 
@@ -64,13 +78,24 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
 
     private fun AppDestination.encodeDestination(): String = when (this) {
         is AppDestination.Tab -> "tab:${tab.name}"
-        is AppDestination.Detail -> "detail:$slug"
+        is AppDestination.Detail -> "detail:${escapeSegment(slug)}"
         AppDestination.Settings -> "settings"
     }
 
     companion object {
+        internal const val MAX_BACKSTACK = 32
+
+        private fun escapeSegment(value: String): String =
+            value.replace("%", "%25").replace("#", "%23")
+
+        private fun unescapeSegment(value: String): String =
+            value.replace("%23", "#").replace("%25", "%")
+
         private fun decodeDestination(raw: String): AppDestination? = when {
-            raw.startsWith("detail:") -> AppDestination.Detail(raw.removePrefix("detail:"))
+            raw.startsWith("detail:") -> {
+                val slug = unescapeSegment(raw.removePrefix("detail:"))
+                if (slug.isEmpty()) null else AppDestination.Detail(slug)
+            }
             raw == "settings" -> AppDestination.Settings
             raw.startsWith("tab:") -> AppDestination.Tab(
                 runCatching { TabId.valueOf(raw.removePrefix("tab:")) }.getOrDefault(TabId.ANUARIO)
@@ -79,7 +104,7 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
         }
 
         fun decode(raw: String): AppNavigator {
-            val parts = raw.split('#')
+            val parts = raw.split('#').takeLast(MAX_BACKSTACK + 1)
             val navigator = AppNavigator(
                 decodeDestination(parts.last()) ?: AppDestination.Tab(TabId.ANUARIO)
             )

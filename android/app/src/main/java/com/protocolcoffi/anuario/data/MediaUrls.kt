@@ -1,11 +1,11 @@
 package com.protocolcoffi.anuario.data
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
 /**
  * URL de los medios servidos por la API (`GET /characters/{slug}/media/{tipo}`).
  *
- * Es la única fuente de verdad para retratos y vídeos: la comparte el listado, la ficha,
- * Coil y `VideoView`. El `tipo` es el enum del contrato (`retrato`/`video`), no un nombre
- * libre. El token no se compone aquí; lo añade el interceptor de [ApiHttp].
+ * Usa `HttpUrl.Builder.addPathSegment` y valida `slug` y `tipo` para evitar inyección de rutas.
  */
 object MediaUrls {
 
@@ -18,8 +18,19 @@ object MediaUrls {
     @Volatile
     var baseUrl: String = SettingsStore.DEFAULT_API_URL
 
-    fun of(slug: String, tipo: String): String =
-        SettingsStore.normalizeBaseUrl(baseUrl) + "/characters/$slug/media/$tipo"
+    fun of(slug: String, tipo: String): String {
+        val safeTipo = if (tipo == RETRATO || tipo == VIDEO) tipo else RETRATO
+        val safeSlug = slug.trim()
+        if (!AnuarioApi.isValidPathSegment(safeSlug)) return ""
+        val parsed = SettingsStore.normalizeBaseUrl(baseUrl).toHttpUrlOrNull() ?: return ""
+        return parsed.newBuilder()
+            .addPathSegment("characters")
+            .addPathSegment(safeSlug)
+            .addPathSegment("media")
+            .addPathSegment(safeTipo)
+            .build()
+            .toString()
+    }
 }
 
 /** Atajo para las pantallas: `mediaUrl(slug, MediaUrls.RETRATO)`. */

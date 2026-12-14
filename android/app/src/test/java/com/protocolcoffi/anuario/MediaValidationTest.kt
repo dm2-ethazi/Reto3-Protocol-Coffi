@@ -60,4 +60,12 @@ class MediaValidationTest {
         assertEquals(ValidationResult.InvalidName, LocationHelper.validate("0", "0", " a "))
         assertEquals(ValidationResult.InvalidName, LocationHelper.validate("0", "0", "x".repeat(101)))
     }
+
+    @Test fun guardsAgainstDecompressionBombsAndExtremeAspectRatios() {
+        assertTrue(PortraitProcessor.isSafeInputDimensions(4000, 3000))
+        assertFalse(PortraitProcessor.isSafeInputDimensions(50_000, 600))
+        assertFalse(PortraitProcessor.isSafeInputDimensions(12_000, 12_000))
+        assertFalse(PortraitProcessor.isSafeInputDimensions(0, 800))
+        assertTrue(PortraitProcessor.computeSampleSize(12_000, 1000, 1f) >= 4)
+    }
 }

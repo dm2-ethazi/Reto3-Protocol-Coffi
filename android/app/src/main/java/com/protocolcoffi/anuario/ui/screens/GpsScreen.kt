@@ -3,9 +3,12 @@ package com.protocolcoffi.anuario.ui.screens
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
+import android.net.Uri
 import android.os.Looper
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
@@ -125,8 +128,9 @@ fun GpsScreen(
     var placeName by remember { mutableStateOf("Vitoria-Gasteiz") }
     var followGps by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<Feedback?>(null) }
-    var saving by remember { mutableStateOf(false) }
+    val saving = state.savingLocation
     var requestedCoordinates by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var lastGeocodeTapMs by remember { mutableStateOf(0L) }
     var validateForm by remember { mutableStateOf(false) }
     var loadedSlug by remember { mutableStateOf<String?>(null) }
     var userEdited by remember { mutableStateOf(false) }
@@ -137,11 +141,27 @@ fun GpsScreen(
     var locationGranted by remember {
         mutableStateOf(hasLocationPermission(context))
     }
+    var permissionAsked by remember { mutableStateOf(false) }
+
+    LaunchedEffect(active) {
+        if (!active && followGps) followGps = false
+    }
+
+    DisposableEffect(lifecycle, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                locationGranted = hasLocationPermission(context)
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
         locationGranted = hasLocationPermission(context)
+        permissionAsked = true
         followGps = locationGranted
     }
 
@@ -207,8 +227,13 @@ fun GpsScreen(
                 feedback = Feedback(false, context.getString(R.string.gps_unavailable))
             }
             try {
-                client.requestLocationUpdates(LocationRequest.Builder(priority, 2000L).build(),
-                    callback, Looper.getMainLooper()).addOnFailureListener { unavailable() }
+                val request = LocationRequest.Builder(priority, 2_500L)
+                    .setMinUpdateDistanceMeters(5f)
+                    .setMaxUpdateDelayMillis(5_000L)
+                    .setDurationMillis(120_000L)
+                    .build()
+                client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+                    .addOnFailureListener { unavailable() }
                 client.lastLocation.addOnSuccessListener(::applyLocation)
             } catch (_: SecurityException) {
                 unavailable()
@@ -281,14 +306,27 @@ fun GpsScreen(
             PermissionPanel(
                 title = stringResource(R.string.permission_location_title),
                 body = stringResource(R.string.permission_location_body),
-                primaryLabel = stringResource(R.string.grant_permission),
+                primaryLabel = stringResource(
+                    if (permissionAsked) R.string.open_app_settings else R.string.grant_permission
+                ),
                 onPrimary = {
-                    locationLauncher.launch(
-                        arrayOf(
-                            Manifest.permission.ACCESS_FINE_LOCATION,
-                            Manifest.permission.ACCESS_COARSE_LOCATION
+                    if (permissionAsked) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null)
+                                )
+                            )
+                        }
+                    } else {
+                        locationLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
                         )
-                    )
+                    }
                 }
             )
         }
@@ -383,7 +421,7 @@ fun GpsScreen(
                         value = latText,
                         onValueChange = {
                             userEdited = true
-                            latText = it
+                            latText = it.filter { ch -> !ch.isISOControl() }.take(24)
                             followGps = false
                             requestedCoordinates = null
                         },
@@ -405,7 +443,7 @@ fun GpsScreen(
                         value = lonText,
                         onValueChange = {
                             userEdited = true
-                            lonText = it
+                            lonText = it.filter { ch -> !ch.isISOControl() }.take(24)
                             followGps = false
                             requestedCoordinates = null
                         },
@@ -438,7 +476,8 @@ fun GpsScreen(
                     value = placeName,
                     onValueChange = {
                         userEdited = true
-                        placeName = it
+                        placeName = it.filter { ch -> !ch.isISOControl() && ch.category != CharCategory.FORMAT }
+                            .take(100)
                         requestedCoordinates = null
                     },
                     isError = validateForm && !nameValid,
@@ -462,12 +501,15 @@ fun GpsScreen(
                 icon = Icons.Filled.Search,
                 enabled = !geocoding && !saving,
                 onClick = {
+                    val now = System.nanoTime() / 1_000_000L
+                    if (now - lastGeocodeTapMs < 1_500L) return@SecondaryButton
                     val lat = LocationHelper.parseCoordinate(latText)
                     val lon = LocationHelper.parseCoordinate(lonText)
                     if (lat == null || lon == null || !latValid || !lonValid) {
                         validateForm = true
                         feedback = Feedback(false, rangeError)
                     } else {
+                        lastGeocodeTapMs = now
                         feedback = null
                         requestedCoordinates = lat to lon
                     }
@@ -485,10 +527,8 @@ fun GpsScreen(
                         LocationHelper.ValidationResult.InvalidName -> feedback = Feedback(false, nameError)
                         is LocationHelper.ValidationResult.Valid -> {
                             val slug = selectedSlug ?: return@PrimaryButton
-                            saving = true
                             feedback = null
                             vm.saveLocation(slug, result.lat, result.lon, result.name) { outcome ->
-                                saving = false
                                 feedback = outcome.toFeedback(context, context.getString(R.string.location_success))
                                 if (outcome == OpOutcome.Ok) onOpenDetail(slug)
                             }

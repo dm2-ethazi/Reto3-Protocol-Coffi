@@ -5,21 +5,30 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
-import java.io.FileOutputStream
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
  * Recorte 1:1 + reescalado + compresión del autorretrato antes de enviarlo.
  * Reglas del contrato §4.7: JPEG/PNG, lado >= 512 px y máximo 8 MB.
+ *
+ * Incluye defensas frente a bombas de descompresión (dimensiones o megapíxeles extremos)
+ * y archivos de entrada sobredimensionados.
  */
 object PortraitProcessor {
 
     const val MIN_SIDE = 512
     const val MAX_BYTES = 8L * 1024L * 1024L
     const val TARGET_SIDE = 1024
+
+    internal const val MAX_RAW_INPUT_BYTES = 50L * 1024L * 1024L
+    internal const val MAX_INPUT_DIMENSION = 16_384
+    internal const val MAX_INPUT_PIXELS = 100_000_000L
+    internal const val MAX_DECODED_DIMENSION = 4_096
 
     data class Processed(
         val file: File,
@@ -34,6 +43,9 @@ object PortraitProcessor {
                 val value = bytes / 1048576.0
                 return if (value < 0.1) "<0.1" else String.format(java.util.Locale.US, "%.1f", value)
             }
+
+        val formatLabel: String
+            get() = if (mime == "image/png") "PNG" else "JPEG"
     }
 
     sealed interface Result {
@@ -57,13 +69,40 @@ object PortraitProcessor {
     internal fun computeOutputSide(cropSide: Int, maxSide: Int = TARGET_SIDE): Int =
         min(cropSide, maxSide)
 
+    internal fun isSafeInputDimensions(width: Int, height: Int): Boolean {
+        if (width <= 0 || height <= 0) return false
+        if (width > MAX_INPUT_DIMENSION || height > MAX_INPUT_DIMENSION) return false
+        return width.toLong() * height.toLong() <= MAX_INPUT_PIXELS
+    }
+
+    internal fun computeSampleSize(width: Int, height: Int, zoom: Float): Int {
+        val effectiveSide = computeSquareCrop(width, height, zoom).size
+        val longestSide = max(width, height)
+        var sample = 1
+        while (effectiveSide / sample / 2 > TARGET_SIDE || longestSide / sample > MAX_DECODED_DIMENSION) {
+            sample *= 2
+        }
+        return sample
+    }
+
     @Synchronized
-    fun process(context: Context, uri: Uri, zoom: Float, displayName: String?): Result {
+    fun process(
+        context: Context,
+        uri: Uri,
+        zoom: Float,
+        displayName: String?,
+        protectedFile: File? = null
+    ): Result {
         val resolver = context.contentResolver
         val bitmaps = mutableListOf<Bitmap>()
         var output: File? = null
         var keep = false
         try {
+            val declaredSize = queryUriSize(context, uri)
+            if (declaredSize != null && declaredSize > MAX_RAW_INPUT_BYTES) {
+                return Result.TooLarge(VideoValidator.formatMegabytes(declaredSize))
+            }
+
             val header = resolver.openInputStream(uri)?.use { stream ->
                 val bytes = ByteArray(12)
                 var length = 0
@@ -80,14 +119,13 @@ object PortraitProcessor {
 
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                return Result.Failed("Imagen ilegible")
+            if (!isSafeInputDimensions(bounds.outWidth, bounds.outHeight)) {
+                return Result.Failed("Dimensiones de imagen no válidas")
             }
             val effectiveSide = computeSquareCrop(bounds.outWidth, bounds.outHeight, zoom).size
             if (effectiveSide < MIN_SIDE) return Result.TooSmall(effectiveSide)
 
-            var sample = 1
-            while (effectiveSide / sample / 2 > TARGET_SIDE) sample *= 2
+            val sample = computeSampleSize(bounds.outWidth, bounds.outHeight, zoom)
             val options = BitmapFactory.Options().apply { inSampleSize = sample }
             val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                 ?: return Result.Failed("No se pudo decodificar la imagen")
@@ -129,7 +167,7 @@ object PortraitProcessor {
             if (bytes > MAX_BYTES) return Result.TooLarge(VideoValidator.formatMegabytes(bytes))
 
             keep = true
-            dir.listFiles()?.filter { it.isFile && it != file }?.forEach { it.delete() }
+            dir.listFiles()?.filter { it.isFile && it != file && it != protectedFile }?.forEach { it.delete() }
             val name = displayName?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: file.name
             return Result.Ok(Processed(file, name, mime, target, target, bytes))
         } catch (_: Exception) {
@@ -141,6 +179,18 @@ object PortraitProcessor {
             if (!keep) output?.delete()
         }
     }
+
+    private fun queryUriSize(context: Context, uri: Uri): Long? = runCatching {
+        if (uri.scheme == "file") {
+            return@runCatching uri.path?.let { File(it).takeIf(File::isFile)?.length() }
+        }
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else null
+            } else null
+        }
+    }.getOrNull()
 
     private fun exifMatrix(orientation: Int?): Matrix = Matrix().apply {
         when (orientation) {

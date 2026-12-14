@@ -144,7 +144,7 @@ fun ParchmentMapCard(
                         color = if (followGps) AnuarioColors.Verde else AnuarioColors.TintaSecundaria
                     )
                     Text(
-                        text = stringResource(R.string.gps_datum),
+                        text = stringResource(R.string.gps_source),
                         style = AnuarioTextStyles.Eyebrow
                     )
                 }

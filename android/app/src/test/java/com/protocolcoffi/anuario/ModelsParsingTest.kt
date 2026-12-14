@@ -82,4 +82,17 @@ class ModelsParsingTest {
         assertEquals(listOf(CapaEstado("json", "ok", null)),
             parseHealth(JSONObject("""{"capas":["json"]}""")).capas)
     }
+
+    @Test fun ignoresBlankOrInvalidSlugsAndOutOfRangeLocations() {
+        val page = com.protocolcoffi.anuario.data.parseCharacterPage(JSONObject("""
+            {"page":1,"size":25,"total":3,"items":[
+              {"slug":"","nombre":"Broken"},
+              {"slug":"../escape","nombre":"Malicious"},
+              {"slug":"cedric","nombre":"Cedric Diggory","ubicacion_favorita":{"latitud":999,"longitud":-999,"nombre_lugar":"Bad"}}
+            ]}
+        """.trimIndent()))
+        assertEquals(1, page.items.size)
+        assertEquals("cedric", page.items.single().slug)
+        assertNull(page.items.single().ubicacion)
+    }
 }

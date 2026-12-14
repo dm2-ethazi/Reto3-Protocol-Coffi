@@ -3,25 +3,52 @@ package com.protocolcoffi.anuario
 import android.app.Application
 import coil.Coil
 import coil.ImageLoader
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import com.protocolcoffi.anuario.data.ApiHttp
 import com.protocolcoffi.anuario.data.SettingsStore
+import java.io.File
+import java.util.concurrent.Executors
 
 /**
  * Punto de arranque del proceso.
  *
- * Recupera la sesión (URL y token) antes de la primera pantalla y configura Coil con el
- * mismo cliente OkHttp de la API, de modo que los retratos y el vídeo viajen con Bearer.
+ * Sella y recupera la sesión segura antes de la primera pantalla, configura Coil con caché
+ * acotada sobre el mismo cliente HTTP fijado al origen autorizado y purga temporales huérfanos.
  */
 class AnuarioApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
         SettingsStore(this).loadIntoSession()
+        cleanupOrphanMediaCache()
         Coil.setImageLoader(
             ImageLoader.Builder(this)
                 .okHttpClient { ApiHttp.client }
+                .memoryCache {
+                    MemoryCache.Builder(this)
+                        .maxSizePercent(0.20)
+                        .build()
+                }
+                .diskCache {
+                    DiskCache.Builder()
+                        .directory(File(cacheDir, "image_cache"))
+                        .maxSizeBytes(48L * 1024L * 1024L)
+                        .build()
+                }
                 .crossfade(true)
                 .build()
         )
+    }
+
+    private fun cleanupOrphanMediaCache() {
+        val cacheRoot = cacheDir
+        Executors.newSingleThreadExecutor().execute {
+            listOf("videos", "camara", "capturas").forEach { folder ->
+                File(cacheRoot, folder).listFiles()?.forEach { file ->
+                    if (file.isFile) runCatching { file.delete() }
+                }
+            }
+        }
     }
 }

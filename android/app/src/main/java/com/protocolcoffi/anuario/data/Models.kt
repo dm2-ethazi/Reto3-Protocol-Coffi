@@ -91,12 +91,16 @@ class ApiException(
     code: String,
     val httpStatus: Int,
     requestId: String?,
-    message: String
+    message: String,
+    val retryAfterSeconds: Int? = null
 ) : Exception(sanitizeErrorMessage(message)) {
     val code = sanitizeErrorMessage(code)
     val requestId = requestId?.let { sanitizeErrorMessage(it) }
     override val message: String get() = super.message.orEmpty()
 }
+
+private const val MAX_ALIAS_ITEMS = 50
+private const val MAX_PAGE_ITEMS = 200
 
 internal fun JSONObject.text(name: String): String? {
     if (!has(name) || isNull(name)) return null
@@ -146,22 +150,27 @@ private fun parseUbicacion(json: JSONObject): Ubicacion? {
     val nested = json.optJSONObject("ubicacion_favorita")
         ?: json.optJSONObject("ubicacion")
         ?: json.optJSONObject("location")
+    val lat: Double
+    val lon: Double
+    val nombre: String
     if (nested != null) {
-        val lat = nested.number("latitud") ?: nested.number("lat") ?: return null
-        val lon = nested.number("longitud") ?: nested.number("lon") ?: return null
-        val nombre = nested.text("nombre_lugar") ?: nested.text("nombre") ?: return null
-        return Ubicacion(lat, lon, nombre)
+        lat = nested.number("latitud") ?: nested.number("lat") ?: return null
+        lon = nested.number("longitud") ?: nested.number("lon") ?: return null
+        nombre = nested.text("nombre_lugar") ?: nested.text("nombre") ?: return null
+    } else {
+        lat = json.number("latitud") ?: return null
+        lon = json.number("longitud") ?: return null
+        nombre = json.text("nombre_lugar") ?: return null
     }
-    val lat = json.number("latitud") ?: return null
-    val lon = json.number("longitud") ?: return null
-    val nombre = json.text("nombre_lugar") ?: return null
+    if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
     return Ubicacion(lat, lon, nombre)
 }
 
 internal fun parsePersonaje(json: JSONObject): Personaje {
     val alias = mutableListOf<String>()
     json.firstArray("alias", "alias_names")?.let { array ->
-        for (i in 0 until array.length()) {
+        val limit = minOf(array.length(), MAX_ALIAS_ITEMS)
+        for (i in 0 until limit) {
             val value = (array.opt(i) as? String)?.trim().orEmpty()
             if (value.isNotEmpty() && !alias.contains(value)) alias += value
         }
@@ -189,7 +198,7 @@ internal fun parsePersonaje(json: JSONObject): Personaje {
         retratoOrigen = json.text("retrato_origen"),
         retratoSha256 = json.text("retrato_sha256"),
         videoRef = json.text("video_ref"),
-        videoDuracionS = json.number("video_duracion_s")?.toInt(),
+        videoDuracionS = json.number("video_duracion_s")?.toInt()?.takeIf { it >= 0 },
         actualizadoEn = json.text("actualizado_en")
     )
 }
@@ -199,11 +208,15 @@ internal fun parseCharacterPage(body: JSONObject): CharacterPage {
         ?: body.optJSONArray("data")
         ?: JSONArray()
     val items = mutableListOf<Personaje>()
-    for (i in 0 until array.length()) {
-        array.optJSONObject(i)?.let { items += parsePersonaje(it) }
+    val limit = minOf(array.length(), MAX_PAGE_ITEMS)
+    for (i in 0 until limit) {
+        val personaje = array.optJSONObject(i)?.let(::parsePersonaje) ?: continue
+        if (personaje.slug.isNotBlank() && AnuarioApi.isValidPathSegment(personaje.slug)) {
+            items += personaje
+        }
     }
     return CharacterPage(
-        items = items,
+        items = items.distinctBy { it.slug },
         page = body.optInt("page", 1).coerceAtLeast(1),
         size = body.optInt("size", items.size).coerceAtLeast(1),
         total = body.optInt("total", items.size).coerceAtLeast(0)

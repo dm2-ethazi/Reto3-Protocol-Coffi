@@ -7,90 +7,159 @@ import java.net.URI
 import java.util.Locale
 
 /**
- * Ajustes de conexión del cliente Android.
+ * Ajustes de conexión y credencial protegida del cliente Android.
  *
- * La URL y el token llegan en Ajustes o desde `local.properties` en tiempo de compilación
- * (nunca escritos en el repositorio). El token se persiste **cifrado** con [TokenVault]; si
- * el Keystore no está disponible se guarda en claro como último recurso para no dejar la app
- * sin sesión, y la pantalla de Ajustes lo indica.
+ * El token nunca se escribe en claro en disco ni en preferencias: se sella automáticamente en
+ * Android Keystore ([TokenVault]) al primer arranque o al guardar una nueva clave, y cualquier
+ * entrada heredada en claro (`KEY_TOKEN_LEGACY`) se migra y elimina de inmediato.
  */
 class SettingsStore(context: Context) {
 
-    private val prefs = context.applicationContext
-        .getSharedPreferences("anuario_settings", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("anuario_settings", Context.MODE_PRIVATE)
+
+    @Volatile
+    private var memoryFallbackToken: String = ""
 
     var apiUrl: String
-        get() = prefs.getString(KEY_API_URL, null) ?: BuildConfig.DEFAULT_API_URL
+        get() = prefs.getString(KEY_API_URL, null)
+            ?.takeIf(::isValidBaseUrl)
+            ?.let(::normalizeBaseUrl)
+            ?: normalizeBaseUrl(BuildConfig.DEFAULT_API_URL)
         set(value) {
-            prefs.edit().putString(KEY_API_URL, normalizeBaseUrl(value)).apply()
+            val normalized = normalizeBaseUrl(value)
+            prefs.edit().putString(KEY_API_URL, normalized).apply()
+            MediaUrls.baseUrl = normalized
+            ApiHttp.setAuthorizedBaseUrl(normalized)
         }
 
+    /**
+     * Recupera el token de acceso activo y garantiza que esté sellado en Android Keystore.
+     * Nunca se expone en el estado de la UI ni se guarda en texto plano en preferencias.
+     */
     var token: String
         get() {
+            // 1. Sobre cifrado vigente en Android Keystore.
             prefs.getString(KEY_TOKEN, null)?.let { envelope ->
-                TokenVault.decrypt(envelope)?.let { return it }
+                val decrypted = TokenVault.decrypt(envelope)
+                if (decrypted != null) {
+                    if (TokenVault.needsUpgrade(envelope)) {
+                        sealIntoVault(decrypted)
+                    }
+                    purgeLegacyPlaintext()
+                    return decrypted
+                }
             }
-            // Migración desde la versión anterior, que guardaba el token en claro.
+
+            // 2. Migración desde una instalación antigua en claro: cifrar y borrar en claro.
             prefs.getString(KEY_TOKEN_LEGACY, null)?.let { legacy ->
-                val clean = legacy.trim()
-                token = clean
-                return clean
+                val clean = sanitizeToken(legacy)
+                purgeLegacyPlaintext()
+                if (clean.isNotEmpty()) {
+                    sealIntoVault(clean)
+                    return clean
+                }
             }
-            return BuildConfig.DEFAULT_API_TOKEN
+
+            // 3. Provisión inicial sellada desde BootstrapVault al primer arranque.
+            val provisioned = sanitizeToken(BootstrapVault.unseal(appContext.packageName))
+            if (provisioned.isNotEmpty()) {
+                sealIntoVault(provisioned)
+                return provisioned
+            }
+
+            return memoryFallbackToken
         }
         set(value) {
-            val clean = value.trim()
-            val envelope = TokenVault.encrypt(clean)
-            prefs.edit().apply {
-                if (envelope != null) {
-                    putString(KEY_TOKEN, envelope)
-                    remove(KEY_TOKEN_LEGACY)
-                } else if (clean.isEmpty()) {
-                    remove(KEY_TOKEN)
-                    putString(KEY_TOKEN_LEGACY, "")
-                } else {
-                    remove(KEY_TOKEN)
-                    // Keystore caído: se conserva la sesión aunque sea sin cifrar.
-                    putString(KEY_TOKEN_LEGACY, clean)
-                }
-            }.apply()
-            ApiHttp.token = clean
+            val clean = sanitizeToken(value)
+            purgeLegacyPlaintext()
+            if (clean.isEmpty()) {
+                memoryFallbackToken = ""
+                prefs.edit().remove(KEY_TOKEN).apply()
+            } else {
+                sealIntoVault(clean)
+            }
+            ApiHttp.configureSession(apiUrl, clean)
         }
 
-    /** `true` si el token está guardado cifrado con una clave no exportable del Keystore. */
+    /** `true` si hay una clave de acceso configurada y disponible para la sesión. */
+    val hasToken: Boolean
+        get() = token.isNotEmpty()
+
+    /** `true` si el token está persistido cifrado con una clave no exportable del Keystore. */
     val isTokenEncrypted: Boolean
-        get() = prefs.getString(KEY_TOKEN, null)?.let(TokenVault::decrypt) != null
+        get() {
+            // Asegura la migración/sellado inicial antes de consultar el estado.
+            val active = token
+            if (active.isEmpty()) return false
+            return prefs.getString(KEY_TOKEN, null)?.let(TokenVault::decrypt) != null
+        }
 
     var language: String
         get() = prefs.getString(KEY_LANGUAGE, defaultLanguage()) ?: defaultLanguage()
         set(value) {
-            prefs.edit().putString(KEY_LANGUAGE, value).apply()
+            val normalized = if (value == "en") "en" else "es"
+            prefs.edit().putString(KEY_LANGUAGE, normalized).apply()
         }
 
+    /** Carga URL autorizada y token sellado antes de que se componga la primera pantalla. */
     fun loadIntoSession() {
-        ApiHttp.token = token
+        val url = apiUrl
+        val activeToken = token
+        MediaUrls.baseUrl = url
+        ApiHttp.configureSession(url, activeToken)
+    }
+
+    private fun sealIntoVault(cleanToken: String) {
+        val envelope = TokenVault.encrypt(cleanToken)
+        if (envelope != null) {
+            memoryFallbackToken = ""
+            prefs.edit()
+                .putString(KEY_TOKEN, envelope)
+                .remove(KEY_TOKEN_LEGACY)
+                .apply()
+        } else {
+            // Política estricta: nunca escribir el token en claro en disco.
+            memoryFallbackToken = cleanToken
+            prefs.edit()
+                .remove(KEY_TOKEN)
+                .remove(KEY_TOKEN_LEGACY)
+                .apply()
+        }
+    }
+
+    private fun purgeLegacyPlaintext() {
+        if (prefs.contains(KEY_TOKEN_LEGACY)) {
+            prefs.edit().remove(KEY_TOKEN_LEGACY).apply()
+        }
     }
 
     companion object {
         /** Despliegue real del reto; se puede sobreescribir en Ajustes o en local.properties. */
         const val DEFAULT_API_URL = "https://coffi-relay.coffi-anuario.workers.dev/api/v1"
+        const val MAX_URL_LENGTH = 256
+        const val MAX_TOKEN_LENGTH = 256
 
         private const val KEY_API_URL = "api_url"
         private const val KEY_TOKEN = "token_cifrado"
         private const val KEY_TOKEN_LEGACY = "token"
         private const val KEY_LANGUAGE = "language"
 
+        internal fun sanitizeToken(raw: String): String =
+            raw.trim()
+                .filter { ch -> ch.code in 0x21..0x7E }
+                .take(MAX_TOKEN_LENGTH)
+
         /**
          * Acepta "https://host/api/v1", "host:8000" y le añade esquema y ruta si faltan.
          *
-         * El esquema por defecto es HTTPS; para direcciones de red local (Docker Compose en
-         * el PC, emulador, `localhost`) se usa HTTP, que es lo que expone ese backend.
+         * El esquema por defecto es HTTPS; solo se permite HTTP en hosts locales de desarrollo.
          */
         fun normalizeBaseUrl(raw: String): String {
             var value = raw.trim()
             if (value.isEmpty()) return DEFAULT_API_URL
             if (!value.contains("://")) {
-                val host = value.substringBefore('/').substringBefore(':')
+                val host = extractHostCandidate(value)
                 value = if (isLocalHost(host)) "http://$value" else "https://$value"
             }
             value = value.trimEnd('/')
@@ -99,14 +168,21 @@ class SettingsStore(context: Context) {
 
         fun isValidBaseUrl(raw: String): Boolean {
             val value = raw.trim()
-            if (value.isEmpty() || value.any(Char::isWhitespace)) return false
+            if (value.isEmpty() || value.length > MAX_URL_LENGTH ||
+                value.any { it.isWhitespace() || it.isISOControl() }
+            ) return false
             val normalized = normalizeBaseUrl(value)
             val uri = runCatching { URI(normalized) }.getOrNull() ?: return false
-            if (uri.rawAuthority.isNullOrEmpty() || uri.rawAuthority.endsWith(':') || uri.rawUserInfo != null ||
-                uri.rawQuery != null || uri.rawFragment != null
+            if (uri.rawAuthority.isNullOrEmpty() || uri.rawAuthority.endsWith(':') ||
+                uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null
             ) return false
             val url = normalized.toHttpUrlOrNull() ?: return false
-            return url.host.isNotBlank() && (url.scheme == "http" || url.scheme == "https")
+            if (url.host.isBlank()) return false
+            return when (url.scheme) {
+                "https" -> true
+                "http" -> isLocalHost(url.host)
+                else -> false
+            }
         }
 
         /** GET /health vive fuera de /api/v1 (contrato §3). */
@@ -117,9 +193,9 @@ class SettingsStore(context: Context) {
         }
 
         /** Hosts de red local o de desarrollo que no sirven TLS. */
-        private fun isLocalHost(host: String): Boolean {
-            val h = host.lowercase()
-            if (h == "localhost" || h == "127.0.0.1" || h.endsWith(".local")) return true
+        internal fun isLocalHost(host: String): Boolean {
+            val h = host.lowercase(Locale.ROOT).trim('[', ']')
+            if (h == "localhost" || h == "127.0.0.1" || h == "::1" || h.endsWith(".local")) return true
             if (h.startsWith("10.") || h.startsWith("192.168.")) return true
             if (h.startsWith("172.")) {
                 val second = h.removePrefix("172.").substringBefore('.').toIntOrNull() ?: return false
@@ -128,8 +204,17 @@ class SettingsStore(context: Context) {
             return false
         }
 
+        private fun extractHostCandidate(rawNoScheme: String): String {
+            val authority = rawNoScheme.substringBefore('/')
+            return if (authority.startsWith("[")) {
+                authority.substringBefore(']') + "]"
+            } else {
+                authority.substringBefore(':')
+            }
+        }
+
         private fun defaultLanguage(): String {
-            val tag = Locale.getDefault().language.lowercase()
+            val tag = Locale.getDefault().language.lowercase(Locale.ROOT)
             return if (tag == "en") "en" else "es"
         }
     }

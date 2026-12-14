@@ -54,4 +54,15 @@ class AppNavigatorTest {
         settings.back()
         assertEquals(AppDestination.Detail("harry"), settings.current)
     }
+
+    @Test fun escapesDelimitersAndCapsBackStackDepth() {
+        val nav = AppNavigator()
+        nav.openDetail("weird#slug%1")
+        val restored = AppNavigator.decode(nav.encode())
+        assertEquals(AppDestination.Detail("weird#slug%1"), restored.current)
+
+        for (i in 1..60) nav.openDetail("char-$i")
+        assertTrue(nav.depth <= AppNavigator.MAX_BACKSTACK + 1)
+        assertEquals(TabId.ANUARIO, nav.activeTab)
+    }
 }

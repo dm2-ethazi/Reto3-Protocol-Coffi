@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import com.protocolcoffi.anuario.data.AnuarioApi
 import com.protocolcoffi.anuario.data.ApiException
 import com.protocolcoffi.anuario.data.CharacterPage
-import com.protocolcoffi.anuario.data.MediaUrls
 import com.protocolcoffi.anuario.data.Personaje
 import com.protocolcoffi.anuario.data.SettingsStore
 import com.protocolcoffi.anuario.ui.state.AppError
@@ -18,55 +17,72 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.math.ceil
 
 /**
  * Fuente única de verdad de la app.
  *
- * Mantiene el estado del listado, la ficha seleccionada, la comprobación de `/health` y los
- * ajustes de conexión. Toda la red se ejecuta en [viewModelScope] y cada petición nueva
- * cancela la anterior para que una respuesta lenta no sobrescriba una búsqueda más reciente.
+ * Mantiene el estado del listado, la ficha seleccionada, la comprobación de estado del servidor,
+ * las escrituras en curso (retrato, vídeo y ubicación) y los controles anti-abuso frente a
+ * pulsaciones repetidas o respuestas HTTP 429.
  */
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val settingsStore = SettingsStore(application)
     private val api = AnuarioApi()
 
-    private val _state = MutableStateFlow(
-        AppState(
-            apiUrl = settingsStore.apiUrl,
-            token = settingsStore.token,
-            language = settingsStore.language,
-            isTokenEncrypted = settingsStore.isTokenEncrypted
-        )
-    )
-    val state: StateFlow<AppState> = _state.asStateFlow()
+    private val _state: MutableStateFlow<AppState>
+    val state: StateFlow<AppState>
 
     private var searchJob: Job? = null
     private var listJob: Job? = null
     private var detailJob: Job? = null
     private var pickerJob: Job? = null
     private var pickerQuery: String? = null
+    private var lastPickerFailureMs: Long = 0L
     private var healthJob: Job? = null
+    private var portraitUploadJob: Job? = null
     private var videoUploadJob: Job? = null
+    private var locationSaveJob: Job? = null
+
+    @Volatile
+    var activePortraitUploadFile: File? = null
+        private set
+
+    @Volatile
+    var activeVideoUploadFile: File? = null
+        private set
+
+    private var lastRefreshMs: Long = 0L
+    private var lastHealthCheckMs: Long = 0L
+    private var lastDetailSlug: String? = null
+    private var lastDetailFetchMs: Long = 0L
+    private var rateLimitedUntilMs: Long = 0L
 
     /**
-     * `sha256` del último retrato subido por esta sesión, por slug.
-     *
-     * La ficha del contrato no devuelve el hash del retrato, así que se conserva aquí para
-     * que Coil no reutilice la imagen anterior con la misma URL `/media/retrato`.
+     * `sha256` del último retrato subido por esta sesión, por slug, para invalidar Coil.
      */
     private val retratoVersions = mutableMapOf<String, String>()
 
     init {
-        MediaUrls.baseUrl = settingsStore.apiUrl
+        settingsStore.loadIntoSession()
+        _state = MutableStateFlow(
+            AppState(
+                apiUrl = settingsStore.apiUrl,
+                hasToken = settingsStore.hasToken,
+                language = settingsStore.language,
+                isTokenEncrypted = settingsStore.isTokenEncrypted
+            )
+        )
+        state = _state.asStateFlow()
         loadCharacters()
     }
 
@@ -75,6 +91,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (append && (snapshot.loading || snapshot.loadingMore || snapshot.refreshing ||
                 searchJob?.isActive == true || !snapshot.hasMore)
         ) return
+        val remainingRateLimit = remainingRateLimitSeconds()
+        if (remainingRateLimit != null) {
+            _state.update {
+                it.copy(
+                    loading = false,
+                    loadingMore = false,
+                    refreshing = false,
+                    error = rateLimitAppError(remainingRateLimit)
+                )
+            }
+            return
+        }
         listJob?.cancel()
         _state.update {
             it.copy(
@@ -116,6 +144,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             } catch (e: ApiException) {
+                recordRateLimitIfNeeded(e)
                 _state.update {
                     it.copy(loading = false, loadingMore = false, refreshing = false, error = e.toAppError())
                 }
@@ -123,15 +152,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Recorre las páginas sin filtro para calcular el total exacto de personajes sin casa. */
+    /**
+     * Recorre páginas sin filtro de casa con límite de seguridad y detección de progreso
+     * para impedir bucles infinitos ante respuestas anómalas del servidor.
+     */
     private suspend fun loadWithoutHouse(snapshot: AppState): CharacterPage {
         val matches = mutableListOf<Personaje>()
+        val seenSlugs = HashSet<String>()
         var nextPage = 1
-        do {
+        while (nextPage <= MAX_UNFILTERED_PAGES) {
             val page = api.listCharacters(snapshot.apiUrl, snapshot.query, null, nextPage, AppState.PAGE_SIZE)
-            matches += page.items.filter { it.casa == null }
+            if (page.items.isEmpty()) break
+            var newItems = 0
+            for (item in page.items) {
+                if (seenSlugs.add(item.slug)) {
+                    newItems++
+                    if (item.casa == null) matches += item
+                }
+            }
+            if (newItems == 0) break
+            if (nextPage.toLong() * page.size >= page.total) break
             nextPage++
-        } while (page.items.isNotEmpty() && (nextPage - 1L) * page.size < page.total)
+        }
 
         val items = matches.distinctBy { it.slug }
         return CharacterPage(items, page = 1, size = items.size.coerceAtLeast(1), total = items.size)
@@ -140,13 +182,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun loadMore() = loadCharacters(append = true)
 
     fun refreshCharacters() {
+        val now = nowMs()
+        if (_state.value.refreshing || now - lastRefreshMs < REFRESH_COOLDOWN_MS) return
+        lastRefreshMs = now
         searchJob?.cancel()
         loadCharacters(isRefresh = true)
     }
 
+    /** Limpia búsqueda y filtro de casa en una única solicitud. */
+    fun clearFilters() {
+        val current = _state.value
+        if (current.query.isEmpty() && current.house == null) return
+        searchJob?.cancel()
+        listJob?.cancel()
+        _state.update {
+            it.copy(query = "", house = null, loadingMore = false, refreshing = false)
+        }
+        loadCharacters()
+    }
+
     fun ensurePickerCharacters(query: String = "") {
-        val value = query.trim()
+        val value = sanitizeQuery(query)
         if (pickerQuery == value) return
+        if (value.isEmpty() && nowMs() - lastPickerFailureMs < PICKER_ERROR_COOLDOWN_MS &&
+            _state.value.pickerCharacters.isEmpty()
+        ) return
+        if (remainingRateLimitSeconds() != null) return
         pickerJob?.cancel()
         pickerQuery = value
         _state.update {
@@ -174,19 +235,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         pickerLoading = false
                     )
                 }
-            } catch (_: ApiException) {
+            } catch (e: ApiException) {
+                recordRateLimitIfNeeded(e)
                 pickerQuery = null
+                lastPickerFailureMs = nowMs()
                 _state.update { it.copy(pickerLoading = false) }
             }
         }
     }
 
-    /** Búsqueda con retardo de 300 ms para no lanzar una petición por pulsación. */
+    /** Búsqueda acotada y con retardo de 300 ms para no lanzar una petición por pulsación. */
     fun setQuery(value: String) {
-        if (_state.value.query == value) return
+        val clean = sanitizeQuery(value)
+        if (_state.value.query == clean) return
         searchJob?.cancel()
         listJob?.cancel()
-        _state.update { it.copy(query = value, loadingMore = false, refreshing = false) }
+        _state.update { it.copy(query = clean, loadingMore = false, refreshing = false) }
         searchJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MS)
             loadCharacters()
@@ -205,8 +269,36 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(selectedSlug = slug) }
     }
 
-    /** Abre la ficha y refresca sus datos desde la API. */
-    fun openDetail(slug: String) {
+    /** Abre la ficha y refresca sus datos desde la API evitando solicitudes duplicadas inmediatas. */
+    fun openDetail(slug: String, force: Boolean = false) {
+        val now = nowMs()
+        val existingDetail = _state.value.detail?.takeIf { it.slug == slug }
+        val sameRecent = !force &&
+            lastDetailSlug == slug &&
+            existingDetail != null &&
+            _state.value.detailError == null &&
+            (detailJob?.isActive == true || now - lastDetailFetchMs < DETAIL_FRESHNESS_MS)
+        if (sameRecent) {
+            _state.update { it.copy(selectedSlug = slug) }
+            return
+        }
+
+        val remainingRateLimit = remainingRateLimitSeconds()
+        if (remainingRateLimit != null) {
+            _state.update { st ->
+                st.copy(
+                    selectedSlug = slug,
+                    detail = st.detail?.takeIf { it.slug == slug }
+                        ?: st.characters.firstOrNull { it.slug == slug }
+                        ?: st.pickerCharacters.firstOrNull { it.slug == slug },
+                    detailLoading = false,
+                    detailError = rateLimitAppError(remainingRateLimit)
+                )
+            }
+            return
+        }
+
+        lastDetailSlug = slug
         _state.update { st ->
             st.copy(
                 selectedSlug = slug,
@@ -221,29 +313,45 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         detailJob = viewModelScope.launch {
             try {
                 val personaje = api.getCharacter(_state.value.apiUrl, slug).withRetratoVersion()
-                _state.update { it.copy(detail = personaje, detailLoading = false) }
+                lastDetailFetchMs = nowMs()
+                _state.update { it.copy(detail = personaje, detailLoading = false, detailError = null) }
             } catch (e: ApiException) {
+                recordRateLimitIfNeeded(e)
                 _state.update { it.copy(detailLoading = false, detailError = e.toAppError()) }
             }
         }
     }
 
-    /** Guarda URL y token y vuelve a consultar el anuario con la nueva conexión. */
-    fun saveSettings(apiUrl: String, token: String) {
+    /**
+     * Guarda la URL del servidor y, solo si el usuario introdujo una clave nueva, sella la nueva
+     * credencial en Android Keystore sin mostrar nunca la anterior.
+     */
+    fun saveSettings(apiUrl: String, newToken: String? = null) {
         searchJob?.cancel()
         pickerJob?.cancel()
         detailJob?.cancel()
         healthJob?.cancel()
         cancelVideoUpload()
         pickerQuery = null
+        lastPickerFailureMs = 0L
+        lastDetailSlug = null
+        lastDetailFetchMs = 0L
+        rateLimitedUntilMs = 0L
         retratoVersions.clear()
+
         settingsStore.apiUrl = apiUrl
-        settingsStore.token = token
-        MediaUrls.baseUrl = settingsStore.apiUrl
+        val cleanNewToken = newToken?.trim().orEmpty()
+        if (cleanNewToken.isNotEmpty()) {
+            settingsStore.token = cleanNewToken
+        } else {
+            settingsStore.loadIntoSession()
+        }
+
         _state.update {
             it.copy(
                 apiUrl = settingsStore.apiUrl,
-                token = settingsStore.token,
+                hasToken = settingsStore.hasToken,
+                authEpoch = it.authEpoch + 1,
                 isTokenEncrypted = settingsStore.isTokenEncrypted,
                 characters = emptyList(),
                 total = 0,
@@ -263,15 +371,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Cambia el idioma de la interfaz en caliente (AppCompat per-app locales). */
     fun setLanguage(language: String) {
-        settingsStore.language = language
-        _state.update { it.copy(language = language) }
-        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language))
+        val normalized = if (language == "en") "en" else "es"
+        if (_state.value.language == normalized) return
+        settingsStore.language = normalized
+        _state.update { it.copy(language = normalized) }
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(normalized))
     }
 
     /**
-     * Sube el autorretrato indicando en el contrato si viene de cámara o de galería.
-     *
-     * @param origen `camara` o `galeria` (`?origen=` de `PUT /characters/{slug}/portrait`).
+     * Sube el autorretrato evitando envíos duplicados concurrentes y protegiendo el archivo activo.
      */
     fun uploadPortrait(
         slug: String,
@@ -280,23 +388,35 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         origen: String?,
         onResult: (OpOutcome) -> Unit
     ) {
-        viewModelScope.launch {
+        if (portraitUploadJob?.isCompleted == false) {
+            onResult(OpOutcome.Failure("UPLOAD_IN_PROGRESS", 0, null, null))
+            return
+        }
+        remainingRateLimitSeconds()?.let { wait ->
+            onResult(OpOutcome.Failure("RATE_LIMITED", 429, null, null, wait))
+            return
+        }
+        activePortraitUploadFile = file
+        _state.update { it.copy(uploadingPortrait = true) }
+        portraitUploadJob = viewModelScope.launch {
             val outcome = try {
                 val result = api.uploadPortrait(_state.value.apiUrl, slug, file, mime, origen)
                 result.sha256?.let { retratoVersions[slug] = it }
                 refreshAfterCapture(slug)
                 OpOutcome.Ok
             } catch (e: ApiException) {
+                recordRateLimitIfNeeded(e)
                 e.toOutcome()
+            } finally {
+                activePortraitUploadFile = null
+                _state.update { it.copy(uploadingPortrait = false) }
             }
             onResult(outcome)
         }
     }
 
     /**
-     * Sube el vídeo con la sesión reanudable de 5 MB por trozo.
-     *
-     * @param onProgress fracción `0..1` ya confirmada por el servidor.
+     * Sube el vídeo con sesión reanudable conservando el progreso en [AppState] al cambiar de pestaña.
      */
     fun uploadVideo(
         slug: String,
@@ -308,16 +428,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             onResult(OpOutcome.Failure("UPLOAD_IN_PROGRESS", 0, null, null))
             return
         }
-        _state.update { it.copy(activeVideoUploadCancelable = true) }
+        remainingRateLimitSeconds()?.let { wait ->
+            onResult(OpOutcome.Failure("RATE_LIMITED", 429, null, null, wait))
+            return
+        }
+        activeVideoUploadFile = file
+        _state.update {
+            it.copy(
+                uploadingVideo = true,
+                videoUploadProgress = 0f,
+                activeVideoUploadCancelable = true
+            )
+        }
         videoUploadJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             val uploadJob = currentCoroutineContext().job
             val outcome = try {
                 api.uploadVideo(_state.value.apiUrl, slug, file) { fraction ->
+                    val clamped = fraction.coerceIn(0f, 1f)
                     viewModelScope.launch {
-                        if (uploadJob.isActive) onProgress(fraction)
+                        if (uploadJob.isActive) {
+                            _state.update { it.copy(videoUploadProgress = clamped) }
+                            onProgress(clamped)
+                        }
                     }
                 }
-                _state.update { it.copy(activeVideoUploadCancelable = false) }
+                _state.update { it.copy(activeVideoUploadCancelable = false, videoUploadProgress = 1f) }
                 refreshAfterCapture(slug)
                 OpOutcome.Ok
             } catch (e: CancellationException) {
@@ -326,9 +461,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 throw e
             } catch (e: ApiException) {
+                recordRateLimitIfNeeded(e)
                 e.toOutcome()
             } finally {
-                _state.update { it.copy(activeVideoUploadCancelable = false) }
+                activeVideoUploadFile = null
+                _state.update {
+                    it.copy(
+                        uploadingVideo = false,
+                        videoUploadProgress = 0f,
+                        activeVideoUploadCancelable = false
+                    )
+                }
             }
             onResult(outcome)
         }
@@ -347,40 +490,55 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         nombreLugar: String,
         onResult: (OpOutcome) -> Unit
     ) {
-        viewModelScope.launch {
+        if (locationSaveJob?.isCompleted == false) {
+            onResult(OpOutcome.Failure("UPLOAD_IN_PROGRESS", 0, null, null))
+            return
+        }
+        remainingRateLimitSeconds()?.let { wait ->
+            onResult(OpOutcome.Failure("RATE_LIMITED", 429, null, null, wait))
+            return
+        }
+        _state.update { it.copy(savingLocation = true) }
+        locationSaveJob = viewModelScope.launch {
             val outcome = try {
                 api.putLocation(_state.value.apiUrl, slug, latitud, longitud, nombreLugar)
                 refreshAfterCapture(slug)
                 OpOutcome.Ok
             } catch (e: ApiException) {
+                recordRateLimitIfNeeded(e)
                 e.toOutcome()
+            } finally {
+                _state.update { it.copy(savingLocation = false) }
             }
             onResult(outcome)
         }
     }
 
-    /** Consulta `GET /health` (fuera de `/api/v1`) y expone estado y capas. */
+    /** Consulta el estado del servicio con enfriamiento para evitar spam de comprobaciones. */
     fun checkHealth() {
+        val now = nowMs()
+        if (_state.value.checkingHealth) return
+        if (now - lastHealthCheckMs < HEALTH_COOLDOWN_MS && _state.value.health != null) return
+        remainingRateLimitSeconds()?.let { wait ->
+            _state.update {
+                it.copy(checkingHealth = false, health = null, healthError = rateLimitAppError(wait))
+            }
+            return
+        }
+        lastHealthCheckMs = now
         healthJob?.cancel()
         healthJob = viewModelScope.launch {
             _state.update { it.copy(checkingHealth = true, health = null, healthError = null) }
             try {
                 val health = api.health(_state.value.apiUrl)
-                _state.update { it.copy(checkingHealth = false, health = health) }
+                _state.update { it.copy(checkingHealth = false, health = health, healthError = null) }
             } catch (e: ApiException) {
-                val detail = buildString {
-                    append(e.code)
-                    if (e.httpStatus > 0) append(" (").append(e.httpStatus).append(')')
-                }
-                _state.update { it.copy(checkingHealth = false, healthError = detail) }
+                recordRateLimitIfNeeded(e)
+                _state.update { it.copy(checkingHealth = false, healthError = e.toAppError()) }
             }
         }
     }
 
-    /**
-     * Refresca la ficha tras una escritura para que el nuevo retrato, vídeo o ubicación
-     * aparezcan sin reiniciar la app.
-     */
     private suspend fun refreshAfterCapture(slug: String) {
         val fetched = try {
             api.getCharacter(_state.value.apiUrl, slug)
@@ -388,6 +546,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val personaje = fetched.withRetratoVersion()
+        lastDetailSlug = slug
+        lastDetailFetchMs = nowMs()
         _state.update { st ->
             st.copy(
                 detail = if (st.detail?.slug == slug) personaje else st.detail,
@@ -397,16 +557,48 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Aplica el `sha256` del retrato subido para versionar la caché de Coil. */
     private fun Personaje.withRetratoVersion(): Personaje =
         retratoVersions[slug]?.let { copy(retratoSha256 = it) } ?: this
 
-    private fun ApiException.toAppError() = AppError(code, httpStatus, requestId, message)
+    private fun recordRateLimitIfNeeded(e: ApiException) {
+        if (e.httpStatus == 429 || e.code == "RATE_LIMITED") {
+            val seconds = (e.retryAfterSeconds ?: 15).coerceIn(2, 60)
+            rateLimitedUntilMs = nowMs() + seconds * 1000L
+        }
+    }
 
-    private fun ApiException.toOutcome() = OpOutcome.Failure(code, httpStatus, requestId, message)
+    private fun remainingRateLimitSeconds(): Int? {
+        val diff = rateLimitedUntilMs - nowMs()
+        if (diff <= 0L) return null
+        return ceil(diff / 1000.0).toInt().coerceAtLeast(1)
+    }
+
+    private fun rateLimitAppError(seconds: Int) = AppError(
+        code = "RATE_LIMITED",
+        httpStatus = 429,
+        requestId = null,
+        serverMessage = null,
+        retryAfterSeconds = seconds
+    )
+
+    private fun sanitizeQuery(raw: String): String =
+        raw.filter { !it.isISOControl() }.take(AnuarioApi.MAX_QUERY_LENGTH)
+
+    private fun nowMs(): Long = System.nanoTime() / 1_000_000L
+
+    private fun ApiException.toAppError() =
+        AppError(code, httpStatus, requestId, message, retryAfterSeconds)
+
+    private fun ApiException.toOutcome() =
+        OpOutcome.Failure(code, httpStatus, requestId, message, retryAfterSeconds)
 
     companion object {
         const val HOUSE_NONE = HouseFilter.NONE
         private const val SEARCH_DEBOUNCE_MS = 300L
+        private const val REFRESH_COOLDOWN_MS = 1_200L
+        private const val HEALTH_COOLDOWN_MS = 2_000L
+        private const val DETAIL_FRESHNESS_MS = 2_500L
+        private const val PICKER_ERROR_COOLDOWN_MS = 3_000L
+        private const val MAX_UNFILTERED_PAGES = 20
     }
 }

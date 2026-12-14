@@ -1,9 +1,11 @@
 package com.protocolcoffi.anuario.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
+import android.provider.Settings
 import android.view.View
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -80,6 +82,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.media.VideoValidator
@@ -158,10 +162,23 @@ fun VideoScreen(
     val preparing = galleryUri != null || validationFile != null ||
         (recordingFile != null && !recordingActive)
     var feedback by remember { mutableStateOf<Feedback?>(null) }
-    var uploading by remember { mutableStateOf(false) }
-    var progress by remember { mutableFloatStateOf(0f) }
+    val uploading = state.uploadingVideo
+    val progress = state.videoUploadProgress
     var playing by remember { mutableStateOf(false) }
     var previousSlug by remember { mutableStateOf(selectedSlug) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                cameraGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                    PackageManager.PERMISSION_GRANTED
+                micGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Al cambiar de personaje destino se detiene cualquier grabación y se descarta el clip
     // anterior para no subir por error el vídeo de un personaje a otro.
@@ -177,7 +194,7 @@ fun VideoScreen(
             galleryUri = null
             playing = false
             seconds = 0
-            if (!uploading) clip?.file?.delete()
+            if (!uploading && clip?.file != vm.activeVideoUploadFile) clip?.file?.delete()
             clip = null
             feedback = null
         }
@@ -185,8 +202,11 @@ fun VideoScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            // Si el envío sigue abierto, su callback conserva el archivo hasta que termine.
-            if (!uploading) clip?.file?.delete()
+            // Si el envío sigue abierto, el ViewModel conserva el archivo hasta que termine.
+            val currentFile = clip?.file
+            if (currentFile != null && currentFile != vm.activeVideoUploadFile && !state.uploadingVideo) {
+                currentFile.delete()
+            }
             clip = null
         }
     }
@@ -221,13 +241,13 @@ fun VideoScreen(
         when (result) {
             is VideoValidator.Result.Ok -> clip = result.video
             is VideoValidator.Result.TooLong -> feedback = Feedback(
-                false, context.getString(R.string.video_too_long, result.durationS), "VIDEO_TOO_LONG"
+                false, context.getString(R.string.video_too_long, result.durationS)
             )
             is VideoValidator.Result.TooLarge -> feedback = Feedback(
-                false, context.getString(R.string.video_too_large, result.megabytes), "MEDIA_TOO_LARGE"
+                false, context.getString(R.string.video_too_large, result.megabytes)
             )
             is VideoValidator.Result.Unreadable -> feedback = Feedback(
-                false, context.getString(R.string.video_read_error), "VIDEO_UNREADABLE"
+                false, context.getString(R.string.video_read_error)
             )
         }
     }
@@ -237,13 +257,19 @@ fun VideoScreen(
         var imported: VideoValidator.ValidatedVideo? = null
         try {
             val result = withContext(Dispatchers.IO) {
-                VideoValidator.importFromUri(context, uri).also {
+                VideoValidator.importFromUri(
+                    context = context,
+                    uri = uri,
+                    protectedFile = vm.activeVideoUploadFile
+                ).also {
                     imported = (it as? VideoValidator.Result.Ok)?.video
                 }
             }
             accept(result)
         } finally {
-            if (clip?.file != imported?.file) imported?.file?.delete()
+            if (clip?.file != imported?.file && imported?.file != vm.activeVideoUploadFile) {
+                imported?.file?.delete()
+            }
             if (galleryUri == uri) galleryUri = null
         }
     }
@@ -286,7 +312,7 @@ fun VideoScreen(
                     currentProvider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
                     videoCapture = capture
                 } catch (_: Exception) {
-                    feedback = Feedback(false, context.getString(R.string.video_record_error), "CAMERA_ERROR")
+                    feedback = Feedback(false, context.getString(R.string.video_record_error))
                 }
             }, executor)
             onDispose {
@@ -312,7 +338,7 @@ fun VideoScreen(
         val file = try {
             File.createTempFile("video_magico_", ".mp4", dir)
         } catch (_: java.io.IOException) {
-            feedback = Feedback(false, context.getString(R.string.video_record_error), "CAMERA_ERROR")
+            feedback = Feedback(false, context.getString(R.string.video_record_error))
             return
         }
         playing = false
@@ -347,7 +373,7 @@ fun VideoScreen(
                                 validationFile = file
                             } else {
                                 file.delete()
-                                feedback = Feedback(false, context.getString(R.string.video_record_error), "VIDEO_UNREADABLE")
+                                feedback = Feedback(false, context.getString(R.string.video_record_error))
                             }
                         }
                     }
@@ -356,7 +382,7 @@ fun VideoScreen(
             recordingActive = false
             recordingFile = null
             file.delete()
-            feedback = Feedback(false, context.getString(R.string.video_record_error), "CAMERA_ERROR")
+            feedback = Feedback(false, context.getString(R.string.video_record_error))
         }
     }
 
@@ -412,11 +438,24 @@ fun VideoScreen(
                     if (permissionAsked) R.string.permission_denied_body
                     else R.string.video_camera_permission_body
                 ),
-                primaryLabel = stringResource(R.string.grant_permission),
+                primaryLabel = stringResource(
+                    if (permissionAsked) R.string.open_app_settings else R.string.grant_permission
+                ),
                 onPrimary = {
-                    permissionsLauncher.launch(
-                        arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
-                    )
+                    if (permissionAsked) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null)
+                                )
+                            )
+                        }
+                    } else {
+                        permissionsLauncher.launch(
+                            arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+                        )
+                    }
                 },
                 secondaryLabel = stringResource(R.string.use_gallery),
                 onSecondary = { source = VideoSource.GALLERY }
@@ -479,8 +518,18 @@ fun VideoScreen(
                             val path = clip?.file?.absolutePath
                             key(path) {
                                 var previewPlayer by remember { mutableStateOf<VideoView?>(null) }
-                                DisposableEffect(path) {
-                                    onDispose { previewPlayer?.stopPlayback() }
+                                DisposableEffect(path, lifecycleOwner) {
+                                    val observer = LifecycleEventObserver { _, event ->
+                                        if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                                            previewPlayer?.pause()
+                                            playing = false
+                                        }
+                                    }
+                                    lifecycleOwner.lifecycle.addObserver(observer)
+                                    onDispose {
+                                        lifecycleOwner.lifecycle.removeObserver(observer)
+                                        previewPlayer?.stopPlayback()
+                                    }
                                 }
                                 AndroidView(
                                     factory = { ctx ->
@@ -693,15 +742,11 @@ fun VideoScreen(
                 onClick = {
                     val current = clip ?: return@PrimaryButton
                     val slug = selectedSlug ?: return@PrimaryButton
-                    uploading = true
-                    progress = 0f
                     feedback = null
                     vm.uploadVideo(
                         slug = slug,
-                        file = current.file,
-                        onProgress = { fraction -> progress = fraction }
+                        file = current.file
                     ) { outcome ->
-                        uploading = false
                         if (clip?.file != current.file) current.file.delete()
                         feedback = if (outcome is OpOutcome.Failure && outcome.code == "UPLOAD_CANCELLED") {
                             Feedback(false, context.getString(R.string.video_upload_cancelled))

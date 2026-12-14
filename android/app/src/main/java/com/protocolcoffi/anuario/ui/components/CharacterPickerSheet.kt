@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.R
+import com.protocolcoffi.anuario.data.AnuarioApi
 import com.protocolcoffi.anuario.data.Personaje
 import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
 import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
@@ -212,8 +213,10 @@ fun CharacterPickerSheet(
                 SearchField(
                     value = localQuery,
                     onValueChange = { value ->
-                        localQuery = value
-                        onSearchQueryChange?.invoke(value)
+                        val clean = value.filter { !it.isISOControl() }
+                            .take(AnuarioApi.MAX_QUERY_LENGTH)
+                        localQuery = clean
+                        onSearchQueryChange?.invoke(clean)
                     }
                 )
 

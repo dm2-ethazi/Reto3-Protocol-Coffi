@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -22,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -39,10 +37,7 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
 
 /**
- * Panel visual de las 5 capas de persistencia devueltas por `GET /health`.
- *
- * Presenta cada capa (JSON, CSV, XML, Binary, Relational) con icono y etiqueta de estado
- * para la defensa del Reto 3 y diagnóstico rápido en movilidad.
+ * Panel amigable de estado del servicio y sus subsistemas.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,11 +72,8 @@ fun HealthLayersPanel(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = pluralStringResource(
-                        if (operational) R.plurals.health_ok else R.plurals.health_attention,
-                        health.capas.size,
-                        health.capas.size,
-                        health.version ?: stringResource(R.string.meta_no_data)
+                    text = stringResource(
+                        if (operational) R.string.health_ok_title else R.string.health_attention_title
                     ),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -107,6 +99,14 @@ fun HealthLayersPanel(
 @Composable
 private fun LayerStatusChip(capa: CapaEstado) {
     val ok = capa.estado.equals("ok", ignoreCase = true)
+    val friendlyName = when (capa.nombre.lowercase()) {
+        "json" -> stringResource(R.string.health_layer_json)
+        "csv" -> stringResource(R.string.health_layer_csv)
+        "xml" -> stringResource(R.string.health_layer_xml)
+        "binary" -> stringResource(R.string.health_layer_binary)
+        "relational" -> stringResource(R.string.health_layer_relational)
+        else -> capa.nombre.replaceFirstChar { it.uppercase() }
+    }
     Surface(
         shape = RoundedCornerShape(AnuarioRadius.sm),
         color = if (ok) AnuarioColors.TarjetaElevada else AnuarioColors.ErrorFondo,
@@ -128,13 +128,13 @@ private fun LayerStatusChip(capa: CapaEstado) {
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = capa.nombre.uppercase(),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = friendlyName,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
                     color = AnuarioColors.Tinta
                 )
                 Text(
-                    text = capa.estado,
+                    text = stringResource(if (ok) R.string.health_layer_ok else R.string.health_layer_issue),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = if (ok) AnuarioColors.Verde else AnuarioColors.Error
@@ -144,38 +144,38 @@ private fun LayerStatusChip(capa: CapaEstado) {
     }
 }
 
-/** Indicador compacto de protección del token en Android Keystore. */
+/** Indicador compacto de conexión segura para el usuario final. */
 @Composable
 fun TokenSecurityBadge(
-    encrypted: Boolean,
+    protected: Boolean,
     label: String,
     modifier: Modifier = Modifier
 ) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
-        color = if (encrypted) AnuarioColors.VerdeFondo else AnuarioColors.AvisoFondo,
+        color = if (protected) AnuarioColors.VerdeFondo else AnuarioColors.AvisoFondo,
         border = BorderStroke(
             AnuarioStroke.hairline,
-            if (encrypted) AnuarioColors.Verde.copy(alpha = 0.35f) else AnuarioColors.Dorado
+            if (protected) AnuarioColors.Verde.copy(alpha = 0.35f) else AnuarioColors.Dorado
         )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(
-                imageVector = if (encrypted) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                imageVector = if (protected) Icons.Filled.Lock else Icons.Filled.Warning,
                 contentDescription = null,
-                tint = if (encrypted) AnuarioColors.Verde else AnuarioColors.DoradoOscuro,
-                modifier = Modifier.size(13.dp)
+                tint = if (protected) AnuarioColors.Verde else AnuarioColors.DoradoOscuro,
+                modifier = Modifier.size(14.dp)
             )
             Text(
                 text = label,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (encrypted) AnuarioColors.Verde else AnuarioColors.DoradoOscuro
+                color = if (protected) AnuarioColors.Verde else AnuarioColors.DoradoOscuro
             )
         }
     }

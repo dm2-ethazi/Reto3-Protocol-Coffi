@@ -14,7 +14,7 @@
     <string name="title_gps">Lugar muggle</string>
     <string name="title_settings">Ajustes</string>
     <string name="action_back">Volver</string>
-    <string name="action_settings">Abrir ajustes de conexión</string>
+    <string name="action_settings">Abrir ajustes</string>
     <string name="action_language">Cambiar idioma de la interfaz</string>
     <string name="language_short">ES</string>
 
@@ -26,8 +26,8 @@
     <string name="house_none">Sin casa</string>
     <string name="house_filter_cd">Filtrar por %1$s</string>
     <plurals name="results_count">
-        <item quantity="one">%1$d de %2$d personaje · Pág. %3$d (%4$d/pág.)</item>
-        <item quantity="other">%1$d de %2$d personajes · Pág. %3$d (%4$d/pág.)</item>
+        <item quantity="one">%1$d de %2$d personaje</item>
+        <item quantity="other">%1$d de %2$d personajes</item>
     </plurals>
     <string name="empty_title">Sin coincidencias en el anuario</string>
     <string name="empty_body">Prueba a quitar el filtro de casa o buscar otro nombre o alias.</string>
@@ -43,19 +43,25 @@
     <string name="character_open_cd">Abrir ficha de %1$s</string>
     <string name="character_portrait_cd">Retrato de %1$s</string>
 
-    <!-- Errores -->
-    <string name="error_network_title">Sin conexión con el servidor</string>
-    <string name="error_network_body">Revisa tu conexión o la URL del backend en Ajustes y vuelve a intentarlo.</string>
-    <string name="error_token_title">Token de cliente inválido o revocado</string>
-    <string name="error_token_body">La API rechazó la autenticación del cliente. Actualiza el token en Ajustes.</string>
-    <string name="error_generic_title">Servicio no disponible temporalmente</string>
-    <string name="error_generic_body">El servidor devolvió un error controlado sin perder tus cambios locales.</string>
-    <string name="error_code_line">%1$s · %2$s</string>
-    <string name="request_id_none">sin request_id</string>
+    <!-- Errores amigables para usuario final -->
+    <string name="error_network_title">Sin conexión</string>
+    <string name="error_network_body">No hemos podido conectar con el servidor. Comprueba tu conexión a internet e inténtalo de nuevo.</string>
+    <string name="error_token_title">Acceso no autorizado</string>
+    <string name="error_token_body">No se ha podido validar el acceso con el servidor. Revisa la configuración de conexión en Ajustes.</string>
+    <string name="error_rate_limit_title">Demasiadas solicitudes</string>
+    <string name="error_rate_limit_body">Espera %1$d segundos antes de intentarlo de nuevo.</string>
+    <string name="error_generic_title">Servicio no disponible</string>
+    <string name="error_generic_body">Ha ocurrido un problema temporal con el servidor. Tus cambios locales no se han perdido.</string>
+    <string name="error_support_ref">Referencia: %1$s</string>
+    <string name="error_file_too_large">El archivo supera el tamaño máximo permitido.</string>
+    <string name="error_unsupported_media">El formato del archivo no es compatible.</string>
+    <string name="error_validation_generic">Revisa los datos introducidos e inténtalo de nuevo.</string>
+    <string name="error_not_found">No se encontró el elemento solicitado.</string>
     <string name="retry">Reintentar</string>
     <string name="open_settings">Abrir Ajustes</string>
-    <string name="upload_offline">Sin conexión. La captura se conserva para reintentar.</string>
-    <string name="upload_in_progress">Ya hay una subida en curso.</string>
+    <string name="open_app_settings">Abrir ajustes del sistema</string>
+    <string name="upload_offline">Sin conexión. La captura se conserva para reintentar más tarde.</string>
+    <string name="upload_in_progress">Ya hay un envío en curso. Espera a que termine.</string>
     <string name="uploading">Subiendo…</string>
 
     <!-- Ficha -->
@@ -79,9 +85,6 @@
     <string name="no_video">Todavía no tiene vídeo de presentación (máx. 60 s).</string>
     <string name="play_video">Reproducir vídeo</string>
     <string name="pause_video">Pausar vídeo</string>
-    <string name="video_source_line">Referencia del vídeo: %1$s</string>
-    <string name="portrait_trace">Traza: %1$s · origen: %2$s · sha256: %3$s…</string>
-    <string name="detail_load_error">No se pudo actualizar la ficha: %1$s</string>
     <string name="portrait_zoom_cd">Ampliar retrato de %1$s</string>
 
     <!-- Autorretrato -->
@@ -93,7 +96,7 @@
     <string name="retake_btn">Repetir captura</string>
     <string name="flip_camera_cd">Cambiar de cámara</string>
     <string name="upload_portrait_btn">Enviar retrato</string>
-    <string name="portrait_rules">JPEG o PNG · máx. 8 MB · lado ≥ 512 px · recorte 1:1</string>
+    <string name="portrait_rules">JPEG o PNG · máx. 8 MB · mínimo 512 px · encuadre cuadrado 1:1</string>
     <string name="spec_format_image">JPEG / PNG</string>
     <string name="spec_min_px">≥ 512 px</string>
     <string name="spec_max_8mb">≤ 8 MB</string>
@@ -101,24 +104,24 @@
     <string name="crop_label">Encuadre 1:1</string>
     <string name="preview_tag">VISTA PREVIA</string>
     <string name="camera_tag">1:1</string>
-    <string name="portrait_empty">Elige una imagen de la galería para encuadrarla en 1:1.</string>
+    <string name="portrait_empty">Elige una imagen de la galería para encuadrarla en formato cuadrado.</string>
     <string name="portrait_hint">Encuadra el rostro dentro de las guías doradas.</string>
     <string name="permission_camera_title">Permiso de cámara necesario</string>
     <string name="permission_camera_body">Se solicita solo para capturar el autorretrato en directo.</string>
     <string name="permission_denied_title">Permiso de cámara denegado</string>
-    <string name="permission_denied_body">La app sigue funcionando sin problemas. Puedes conceder el permiso o elegir una foto de tu galería.</string>
+    <string name="permission_denied_body">La app sigue funcionando sin problemas. Puedes activar el permiso o elegir una foto de tu galería.</string>
     <string name="grant_permission">Conceder permiso</string>
     <string name="use_gallery">Usar galería</string>
-    <string name="file_meta">%1$s · %2$s · %3$s MB</string>
+    <string name="portrait_file_summary">%1$s · %2$d × %3$d px · %4$s MB</string>
     <string name="portrait_success">Autorretrato subido y visible en la ficha del personaje.</string>
-    <string name="portrait_too_small">Resolución insuficiente (%1$d px). El lado mínimo es 512 px.</string>
-    <string name="portrait_too_large">La imagen pesa %1$s MB y el máximo permitido es 8 MB.</string>
+    <string name="portrait_too_small">Resolución insuficiente (%1$d px). El tamaño mínimo es de 512 px.</string>
+    <string name="portrait_too_large">La imagen pesa %1$s MB y el máximo permitido es de 8 MB.</string>
     <string name="portrait_unsupported">Formato no admitido. Usa una imagen JPEG o PNG.</string>
-    <string name="camera_error">No se pudo abrir la cámara: %1$s</string>
+    <string name="camera_error_generic">No se pudo iniciar la cámara. Revisa los permisos o elige una imagen de la galería.</string>
 
     <!-- Vídeo -->
-    <string name="video_rules">MP4 / H.264 · máximo 60 s · original hasta 200 MB</string>
-    <string name="spec_format_video">MP4 / H.264</string>
+    <string name="video_rules">Vídeo MP4 · máximo 60 s · hasta 200 MB</string>
+    <string name="spec_format_video">MP4</string>
     <string name="spec_max_60s">≤ 60 s</string>
     <string name="spec_max_200mb">≤ 200 MB</string>
     <string name="video_tab_record">Grabar</string>
@@ -129,22 +132,17 @@
     <string name="cancel_upload">Cancelar subida</string>
     <string name="upload_video_btn">Subir vídeo</string>
     <string name="video_empty">Pulsa «Grabar vídeo» o elige un clip de hasta 60 s.</string>
-    <string name="video_recording">Grabando… %1$s / 01:00</string>
-    <string name="video_clip_label">Clip listo para enviar</string>
-    <string name="video_meta">%1$d s · %2$s MB · H.264</string>
+    <string name="video_meta">%1$d s · %2$s MB</string>
     <string name="video_too_long">El vídeo dura %1$d s y el límite máximo es de 60 s.</string>
-    <string name="video_too_large">El vídeo pesa %1$s MB y supera el límite permitido.</string>
-    <string name="video_success">Vídeo verificado y publicado en la ficha del personaje.</string>
-    <string name="video_uploading">Preparando subida…</string>
-    <string name="upload_progress">Subiendo… %1$d %% (trozos de 5 MB)</string>
-    <string name="permission_mic_title">Micrófono no activado</string>
-    <string name="permission_mic_body">Puedes grabar sin audio o conceder acceso al micrófono.</string>
-    <string name="video_camera_title">Vista de cámara</string>
-    <string name="stop">Detener</string>
-    <string name="video_playback_error">No se pudo reproducir el vídeo desde la API.</string>
+    <string name="video_too_large">El vídeo pesa %1$s MB y supera el límite de 200 MB.</string>
+    <string name="video_success">Vídeo publicado en la ficha del personaje.</string>
+    <string name="video_uploading">Preparando envío…</string>
+    <string name="upload_progress">Subiendo vídeo… %1$d %%</string>
+    <string name="permission_mic_body">Puedes grabar sin audio o activar el acceso al micrófono.</string>
+    <string name="video_playback_error">No se pudo reproducir el vídeo en este momento. Inténtalo de nuevo.</string>
 
     <!-- GPS -->
-    <string name="gps_rules">Coordenadas WGS84 · lat [-90, 90], lon [-180, 180]</string>
+    <string name="gps_rules">Introduce unas coordenadas válidas o usa el GPS para rellenarlas automáticamente.</string>
     <string name="latitude_label">Latitud</string>
     <string name="longitude_label">Longitud</string>
     <string name="place_name_label">Nombre del lugar muggle</string>
@@ -152,47 +150,53 @@
     <string name="suggest_geocoder">Sugerir nombre</string>
     <string name="suggesting_geocoder">Buscando lugar…</string>
     <string name="save_location_btn">Guardar lugar</string>
-    <string name="gps_source">Sensor GPS</string>
-    <string name="gps_datum">WGS84</string>
+    <string name="gps_source">GPS</string>
     <string name="gps_waiting">Esperando señal GPS…</string>
-    <string name="gps_live">En directo · %1$s</string>
-    <string name="gps_live_short">En directo</string>
+    <string name="gps_live_short">GPS en directo</string>
     <string name="gps_presets">Lugares destacados</string>
     <string name="gps_coords_section">Coordenadas y nombre</string>
     <string name="location_success">Lugar muggle guardado y visible en la ficha del personaje.</string>
-    <string name="location_range_error">Latitud debe estar en [-90, 90] y longitud en [-180, 180].</string>
+    <string name="location_range_error">Introduce una latitud entre -90 y 90 y una longitud entre -180 y 180.</string>
     <string name="location_name_error">El nombre del lugar debe tener entre 3 y 100 caracteres.</string>
     <string name="permission_location_title">Permiso de ubicación necesario</string>
     <string name="permission_location_body">El GPS solo se activa mientras lo usas aquí; sin permiso puedes introducir coordenadas o elegir un lugar.</string>
     <string name="geocoder_empty">No se encontró un nombre de lugar para estas coordenadas.</string>
-    <string name="coords_line">%1$s · %2$s</string>
+    <string name="coords_line">%1$s, %2$s</string>
 
     <!-- Ajustes -->
-    <string name="settings_section_connection">Conexión con la API</string>
-    <string name="settings_section_diagnostics">Diagnóstico del servidor</string>
-    <string name="settings_api_url">URL base del backend (/api/v1)</string>
-    <string name="settings_token">Token Bearer de Android</string>
-    <string name="settings_token_hint">Token revocable exclusivo de Android. Nunca se incluye en logs.</string>
-    <string name="settings_token_encrypted">Cifrado en Android Keystore</string>
-    <string name="settings_token_unencrypted">Almacenamiento sin Keystore</string>
-    <string name="settings_language">Idioma de la interfaz</string>
-    <string name="settings_lang_es">Español (ES)</string>
-    <string name="settings_lang_en">English (EN)</string>
-    <string name="settings_health_btn">Comprobar /health (5 capas)</string>
-    <string name="settings_footer_build">Kotlin Nativo · Jetpack Compose · API 26–35</string>
-    <string name="settings_footer_data">Sin copia local del anuario; solo caché de imágenes.</string>
-    <string name="settings_saved">Ajustes guardados y reconectado.</string>
-    <string name="settings_save_btn">Guardar y conectar</string>
-    <string name="settings_url_invalid">Introduce una URL válida, p. ej. https://coffi-relay.coffi-anuario.workers.dev/api/v1</string>
-    <string name="health_checking">Comprobando /health…</string>
-    <plurals name="health_ok">
-        <item quantity="one">API operativa · v%2$s · %1$d capa</item>
-        <item quantity="other">API operativa · v%2$s · %1$d capas</item>
-    </plurals>
-    <string name="health_layers">Capas: %1$s</string>
-    <string name="health_fail">No se pudo contactar con /health: %1$s</string>
-    <string name="token_show">Mostrar token</string>
-    <string name="token_hide">Ocultar token</string>
+    <string name="settings_section_status">Conexión y estado</string>
+    <string name="settings_section_advanced">Ajustes avanzados</string>
+    <string name="settings_advanced_subtitle">Solo necesario si deseas cambiar de servidor o renovar la clave de acceso.</string>
+    <string name="settings_advanced_expand">Mostrar ajustes avanzados</string>
+    <string name="settings_advanced_collapse">Ocultar ajustes avanzados</string>
+    <string name="settings_api_url">Dirección del servidor</string>
+    <string name="settings_token_new">Nueva clave de acceso</string>
+    <string name="settings_token_new_placeholder">Dejar vacío para mantener la clave actual</string>
+    <string name="settings_token_hint">La clave se guarda cifrada de forma irreversible para la interfaz y nunca se muestra.</string>
+    <string name="settings_security_active">Conexión segura protegida</string>
+    <string name="settings_security_missing">Acceso pendiente de configurar</string>
+    <string name="settings_language">Idioma</string>
+    <string name="settings_lang_es">Español</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_health_btn">Comprobar conexión</string>
+    <string name="settings_footer_title">Anuario de Hogwarts · Versión 1.0</string>
+    <string name="settings_footer_data">Los datos se sincronizan en tiempo real de forma segura.</string>
+    <string name="settings_saved">Cambios guardados y conexión actualizada.</string>
+    <string name="settings_save_btn">Guardar cambios</string>
+    <string name="settings_url_invalid">Introduce una dirección HTTPS válida (o local en pruebas).</string>
+    <string name="health_checking">Comprobando conexión con el servidor…</string>
+    <string name="health_ok_title">Servicio disponible</string>
+    <string name="health_attention_title">Servicio con incidencias parciales</string>
+    <string name="health_fail">No se pudo conectar con el servidor. Comprueba tu conexión a internet.</string>
+    <string name="health_layer_ok">Operativo</string>
+    <string name="health_layer_issue">Incidencia</string>
+    <string name="health_layer_json">Catálogo</string>
+    <string name="health_layer_csv">Registros</string>
+    <string name="health_layer_xml">Fichas</string>
+    <string name="health_layer_binary">Multimedia</string>
+    <string name="health_layer_relational">Base de datos</string>
+
+    <!-- Accesibilidad y estados -->
     <string name="no_portrait_cd">Sin retrato</string>
     <string name="no_video_cd">Sin vídeo</string>
     <string name="video_available_cd">Vídeo disponible</string>
@@ -215,10 +219,6 @@
     <string name="video_camera_permission_body">La cámara se usa para grabar el vídeo de presentación. También puedes elegir un clip de la galería.</string>
     <string name="gps_manual_cd">Ubicación manual</string>
     <string name="close_portrait_cd">Cerrar retrato</string>
-    <plurals name="health_attention">
-        <item quantity="one">Revisar el estado del servicio · v%2$s · %1$d capa</item>
-        <item quantity="other">Revisar el estado del servicio · v%2$s · %1$d capas</item>
-    </plurals>
     <string name="tab_anuario_compact">Índice</string>
     <string name="tab_retrato_compact">Foto</string>
 </resources>

@@ -109,7 +109,7 @@ fun HouseBadge(
 }
 
 /**
- * Panel de error editorial con la traza del contrato (`code` + `request_id`) y acciones claras.
+ * Panel de error editorial con mensajes comprensibles para el usuario final y acciones claras.
  */
 @Composable
 fun ErrorPanel(
@@ -120,19 +120,20 @@ fun ErrorPanel(
 ) {
     val title = when {
         error.isAuthError -> stringResource(R.string.error_token_title)
+        error.isRateLimitError -> stringResource(R.string.error_rate_limit_title)
         error.isNetworkError -> stringResource(R.string.error_network_title)
         else -> stringResource(R.string.error_generic_title)
     }
     val body = when {
         error.isAuthError -> stringResource(R.string.error_token_body)
+        error.isRateLimitError -> stringResource(
+            R.string.error_rate_limit_body,
+            (error.retryAfterSeconds ?: 15).coerceAtLeast(1)
+        )
         error.isNetworkError -> stringResource(R.string.error_network_body)
         else -> stringResource(R.string.error_generic_body)
     }
-    val trace = buildString {
-        append(error.code)
-        append(" · ")
-        append(error.requestId ?: stringResource(R.string.request_id_none))
-    }
+    val supportRef = error.requestId?.takeIf { it.isNotBlank() }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -179,16 +180,11 @@ fun ErrorPanel(
                         lineHeight = 19.sp,
                         color = AnuarioColors.TintaSecundaria
                     )
-                    Surface(
-                        shape = RoundedCornerShape(AnuarioRadius.xs),
-                        color = AnuarioColors.TarjetaElevada,
-                        border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Error.copy(alpha = 0.25f))
-                    ) {
+                    if (supportRef != null) {
                         Text(
-                            text = trace,
+                            text = stringResource(R.string.error_support_ref, supportRef),
                             style = AnuarioTextStyles.TabularMeta,
-                            color = AnuarioColors.Error,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            color = AnuarioColors.TintaTerciaria
                         )
                     }
                 }
@@ -208,7 +204,7 @@ fun ErrorPanel(
                         onClick = onRetry,
                         modifier = buttonModifier
                     )
-                    if (onOpenSettings != null) {
+                    if (onOpenSettings != null && !error.isRateLimitError) {
                         SecondaryButton(
                             text = stringResource(R.string.open_settings),
                             icon = Icons.Filled.Settings,

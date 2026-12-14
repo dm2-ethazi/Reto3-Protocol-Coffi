@@ -31,9 +31,16 @@ class SettingsStoreTest {
             "https://dev.trycloudflare.com", "http://[::1]:8000", "https://example.com/prefix")
             .forEach { assertTrue(it, SettingsStore.isValidBaseUrl(it)) }
         listOf("", "https://", "https:///example.org", "ftp://example.org", "http://:8080",
+            "http://example.org/api/v1", "http://evil.attacker.net",
             "https://exa mple.org", "http://example.org/a b", "http://example.org:70000",
             "https://user@example.org", "https://example.org?a=b", "https://example.org/#path",
-            "https://example.org/%invalid", "https://example.org/<invalid>")
+            "https://example.org/%invalid", "https://example.org/<invalid>",
+            "https://" + "a".repeat(300) + ".com")
             .forEach { assertFalse(it, SettingsStore.isValidBaseUrl(it)) }
+    }
+
+    @Test fun sanitizesTokensStrippingControlCharactersAndSpaces() {
+        assertEquals("abc123", SettingsStore.sanitizeToken("  abc\n123\r\t\u0000  "))
+        assertEquals(SettingsStore.MAX_TOKEN_LENGTH, SettingsStore.sanitizeToken("x".repeat(400)).length)
     }
 }

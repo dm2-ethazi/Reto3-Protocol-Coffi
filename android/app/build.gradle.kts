@@ -1,4 +1,9 @@
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.Properties
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 plugins {
     id("com.android.application")
@@ -7,7 +12,9 @@ plugins {
 }
 
 // La URL y el token de desarrollo NO viven en el repositorio: se leen de local.properties,
-// que está ignorado por git. Dentro del APK el token se guarda cifrado con Android Keystore.
+// que está ignorado por git. El token nunca se escribe en claro en BuildConfig ni en discos
+// del dispositivo: se sella cifrado en tiempo de compilación y al primer arranque pasa al
+// Android Keystore (StrongBox/TEE).
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -16,12 +23,113 @@ val localProperties = Properties().apply {
 fun String.asBuildConfigString(): String =
     "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+val appId = "com.protocolcoffi.anuario"
+val rawDevToken = localProperties.getProperty("anuario.token", "").trim()
+val vaultOutputDir = layout.buildDirectory.dir("generated/source/anuarioVault")
+
+val generateBootstrapVault by tasks.registering {
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest("$appId:$rawDevToken".toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+    inputs.property("tokenDigest", digest)
+    outputs.dir(vaultOutputDir)
+
+    doLast {
+        val outFile = vaultOutputDir.get().asFile
+            .resolve("com/protocolcoffi/anuario/data/BootstrapVault.kt")
+        outFile.parentFile.mkdirs()
+
+        if (rawDevToken.isEmpty()) {
+            outFile.writeText(
+                """
+                package com.protocolcoffi.anuario.data
+
+                internal object BootstrapVault {
+                    fun unseal(packageName: String): String = ""
+                }
+                """.trimIndent()
+            )
+            return@doLast
+        }
+
+        val rng = SecureRandom()
+        val key = ByteArray(32).also { rng.nextBytes(it) }
+        val mask = ByteArray(32).also { rng.nextBytes(it) }
+        val iv = ByteArray(12).also { rng.nextBytes(it) }
+        val aad = "$appId:vault:v2".toByteArray(Charsets.UTF_8)
+
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+            updateAAD(aad)
+        }
+        val payload = cipher.doFinal(rawDevToken.toByteArray(Charsets.UTF_8))
+
+        val maskedKey = IntArray(key.size) { i ->
+            ((key[i].toInt() and 0xFF) xor (mask[i].toInt() and 0xFF) xor ((i * 37 + 19) and 0xFF))
+        }
+        val maskInts = IntArray(mask.size) { i -> (mask[i].toInt() and 0xFF) xor ((i * 13 + 7) and 0xFF) }
+        val ivInts = IntArray(iv.size) { i -> (iv[i].toInt() and 0xFF) xor ((i * 29 + 3) and 0xFF) }
+        val payloadInts = IntArray(payload.size) { i ->
+            (payload[i].toInt() and 0xFF) xor (mask[i % mask.size].toInt() and 0xFF)
+        }
+
+        outFile.writeText(
+            """
+            package com.protocolcoffi.anuario.data
+
+            import java.util.Arrays
+            import javax.crypto.Cipher
+            import javax.crypto.spec.GCMParameterSpec
+            import javax.crypto.spec.SecretKeySpec
+
+            internal object BootstrapVault {
+                private val s0 = intArrayOf(${maskInts.joinToString(",")})
+                private val s1 = intArrayOf(${maskedKey.joinToString(",")})
+                private val s2 = intArrayOf(${ivInts.joinToString(",")})
+                private val s3 = intArrayOf(${payloadInts.joinToString(",")})
+
+                fun unseal(packageName: String): String {
+                    val m = ByteArray(s0.size)
+                    val k = ByteArray(s1.size)
+                    val iv = ByteArray(s2.size)
+                    val ct = ByteArray(s3.size)
+                    var pt: ByteArray? = null
+                    return try {
+                        for (i in s0.indices) m[i] = (s0[i] xor ((i * 13 + 7) and 0xFF)).toByte()
+                        for (i in s1.indices) {
+                            k[i] = (s1[i] xor (m[i].toInt() and 0xFF) xor ((i * 37 + 19) and 0xFF)).toByte()
+                        }
+                        for (i in s2.indices) iv[i] = (s2[i] xor ((i * 29 + 3) and 0xFF)).toByte()
+                        for (i in s3.indices) ct[i] = (s3[i] xor (m[i % m.size].toInt() and 0xFF)).toByte()
+
+                        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+                            init(Cipher.DECRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, iv))
+                            updateAAD("${'$'}packageName:vault:v2".toByteArray(Charsets.UTF_8))
+                        }
+                        pt = cipher.doFinal(ct)
+                        String(pt, Charsets.UTF_8)
+                    } catch (_: Exception) {
+                        ""
+                    } finally {
+                        Arrays.fill(m, 0)
+                        Arrays.fill(k, 0)
+                        Arrays.fill(iv, 0)
+                        Arrays.fill(ct, 0)
+                        pt?.let { Arrays.fill(it, 0) }
+                    }
+                }
+            }
+            """.trimIndent()
+        )
+    }
+}
+
 android {
-    namespace = "com.protocolcoffi.anuario"
+    namespace = appId
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.protocolcoffi.anuario"
+        applicationId = appId
         minSdk = 26
         targetSdk = 35
         versionCode = 1
@@ -36,16 +144,14 @@ android {
                 "https://coffi-relay.coffi-anuario.workers.dev/api/v1"
             ).trim().asBuildConfigString()
         )
-        buildConfigField(
-            "String",
-            "DEFAULT_API_TOKEN",
-            localProperties.getProperty("anuario.token", "").trim().asBuildConfigString()
-        )
     }
+
+    sourceSets["main"].java.srcDir(vaultOutputDir)
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -69,6 +175,12 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+}
+
+tasks.configureEach {
+    if (name == "preBuild" || (name.startsWith("compile") && name.contains("Kotlin"))) {
+        dependsOn(generateBootstrapVault)
     }
 }
 

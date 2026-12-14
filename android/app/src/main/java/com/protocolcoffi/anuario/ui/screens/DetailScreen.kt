@@ -66,7 +66,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.protocolcoffi.anuario.R
+import com.protocolcoffi.anuario.data.ApiHttp
 import com.protocolcoffi.anuario.data.MediaUrls
 import com.protocolcoffi.anuario.data.Personaje
 import com.protocolcoffi.anuario.data.mediaUrl
@@ -406,7 +410,7 @@ fun DetailScreen(
                 if (personaje.tieneVideo) {
                     DetailVideoPlayer(
                         url = mediaUrl(personaje.slug, MediaUrls.VIDEO),
-                        token = state.token,
+                        authEpoch = state.authEpoch,
                         duracionS = personaje.videoDuracionS,
                         videoRef = personaje.videoRef
                     )
@@ -432,8 +436,8 @@ fun DetailScreen(
                         placeName = ubicacion.nombreLugar,
                         coordinatesLine = stringResource(
                             R.string.coords_line,
-                            String.format(Locale.US, "lat %.6f", ubicacion.latitud),
-                            String.format(Locale.US, "lon %.6f", ubicacion.longitud)
+                            String.format(Locale.US, "%.5f", ubicacion.latitud),
+                            String.format(Locale.US, "%.5f", ubicacion.longitud)
                         )
                     )
                 } else {
@@ -441,30 +445,6 @@ fun DetailScreen(
                         text = stringResource(R.string.no_location),
                         fontSize = 14.sp,
                         color = AnuarioColors.TintaSecundaria
-                    )
-                }
-            }
-        }
-
-        if (personaje.retratoRef != null) {
-            item(key = "trace") {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(AnuarioRadius.sm),
-                    color = AnuarioColors.TarjetaAlt.copy(alpha = 0.7f),
-                    border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Divisor)
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.portrait_trace,
-                            personaje.retratoRef,
-                            personaje.retratoOrigen ?: stringResource(R.string.meta_no_data),
-                            personaje.retratoSha256?.take(8) ?: stringResource(R.string.meta_no_data)
-                        ),
-                        style = AnuarioTextStyles.TabularMeta,
-                        fontSize = 11.sp,
-                        color = AnuarioColors.TintaTerciaria,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
             }
@@ -694,21 +674,35 @@ private fun CardSectionHeader(
  * Reproductor cinema 16:9 del vídeo mágico de presentación con barra dorada y control táctil.
  */
 @Composable
-private fun DetailVideoPlayer(url: String, token: String, duracionS: Int?, videoRef: String?) {
-    var reloadKey by remember(url, videoRef, token) { mutableIntStateOf(0) }
-    key(url, videoRef, token, reloadKey) {
-        DetailVideoSession(url, token, duracionS, videoRef, onRetry = { reloadKey++ })
+private fun DetailVideoPlayer(url: String, authEpoch: Int, duracionS: Int?, videoRef: String?) {
+    var reloadKey by remember(url, videoRef, authEpoch) { mutableIntStateOf(0) }
+    var lastRetryMs by remember(url, videoRef, authEpoch) { mutableStateOf(0L) }
+    key(url, videoRef, authEpoch, reloadKey) {
+        DetailVideoSession(
+            url = url,
+            authEpoch = authEpoch,
+            duracionS = duracionS,
+            videoRef = videoRef,
+            onRetry = {
+                val now = System.nanoTime() / 1_000_000L
+                if (now - lastRetryMs >= 1_500L) {
+                    lastRetryMs = now
+                    reloadKey++
+                }
+            }
+        )
     }
 }
 
 @Composable
 private fun DetailVideoSession(
     url: String,
-    token: String,
+    authEpoch: Int,
     duracionS: Int?,
     videoRef: String?,
     onRetry: () -> Unit
 ) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var videoView by remember { mutableStateOf<VideoView?>(null) }
     var prepared by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
@@ -716,8 +710,18 @@ private fun DetailVideoSession(
     var durationMs by remember { mutableIntStateOf((duracionS ?: 0) * 1000) }
     var playbackError by remember { mutableStateOf(false) }
 
-    DisposableEffect(url, videoRef, token) {
-        onDispose { videoView?.stopPlayback() }
+    DisposableEffect(url, videoRef, authEpoch, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                videoView?.pause()
+                playing = false
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            videoView?.stopPlayback()
+        }
     }
 
     LaunchedEffect(playing) {
@@ -747,6 +751,7 @@ private fun DetailVideoSession(
                         setOnPreparedListener {
                             prepared = true
                             durationMs = if (it.duration > 0) it.duration else durationMs
+                            if (playing && !isPlaying) start()
                         }
                         setOnCompletionListener {
                             playing = false
@@ -759,10 +764,11 @@ private fun DetailVideoSession(
                             playbackError = true
                             true
                         }
-                        val headers = token.trim().takeIf { it.isNotEmpty() }
-                            ?.let { mapOf("Authorization" to "Bearer $it") }
-                            ?: emptyMap()
-                        setVideoURI(Uri.parse(url), headers)
+                        if (url.isNotBlank()) {
+                            setVideoURI(Uri.parse(url), ApiHttp.authHeadersFor(url))
+                        } else {
+                            playbackError = true
+                        }
                     }.also { videoView = it }
                 },
                 modifier = Modifier.fillMaxSize()
@@ -837,15 +843,6 @@ private fun DetailVideoSession(
                     .height(6.dp)
                     .clip(RoundedCornerShape(50))
                     .background(AnuarioColors.Dorado)
-            )
-        }
-
-        videoRef?.takeIf { it.isNotBlank() }?.let {
-            Text(
-                text = stringResource(R.string.video_source_line, it),
-                style = AnuarioTextStyles.TabularMeta,
-                fontSize = 11.sp,
-                color = AnuarioColors.TintaTerciaria
             )
         }
 
