@@ -76,7 +76,7 @@
                                     onAction="#openFilters"/>
                         </HBox>
                     </FlowPane>
-                    <Button fx:id="reportButton" text="%anuario.report" onAction="#downloadReport"/>
+                    <Button fx:id="reportButton" text="%anuario.report" onAction="#openReport"/>
                     <Button fx:id="newButton" text="%action.new" onAction="#newCharacter" styleClass="primary"/>
                 </HBox>
                 <TableView fx:id="table" styleClass="anuario-table" VBox.vgrow="ALWAYS">

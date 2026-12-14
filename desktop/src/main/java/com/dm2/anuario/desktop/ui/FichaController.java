@@ -53,6 +53,7 @@ public final class FichaController extends BaseController implements RoutedScree
     @FXML private StackPane portraitFrame;
     @FXML private TextArea reviewArea;
     @FXML private Button editButton;
+    @FXML private Button reportButton;
     @FXML private Button reviewButton;
     @FXML private Button backButton;
     @FXML private Button refreshButton;
@@ -81,16 +82,20 @@ public final class FichaController extends BaseController implements RoutedScree
     /** Prepara iconos y textos accesibles; los datos se piden en {@link #onShown}. */
     private void initialize() {
         Ui.icon(editButton, "edit");
+        Ui.icon(reportButton, "download");
         Ui.icon(reviewButton, "comment");
         Ui.icon(refreshButton, "refresh");
         Ui.icon(deleteButton, "delete");
         Ui.icon(backButton, "back");
         Ui.tooltip(editButton, i18n, "tip.edit");
+        Ui.tooltip(reportButton, i18n, "tip.report");
+        Ui.accessible(reportButton, i18n.t("anuario.report"));
         Ui.tooltip(reviewButton, i18n, "tip.review");
         Ui.tooltip(refreshButton, i18n, "tip.refresh");
         Ui.tooltip(deleteButton, i18n, "tip.delete");
         Ui.tooltip(backButton, i18n, "tip.back");
         Ui.accessible(editButton, i18n.t("action.edit") + " (Ctrl+E)");
+        reportButton.setDisable(true);
         Ui.accessible(deleteButton, i18n.t("action.delete"));
         Ui.accessible(reviewButton, i18n.t("ficha.editReview"));
         reviewArea.setAccessibleText(i18n.t("ficha.review"));
@@ -126,6 +131,7 @@ public final class FichaController extends BaseController implements RoutedScree
         reviewButton.setDisable(true);
         editButton.setDisable(true);
         deleteButton.setDisable(true);
+        reportButton.setDisable(true);
         load(route.slug());
     }
 
@@ -142,6 +148,7 @@ public final class FichaController extends BaseController implements RoutedScree
         reviewButton.setDisable(true);
         editButton.setDisable(true);
         deleteButton.setDisable(true);
+        reportButton.setDisable(true);
         Async.run(() -> api.character(slug), this::bind, error -> Ui.error(i18n, window(), error));
     }
 
@@ -161,6 +168,7 @@ public final class FichaController extends BaseController implements RoutedScree
         reviewButton.setDisable(false);
         editButton.setDisable(false);
         deleteButton.setDisable(false);
+        reportButton.setDisable(false);
         loadPortrait(value);
         loadDocumental(value.slug);
         loadVideo(value);
@@ -532,6 +540,28 @@ public final class FichaController extends BaseController implements RoutedScree
                     paintReview();
                     Ui.info(i18n, window(), i18n.t("resena.savedHeader"), i18n.t("resena.savedBody"));
                 }, error -> Ui.error(i18n, window(), error)));
+    }
+
+    /**
+     * Genera el PDF de esta ficha, solo con sus datos, y lo guarda donde elija la persona. El
+     * retrato se pide al servidor en el mismo momento, para que salga si lo tiene.
+     */
+    @FXML
+    private void downloadReport() {
+        Character value = character;
+        if (value == null) {
+            return;
+        }
+        reportButton.setDisable(true);
+        Async.run(() -> InformePdf.personaje(
+                        InformePdf.of(value, i18n, InformePdf.retrato(api, value)), i18n),
+                bytes -> {
+                    reportButton.setDisable(false);
+                    Ui.saveFile(i18n, window(), InformePdf.fileName(value.nombre, i18n), bytes);
+                }, error -> {
+                    reportButton.setDisable(false);
+                    Ui.error(i18n, window(), error);
+                });
     }
 
     @FXML
