@@ -10,10 +10,17 @@ namespace Anuario.Interaccion
     /// </summary>
     public class Cofre : Interactuable
     {
+        [Header("Tapa")]
+        [Tooltip("Parte del modelo que gira al abrir el cofre")]
         [SerializeField] private Transform tapa;
+        [Tooltip("Ángulo que se abre la tapa, en grados")]
         [SerializeField] private float angulo = 100f;
+        [Tooltip("Tiempo que tarda en abrirse o cerrarse, en segundos")]
         [SerializeField] private float duracion = 0.9f;
+        [Header("Sonidos")]
+        [Tooltip("Sonido al abrir")]
         [SerializeField] private AudioClip sonidoAbrir;
+        [Tooltip("Sonido al cerrar")]
         [SerializeField] private AudioClip sonidoCerrar;
 
         private Vector3 bisagra, eje;            // en el espacio local del cofre

@@ -11,10 +11,17 @@ namespace Anuario.Ambiente
     /// </summary>
     public class HazPolvo : MonoBehaviour
     {
+        [Header("Medidas (m)")]
+        [Tooltip("Largo del haz hacia +Z local, en metros")]
         [SerializeField] private float largo = 4f;
+        [Tooltip("Ancho del haz, en metros")]
         [SerializeField] private float ancho = 1.6f;
+        [Tooltip("Alto del haz, en metros")]
         [SerializeField] private float alto = 2.2f;
+        [Header("Aspecto")]
+        [Tooltip("Color y transparencia del haz")]
         [SerializeField] private Color color = new Color(0.45f, 0.65f, 1f, 0.16f);
+        [Tooltip("Número de motas de polvo (la mitad con efectos medios o bajos)")]
         [SerializeField] private int motas = 70;
 
         private static Texture2D texHaz, texMota;

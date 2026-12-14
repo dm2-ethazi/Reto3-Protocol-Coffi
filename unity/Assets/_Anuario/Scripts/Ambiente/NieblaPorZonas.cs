@@ -8,7 +8,9 @@ namespace Anuario.Ambiente
     /// </summary>
     public class NieblaPorZonas : MonoBehaviour
     {
+        [Tooltip("Objeto cuya posición decide en qué zona de niebla está. Vacío: la cámara principal")]
         [SerializeField] private Transform seguir;
+        [Tooltip("Rapidez con la que la niebla pasa a la de la zona (más: cambio más brusco)")]
         [SerializeField] private float velocidad = 1.5f;
 
         private ZonaNiebla[] zonas;

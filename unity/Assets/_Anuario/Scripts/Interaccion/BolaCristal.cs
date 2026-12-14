@@ -14,14 +14,22 @@ namespace Anuario.Interaccion
     /// </summary>
     public class BolaCristal : InteractuableConFoco
     {
+        [Header("Bola")]
         [Tooltip("Centro de la bola sobre la base del prefab, en metros")]
         [SerializeField] private float alturaBola = 0.99f;
+        [Tooltip("Radio de la bola, en metros")]
         [SerializeField] private float radioBola = 0.25f;
+        [Tooltip("Distancia de la cámara a la bola al mirarla de cerca, en metros")]
         [SerializeField] private float distanciaFoco = 0.95f;
+        [Header("Visión")]
         [Tooltip("Imagen que aparece dentro de la bola (opcional)")]
         [SerializeField] private Texture imagen;
+        [Tooltip("Texto de la visión cuando no hay nada especial que contar")]
         [TextArea] [SerializeField] private string texto = "La bola muestra lo que está por venir...";
+        [Header("Brillo")]
+        [Tooltip("Color del resplandor de la bola")]
         [SerializeField] private Color colorBrillo = new Color(0.45f, 0.7f, 1f);
+        [Tooltip("Intensidad de la luz de la bola")]
         [SerializeField] private float intensidadBrillo = 6f;
 
         private Light luzBola, luzExtra;
@@ -32,6 +40,7 @@ namespace Anuario.Interaccion
         private float k;
         private GUIStyle estilo;
 
+        [Header("Duración")]
         [Tooltip("Segundos que dura la visión al mirar la bola")]
         [SerializeField] private float duracionVision = 90f;
         private string textoActual;

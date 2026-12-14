@@ -12,12 +12,20 @@ namespace Anuario.Ambiente
     /// </summary>
     public class AguasVivas : MonoBehaviour
     {
+        [Header("Sonido")]
+        [Tooltip("Sonido de chapoteo al pisar o meterse en el agua")]
         [SerializeField] private AudioClip chapoteo;
+        [Header("Aspecto")]
         [Tooltip("Shaders/Agua.shader: fondo visible con refracción, absorción por profundidad, Fresnel y destellos. Vacío: el agua de espejo de antes")]
         [SerializeField] private Shader shaderAgua;
+        [Tooltip("Color del agua del estanque")]
         [SerializeField] private Color colorEstanque = new Color(0.012f, 0.022f, 0.02f, 1f);
+        [Tooltip("Color del agua de los charcos")]
         [SerializeField] private Color colorCharco = new Color(0.035f, 0.035f, 0.032f, 1f);
+        [Header("Ondas")]
+        [Tooltip("Desplazamiento por segundo (UV) de la primera capa de ondas")]
         [SerializeField] private Vector2 velocidadA = new Vector2(0.018f, 0.011f);
+        [Tooltip("Desplazamiento por segundo (UV) de la segunda capa de ondas")]
         [SerializeField] private Vector2 velocidadB = new Vector2(-0.013f, 0.016f);
 
         private readonly List<Material> materiales = new List<Material>();

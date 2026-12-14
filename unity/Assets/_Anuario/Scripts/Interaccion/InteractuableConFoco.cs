@@ -10,6 +10,7 @@ namespace Anuario.Interaccion
     public abstract class InteractuableConFoco : Interactuable
     {
         [Header("Foco de cámara")]
+        [Tooltip("Segundos que tarda la cámara en acercarse al objeto")]
         [SerializeField] protected float duracionCamara = 1.1f;
         [Tooltip("Duración total de la animación (cámara + lo propio de cada objeto)")]
         [SerializeField] protected float duracion = 1.4f;

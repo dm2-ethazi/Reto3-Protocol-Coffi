@@ -10,8 +10,11 @@ namespace Anuario.Juego
     /// </summary>
     public class IntroCaida : MonoBehaviour
     {
+        [Tooltip("Posición del suelo donde aparece el jugador, en metros")]
         [SerializeField] private Vector3 dondeCae = new Vector3(-4.6f, 0.05f, 3.4f);
-        [SerializeField] private float yawInicial = 140f;      // mirando hacia la nota y el atril
+        [Tooltip("Giro horizontal inicial, en grados (mirando hacia la nota y el atril)")]
+        [SerializeField] private float yawInicial = 140f;
+        [Tooltip("Duración de la intro, en segundos")]
         [SerializeField] private float duracion = 5f;
 
         private ControladorPrimeraPersona control;

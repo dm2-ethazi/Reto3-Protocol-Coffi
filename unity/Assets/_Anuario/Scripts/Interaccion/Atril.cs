@@ -11,12 +11,16 @@ namespace Anuario.Interaccion
     /// </summary>
     public class Atril : InteractuableConFoco
     {
+        [Header("Libro")]
+        [Tooltip("Datos del anuario que enseña el libro")]
         [SerializeField] private IndiceAnuario indice;
         [Tooltip("Altura del libro sobre la base del atril, en metros")]
         [SerializeField] private float alturaLibro = 1.15f;
+        [Tooltip("Distancia de la cámara al libro al mirarlo de cerca, en metros")]
         [SerializeField] private float distanciaFoco = 0.9f;
         // la tapa del atril (medida en la malla atril.fbx): sube hacia -Z unos 15° y su centro queda a 1,2 m del suelo.
         // Antes el libro se ponía a la altura del foco de la cámara (1,15 m) y quedaba metido dentro de la tapa.
+        [Header("Tapa")]
         [Tooltip("Inclinación de la tapa del atril (grados; el borde bajo hacia el lector, +Z)")]
         [SerializeField] private float inclinacionTapa = 15f;
         [Tooltip("Centro de la cara de arriba de la tapa, en metros locales del atril")]

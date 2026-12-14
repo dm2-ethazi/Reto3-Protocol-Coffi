@@ -22,16 +22,25 @@ namespace Anuario.Magia
         private static readonly string[] Nombres = { "Rayo", "Lumos", "Abrir" };
 
         [Header("Ajustes")]
+        [Tooltip("Segundos de espera entre un hechizo y el siguiente")]
         [SerializeField] private float espera = 0.45f;
+        [Tooltip("Distancia máxima a la que funciona Abrir, en metros")]
         [SerializeField] private float alcanceAbrir = 12f;
+        [Tooltip("Velocidad del Rayo, en m/s")]
         [SerializeField] private float velocidadRayo = 24f;
 
         [Header("Sonidos")]
+        [Tooltip("Sonido al lanzar el Rayo")]
         [SerializeField] private AudioClip sonidoRayo;
+        [Tooltip("Sonido del impacto del Rayo")]
         [SerializeField] private AudioClip sonidoImpacto;
+        [Tooltip("Sonido al encender Lumos")]
         [SerializeField] private AudioClip sonidoLumos;
+        [Tooltip("Sonido al apagar Lumos")]
         [SerializeField] private AudioClip sonidoApagar;
+        [Tooltip("Sonido al lanzar Abrir")]
         [SerializeField] private AudioClip sonidoAbrir;
+        [Tooltip("Sonido al cambiar de hechizo")]
         [SerializeField] private AudioClip sonidoCambio;
 
         private static readonly Color ColorRayo = new Color(0.55f, 0.75f, 1f);

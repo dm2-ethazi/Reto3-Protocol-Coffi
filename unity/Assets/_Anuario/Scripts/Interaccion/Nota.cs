@@ -10,6 +10,7 @@ namespace Anuario.Interaccion
     public class Nota : InteractuableConFoco
     {
         [TextArea(8, 20)]
+        [Tooltip("Texto de la nota")]
         [SerializeField] private string texto =
             "Si lees esto, tú también has caído por el agujero del techo.\n\n" +
             "Bajo el castillo duerme el viejo anuario de Hogwarts. Sus páginas se borraron cuando las cuatro casas " +

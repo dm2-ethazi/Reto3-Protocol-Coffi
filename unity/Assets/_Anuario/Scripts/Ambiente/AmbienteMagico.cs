@@ -12,15 +12,24 @@ namespace Anuario.Ambiente
     public class AmbienteMagico : MonoBehaviour
     {
         [Header("Polvo mágico")]
+        [Tooltip("Objeto alrededor del que flota el polvo. Vacío: la cámara principal")]
         [SerializeField] private Transform seguir;
+        [Tooltip("Máximo de motas de polvo vivas a la vez")]
         [SerializeField] private int maxParticulas = 350;
+        [Tooltip("Tamaño de la caja de polvo alrededor del jugador, en metros (x, y, z)")]
         [SerializeField] private Vector3 volumen = new Vector3(14f, 4f, 14f);
+        [Tooltip("Color y transparencia de las motas de polvo")]
         [SerializeField] private Color colorPolvo = new Color(1f, 0.86f, 0.55f, 0.55f);
 
         [Header("Postprocesado")]
+        [Tooltip("Exposición del postprocesado en pasos de EV (se le suma el brillo de los ajustes)")]
         [SerializeField] private float exposicion = 0.15f;
+        [Tooltip("Intensidad del resplandor (bloom) de las llamas y las luces")]
         [SerializeField] private float bloom = 1.2f;
+        [Tooltip("Intensidad del oscurecimiento de los bordes de la pantalla (0-1)")]
+        [Range(0f, 1f)]
         [SerializeField] private float vineta = 0.42f;
+        [Tooltip("Color con el que se tiñe toda la imagen (blanco: sin tinte)")]
         [SerializeField] private Color filtroColor = Color.white;
 
         private Transform polvo;

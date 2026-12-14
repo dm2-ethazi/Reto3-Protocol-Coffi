@@ -8,4 +8,5 @@ Modelos de la Sala del anuario, ordenados por uso (no por de donde salen):
 
 Cada modelo esta en su carpeta <Categoria>/<nombre>/ con un ORIGEN.txt que dice de donde sale (Tripo, Sketchfab,
 TRELLIS en la IA local o hecho por codigo) y con que texto se genero. Los creditos de Sketchfab estan en CREDITOS.txt.
-No se edita a mano: lo genera Herramientas/modular.py (rutas.py dice la carpeta de cada modelo).
+Los modelos nuevos se meten a mano en la carpeta de su categoria (ver unity/LEEME.md); los que ya hay los genero
+Herramientas/modular.py, que esta retirado.

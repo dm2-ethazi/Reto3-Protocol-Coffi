@@ -1,5 +1,9 @@
 import os, uuid, itertools, math, re, glob, sys
 import numpy as np
+# RETIRADO (dic. 2026): la sala se trabaja a mano en Unity y este script la reescribiria entera (Sala.unity y los
+# prefabs de Prefabs/Kit y Prefabs/Modulos), perdiendo esos cambios. Se queda como referencia; ver LEEME.md.
+if '--forzar' not in sys.argv:
+    sys.exit('modular.py esta retirado: regenerar borraria lo hecho a mano en Unity. Lee Herramientas/LEEME.md.')
 # rutas relativas a este archivo (Herramientas/..): funciona en cualquier PC
 HERR=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERR)
 BASE=os.path.normpath(os.path.join(HERR,'..','Assets','_Anuario')).replace('\\','/')

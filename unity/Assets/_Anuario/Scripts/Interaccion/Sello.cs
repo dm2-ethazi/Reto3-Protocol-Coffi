@@ -14,6 +14,7 @@ namespace Anuario.Interaccion
     /// </summary>
     public class Sello : Interactuable
     {
+        [Tooltip("Distancia máxima de la varita con Lumos a la que aparece la runa, en metros")]
         [SerializeField] private float distanciaLumos = 4.5f;
         private int estado;                 // 0 oculto, 1 runa visible, 2 abierto, 3 roto
         private Transform runa;

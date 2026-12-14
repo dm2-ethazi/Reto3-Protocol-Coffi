@@ -9,12 +9,17 @@ namespace Anuario.Ambiente
     /// </summary>
     public class SonidoAmbiente : MonoBehaviour
     {
+        [Header("Sonido")]
+        [Tooltip("Sonido de fondo en bucle")]
         [SerializeField] private AudioClip clip;
+        [Tooltip("Volumen del sonido (0-1)")]
         [Range(0f, 1f)] [SerializeField] private float volumen = 0.3f;
+        [Header("Alcance (m)")]
         [Tooltip("Hasta esta distancia se oye a todo volumen")]
         [SerializeField] private float radioLleno = 6f;
         [Tooltip("A esta distancia ya no se oye")]
         [SerializeField] private float radioMaximo = 14f;
+        [Header("Sala")]
         [Tooltip("Reverberación de la sala (Off = sin zona de reverb)")]
         [SerializeField] private AudioReverbPreset reverb = AudioReverbPreset.Off;
 

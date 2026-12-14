@@ -12,10 +12,17 @@ namespace Anuario.Ambiente
     /// </summary>
     public class MusicaTension : MonoBehaviour
     {
+        [Header("Pistas")]
+        [Tooltip("Pista de base: siempre suena, más baja cuando sube la tensión")]
         [SerializeField] private AudioClip calma;
+        [Tooltip("Pista que sube con llaves aladas cerca o un Rayo en marcha")]
         [SerializeField] private AudioClip tension;
+        [Tooltip("Pista del final: cuando el elfo es libre y queda escapar de la cripta")]
         [SerializeField] private AudioClip final;
+        [Header("Mezcla")]
+        [Tooltip("Distancia a la que una llave alada empieza a subir la tensión, en metros")]
         [SerializeField] private float distanciaTension = 12f;
+        [Tooltip("Rapidez del cambio de volumen entre pistas (volumen por segundo)")]
         [SerializeField] private float velocidadMezcla = 0.35f;
 
         private AudioSource sCalma, sTension, sFinal;

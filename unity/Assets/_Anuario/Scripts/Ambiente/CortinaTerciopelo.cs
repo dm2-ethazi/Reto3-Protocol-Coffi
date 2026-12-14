@@ -15,24 +15,31 @@ namespace Anuario.Ambiente
     [ExecuteAlways]
     public class CortinaTerciopelo : MonoBehaviour
     {
+        [Tooltip("Material de la tela de la cortina")]
         [SerializeField] private Material material;
         [Header("Medidas (m)")]
         [Tooltip("Media anchura de la barra: cada paño cuelga de 0 a este valor")]
         [SerializeField] private float medioAncho = 0.87f;
+        [Tooltip("Altura del borde de arriba de la tela, en metros locales del marco")]
         [SerializeField] private float arriba = 1.27f;
+        [Tooltip("Altura del borde de abajo de la tela, en metros locales del marco (negativa: por debajo del origen)")]
         [SerializeField] private float abajo = -1.1f;
         [Tooltip("Distancia de la tela al muro")]
         [SerializeField] private float fondo = 0.27f;
         [Tooltip("Tela de cada paño / su ancho cerrado: más, pliegues más hondos")]
         [SerializeField] private float plenitud = 1.7f;
+        [Tooltip("Número de pliegues de cada paño")]
         [SerializeField] private int pliegues = 7;
         [Tooltip("Ancho que ocupa cada paño recogido")]
         [SerializeField] private float anchoRecogido = 0.17f;
+        [Tooltip("Profundidad máxima de un pliegue con la cortina recogida, en metros")]
         [SerializeField] private float pliegueMaximo = 0.075f;
         [Tooltip("Metros por unidad de UV: 2, como las mallas de la sala (el material escala a la medida real de la tela)")]
         [SerializeField] private float tamTextura = 2f;
         [Header("Movimiento")]
+        [Tooltip("Rigidez con la que la parte de abajo sigue a la apertura (más: la sigue antes)")]
         [SerializeField] private float rigidez = 40f;
+        [Tooltip("Amortiguación del balanceo de la parte de abajo (más: se para antes)")]
         [SerializeField] private float amortiguacion = 7f;
 
         // 6 columnas por pliegue bastan para la onda; en vertical la tela es casi recta (antes 56 x 18: 4.300 vértices

@@ -13,8 +13,10 @@ namespace Anuario.Herramientas
     /// Comprobaciones de la escena Sala (menú Anuario):
     ///  - Comprobar apoyos: mide con raycasts contra las colisiones reales la distancia de cada objeto del decorado
     ///    a la superficie donde se apoya (muro, suelo o techo). Lanza rayos desde los vértices más traseros
-    ///    (o más bajos/altos) de sus mallas y guarda el hueco en Herramientas/apoyos_medidos.json.
-    ///    Herramientas/modular.py usa ese archivo para pegar cada objeto (hueco 0) al regenerar.
+    ///    (o más bajos/altos) de sus mallas, lo apunta en la consola y selecciona los que flotan o se hunden
+    ///    más de 2 cm para recolocarlos a mano.
+    ///  - Preparar escena: marca la arquitectura como estática y hornea la oclusión. Pásalo después de mover
+    ///    muros o salas a mano.
     ///  - Medir rendimiento (en Play): recorre las salas con la cámara del jugador con el preajuste Media,
     ///    apunta triángulos, batches y FPS desde varios puntos y direcciones, y guarda informe y capturas en _capturas.
     /// </summary>
@@ -39,25 +41,21 @@ namespace Anuario.Herramientas
             public string zona, nombre; public Apoyo apoyo; public float hueco; public int rayos, aciertos; public GameObject go;
         }
 
-        // ------------------------------------------------------------------ regenerar
+        // ------------------------------------------------------------------ preparar escena
         private const string RutaSala = "Assets/_Anuario/Escenas/Sala.unity";
 
-        /// <summary>Deja abierta una escena vacía (sin guardar) para que regenerar Sala.unity con
-        /// Herramientas/modular.py no abra el aviso "modified externally" al refrescar.
-        /// Los cambios sin guardar de la escena abierta se pierden (Sala.unity se genera entera).</summary>
-        [MenuItem("Anuario/Soltar Sala para regenerar")]
-        public static void SoltarSala()
+        /// <summary>Marca como estática la arquitectura (los hijos de cada "Arquitectura"), quita la sombra a las
+        /// mallas *_SinSombra y hornea la oclusión (Umbra) para que no se dibujen las salas tapadas por los muros.
+        /// Trabaja sobre Sala.unity (la abre si no lo está, preguntando antes por los cambios sin guardar) y la guarda.</summary>
+        [MenuItem("Anuario/Preparar escena (estáticos y oclusión)")]
+        public static void PrepararEscena()
         {
-            UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene);
-        }
-
-        /// <summary>Refresca, abre Sala.unity recién generada, marca la arquitectura como estática y hornea la
-        /// oclusión (Umbra) para que no se dibujen las salas tapadas por los muros. Guarda la escena.</summary>
-        [MenuItem("Anuario/Abrir Sala")]
-        public static void AbrirSala()
-        {
-            AssetDatabase.Refresh();
-            var escena = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(RutaSala);
+            var escena = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (escena.path != RutaSala)
+            {
+                if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+                escena = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(RutaSala);
+            }
             int n = 0;
             const StaticEditorFlags estatico = StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic |
                                                StaticEditorFlags.BatchingStatic | StaticEditorFlags.ReflectionProbeStatic;
@@ -67,7 +65,7 @@ namespace Anuario.Herramientas
                     // la suciedad y el agua son transparentes: no tapan nada
                     bool tapa = !r.name.StartsWith("SM_Suciedad") && !r.name.StartsWith("SM_Agua") && !r.name.StartsWith("SM_Charcos");
                     GameObjectUtility.SetStaticEditorFlags(r.gameObject, tapa ? estatico : estatico & ~StaticEditorFlags.OccluderStatic);
-                    // bovedas y suelos (Herramientas/modular.py los separa): reciben sombras pero no las proyectan
+                    // bóvedas y suelos (mallas *_SinSombra): reciben sombras pero no las proyectan
                     if (r.name.Contains("_SinSombra")) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     n++;
                 }
@@ -100,23 +98,20 @@ namespace Anuario.Herramientas
             }
             medidas.Sort((a, b) => Mathf.Abs(b.hueco).CompareTo(Mathf.Abs(a.hueco)));
 
-            var json = new StringBuilder("{\n");
             var informe = new StringBuilder();
             int malos = 0;
+            var seleccion = new List<Object>();
             for (int i = 0; i < medidas.Count; i++)
             {
                 var m = medidas[i];
                 bool brota = m.nombre.StartsWith("Cristales") || m.nombre.StartsWith("Hongos");   // salen del suelo a propósito
                 bool mal = !brota && (m.aciertos == 0 || Mathf.Abs(m.hueco) > Tolerancia);
-                if (mal) malos++;
-                string h = m.aciertos == 0 ? "null" : m.hueco.ToString("0.0000", Inv);
-                json.Append($"  \"{m.zona}/{m.nombre}#{m.apoyo.ToString().ToLower()}\": {{\"apoyo\": \"{m.apoyo.ToString().ToLower()}\", \"hueco\": {h}}}{(i < medidas.Count - 1 ? "," : "")}\n");
+                if (mal) { malos++; seleccion.Add(m.go); }
                 if (mal) informe.AppendLine($"{m.zona}/{m.nombre} ({m.apoyo}): " +
                     (m.aciertos == 0 ? "sin superficie detrás (no toca nada en 0,6 m)" : $"hueco {m.hueco * 100f:0.0} cm"));
             }
-            json.Append("}\n");
-            File.WriteAllText(Path.Combine(Raiz, "Herramientas", "apoyos_medidos.json"), json.ToString());
-            Debug.Log($"[Apoyos] {medidas.Count} objetos medidos, {malos} fuera de ±{Tolerancia * 100f:0} cm.\n{informe}");
+            Selection.objects = seleccion.ToArray();   // los que hay que recolocar, ya seleccionados en la jerarquía
+            Debug.Log($"[Apoyos] {medidas.Count} objetos medidos, {malos} fuera de ±{Tolerancia * 100f:0} cm (quedan seleccionados).\n{informe}");
 
             // capturas de cerca de los peores y de algunas antorchas
             string dir = Path.Combine(Capturas, "apoyos"); Directory.CreateDirectory(dir);

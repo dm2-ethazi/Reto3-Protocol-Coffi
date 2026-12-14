@@ -16,11 +16,19 @@ namespace Anuario.Juego
     /// </summary>
     public class ElfoEncadenado : Interactuable
     {
-        [SerializeField] private GameObject modeloEslabon;   // pieza de dos eslabones (pivote abajo, a lo largo de +Y)
-        [SerializeField] private float largoEslabon = 0.07f;  // lo que mide cada pieza a lo largo de la cadena
+        [Header("Modelo")]
+        [Tooltip("Pieza de dos eslabones (pivote abajo, a lo largo de +Y)")]
+        [SerializeField] private GameObject modeloEslabon;
+        [Tooltip("Lo que mide cada pieza a lo largo de la cadena, en metros")]
+        [SerializeField] private float largoEslabon = 0.07f;
+        [Tooltip("Altura del elfo, en metros")]
         [SerializeField] private float alto = 0.9f;
+        [Header("Sonidos")]
+        [Tooltip("Sonido al romperse una cadena")]
         [SerializeField] private AudioClip sonidoRomper;
+        [Tooltip("Sonido del chasquido al desaparecer")]
         [SerializeField] private AudioClip sonidoDesaparecer;
+        [Header("Anclajes de las cadenas")]
         [Tooltip("Muñecas y tobillos, en metros locales (Gryffindor, Hufflepuff, Ravenclaw, Slytherin)")]
         [SerializeField] private Vector3[] grilletes = { new Vector3(-0.18f, 0.43f, 0f), new Vector3(0.18f, 0.43f, 0f), new Vector3(-0.08f, 0.05f, 0.02f), new Vector3(0.08f, 0.05f, 0.02f) };
         [Tooltip("Argollas del muro, en metros locales")]

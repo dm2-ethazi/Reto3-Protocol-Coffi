@@ -17,6 +17,7 @@ namespace Anuario.Magia
         [Header("Modelo")]
         [Tooltip("Malla del brazo: la varita apunta a +Z y la manga queda en -Z")]
         [SerializeField] private GameObject modelo;
+        [Tooltip("Escala del modelo del brazo")]
         [SerializeField] private float escala = 0.373f;
         [Tooltip("Varita aparte (SM_Varita) que se pone en el puño. Vacío: la varita ya viene en el modelo del brazo")]
         [SerializeField] private GameObject varita;
@@ -24,19 +25,26 @@ namespace Anuario.Magia
         [SerializeField] private Vector3 puntaModelo = new Vector3(0.046f, 0.997f, 0.489f);
         [Tooltip("Dónde empieza la varita, en coordenadas del modelo del brazo (sin escalar)")]
         [SerializeField] private Vector3 varitaModelo = new Vector3(-0.078f, -0.105f, 0.33f);
+        [Tooltip("Largo de la varita hasta la punta cuando va aparte, en metros")]
         [SerializeField] private float largoVarita = 0.45f;
 
         [Header("Postura respecto a la cámara")]
         // medidas para que el guante entre por la esquina inferior derecha y la punta quede junto a la mira
+        [Tooltip("Posición del brazo respecto a la cámara, en metros locales")]
         [SerializeField] private Vector3 posicion = new Vector3(0.221f, -0.262f, 0.328f);
+        [Tooltip("Giro del brazo respecto a la cámara, en grados (x, y, z)")]
         [SerializeField] private Vector3 giro = new Vector3(23.7f, 347.1f, 12.4f);
         [Tooltip("Luz suave pegada a la cámara para que el brazo no quede negro en las zonas oscuras")]
         [SerializeField] private float luzRelleno = 0.2f;
 
         [Header("Movimiento")]
+        [Tooltip("Cuánto se mueve el brazo al mover el ratón")]
         [SerializeField] private float balanceoRaton = 0.0009f;
+        [Tooltip("Amplitud del balanceo al andar, en metros")]
         [SerializeField] private float balanceoPaso = 0.012f;
+        [Tooltip("Pasos por segundo del balanceo al andar")]
         [SerializeField] private float frecuenciaPaso = 1.7f;
+        [Tooltip("Retroceso del brazo al lanzar un hechizo, en metros")]
         [SerializeField] private float tiron = 0.07f;
 
         private ControladorPrimeraPersona control;

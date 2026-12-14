@@ -13,12 +13,17 @@ namespace Anuario.Jugador
     public class ControladorPrimeraPersona : MonoBehaviour
     {
         [Header("Referencias")]
+        [Tooltip("Cámara en primera persona (hija del jugador); gira arriba y abajo con el ratón")]
         [SerializeField] private Transform camara;
 
         [Header("Movimiento")]
+        [Tooltip("Velocidad al andar, en m/s")]
         [SerializeField] private float velocidadAndar = 2.5f;
+        [Tooltip("Velocidad al correr, en m/s")]
         [SerializeField] private float velocidadCorrer = 4.5f;
-        [SerializeField, Range(0.5f, 0.95f)] private float inclinacionAndar = 0.75f;   // mando: a partir de aquí el stick pasa de andar a correr
+        [Tooltip("Mando: a partir de esta inclinación del stick (0-1) se pasa de andar a correr")]
+        [SerializeField, Range(0.5f, 0.95f)] private float inclinacionAndar = 0.75f;
+        [Tooltip("Gravedad, en m/s² (negativa: hacia abajo)")]
         [SerializeField] private float gravedad = -15f;
         [Tooltip("Altura del salto en metros")]
         [SerializeField] private float alturaSalto = 1.0f;
@@ -26,7 +31,9 @@ namespace Anuario.Jugador
         [SerializeField] private float margenSalto = 0.12f;
 
         [Header("Cámara")]
+        [Tooltip("Sensibilidad base del ratón, en grados por unidad de movimiento (se multiplica por la de los ajustes)")]
         [SerializeField] private float sensibilidadRaton = 0.12f;
+        [Tooltip("Máximo que se puede mirar arriba o abajo, en grados")]
         [SerializeField] private float limiteVertical = 80f;
 
         private CharacterController controlador;

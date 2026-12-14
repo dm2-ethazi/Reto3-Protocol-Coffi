@@ -22,36 +22,52 @@ namespace Anuario.Ambiente
         [Serializable]
         public struct Piedra
         {
+            [Tooltip("Índice de la malla en las listas lod0 y lod1")]
             public int malla;
+            [Tooltip("Índice del material en la lista de materiales")]
             public int mat;
+            [Tooltip("Índice del montón al que pertenece la piedra")]
             public int monton;
+            [Tooltip("Posición de la piedra, en metros locales")]
             public Vector3 pos;
+            [Tooltip("Giro de la piedra")]
             public Quaternion rot;
+            [Tooltip("Escala de la piedra")]
             public float esc;
         }
 
         [Serializable]
         public struct Monton
         {
+            [Tooltip("Centro del montón, en metros locales")]
             public Vector3 centro;
+            [Tooltip("Radio del montón, en metros")]
             public float radio;
         }
 
+        [Header("Mallas")]
         [Tooltip("Modelos (OBJ importados) con la malla de cada roca/sillar/raíz, a detalle completo.")]
         [SerializeField] private GameObject[] lod0;
         [Tooltip("Los mismos modelos simplificados (Herramientas/lod.py), mismo orden.")]
         [SerializeField] private GameObject[] lod1;
         [Tooltip("Las mallas desde este índice son raíces: sin colisión.")]
         [SerializeField] private int primeraRaiz = 16;
+        [Header("Datos generados (los escribe Herramientas/modular.py)")]
+        [Tooltip("Materiales que usan las piedras (se elige por índice)")]
         [SerializeField] private Material[] materiales;
+        [Tooltip("Una entrada por piedra: malla, material, montón y transformación")]
         [SerializeField] private Piedra[] piedras;
+        [Tooltip("Grupos de piedras que se descartan, se dibujan y se rompen juntos")]
         [SerializeField] private Monton[] montones;
 
         [Header("Distancias (m, hasta el borde del montón)")]
+        [Tooltip("Distancia desde la que se usa la malla simplificada (LOD1), en metros")]
         [SerializeField] private float distanciaLod1 = 9f;
+        [Tooltip("Distancia a partir de la cual el montón deja de dibujarse, en metros")]
         [SerializeField] private float distanciaFin = 34f;
         [Tooltip("Los montones con radio menor que este desaparecen antes.")]
         [SerializeField] private float radioPequeno = 1.2f;
+        [Tooltip("Distancia a partir de la cual dejan de dibujarse los montones pequeños, en metros")]
         [SerializeField] private float distanciaFinPequeno = 20f;
 
         // por montón: lista de (índice de lote, matriz) ya en coordenadas de mundo

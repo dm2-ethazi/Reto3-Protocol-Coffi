@@ -9,7 +9,10 @@ namespace Anuario.Ambiente
     [RequireComponent(typeof(Light))]
     public class ParpadeoLuz : MonoBehaviour
     {
+        [Tooltip("Cuánto varía la intensidad respecto a la base (0,35 = ±35 %)")]
+        [Range(0f, 1f)]
         [SerializeField] private float variacion = 0.35f;
+        [Tooltip("Rapidez del parpadeo (más: parpadea más deprisa)")]
         [SerializeField] private float velocidad = 3f;
 
         private Light luz;

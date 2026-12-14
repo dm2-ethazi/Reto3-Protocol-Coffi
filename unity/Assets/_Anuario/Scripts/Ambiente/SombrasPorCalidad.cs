@@ -11,6 +11,7 @@ namespace Anuario.Ambiente
     /// </summary>
     public class SombrasPorCalidad : MonoBehaviour
     {
+        [Tooltip("Cada cuántos segundos se reparten las sombras entre las luces más cercanas")]
         [SerializeField] private float cadaSegundos = 0.4f;
 
         private readonly List<Light> luces = new List<Light>();

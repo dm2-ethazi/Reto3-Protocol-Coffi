@@ -10,10 +10,16 @@ namespace Anuario.Ambiente
     /// </summary>
     public class FuegoParticulas : MonoBehaviour
     {
+        [Header("Llama")]
+        [Tooltip("Escala de las llamas y las chispas (1 = tamaño normal)")]
         [SerializeField] private float tamano = 1f;
+        [Tooltip("Fuego frío: llamas azuladas y sin crepitar")]
         [SerializeField] private bool frio = false;
+        [Tooltip("Suelta chispas")]
         [SerializeField] private bool chispas = true;
+        [Tooltip("Suelta un humo tenue")]
         [SerializeField] private bool humo = true;
+        [Header("Sonido")]
         [Tooltip("Crepitar en bucle (3D). Vacío o fuego frío: sin sonido")]
         [SerializeField] private AudioClip sonido;
 

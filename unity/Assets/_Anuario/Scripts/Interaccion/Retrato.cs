@@ -16,27 +16,34 @@ namespace Anuario.Interaccion
         [Header("Personaje")]
         [Tooltip("Slug del personaje en la API (p. ej. harry-potter). Vacío: el de Resources/Expositores.json según el orden de los retratos")]
         [SerializeField] private string slug;
+        [Tooltip("Barra del velo que tapa el cuadro. Vacío: el hijo \"Velo\"")]
         [SerializeField] private Transform velo;
+        [Tooltip("Punto del retrato al que mira la cámara. Vacío: el hijo \"Punto_Retrato\" o el propio objeto")]
         [SerializeField] private Transform punto;
         // la imagen del cuadro solo llega de la API (GET /characters/{slug}/media/retrato) o de su copia en disco;
         // sin ella, el lienzo de repuesto con el escudo de la casa y el nombre (LienzoRepuesto)
         private Texture imagen;
         private static Texture2D lienzoVacio;
+        [Header("Cortina y luz")]
         [Tooltip("Distancia de la cámara al cuadro, en metros")]
         [SerializeField] private float distanciaFoco = 1.25f;
         [Tooltip("Media anchura de la cortina en su espacio local")]
         [SerializeField] private float medioAncho = 0.72f;
         [Tooltip("Parte de la cortina que queda recogida en el lateral")]
         [SerializeField] private float recogida = 0.13f;
+        [Tooltip("Color de la luz que sale de detrás de la cortina")]
         [SerializeField] private Color colorLuz = new Color(1f, 0.82f, 0.6f);
+        [Tooltip("Intensidad de esa luz al abrirse la cortina")]
         [SerializeField] private float intensidadLuz = 3.5f;
         [Header("Aviso al apuntarle")]
         [Tooltip("Luz dorada que enciende el marco mientras el jugador lo apunta")]
         [SerializeField] private Color colorBrillo = new Color(1f, 0.76f, 0.32f);
+        [Tooltip("Intensidad de la luz dorada del marco")]
         [SerializeField] private float intensidadBrillo = 1.6f;
         [Header("Voz")]
         [Tooltip("Sin uso: el cuadro ya no se mueve. Se deja para no romper los prefabs que lo tienen asignado")]
         [SerializeField] private Shader shaderLienzo;
+        [Tooltip("Distancia a la que el personaje empieza a hablar, en metros")]
         [SerializeField] private float distanciaHablar = 3.5f;
 
         private Vector3 veloEscala, veloPos;

@@ -14,12 +14,20 @@ namespace Anuario.Interaccion
         private string Candado => name.StartsWith("Reja_") ? name.Substring(5) : name;
         private bool Cerrada => !Anuario.Juego.Progreso.RejaAbierta(Candado);
         private bool estabaCerrada;
+        [Header("Modelo")]
+        [Tooltip("Parte del modelo que sube al abrirse. Vacío: el hijo \"Modelo\"")]
         [SerializeField] private Transform modelo;
+        [Tooltip("Collider que cierra el paso. Vacío: el del primer hijo que tenga uno")]
         [SerializeField] private BoxCollider colision;
         [Tooltip("Cuánto sube, en metros")]
         [SerializeField] private float altura = 2.6f;
+        [Header("Movimiento")]
+        [Tooltip("Tiempo que tarda en subir, en segundos")]
         [SerializeField] private float duracion = 2f;
+        [Header("Sonidos")]
+        [Tooltip("Sonido mientras sube")]
         [SerializeField] private AudioClip sonidoSubir;
+        [Tooltip("Sonido del golpe al terminar de subir o bajar")]
         [SerializeField] private AudioClip sonidoGolpe;
 
         private float k;              // 0 = bajada, 1 = subida

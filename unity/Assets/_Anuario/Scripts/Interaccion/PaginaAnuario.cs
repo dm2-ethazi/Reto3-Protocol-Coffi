@@ -14,7 +14,9 @@ namespace Anuario.Interaccion
     /// </summary>
     public class PaginaAnuario : Interactuable
     {
-        [SerializeField] private GameObject modeloHoja;   // pergamino tumbado (Y arriba), el mismo de la nota
+        [Tooltip("Modelo del pergamino tumbado (Y arriba), el mismo de la nota")]
+        [SerializeField] private GameObject modeloHoja;
+        [Tooltip("Tamaño de la hoja (su lado largo), en metros")]
         [SerializeField] private float altoHoja = 0.28f;
         private int numero;
         private Cofre cofre;

@@ -9,6 +9,7 @@ namespace Anuario.Ambiente
     [ExecuteAlways]
     public class TintePorCasa : MonoBehaviour
     {
+        [Tooltip("Color con el que se tiñen los renderers hijos")]
         [SerializeField] private Color color = Color.white;
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");

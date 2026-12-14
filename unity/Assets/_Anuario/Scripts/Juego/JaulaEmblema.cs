@@ -18,17 +18,28 @@ namespace Anuario.Juego
     /// </summary>
     public class JaulaEmblema : MonoBehaviour
     {
+        [Header("Subida")]
+        [Tooltip("Metros que sube la jaula al abrirse")]
         [SerializeField] private float subida = 2.4f;
+        [Tooltip("Segundos que tarda en subir")]
         [SerializeField] private float duracion = 2.6f;
+        [Tooltip("Sonido de la cadena al recogerse")]
         [SerializeField] private AudioClip sonidoCadena;
         [Header("Modelos (TRELLIS)")]
-        [SerializeField] private GameObject modeloEslabon;      // pieza de dos eslabones enlazados (Modelos/Mobiliario/eslabon)
-        [SerializeField] private GameObject modeloCandado;      // Modelos/Mobiliario/candado
-        [SerializeField] private float largoEslabon = 0.1f;     // lo que mide cada pieza de cadena a lo largo
+        [Tooltip("Pieza de dos eslabones enlazados (Modelos/Mobiliario/eslabon)")]
+        [SerializeField] private GameObject modeloEslabon;
+        [Tooltip("Modelo del candado (Modelos/Mobiliario/candado)")]
+        [SerializeField] private GameObject modeloCandado;
+        [Tooltip("Lo que mide cada pieza de cadena a lo largo, en metros")]
+        [SerializeField] private float largoEslabon = 0.1f;
+        [Tooltip("Altura del candado, en metros")]
         [SerializeField] private float altoCandado = 0.1f;
         [Header("Balanceo")]
-        [SerializeField] private float empujeAire = 0.25f;      // corriente de aire de la cripta (m/s² sobre la jaula)
-        [SerializeField] private float rigidezJaula = 6f;       // lo rápido que la jaula se endereza hacia su cadena
+        [Tooltip("Corriente de aire de la cripta sobre la jaula, en m/s²")]
+        [SerializeField] private float empujeAire = 0.25f;
+        [Tooltip("Lo rápido que la jaula se endereza hacia su cadena")]
+        [SerializeField] private float rigidezJaula = 6f;
+        [Tooltip("Freno del balanceo de la cadena en cada paso (cerca de 1: se mece más tiempo)")]
         [SerializeField] private float amortiguacion = 0.985f;
 
         private Casa casa;

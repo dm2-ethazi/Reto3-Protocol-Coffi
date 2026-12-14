@@ -10,17 +10,28 @@ namespace Anuario.Juego
     /// </summary>
     public class SalidaCripta : MonoBehaviour
     {
+        [Header("Losa y volumen")]
+        [Tooltip("Tamaño de la caja que detecta al jugador, en metros (x, y, z)")]
         [SerializeField] private Vector3 tamVolumen = new Vector3(2f, 2.6f, 1.5f);
-        [SerializeField] private float hundir = 3.3f;   // la losa mide 3,1 m: que no quede escalón
+        [Tooltip("Metros que se hunde la losa (mide 3,1 m: que no quede escalón)")]
+        [SerializeField] private float hundir = 3.3f;
+        [Tooltip("Sonido de la losa al hundirse")]
         [SerializeField] private AudioClip sonidoLosa;
         [Header("Luz del final (tapa la pared del fondo del túnel)")]
-        [SerializeField] private float fondoTunel = 8.7f;        // m desde la losa hasta la pared que cierra el túnel
-        [SerializeField] private float alturaFondo = 4.6f;       // centro del hueco al final de la escalera (sube 2,8 m)
-        [SerializeField] private float brilloFondo = 24f;        // HDR: aunque la niebla lo apague, sigue saturando a blanco
-        [SerializeField] private float intensidadLuz = 28f;      // la luz del prefab (9) se queda corta para que deslumbre
+        [Tooltip("Metros desde la losa hasta la pared que cierra el túnel")]
+        [SerializeField] private float fondoTunel = 8.7f;
+        [Tooltip("Altura del centro del hueco al final de la escalera, en metros (sube 2,8 m)")]
+        [SerializeField] private float alturaFondo = 4.6f;
+        [Tooltip("Brillo HDR del fondo: aunque la niebla lo apague, sigue saturando a blanco")]
+        [SerializeField] private float brilloFondo = 24f;
+        [Tooltip("Intensidad de la luz de salida (la del prefab, 9, se queda corta para deslumbrar)")]
+        [SerializeField] private float intensidadLuz = 28f;
         [Header("Subida hacia la luz")]
-        [SerializeField] private float finalEn = 7f;             // m de túnel desde la losa: el final salta arriba de la escalera
-        [SerializeField] private float blancoMax = 0.8f;         // lo blanca que se pone la pantalla justo antes del final
+        [Tooltip("Metros de túnel desde la losa en los que salta el final, arriba de la escalera")]
+        [SerializeField] private float finalEn = 7f;
+        [Tooltip("Lo blanca que se pone la pantalla justo antes del final (0-1)")]
+        [Range(0f, 1f)]
+        [SerializeField] private float blancoMax = 0.8f;
 
         private Transform losa; private Vector3 losaPos;
         private Light luzFuera;

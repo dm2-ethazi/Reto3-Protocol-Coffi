@@ -15,6 +15,7 @@ namespace Anuario.Interaccion
     /// </summary>
     public class Emblema : Interactuable
     {
+        [Tooltip("Distancia máxima de la varita con Lumos a la que se ve el emblema, en metros")]
         [SerializeField] private float distanciaLumos = 6f;
 
         private Casa casa;

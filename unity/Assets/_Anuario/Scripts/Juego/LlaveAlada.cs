@@ -23,24 +23,34 @@ namespace Anuario.Juego
     public class LlaveAlada : MonoBehaviour
     {
         [Header("Zona de vuelo (mundo); vacía = la sonda de reflejos de la sala en la que está")]
+        [Tooltip("Centro de la zona de vuelo, en coordenadas de mundo. Cero: se calcula a partir de la sala")]
         [SerializeField] private Vector3 centroZona;
+        [Tooltip("Tamaño de la caja de vuelo, en metros (x, y, z)")]
         [SerializeField] private Vector3 tamZona = new Vector3(8f, 3f, 8f);
         [Tooltip("Altura de vuelo sobre el suelo (mín, máx)")]
         [SerializeField] private Vector2 alturaVuelo = new Vector2(1.3f, 4.2f);
         [Header("Vuelo")]
+        [Tooltip("Velocidad de vuelo normal, en m/s")]
         [SerializeField] private float velocidad = 1.8f;
+        [Tooltip("Velocidad al huir del jugador, en m/s")]
         [SerializeField] private float velocidadHuida = 4.2f;
+        [Tooltip("Distancia del jugador a la que echa a huir, en metros")]
         [SerializeField] private float distanciaHuida = 4.5f;
+        [Tooltip("Aceleración para alcanzar la velocidad deseada, en m/s²")]
         [SerializeField] private float aceleracion = 4f;
         [Tooltip("Probabilidad de esquivar cuando la apuntan (cada vez que se le puede volver a ocurrir)")]
         [SerializeField, Range(0f, 1f)] private float esquiva = 0.45f;
         [Header("Alas")]
         [Tooltip("Desde qué fracción de la media anchura (eje X local de la malla) los triángulos son ala")]
         [SerializeField, Range(0.1f, 0.9f)] private float alaDesde = 0.22f;   // la llave de TRELLIS: el ojo ocupa el 20 % central
+        [Tooltip("Frecuencia base del aleteo (más: bate las alas más deprisa)")]
         [SerializeField] private float aleteo = 9f;
+        [Tooltip("Ángulo máximo de batida de las alas, en grados")]
         [SerializeField] private float anguloAleteo = 38f;
         [Header("Sonido")]
+        [Tooltip("Sonido del aleteo")]
         [SerializeField] private AudioClip sonidoAleteo;
+        [Tooltip("Sonido al caer derribada")]
         [SerializeField] private AudioClip sonidoCaida;
 
         /// <summary>Las llaves en vuelo (para la ayuda a apuntar del Rayo).</summary>

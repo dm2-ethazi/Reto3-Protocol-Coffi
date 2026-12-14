@@ -13,6 +13,7 @@ namespace Anuario.Interaccion
     [RequireComponent(typeof(ControladorPrimeraPersona))]
     public class InteraccionJugador : MonoBehaviour
     {
+        [Tooltip("Distancia máxima a la que se puede interactuar con lo que se mira, en metros")]
         [SerializeField] private float alcance = 2.6f;
 
         private ControladorPrimeraPersona control;
