@@ -25,12 +25,18 @@
     <string name="house_all">Todas</string>
     <string name="house_none">Sin casa</string>
     <string name="house_filter_cd">Filtrar por %1$s</string>
-    <string name="results_count">%1$d de %2$d personajes · Pág. %3$d (%4$d/pág.)</string>
+    <plurals name="results_count">
+        <item quantity="one">%1$d de %2$d personaje · Pág. %3$d (%4$d/pág.)</item>
+        <item quantity="other">%1$d de %2$d personajes · Pág. %3$d (%4$d/pág.)</item>
+    </plurals>
     <string name="empty_title">Sin coincidencias en el anuario</string>
     <string name="empty_body">Prueba a quitar el filtro de casa o buscar otro nombre o alias.</string>
     <string name="clear_filters">Limpiar filtros</string>
     <string name="loading_label">Cargando anuario…</string>
-    <string name="load_more">Cargar más (%1$d restantes)</string>
+    <plurals name="load_more">
+        <item quantity="one">Cargar más (%1$d restante)</item>
+        <item quantity="other">Cargar más (%1$d restantes)</item>
+    </plurals>
     <string name="meta_portrait">Retrato</string>
     <string name="meta_no_data">—</string>
     <string name="meta_video_seconds">%1$d s</string>
@@ -179,9 +185,32 @@
     <string name="settings_save_btn">Guardar y conectar</string>
     <string name="settings_url_invalid">Introduce una URL válida, p. ej. https://coffi-relay.coffi-anuario.workers.dev/api/v1</string>
     <string name="health_checking">Comprobando /health…</string>
-    <string name="health_ok">API operativa · v%2$s · %1$d capas</string>
+    <plurals name="health_ok">
+        <item quantity="one">API operativa · v%2$s · %1$d capa</item>
+        <item quantity="other">API operativa · v%2$s · %1$d capas</item>
+    </plurals>
     <string name="health_layers">Capas: %1$s</string>
     <string name="health_fail">No se pudo contactar con /health: %1$s</string>
     <string name="token_show">Mostrar token</string>
     <string name="token_hide">Ocultar token</string>
+    <string name="no_portrait_cd">Sin retrato</string>
+    <string name="no_video_cd">Sin vídeo</string>
+    <string name="video_available_cd">Vídeo disponible</string>
+    <plurals name="video_duration_cd">
+        <item quantity="one">Vídeo de %1$d segundo</item>
+        <item quantity="other">Vídeo de %1$d segundos</item>
+    </plurals>
+    <string name="location_available_cd">Lugar muggle: %1$s</string>
+    <string name="no_location_cd">Sin lugar muggle</string>
+    <string name="gps_inactive_cd">GPS en pausa</string>
+    <string name="gps_start_cd">Activar GPS en directo</string>
+    <string name="gps_stop_cd">Pausar GPS en directo</string>
+    <string name="gps_map_cd">%1$s. Latitud %2$s. Longitud %3$s. %4$s</string>
+    <string name="gps_unavailable">No se pudo obtener la ubicación GPS.</string>
+    <string name="portrait_read_error">No se pudo procesar la imagen.</string>
+    <string name="video_read_error">No se pudo leer el vídeo.</string>
+    <string name="video_record_error">No se pudo grabar el vídeo.</string>
+    <string name="video_upload_cancelled">Subida cancelada.</string>
+    <string name="media_completed_cd">Disponible</string>
+    <string name="video_camera_permission_body">La cámara se usa para grabar el vídeo de presentación. También puedes elegir un clip de la galería.</string>
 </resources>

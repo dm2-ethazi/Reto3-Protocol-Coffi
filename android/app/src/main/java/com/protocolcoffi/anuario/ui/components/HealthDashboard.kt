@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -71,8 +72,9 @@ fun HealthLayersPanel(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = stringResource(
-                        R.string.health_ok,
+                    text = pluralStringResource(
+                        R.plurals.health_ok,
+                        health.capas.size,
                         health.capas.size,
                         health.version ?: stringResource(R.string.meta_no_data)
                     ),

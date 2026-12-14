@@ -39,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
+import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
@@ -104,10 +106,14 @@ fun OverlayCircleButton(
         color = AnuarioColors.Scrim,
         border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Dorado.copy(alpha = 0.55f))
     ) {
-        IconButton(onClick = onClick, enabled = enabled) {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.anuarioFocusBorder(CircleShape).accessibleFieldSemantics(contentDescription)
+        ) {
             Icon(
                 imageVector = icon,
-                contentDescription = contentDescription,
+                contentDescription = null,
                 tint = if (enabled) AnuarioColors.Pergamino else AnuarioColors.Pergamino.copy(alpha = 0.45f),
                 modifier = Modifier.size(20.dp)
             )

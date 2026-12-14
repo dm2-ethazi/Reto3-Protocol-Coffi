@@ -162,8 +162,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (value.isNotEmpty()) delay(SEARCH_DEBOUNCE_MS)
                 val page = api.listCharacters(_state.value.apiUrl, value, null, size = 100)
                 _state.update {
+                    val selected = it.selectedSlug?.let { slug ->
+                        it.pickerCharacters.firstOrNull { character -> character.slug == slug }
+                            ?: it.characters.firstOrNull { character -> character.slug == slug }
+                            ?: it.detail?.takeIf { character -> character.slug == slug }
+                    }
+                    val results = page.items + listOfNotNull(selected)
                     it.copy(
-                        pickerCharacters = page.items.map { character -> character.withRetratoVersion() },
+                        pickerCharacters = results.distinctBy { character -> character.slug }
+                            .map { character -> character.withRetratoVersion() },
                         pickerLoading = false
                     )
                 }

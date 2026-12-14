@@ -1,6 +1,7 @@
 package com.protocolcoffi.anuario.ui.screens
 
 import android.net.Uri
+import android.view.View
 import android.widget.VideoView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -38,8 +39,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,8 +53,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +67,7 @@ import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.data.MediaUrls
 import com.protocolcoffi.anuario.data.Personaje
 import com.protocolcoffi.anuario.data.mediaUrl
+import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
 import com.protocolcoffi.anuario.ui.components.ActionTile
 import com.protocolcoffi.anuario.ui.components.ErrorPanel
 import com.protocolcoffi.anuario.ui.components.FieldLabel
@@ -69,6 +75,7 @@ import com.protocolcoffi.anuario.ui.components.HouseBadge
 import com.protocolcoffi.anuario.ui.components.MediaImage
 import com.protocolcoffi.anuario.ui.components.MiniLocationCard
 import com.protocolcoffi.anuario.ui.components.PortraitLightboxDialog
+import com.protocolcoffi.anuario.ui.components.SecondaryButton
 import com.protocolcoffi.anuario.ui.components.SectionCard
 import com.protocolcoffi.anuario.ui.state.AppState
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
@@ -76,8 +83,8 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
 import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
-import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /**
  * Ficha editorial del personaje: cabecera hero con retrato ampliable, acciones rápidas con
@@ -474,7 +481,7 @@ private fun DetailHeroCard(
                         )
                         .then(
                             if (personaje.tieneRetrato) {
-                                Modifier.clickable(
+                                Modifier.anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.md)).clickable(
                                     role = Role.Button,
                                     onClickLabel = zoomLabel,
                                     onClick = onZoomPortrait
@@ -637,18 +644,34 @@ private fun CardSectionHeader(
  */
 @Composable
 private fun DetailVideoPlayer(url: String, token: String, duracionS: Int?, videoRef: String?) {
+    var reloadKey by remember(url, videoRef, token) { mutableIntStateOf(0) }
+    key(url, videoRef, token, reloadKey) {
+        DetailVideoSession(url, token, duracionS, videoRef, onRetry = { reloadKey++ })
+    }
+}
+
+@Composable
+private fun DetailVideoSession(
+    url: String,
+    token: String,
+    duracionS: Int?,
+    videoRef: String?,
+    onRetry: () -> Unit
+) {
     var videoView by remember { mutableStateOf<VideoView?>(null) }
     var playing by remember { mutableStateOf(false) }
     var positionMs by remember { mutableIntStateOf(0) }
     var durationMs by remember { mutableIntStateOf((duracionS ?: 0) * 1000) }
     var playbackError by remember { mutableStateOf(false) }
 
+    DisposableEffect(url, videoRef, token) {
+        onDispose { videoView?.stopPlayback() }
+    }
+
     LaunchedEffect(playing) {
         while (playing) {
             val view = videoView
-            if (view == null || !view.isPlaying) {
-                playing = false
-            } else {
+            if (view?.isPlaying == true) {
                 positionMs = view.currentPosition
                 if (view.duration > 0) durationMs = view.duration
             }
@@ -668,7 +691,7 @@ private fun DetailVideoPlayer(url: String, token: String, duracionS: Int?, video
             AndroidView(
                 factory = { ctx ->
                     VideoView(ctx).apply {
-                        setVideoURI(Uri.parse(url), mapOf("Authorization" to "Bearer $token"))
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                         setOnPreparedListener {
                             durationMs = if (it.duration > 0) it.duration else durationMs
                         }
@@ -682,6 +705,7 @@ private fun DetailVideoPlayer(url: String, token: String, duracionS: Int?, video
                             playbackError = true
                             true
                         }
+                        setVideoURI(Uri.parse(url), mapOf("Authorization" to "Bearer $token"))
                     }.also { videoView = it }
                 },
                 modifier = Modifier.fillMaxSize()
@@ -696,6 +720,8 @@ private fun DetailVideoPlayer(url: String, token: String, duracionS: Int?, video
                 border = BorderStroke(AnuarioStroke.accent, AnuarioColors.Dorado)
             ) {
                 IconButton(
+                    enabled = !playbackError,
+                    modifier = Modifier.anuarioFocusBorder(CircleShape),
                     onClick = {
                         val view = videoView ?: return@IconButton
                         if (playing) {
@@ -770,8 +796,10 @@ private fun DetailVideoPlayer(url: String, token: String, duracionS: Int?, video
                 text = stringResource(R.string.video_playback_error),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
-                color = AnuarioColors.Error
+                color = AnuarioColors.Error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
+            SecondaryButton(text = stringResource(R.string.retry), onClick = onRetry)
         }
     }
 }

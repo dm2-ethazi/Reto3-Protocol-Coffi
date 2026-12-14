@@ -1,6 +1,8 @@
 package com.protocolcoffi.anuario.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,12 +30,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.protocolcoffi.anuario.R
+import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
+import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
+import com.protocolcoffi.anuario.ui.a11y.rememberReducedMotion
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
@@ -54,7 +64,9 @@ fun PrimaryButton(
     enabled: Boolean = true
 ) {
     Surface(
-        modifier = modifier.heightIn(min = 50.dp),
+        modifier = modifier
+            .heightIn(min = 50.dp)
+            .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.md)),
         shape = RoundedCornerShape(AnuarioRadius.md),
         color = if (enabled) AnuarioColors.Verde else AnuarioColors.Verde.copy(alpha = 0.38f),
         border = if (enabled) {
@@ -88,7 +100,7 @@ fun PrimaryButton(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = if (LocalDensity.current.fontScale >= 1.5f) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -106,7 +118,9 @@ fun SecondaryButton(
     iconTint: Color = AnuarioColors.Verde
 ) {
     Surface(
-        modifier = modifier.heightIn(min = 50.dp),
+        modifier = modifier
+            .heightIn(min = 50.dp)
+            .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.md)),
         shape = RoundedCornerShape(AnuarioRadius.md),
         color = if (enabled) AnuarioColors.TarjetaElevada else AnuarioColors.TarjetaAlt,
         border = BorderStroke(
@@ -138,7 +152,7 @@ fun SecondaryButton(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = if (LocalDensity.current.fontScale >= 1.5f) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -155,7 +169,9 @@ fun DangerButton(
     enabled: Boolean = true
 ) {
     Surface(
-        modifier = modifier.heightIn(min = 50.dp),
+        modifier = modifier
+            .heightIn(min = 50.dp)
+            .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.md)),
         shape = RoundedCornerShape(AnuarioRadius.md),
         color = if (enabled) AnuarioColors.Error else AnuarioColors.Error.copy(alpha = 0.38f),
         shadowElevation = if (enabled) AnuarioElevation.card else AnuarioElevation.none,
@@ -184,7 +200,7 @@ fun DangerButton(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = if (LocalDensity.current.fontScale >= 1.5f) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -206,7 +222,13 @@ fun ActionTile(
     completed: Boolean = false
 ) {
     Surface(
-        modifier = modifier.heightIn(min = 88.dp),
+        modifier = modifier
+            .heightIn(min = 88.dp)
+            .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.md), AnuarioColors.DoradoOscuro)
+            .accessibleFieldSemantics(
+                label = label,
+                stateDescription = if (completed) stringResource(R.string.media_completed_cd) else null
+            ),
         shape = RoundedCornerShape(AnuarioRadius.md),
         color = AnuarioColors.TarjetaElevada,
         border = BorderStroke(
@@ -266,9 +288,9 @@ fun ActionTile(
                     lineHeight = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
+                    maxLines = if (LocalDensity.current.fontScale >= 1.5f) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 8.dp)
+                    modifier = Modifier.clearAndSetSemantics {}.padding(top = 8.dp)
                 )
             }
         }
@@ -290,8 +312,10 @@ fun <T> SegmentedControl(
     selected: T,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    role: Role = Role.Tab
+    role: Role = Role.Tab,
+    enabled: Boolean = true
 ) {
+    val colorAnimation = if (rememberReducedMotion()) snap<Color>() else spring<Color>()
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(AnuarioRadius.md),
@@ -309,10 +333,12 @@ fun <T> SegmentedControl(
                 val active = option.value == selected
                 val bg by animateColorAsState(
                     targetValue = if (active) AnuarioColors.Verde else Color.Transparent,
+                    animationSpec = colorAnimation,
                     label = "segmentBg"
                 )
                 val fg by animateColorAsState(
                     targetValue = if (active) AnuarioColors.Pergamino else AnuarioColors.Tinta,
+                    animationSpec = colorAnimation,
                     label = "segmentFg"
                 )
                 Surface(
@@ -320,8 +346,10 @@ fun <T> SegmentedControl(
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(AnuarioRadius.sm))
+                        .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.sm))
                         .selectable(
                             selected = active,
+                            enabled = enabled,
                             role = role,
                             onClick = { onSelect(option.value) }
                         ),
@@ -350,12 +378,29 @@ fun <T> SegmentedControl(
                             color = fg,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            maxLines = if (LocalDensity.current.fontScale >= 1.5f) Int.MAX_VALUE else 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+/** Mantiene las acciones en una fila con texto normal y las apila con texto grande. */
+@Composable
+fun ActionButtonRow(
+    spacing: Dp = 10.dp,
+    content: @Composable (Modifier) -> Unit
+) {
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
+            content(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
+            content(Modifier.weight(1f))
         }
     }
 }

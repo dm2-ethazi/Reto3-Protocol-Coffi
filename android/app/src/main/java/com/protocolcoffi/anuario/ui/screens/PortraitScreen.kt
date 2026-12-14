@@ -10,6 +10,7 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
@@ -45,18 +46,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +77,8 @@ import coil.compose.AsyncImage
 import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.media.PortraitProcessor
 import com.protocolcoffi.anuario.ui.AppViewModel
+import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
+import com.protocolcoffi.anuario.ui.components.ActionButtonRow
 import com.protocolcoffi.anuario.ui.components.CharacterPicker
 import com.protocolcoffi.anuario.ui.components.Feedback
 import com.protocolcoffi.anuario.ui.components.FeedbackCard
@@ -89,32 +99,33 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
 import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.withContext
 
 /**
  * Estudio de autorretrato muggle 1:1 con cámara frontal/trasera, galería, encuadre dorado
  * con regla de tercios, control de zoom y checklist visual de validaciones.
  */
-@OptIn(ExperimentalLayoutApi::class)
+private data class PortraitSource(val uri: Uri, val name: String, val origin: String)
+
+@OptIn(ExperimentalLayoutApi::class, FlowPreview::class)
 @Composable
 fun PortraitScreen(
     state: AppState,
     vm: AppViewModel,
     onOpenDetail: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    active: Boolean = true
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val scope = rememberCoroutineScope()
 
-    val selectedSlug = state.selectedSlug ?: state.characters.firstOrNull()?.slug
+    val characters = state.pickerCharacters.ifEmpty { state.characters }
+    val selectedSlug = state.selectedSlug ?: characters.firstOrNull()?.slug
 
     var source by remember { mutableStateOf("camara") }
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_FRONT) }
@@ -126,16 +137,29 @@ fun PortraitScreen(
     }
     var permissionAsked by remember { mutableStateOf(false) }
     var processed by remember { mutableStateOf<PortraitProcessor.Processed?>(null) }
-    var sourceUri by remember { mutableStateOf<Uri?>(null) }
-    var cropZoom by remember { mutableStateOf(1f) }
+    var sourcePhoto by remember { mutableStateOf<PortraitSource?>(null) }
+    var captureFile by remember { mutableStateOf<File?>(null) }
+    var processedZoom by remember { mutableStateOf<Float?>(null) }
+    var processing by remember { mutableStateOf(false) }
+    var cropZoom by remember { mutableFloatStateOf(1f) }
     var feedback by remember { mutableStateOf<Feedback?>(null) }
     var uploading by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(selectedSlug) {
+    fun clearPhoto() {
+        captureFile = null
         processed = null
-        sourceUri = null
+        processedZoom = null
+        sourcePhoto = null
+        processing = false
         feedback = null
+    }
+
+    LaunchedEffect(selectedSlug) { clearPhoto() }
+    DisposableEffect(Unit) {
+        onDispose {
+            captureFile = null
+        }
     }
 
     val previewView = remember {
@@ -145,40 +169,33 @@ fun PortraitScreen(
         }
     }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
-    var provider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
-
-    fun process(uri: Uri, name: String? = null) {
-        scope.launch {
+    LaunchedEffect(sourcePhoto) {
+        val photo = sourcePhoto ?: return@LaunchedEffect
+        snapshotFlow { cropZoom }.debounce(160).collect { zoom ->
+            processing = true
             val result = withContext(Dispatchers.IO) {
-                PortraitProcessor.process(context, uri, cropZoom, name)
+                PortraitProcessor.process(context, photo.uri, zoom, photo.name)
             }
             when (result) {
                 is PortraitProcessor.Result.Ok -> {
                     processed = result.processed
-                    sourceUri = uri
+                    processedZoom = zoom
                     feedback = null
                 }
                 is PortraitProcessor.Result.TooSmall -> feedback = Feedback(
-                    ok = false,
-                    text = context.getString(R.string.portrait_too_small, result.side),
-                    code = "VALIDATION_ERROR (cliente)"
+                    false, context.getString(R.string.portrait_too_small, result.side), "VALIDATION_ERROR"
                 )
                 is PortraitProcessor.Result.TooLarge -> feedback = Feedback(
-                    ok = false,
-                    text = context.getString(R.string.portrait_too_large, result.megabytes),
-                    code = "MEDIA_TOO_LARGE (cliente)"
+                    false, context.getString(R.string.portrait_too_large, result.megabytes), "MEDIA_TOO_LARGE"
                 )
-                PortraitProcessor.Result.Unsupported -> feedback = Feedback(
-                    ok = false,
-                    text = context.getString(R.string.portrait_unsupported),
-                    code = "MEDIA_TYPE_UNSUPPORTED (cliente)"
+                is PortraitProcessor.Result.Unsupported -> feedback = Feedback(
+                    false, context.getString(R.string.portrait_unsupported), "MEDIA_TYPE_UNSUPPORTED"
                 )
                 is PortraitProcessor.Result.Failed -> feedback = Feedback(
-                    ok = false,
-                    text = result.message,
-                    code = "VALIDATION_ERROR (cliente)"
+                    false, context.getString(R.string.portrait_read_error), "VALIDATION_ERROR"
                 )
             }
+            processing = false
         }
     }
 
@@ -193,80 +210,92 @@ fun PortraitScreen(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
+            clearPhoto()
             source = "galeria"
-            process(uri, "retrato_galeria")
+            sourcePhoto = PortraitSource(uri, context.getString(R.string.gallery_tab), source)
         }
     }
 
-    DisposableEffect(cameraGranted, source, lensFacing) {
-        if (!cameraGranted || source != "camara") {
+    DisposableEffect(cameraGranted, source, lensFacing, lifecycleOwner, active) {
+        if (!active || !cameraGranted || source != "camara") {
             onDispose { }
         } else {
             val future = ProcessCameraProvider.getInstance(context)
             val executor = ContextCompat.getMainExecutor(context)
+            var disposed = false
+            var cameraProvider: ProcessCameraProvider? = null
+            var boundUseCases = emptyList<UseCase>()
             future.addListener({
+                if (disposed) return@addListener
                 try {
-                    val cameraProvider = future.get()
-                    provider = cameraProvider
+                    val currentProvider = future.get()
+                    cameraProvider = currentProvider
                     val preview = Preview.Builder().build().also {
                         it.setSurfaceProvider(previewView.surfaceProvider)
                     }
                     val capture = ImageCapture.Builder()
                         .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                         .build()
-                    imageCapture = capture
                     val selector = CameraSelector.Builder()
                         .requireLensFacing(lensFacing)
                         .build()
-                    cameraProvider.unbindAll()
-                    cameraProvider.bindToLifecycle(
+                    boundUseCases = listOf(preview, capture)
+                    currentProvider.bindToLifecycle(
                         lifecycleOwner,
                         selector,
                         preview,
                         capture
                     )
+                    imageCapture = capture
                     cameraError = null
                 } catch (e: Exception) {
                     cameraError = e.message ?: e.javaClass.simpleName
                 }
             }, executor)
             onDispose {
+                disposed = true
                 imageCapture = null
-                runCatching { provider?.unbindAll() }
+                cameraError = null
+                cameraProvider?.unbind(*boundUseCases.toTypedArray())
             }
         }
-    }
-
-    LaunchedEffect(cropZoom) {
-        val uri = sourceUri ?: return@LaunchedEffect
-        delay(160)
-        val result = withContext(Dispatchers.IO) {
-            PortraitProcessor.process(context, uri, cropZoom, processed?.nombre)
-        }
-        if (result is PortraitProcessor.Result.Ok) processed = result.processed
     }
 
     fun capture() {
         val capture = imageCapture ?: return
         val dir = File(context.cacheDir, "camara").apply { mkdirs() }
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val file = File(dir, "IMG_CAMERA_$stamp.jpg")
-        feedback = null
+        val file = try {
+            File.createTempFile("IMG_CAMERA_", ".jpg", dir)
+        } catch (_: java.io.IOException) {
+            feedback = Feedback(false, context.getString(R.string.portrait_read_error))
+            return
+        }
+        clearPhoto()
+        captureFile = file
         capture.takePicture(
             ImageCapture.OutputFileOptions.Builder(file).build(),
             ContextCompat.getMainExecutor(context),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    process(Uri.fromFile(file), file.name)
+                    if (captureFile != file) {
+                        file.delete()
+                        return
+                    }
+                    captureFile = null
+                    sourcePhoto = PortraitSource(Uri.fromFile(file), file.name, "camara")
                 }
 
                 override fun onError(exception: ImageCaptureException) {
-                    feedback = Feedback(false, exception.message ?: "CameraX", "CAMERA_ERROR")
+                    file.delete()
+                    if (captureFile != file) return
+                    captureFile = null
+                    feedback = Feedback(false, context.getString(R.string.portrait_read_error), "CAMERA_ERROR")
                 }
             }
         )
     }
 
+    val cropReady = processed != null && processedZoom == cropZoom && !processing
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -276,7 +305,9 @@ fun PortraitScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         CharacterPicker(
-            characters = state.characters,
+            characters = characters,
+            onSearchQueryChange = vm::ensurePickerCharacters,
+            loading = state.pickerLoading,
             selectedSlug = selectedSlug,
             onSelect = { slug ->
                 vm.selectCharacter(slug)
@@ -291,7 +322,14 @@ fun PortraitScreen(
                 SegmentOption("galeria", stringResource(R.string.gallery_tab), Icons.Filled.PhotoLibrary)
             ),
             selected = source,
-            onSelect = { source = it }
+            onSelect = {
+                if (source != it) {
+                    clearPhoto()
+                    cropZoom = 1f
+                    source = it
+                }
+            },
+            enabled = !uploading
         )
 
         if (source == "camara" && !cameraGranted) {
@@ -324,13 +362,16 @@ fun PortraitScreen(
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     when {
-                        processed != null -> AsyncImage(
-                            model = processed?.file,
+                        sourcePhoto != null -> AsyncImage(
+                            model = sourcePhoto?.uri,
                             contentDescription = stringResource(R.string.preview_tag),
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize().clipToBounds().graphicsLayer {
+                                scaleX = cropZoom
+                                scaleY = cropZoom
+                            }
                         )
-                        source == "camara" && cameraGranted -> AndroidView(
+                        source == "camara" && cameraGranted && active -> AndroidView(
                             factory = { previewView },
                             modifier = Modifier.fillMaxSize()
                         )
@@ -373,7 +414,7 @@ fun PortraitScreen(
                         }
                     }
 
-                    StudioCropOverlay(showThirdsGrid = processed == null && source == "camara" && cameraGranted)
+                    StudioCropOverlay(showThirdsGrid = sourcePhoto == null && source == "camara" && cameraGranted)
 
                     // Etiqueta flotante limpia en esquina superior izquierda
                     Surface(
@@ -385,7 +426,7 @@ fun PortraitScreen(
                         border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Dorado.copy(alpha = 0.55f))
                     ) {
                         Text(
-                            text = if (processed != null) {
+                            text = if (sourcePhoto != null) {
                                 "${stringResource(R.string.preview_tag)} · 1:1"
                             } else {
                                 stringResource(R.string.camera_tag)
@@ -398,21 +439,21 @@ fun PortraitScreen(
                     }
 
                     // Botón flotante de 48 dp: repetir si hay captura o voltear lente si la cámara está viva
-                    if (processed != null) {
+                    if (sourcePhoto != null && !uploading) {
                         OverlayCircleButton(
                             icon = Icons.Filled.Refresh,
                             contentDescription = stringResource(R.string.retake_btn),
                             onClick = {
-                                processed = null
-                                sourceUri = null
+                                clearPhoto()
                                 cropZoom = 1f
-                                feedback = null
                             },
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(10.dp)
                         )
-                    } else if (source == "camara" && cameraGranted) {
+                    } else if (sourcePhoto == null && source == "camara" && cameraGranted &&
+                        captureFile == null
+                    ) {
                         OverlayCircleButton(
                             icon = Icons.Filled.Cameraswitch,
                             contentDescription = stringResource(R.string.flip_camera_cd),
@@ -436,7 +477,8 @@ fun PortraitScreen(
                     text = stringResource(R.string.camera_error, it),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = AnuarioColors.Error
+                    color = AnuarioColors.Error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
 
@@ -447,26 +489,13 @@ fun PortraitScreen(
                 color = AnuarioColors.TarjetaElevada,
                 border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.BordeTarjeta)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Crop,
-                        contentDescription = null,
-                        tint = AnuarioColors.Verde,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.crop_label),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AnuarioColors.Tinta
-                    )
+                val label = stringResource(R.string.crop_label)
+                val zoomText = String.format(Locale.US, "%.1f×", cropZoom)
+                val slider: @Composable (Modifier) -> Unit = { sliderModifier ->
                     Slider(
                         value = cropZoom,
                         onValueChange = { cropZoom = it },
+                        enabled = !uploading,
                         valueRange = 1f..2f,
                         colors = SliderDefaults.colors(
                             thumbColor = AnuarioColors.Verde,
@@ -475,20 +504,49 @@ fun PortraitScreen(
                             activeTickColor = Color.Transparent,
                             inactiveTickColor = Color.Transparent
                         ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(AnuarioRadius.xs),
-                        color = AnuarioColors.VerdeFondo
-                    ) {
-                        Text(
-                            text = String.format(Locale.US, "%.1f×", cropZoom),
-                            style = AnuarioTextStyles.TabularMeta,
-                            color = AnuarioColors.Verde,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        modifier = sliderModifier.accessibleFieldSemantics(
+                            label = label,
+                            stateDescription = String.format(Locale.US, "%.1fx", cropZoom)
                         )
+                    )
+                }
+                val largeText = LocalDensity.current.fontScale >= 1.5f
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Crop,
+                            contentDescription = null,
+                            tint = AnuarioColors.Verde,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = label,
+                            modifier = Modifier.clearAndSetSemantics {}.then(
+                                if (largeText) Modifier.weight(1f) else Modifier
+                            ),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AnuarioColors.Tinta
+                        )
+                        if (!largeText) slider(Modifier.weight(1f))
+                        Surface(
+                            shape = RoundedCornerShape(AnuarioRadius.xs),
+                            color = AnuarioColors.VerdeFondo
+                        ) {
+                            Text(
+                                text = zoomText,
+                                style = AnuarioTextStyles.TabularMeta,
+                                color = AnuarioColors.Verde,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clearAndSetSemantics {}
+                                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
                     }
+                    if (largeText) slider(Modifier.fillMaxWidth())
                 }
             }
         }
@@ -496,7 +554,7 @@ fun PortraitScreen(
         // Tarjeta de checklist visual y metadatos de la captura
         SectionCard {
             val info = processed
-            val valid = info != null
+            val valid = cropReady
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -506,7 +564,7 @@ fun PortraitScreen(
                 SpecCheckPill(stringResource(R.string.spec_max_8mb), verified = valid)
                 SpecCheckPill(stringResource(R.string.spec_ratio_1_1), verified = valid)
             }
-            if (info != null) {
+            if (info != null && valid) {
                 Text(
                     text = stringResource(
                         R.string.file_meta,
@@ -536,12 +594,14 @@ fun PortraitScreen(
 
         feedback?.let { FeedbackCard(it) }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ActionButtonRow { buttonModifier ->
             SecondaryButton(
                 text = stringResource(
                     if (source == "camara") R.string.capture_btn else R.string.pick_gallery_btn
                 ),
                 icon = if (source == "camara") Icons.Filled.PhotoCamera else Icons.Filled.PhotoLibrary,
+                enabled = !uploading && captureFile == null && !processing &&
+                    (source == "galeria" || !cameraGranted || imageCapture != null),
                 onClick = {
                     if (source == "camara") {
                         if (!cameraGranted) {
@@ -555,18 +615,19 @@ fun PortraitScreen(
                         )
                     }
                 },
-                modifier = Modifier.weight(1f)
+                modifier = buttonModifier
             )
             PrimaryButton(
                 text = stringResource(R.string.upload_portrait_btn),
                 icon = Icons.Filled.Upload,
-                enabled = processed != null && !uploading && selectedSlug != null,
+                enabled = cropReady && !uploading && selectedSlug != null,
                 onClick = {
                     val file = processed ?: return@PrimaryButton
+                    val origin = sourcePhoto?.origin ?: return@PrimaryButton
                     val slug = selectedSlug ?: return@PrimaryButton
                     uploading = true
                     feedback = null
-                    vm.uploadPortrait(slug, file.file, file.mime, source) { outcome ->
+                    vm.uploadPortrait(slug, file.file, file.mime, origin) { outcome ->
                         uploading = false
                         feedback = outcome.toFeedback(
                             context,
@@ -575,7 +636,7 @@ fun PortraitScreen(
                         if (outcome == OpOutcome.Ok) onOpenDetail(slug)
                     }
                 },
-                modifier = Modifier.weight(1f)
+                modifier = buttonModifier
             )
         }
 
@@ -584,6 +645,7 @@ fun PortraitScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(horizontal = 4.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
             ) {
                 CircularProgressIndicator(
                     color = AnuarioColors.Verde,

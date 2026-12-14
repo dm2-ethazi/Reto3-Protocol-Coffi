@@ -1,13 +1,16 @@
 package com.protocolcoffi.anuario.ui.screens
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.location.Geocoder
+import android.location.Location
 import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,13 +40,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -54,13 +57,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.protocolcoffi.anuario.R
+import com.protocolcoffi.anuario.media.LocationHelper
 import com.protocolcoffi.anuario.ui.AppViewModel
+import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
+import com.protocolcoffi.anuario.ui.components.ActionButtonRow
 import com.protocolcoffi.anuario.ui.components.AnuarioTextField
 import com.protocolcoffi.anuario.ui.components.CharacterPicker
 import com.protocolcoffi.anuario.ui.components.Feedback
@@ -78,9 +87,6 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
 import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
 
 private data class MugglePreset(val nombre: String, val lat: Double, val lon: Double)
@@ -98,17 +104,21 @@ private fun coord(value: Double): String = String.format(Locale.US, "%.6f", valu
  * Atlas de geolocalización muggle: mapa cartográfico editorial en pergamino, lugares
  * destacados con estado activo claro y formulario agrupado de coordenadas WGS84.
  */
+@SuppressLint("MissingPermission") // La suscripción comprueba ambos permisos antes de solicitar ubicación.
 @Composable
 fun GpsScreen(
     state: AppState,
     vm: AppViewModel,
     onOpenDetail: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    reducedMotion: Boolean = false,
+    active: Boolean = true
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val selectedSlug = state.selectedSlug ?: state.characters.firstOrNull()?.slug
-    val personaje = state.characters.firstOrNull { it.slug == selectedSlug }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val pickerCharacters = state.pickerCharacters.ifEmpty { state.characters }
+    val selectedSlug = state.selectedSlug ?: pickerCharacters.firstOrNull()?.slug
+    val personaje = pickerCharacters.firstOrNull { it.slug == selectedSlug }
 
     var latText by remember { mutableStateOf("42.846718") }
     var lonText by remember { mutableStateOf("-2.671635") }
@@ -116,23 +126,24 @@ fun GpsScreen(
     var followGps by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<Feedback?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var requestedCoordinates by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var validateForm by remember { mutableStateOf(false) }
+    val geocoding = requestedCoordinates != null
+    val rangeError = stringResource(R.string.location_range_error)
+    val nameError = stringResource(R.string.location_name_error)
 
     var locationGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED
-        )
+        mutableStateOf(hasLocationPermission(context))
     }
 
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        locationGranted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+    ) {
+        locationGranted = hasLocationPermission(context)
         followGps = locationGranted
     }
 
-    LaunchedEffect(selectedSlug) {
+    LaunchedEffect(selectedSlug, personaje?.ubicacion) {
         val ubicacion = personaje?.ubicacion
         if (ubicacion != null) {
             latText = coord(ubicacion.latitud)
@@ -145,49 +156,85 @@ fun GpsScreen(
             placeName = preset.nombre
         }
         followGps = false
+        requestedCoordinates = null
+        validateForm = false
         feedback = null
     }
 
-    val followState = rememberUpdatedState(followGps)
-    val client = remember { LocationServices.getFusedLocationProviderClient(context) }
+    val client = remember(context) { LocationServices.getFusedLocationProviderClient(context) }
 
-    DisposableEffect(locationGranted) {
-        if (!locationGranted) {
-            onDispose { }
+    DisposableEffect(client, lifecycle, locationGranted, followGps, active) {
+        var listening = false
+        var latestFix = 0L
+
+        fun applyLocation(location: Location?) {
+            if (!listening || location == null || location.elapsedRealtimeNanos < latestFix) return
+            latestFix = location.elapsedRealtimeNanos
+            latText = coord(location.latitude)
+            lonText = coord(location.longitude)
+        }
+
+        val callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) = applyLocation(result.lastLocation)
+        }
+
+        fun stop() {
+            if (!listening) return
+            listening = false
+            client.removeLocationUpdates(callback)
+        }
+
+        fun start() {
+            val permitted = hasLocationPermission(context)
+            locationGranted = permitted
+            if (!active || !permitted || !followGps || listening) return
+            listening = true
+            val precise = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+            val priority = if (precise) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
+            fun unavailable() {
+                if (!listening) return
+                stop()
+                followGps = false
+                feedback = Feedback(false, context.getString(R.string.gps_unavailable))
+            }
+            try {
+                client.requestLocationUpdates(LocationRequest.Builder(priority, 2000L).build(),
+                    callback, Looper.getMainLooper()).addOnFailureListener { unavailable() }
+                client.lastLocation.addOnSuccessListener(::applyLocation)
+            } catch (_: SecurityException) {
+                unavailable()
+            }
+        }
+
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> start()
+                Lifecycle.Event.ON_STOP -> stop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            stop()
+        }
+    }
+
+    LaunchedEffect(requestedCoordinates) {
+        val (lat, lon) = requestedCoordinates ?: return@LaunchedEffect
+        val name = LocationHelper.reverseGeocode(context, lat, lon)
+        if (name == null) {
+            feedback = Feedback(false, context.getString(R.string.geocoder_empty))
         } else {
-            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000L).build()
-            val callback = object : LocationCallback() {
-                override fun onLocationResult(result: LocationResult) {
-                    val location = result.lastLocation ?: return
-                    if (followState.value) {
-                        latText = coord(location.latitude)
-                        lonText = coord(location.longitude)
-                    }
-                }
-            }
-            runCatching {
-                client.requestLocationUpdates(request, callback, Looper.getMainLooper())
-            }
-            onDispose { runCatching { client.removeLocationUpdates(callback) } }
+            placeName = name
         }
+        requestedCoordinates = null
     }
 
-    fun suggestion() {
-        val lat = latText.replace(',', '.').toDoubleOrNull()
-        val lon = lonText.replace(',', '.').toDoubleOrNull()
-        if (lat == null || lon == null) {
-            feedback = Feedback(false, context.getString(R.string.location_range_error))
-            return
-        }
-        scope.launch {
-            val name = withContext(Dispatchers.IO) { reverseGeocode(context, lat, lon) }
-            if (name == null) {
-                feedback = Feedback(false, context.getString(R.string.geocoder_empty))
-            } else {
-                placeName = name
-            }
-        }
-    }
+    val latValid = LocationHelper.parseCoordinate(latText)?.let { it in -90.0..90.0 } == true
+    val lonValid = LocationHelper.parseCoordinate(lonText)?.let { it in -180.0..180.0 } == true
+    val nameValid = placeName.trim().length in 3..100
 
     Column(
         modifier = modifier
@@ -198,7 +245,9 @@ fun GpsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         CharacterPicker(
-            characters = state.characters,
+            characters = pickerCharacters,
+            onSearchQueryChange = vm::ensurePickerCharacters,
+            loading = state.pickerLoading,
             selectedSlug = selectedSlug,
             onSelect = { slug ->
                 vm.selectCharacter(slug)
@@ -213,6 +262,7 @@ fun GpsScreen(
             lonText = lonText,
             locationGranted = locationGranted,
             followGps = followGps,
+            reducedMotion = reducedMotion,
             onToggleFollowGps = { followGps = !followGps }
         )
 
@@ -247,6 +297,7 @@ fun GpsScreen(
                         val active = latText == coord(preset.lat) && lonText == coord(preset.lon)
                         val bg by animateColorAsState(
                             targetValue = if (active) AnuarioColors.VerdeFondo else AnuarioColors.TarjetaElevada,
+                            animationSpec = if (reducedMotion) snap<Color>() else spring<Color>(),
                             label = "presetBg"
                         )
                         Surface(
@@ -254,6 +305,7 @@ fun GpsScreen(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(AnuarioRadius.sm))
+                                .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.sm))
                                 .selectable(
                                     selected = active,
                                     role = Role.RadioButton,
@@ -261,6 +313,7 @@ fun GpsScreen(
                                         latText = coord(preset.lat)
                                         lonText = coord(preset.lon)
                                         placeName = preset.nombre
+                                        requestedCoordinates = null
                                         followGps = false
                                         feedback = null
                                     }
@@ -290,7 +343,7 @@ fun GpsScreen(
                                     fontSize = 12.sp,
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (active) AnuarioColors.Verde else AnuarioColors.Tinta,
-                                    maxLines = 1,
+                                    maxLines = if (LocalDensity.current.fontScale >= 1.5f) Int.MAX_VALUE else 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -319,9 +372,12 @@ fun GpsScreen(
                         onValueChange = {
                             latText = it
                             followGps = false
+                            requestedCoordinates = null
                         },
                         keyboardType = KeyboardType.Text,
                         tabularDigits = true,
+                        isError = validateForm && !latValid,
+                        errorDescription = rangeError,
                         contentDescriptionLabel = stringResource(R.string.latitude_label)
                     )
                 }
@@ -335,9 +391,12 @@ fun GpsScreen(
                         onValueChange = {
                             lonText = it
                             followGps = false
+                            requestedCoordinates = null
                         },
                         keyboardType = KeyboardType.Text,
                         tabularDigits = true,
+                        isError = validateForm && !lonValid,
+                        errorDescription = rangeError,
                         contentDescriptionLabel = stringResource(R.string.longitude_label)
                     )
                 }
@@ -350,7 +409,12 @@ fun GpsScreen(
                 )
                 AnuarioTextField(
                     value = placeName,
-                    onValueChange = { placeName = it },
+                    onValueChange = {
+                        placeName = it
+                        requestedCoordinates = null
+                    },
+                    isError = validateForm && !nameValid,
+                    errorDescription = nameError,
                     placeholder = stringResource(R.string.place_name_hint),
                     contentDescriptionLabel = stringResource(R.string.place_name_label)
                 )
@@ -364,57 +428,53 @@ fun GpsScreen(
 
         feedback?.let { FeedbackCard(it) }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ActionButtonRow { buttonModifier ->
             SecondaryButton(
-                text = stringResource(R.string.suggest_geocoder),
+                text = stringResource(if (geocoding) R.string.suggesting_geocoder else R.string.suggest_geocoder),
                 icon = Icons.Filled.Search,
-                onClick = { suggestion() },
-                modifier = Modifier.weight(1f)
+                enabled = !geocoding && !saving,
+                onClick = {
+                    val lat = LocationHelper.parseCoordinate(latText)
+                    val lon = LocationHelper.parseCoordinate(lonText)
+                    if (lat == null || lon == null || !latValid || !lonValid) {
+                        validateForm = true
+                        feedback = Feedback(false, rangeError)
+                    } else {
+                        feedback = null
+                        requestedCoordinates = lat to lon
+                    }
+                },
+                modifier = buttonModifier
             )
             PrimaryButton(
                 text = stringResource(R.string.save_location_btn),
                 icon = Icons.Filled.Save,
-                enabled = !saving && selectedSlug != null,
+                enabled = !saving && !geocoding && selectedSlug != null,
                 onClick = {
-                    val lat = latText.replace(',', '.').toDoubleOrNull()
-                    val lon = lonText.replace(',', '.').toDoubleOrNull()
-                    val name = placeName.trim()
-                    when {
-                        lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180 ->
-                            feedback = Feedback(false, context.getString(R.string.location_range_error))
-                        name.length !in 3..100 ->
-                            feedback = Feedback(false, context.getString(R.string.location_name_error))
-                        else -> {
+                    validateForm = true
+                    when (val result = LocationHelper.validate(latText, lonText, placeName)) {
+                        LocationHelper.ValidationResult.InvalidRange -> feedback = Feedback(false, rangeError)
+                        LocationHelper.ValidationResult.InvalidName -> feedback = Feedback(false, nameError)
+                        is LocationHelper.ValidationResult.Valid -> {
                             val slug = selectedSlug ?: return@PrimaryButton
                             saving = true
                             feedback = null
-                            vm.saveLocation(slug, lat, lon, name) { outcome ->
+                            vm.saveLocation(slug, result.lat, result.lon, result.name) { outcome ->
                                 saving = false
-                                feedback = outcome.toFeedback(
-                                    context,
-                                    context.getString(R.string.location_success)
-                                )
+                                feedback = outcome.toFeedback(context, context.getString(R.string.location_success))
                                 if (outcome == OpOutcome.Ok) onOpenDetail(slug)
                             }
                         }
                     }
                 },
-                modifier = Modifier.weight(1f)
+                modifier = buttonModifier
             )
         }
     }
 }
 
-@Suppress("DEPRECATION")
-private fun reverseGeocode(context: Context, lat: Double, lon: Double): String? {
-    return runCatching {
-        val geocoder = Geocoder(context, Locale.getDefault())
-        val results = geocoder.getFromLocation(lat, lon, 1)
-        val address = results?.firstOrNull()
-        address?.let {
-            listOfNotNull(it.locality ?: it.subAdminArea, it.countryName)
-                .joinToString(", ")
-                .ifBlank { it.getAddressLine(0) }
-        }
-    }.getOrNull()
-}
+private fun hasLocationPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED

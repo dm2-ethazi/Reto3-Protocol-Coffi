@@ -72,7 +72,7 @@ fun SettingsScreen(
 ) {
     val focusManager = LocalFocusManager.current
     var apiUrl by rememberSaveable { mutableStateOf(state.apiUrl) }
-    var token by rememberSaveable { mutableStateOf(state.token) }
+    var token by remember(state.token) { mutableStateOf(state.token) }
     var tokenVisible by rememberSaveable { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
     var urlError by remember { mutableStateOf(false) }
@@ -115,7 +115,8 @@ fun SettingsScreen(
                         text = invalidUrlMessage,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AnuarioColors.Error
+                        color = AnuarioColors.Error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
             }
@@ -152,8 +153,11 @@ fun SettingsScreen(
                     }
                 )
                 TokenSecurityBadge(
-                    encrypted = true,
-                    label = stringResource(R.string.settings_token_encrypted)
+                    encrypted = state.isTokenEncrypted,
+                    label = stringResource(
+                        if (state.isTokenEncrypted) R.string.settings_token_encrypted
+                        else R.string.settings_token_unencrypted
+                    )
                 )
                 Text(
                     text = stringResource(R.string.settings_token_hint),
@@ -168,7 +172,7 @@ fun SettingsScreen(
                 enabled = dirty || urlError,
                 onClick = {
                     focusManager.clearFocus()
-                    if (apiUrl.isBlank()) {
+                    if (!SettingsStore.isValidBaseUrl(apiUrl)) {
                         urlError = true
                     } else {
                         val normalized = SettingsStore.normalizeBaseUrl(apiUrl)

@@ -1,12 +1,16 @@
 package com.protocolcoffi.anuario.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -30,9 +34,13 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -40,12 +48,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.data.Personaje
 import com.protocolcoffi.anuario.ui.HouseFilter
+import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
 import com.protocolcoffi.anuario.ui.components.CharacterCardSkeleton
 import com.protocolcoffi.anuario.ui.components.EmptyState
 import com.protocolcoffi.anuario.ui.components.ErrorPanel
@@ -71,6 +83,7 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
 /**
  * Anuario: directorio editorial con búsqueda, filtro heráldico por casa y tarjetas táctiles.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnuarioScreen(
     state: AppState,
@@ -80,128 +93,146 @@ fun AnuarioScreen(
     onSelect: (String) -> Unit,
     onRetry: () -> Unit,
     onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRefresh: () -> Unit = onRetry,
+    reducedMotion: Boolean = false
 ) {
     val showInitialSkeleton = state.loading && !state.loadingMore && state.error == null
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .background(AnuarioColors.Pergamino),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    val refreshState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        modifier = modifier.fillMaxSize(),
+        state = refreshState,
+        isRefreshing = state.refreshing,
+        onRefresh = onRefresh,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                modifier = Modifier.align(Alignment.TopCenter),
+                state = refreshState,
+                isRefreshing = state.refreshing,
+                color = AnuarioColors.Verde,
+                containerColor = AnuarioColors.TarjetaElevada
+            )
+        }
     ) {
-        item(key = "search") {
-            SearchField(value = state.query, onValueChange = onQueryChange)
-        }
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(AnuarioColors.Pergamino),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "search") {
+                SearchField(value = state.query, onValueChange = onQueryChange)
+            }
 
-        item(key = "houses") {
-            HouseFilterRow(selected = state.house, onSelect = onHouseChange)
-        }
+            item(key = "houses") {
+                HouseFilterRow(state.house, onHouseChange, reducedMotion)
+            }
 
-        item(key = "count") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(
-                        R.string.results_count,
-                        state.characters.size,
-                        state.total,
-                        state.page,
-                        state.size
-                    ),
-                    style = AnuarioTextStyles.TabularMeta,
-                    color = AnuarioColors.TintaSecundaria
-                )
-                if (state.loading && !state.loadingMore) {
-                    CircularProgressIndicator(
-                        color = AnuarioColors.Verde,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(14.dp)
+            item(key = "count") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.results_count,
+                            state.total,
+                            state.characters.size,
+                            state.total,
+                            state.page,
+                            state.size
+                        ),
+                        style = AnuarioTextStyles.TabularMeta,
+                        color = AnuarioColors.TintaSecundaria
+                    )
+                    if (state.loading && !state.loadingMore) {
+                        CircularProgressIndicator(
+                            color = AnuarioColors.Verde,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+
+            state.error?.let { error ->
+                item(key = "error") {
+                    ErrorPanel(
+                        error = error,
+                        onRetry = onRetry,
+                        onOpenSettings = onOpenSettings
                     )
                 }
             }
-        }
 
-        state.error?.let { error ->
-            item(key = "error") {
-                ErrorPanel(
-                    error = error,
-                    onRetry = onRetry,
-                    onOpenSettings = onOpenSettings
-                )
-            }
-        }
-
-        if (showInitialSkeleton) {
-            item(key = "loading") {
-                Text(
-                    text = stringResource(R.string.loading_label),
-                    fontSize = 13.sp,
-                    color = AnuarioColors.Verde,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 2.dp)
-                )
-            }
-            items(4, key = { "skeleton-$it" }) {
-                CharacterCardSkeleton()
-            }
-        }
-
-        if (!showInitialSkeleton && state.error == null && state.characters.isEmpty()) {
-            item(key = "empty") {
-                EmptyState(
-                    title = stringResource(R.string.empty_title),
-                    body = stringResource(R.string.empty_body),
-                    actionLabel = stringResource(R.string.clear_filters),
-                    onAction = {
-                        onQueryChange("")
-                        onHouseChange(null)
-                    }
-                )
-            }
-        }
-
-        if (!showInitialSkeleton && state.error == null && state.characters.isNotEmpty()) {
-            items(state.characters, key = { it.slug }) { personaje ->
-                CharacterCard(
-                    personaje = personaje,
-                    onSelect = { onSelect(personaje.slug) }
-                )
+            if (showInitialSkeleton) {
+                item(key = "loading") {
+                    Text(
+                        text = stringResource(R.string.loading_label),
+                        fontSize = 13.sp,
+                        color = AnuarioColors.Verde,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 2.dp)
+                    )
+                }
+                items(4, key = { "skeleton-$it" }) {
+                    CharacterCardSkeleton(reducedMotion = reducedMotion)
+                }
             }
 
-            if (state.hasMore) {
-                item(key = "more") {
-                    Column(
-                        modifier = Modifier.padding(top = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        SecondaryButton(
-                            text = stringResource(
-                                R.string.load_more,
-                                (state.total - state.characters.size).coerceAtLeast(0)
-                            ),
-                            onClick = onLoadMore,
-                            enabled = !state.loadingMore,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        if (state.loadingMore) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CircularProgressIndicator(
-                                    color = AnuarioColors.Verde,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(18.dp)
-                                )
+            if (!showInitialSkeleton && state.error == null && state.characters.isEmpty()) {
+                item(key = "empty") {
+                    EmptyState(
+                        title = stringResource(R.string.empty_title),
+                        body = stringResource(R.string.empty_body),
+                        actionLabel = stringResource(R.string.clear_filters),
+                        onAction = {
+                            onQueryChange("")
+                            onHouseChange(null)
+                        }
+                    )
+                }
+            }
+
+            if (!showInitialSkeleton && state.characters.isNotEmpty()) {
+                items(state.characters, key = { it.slug }) { personaje ->
+                    CharacterCard(
+                        personaje = personaje,
+                        onSelect = { onSelect(personaje.slug) }
+                    )
+                }
+
+                if (state.hasMore) {
+                    item(key = "more") {
+                        Column(
+                            modifier = Modifier.padding(top = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val remaining = (state.total - state.characters.size).coerceAtLeast(0)
+                            SecondaryButton(
+                                text = pluralStringResource(R.plurals.load_more, remaining, remaining),
+                                onClick = onLoadMore,
+                                enabled = !state.loadingMore && !state.refreshing,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (state.loadingMore) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = AnuarioColors.Verde,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -213,7 +244,7 @@ fun AnuarioScreen(
 
 /** Fila de filtros de casa con escudos heráldicos, acento por casa y altura ≥ 48 dp. */
 @Composable
-private fun HouseFilterRow(selected: String?, onSelect: (String?) -> Unit) {
+private fun HouseFilterRow(selected: String?, onSelect: (String?) -> Unit, reducedMotion: Boolean) {
     val groupDescription = stringResource(R.string.filter_houses)
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -228,6 +259,8 @@ private fun HouseFilterRow(selected: String?, onSelect: (String?) -> Unit) {
                 HouseFilter.NONE -> stringResource(R.string.house_none)
                 else -> filter.value
             }
+            val filterLabel = stringResource(R.string.house_filter_cd, label)
+            val colorAnimation = if (reducedMotion) snap<Color>() else spring<Color>()
             val activeBg = when (filter.value) {
                 null -> AnuarioColors.Verde
                 HouseFilter.NONE -> AnuarioColors.Verde
@@ -239,10 +272,12 @@ private fun HouseFilterRow(selected: String?, onSelect: (String?) -> Unit) {
             }
             val background by animateColorAsState(
                 targetValue = if (active) activeBg else AnuarioColors.TarjetaElevada,
+                animationSpec = colorAnimation,
                 label = "houseChipBg"
             )
             val contentColor by animateColorAsState(
                 targetValue = if (active) activeFg else AnuarioColors.Tinta,
+                animationSpec = colorAnimation,
                 label = "houseChipFg"
             )
             val borderColor by animateColorAsState(
@@ -251,6 +286,7 @@ private fun HouseFilterRow(selected: String?, onSelect: (String?) -> Unit) {
                     active -> AnuarioColors.Dorado
                     else -> AnuarioColors.BordeTarjeta
                 },
+                animationSpec = colorAnimation,
                 label = "houseChipBorder"
             )
 
@@ -265,6 +301,7 @@ private fun HouseFilterRow(selected: String?, onSelect: (String?) -> Unit) {
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(AnuarioRadius.md))
+                    .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.md))
                     .selectable(
                         selected = active,
                         role = Role.RadioButton,
@@ -284,6 +321,7 @@ private fun HouseFilterRow(selected: String?, onSelect: (String?) -> Unit) {
                     }
                     Text(
                         text = label,
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = filterLabel },
                         color = contentColor,
                         fontSize = 13.sp,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
@@ -299,14 +337,27 @@ private fun HouseFilterRow(selected: String?, onSelect: (String?) -> Unit) {
  * Tarjeta editorial de personaje con banda lateral de casa, retrato enmarcado de 72 dp
  * y píldoras de disponibilidad de retrato, vídeo y lugar muggle.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CharacterCard(personaje: Personaje, onSelect: () -> Unit) {
     val openLabel = stringResource(R.string.character_open_cd, personaje.nombre)
+    val portraitStatus = stringResource(
+        if (personaje.tieneRetrato) R.string.meta_portrait else R.string.no_portrait_cd
+    )
+    val videoStatus = personaje.videoDuracionS?.let {
+        pluralStringResource(R.plurals.video_duration_cd, it, it)
+    } ?: stringResource(if (personaje.tieneVideo) R.string.video_available_cd else R.string.no_video_cd)
+    val locationStatus = personaje.ubicacion?.let {
+        stringResource(R.string.location_available_cd, it.nombreLugar)
+    } ?: stringResource(R.string.no_location_cd)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) {}
+            .semantics(mergeDescendants = true) {
+                stateDescription = listOf(portraitStatus, videoStatus, locationStatus).joinToString(", ")
+            }
             .clip(RoundedCornerShape(AnuarioRadius.md))
+            .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.md))
             .clickable(
                 role = Role.Button,
                 onClickLabel = openLabel,
@@ -338,6 +389,7 @@ private fun CharacterCard(personaje: Personaje, onSelect: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 PortraitThumb(
+                    modifier = Modifier.clearAndSetSemantics {},
                     personaje = personaje,
                     size = 72.dp,
                     cornerRadius = AnuarioRadius.sm
@@ -352,8 +404,6 @@ private fun CharacterCard(personaje: Personaje, onSelect: () -> Unit) {
                         color = AnuarioColors.Tinta,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
                     )
 
                     Row(
@@ -368,13 +418,16 @@ private fun CharacterCard(personaje: Personaje, onSelect: () -> Unit) {
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                            modifier = Modifier.weight(1f, fill = false).then(
+                                if (personaje.rol == null) Modifier.clearAndSetSemantics {} else Modifier
+                            )
                         )
                     }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    FlowRow(
+                        modifier = Modifier.clearAndSetSemantics {},
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         StatusMicroPill(
                             icon = Icons.Filled.PhotoCamera,
@@ -395,6 +448,7 @@ private fun CharacterCard(personaje: Personaje, onSelect: () -> Unit) {
                     }
 
                     Row(
+                        modifier = Modifier.clearAndSetSemantics {},
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {

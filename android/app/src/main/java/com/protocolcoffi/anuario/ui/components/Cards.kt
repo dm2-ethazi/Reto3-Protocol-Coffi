@@ -193,27 +193,27 @@ fun ErrorPanel(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionButtonRow(spacing = 8.dp) { buttonModifier ->
                 if (error.isAuthError && onOpenSettings != null) {
                     PrimaryButton(
                         text = stringResource(R.string.open_settings),
                         icon = Icons.Filled.Settings,
                         onClick = onOpenSettings,
-                        modifier = Modifier.weight(1f)
+                        modifier = buttonModifier
                     )
                 } else {
                     PrimaryButton(
                         text = stringResource(R.string.retry),
                         icon = Icons.Filled.Refresh,
                         onClick = onRetry,
-                        modifier = Modifier.weight(1f)
+                        modifier = buttonModifier
                     )
                     if (onOpenSettings != null) {
                         SecondaryButton(
                             text = stringResource(R.string.open_settings),
                             icon = Icons.Filled.Settings,
                             onClick = onOpenSettings,
-                            modifier = Modifier.weight(1f)
+                            modifier = buttonModifier
                         )
                     }
                 }
@@ -280,17 +280,17 @@ fun PermissionPanel(
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionButtonRow(spacing = 8.dp) { buttonModifier ->
                 PrimaryButton(
                     text = primaryLabel,
                     onClick = onPrimary,
-                    modifier = Modifier.weight(1f)
+                    modifier = buttonModifier
                 )
                 if (secondaryLabel != null && onSecondary != null) {
                     SecondaryButton(
                         text = secondaryLabel,
                         onClick = onSecondary,
-                        modifier = Modifier.weight(1f)
+                        modifier = buttonModifier
                     )
                 }
             }

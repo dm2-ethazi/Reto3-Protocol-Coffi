@@ -2,6 +2,8 @@ package com.protocolcoffi.anuario.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -19,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.protocolcoffi.anuario.R
+import com.protocolcoffi.anuario.ui.a11y.rememberReducedMotion
 import com.protocolcoffi.anuario.ui.components.AnuarioTopBar
 import com.protocolcoffi.anuario.ui.components.BottomNav
 import com.protocolcoffi.anuario.ui.navigation.AppDestination
@@ -40,6 +44,15 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val navigator = rememberSaveable(saver = AppNavigator.StateSaver) { AppNavigator() }
     val destination = navigator.current
+    val reducedMotion = rememberReducedMotion()
+
+    LaunchedEffect(destination) {
+        when (destination) {
+            is AppDestination.Detail -> vm.openDetail(destination.slug)
+            is AppDestination.Tab -> if (destination.tab != TabId.ANUARIO) vm.ensurePickerCharacters()
+            AppDestination.Settings -> Unit
+        }
+    }
 
     BackHandler(enabled = !navigator.isRoot) { navigator.back() }
 
@@ -74,7 +87,11 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
             AnimatedContent(
                 targetState = destination,
                 transitionSpec = {
-                    fadeIn(animationSpec = tween(170)) togetherWith fadeOut(animationSpec = tween(130))
+                    if (reducedMotion) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        fadeIn(tween(170)) togetherWith fadeOut(tween(130))
+                    }
                 },
                 label = "destinationTransition"
             ) { currentDest ->
@@ -105,6 +122,8 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                         TabId.ANUARIO -> AnuarioScreen(
                             state = state,
                             onQueryChange = vm::setQuery,
+                            onRefresh = vm::refreshCharacters,
+                            reducedMotion = reducedMotion,
                             onHouseChange = vm::setHouse,
                             onLoadMore = vm::loadMore,
                             onSelect = navigator::openDetail,
@@ -114,20 +133,31 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
 
                         TabId.RETRATO -> PortraitScreen(
                             state = state,
+                            active = currentDest == destination,
                             vm = vm,
-                            onOpenDetail = navigator::openDetail
+                            onOpenDetail = { slug ->
+                                if (navigator.current == currentDest) navigator.openDetail(slug)
+                            }
                         )
 
                         TabId.VIDEO -> VideoScreen(
                             state = state,
+                            active = currentDest == destination,
+                            reducedMotion = reducedMotion,
                             vm = vm,
-                            onOpenDetail = navigator::openDetail
+                            onOpenDetail = { slug ->
+                                if (navigator.current == currentDest) navigator.openDetail(slug)
+                            }
                         )
 
                         TabId.GPS -> GpsScreen(
                             state = state,
+                            active = currentDest == destination,
+                            reducedMotion = reducedMotion,
                             vm = vm,
-                            onOpenDetail = navigator::openDetail
+                            onOpenDetail = { slug ->
+                                if (navigator.current == currentDest) navigator.openDetail(slug)
+                            }
                         )
                     }
                 }

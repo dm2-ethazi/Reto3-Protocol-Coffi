@@ -2,12 +2,15 @@ package com.protocolcoffi.anuario.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.view.View
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.Quality
@@ -40,6 +43,7 @@ import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
@@ -53,6 +57,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +68,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -70,7 +79,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.protocolcoffi.anuario.R
+import com.protocolcoffi.anuario.media.VideoValidator
 import com.protocolcoffi.anuario.ui.AppViewModel
+import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
+import com.protocolcoffi.anuario.ui.components.ActionButtonRow
 import com.protocolcoffi.anuario.ui.components.CharacterPicker
 import com.protocolcoffi.anuario.ui.components.DangerButton
 import com.protocolcoffi.anuario.ui.components.Feedback
@@ -80,6 +92,8 @@ import com.protocolcoffi.anuario.ui.components.PermissionPanel
 import com.protocolcoffi.anuario.ui.components.PrimaryButton
 import com.protocolcoffi.anuario.ui.components.SecondaryButton
 import com.protocolcoffi.anuario.ui.components.SectionCard
+import com.protocolcoffi.anuario.ui.components.SegmentOption
+import com.protocolcoffi.anuario.ui.components.SegmentedControl
 import com.protocolcoffi.anuario.ui.components.SpecCheckPill
 import com.protocolcoffi.anuario.ui.components.VideoProgressTrack
 import com.protocolcoffi.anuario.ui.components.VideoTimerBadge
@@ -91,20 +105,11 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
 import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
-import kotlinx.coroutines.delay
 import java.io.File
-import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-private data class Clip(
-    val file: File,
-    val duracionS: Int,
-    val megabytes: String
-)
-
-private fun megabytes(bytes: Long): String {
-    val value = bytes / 1048576.0
-    return if (value < 0.1) "<0.1" else String.format(Locale.US, "%.1f", value)
-}
+private enum class VideoSource { RECORD, GALLERY }
 
 /**
  * Estudio de vídeo mágico (máx. 60 s): visor 16:9 cinema con HUD tabular, barra de aviso
@@ -116,11 +121,15 @@ fun VideoScreen(
     state: AppState,
     vm: AppViewModel,
     onOpenDetail: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    reducedMotion: Boolean = false,
+    active: Boolean = true
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val selectedSlug = state.selectedSlug ?: state.characters.firstOrNull()?.slug
+    val characters = state.pickerCharacters.ifEmpty { state.characters }
+    val selectedSlug = state.selectedSlug ?: characters.firstOrNull()?.slug
+    var source by remember { mutableStateOf(VideoSource.RECORD) }
 
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var cameraGranted by remember {
@@ -139,10 +148,15 @@ fun VideoScreen(
     var recording by remember { mutableStateOf<Recording?>(null) }
     var recordingActive by remember { mutableStateOf(false) }
     var seconds by remember { mutableIntStateOf(0) }
-    var clip by remember { mutableStateOf<Clip?>(null) }
+    var clip by remember { mutableStateOf<VideoValidator.ValidatedVideo?>(null) }
+    var recordingFile by remember { mutableStateOf<File?>(null) }
+    var validationFile by remember { mutableStateOf<File?>(null) }
+    var galleryUri by remember { mutableStateOf<Uri?>(null) }
+    val preparing = galleryUri != null || validationFile != null ||
+        (recordingFile != null && !recordingActive)
     var feedback by remember { mutableStateOf<Feedback?>(null) }
     var uploading by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf(0f) }
+    var progress by remember { mutableFloatStateOf(0f) }
     var playing by remember { mutableStateOf(false) }
 
     val previewView = remember {
@@ -152,7 +166,6 @@ fun VideoScreen(
         }
     }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
-    var provider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
     val permissionsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -162,142 +175,161 @@ fun VideoScreen(
         permissionAsked = true
     }
 
-    DisposableEffect(cameraGranted, lensFacing) {
-        if (!cameraGranted) {
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            clip?.file?.delete()
+            clip = null
+            playing = false
+            feedback = null
+            galleryUri = uri
+        }
+    }
+
+    fun accept(result: VideoValidator.Result) {
+        when (result) {
+            is VideoValidator.Result.Ok -> clip = result.video
+            is VideoValidator.Result.TooLong -> feedback = Feedback(
+                false, context.getString(R.string.video_too_long, result.durationS), "VIDEO_TOO_LONG"
+            )
+            is VideoValidator.Result.TooLarge -> feedback = Feedback(
+                false, context.getString(R.string.video_too_large, result.megabytes), "MEDIA_TOO_LARGE"
+            )
+            is VideoValidator.Result.Unreadable -> feedback = Feedback(
+                false, context.getString(R.string.video_read_error), "VIDEO_UNREADABLE"
+            )
+        }
+    }
+
+    LaunchedEffect(galleryUri) {
+        val uri = galleryUri ?: return@LaunchedEffect
+        var imported: VideoValidator.ValidatedVideo? = null
+        try {
+            val result = withContext(Dispatchers.IO) {
+                VideoValidator.importFromUri(context, uri).also {
+                    imported = (it as? VideoValidator.Result.Ok)?.video
+                }
+            }
+            accept(result)
+        } finally {
+            if (clip?.file != imported?.file) imported?.file?.delete()
+            galleryUri = null
+        }
+    }
+
+    LaunchedEffect(validationFile) {
+        val file = validationFile ?: return@LaunchedEffect
+        try {
+            accept(withContext(Dispatchers.IO) { VideoValidator.validateLocalFile(file) })
+        } finally {
+            if (clip?.file != file) file.delete()
+            validationFile = null
+        }
+    }
+
+    DisposableEffect(cameraGranted, source, lensFacing, lifecycleOwner, active) {
+        if (!active || !cameraGranted || source != VideoSource.RECORD) {
             onDispose { }
         } else {
             val future = ProcessCameraProvider.getInstance(context)
             val executor = ContextCompat.getMainExecutor(context)
+            var disposed = false
+            var cameraProvider: ProcessCameraProvider? = null
+            var boundUseCases = emptyList<UseCase>()
             future.addListener({
+                if (disposed) return@addListener
                 try {
-                    val cameraProvider = future.get()
-                    provider = cameraProvider
+                    val currentProvider = future.get()
+                    cameraProvider = currentProvider
                     val preview = Preview.Builder().build().also {
                         it.setSurfaceProvider(previewView.surfaceProvider)
                     }
                     val recorder = Recorder.Builder()
                         .setQualitySelector(
-                            QualitySelector.fromOrderedList(
-                                listOf(Quality.HD, Quality.SD, Quality.LOWEST)
-                            )
+                            QualitySelector.fromOrderedList(listOf(Quality.HD, Quality.SD, Quality.LOWEST))
                         )
                         .build()
                     val capture = VideoCapture.withOutput(recorder)
+                    val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+                    boundUseCases = listOf(preview, capture)
+                    currentProvider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
                     videoCapture = capture
-                    val selector = CameraSelector.Builder()
-                        .requireLensFacing(lensFacing)
-                        .build()
-                    cameraProvider.unbindAll()
-                    cameraProvider.bindToLifecycle(
-                        lifecycleOwner,
-                        selector,
-                        preview,
-                        capture
-                    )
-                } catch (e: Exception) {
-                    feedback = Feedback(
-                        ok = false,
-                        text = e.message ?: "CameraX",
-                        code = "CAMERA_ERROR"
-                    )
+                } catch (_: Exception) {
+                    feedback = Feedback(false, context.getString(R.string.video_record_error), "CAMERA_ERROR")
                 }
             }, executor)
             onDispose {
+                disposed = true
                 videoCapture = null
-                runCatching { provider?.unbindAll() }
+                recordingFile = null
+                recording?.close()
+                recording = null
+                recordingActive = false
+                cameraProvider?.unbind(*boundUseCases.toTypedArray())
             }
         }
     }
 
     fun stopRecording() {
-        recording?.stop()
-        recording = null
         recordingActive = false
+        recording?.stop()
     }
 
     fun startRecording() {
         val capture = videoCapture ?: return
         val dir = File(context.cacheDir, "videos").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val file = File(dir, "video_magico.mp4")
+        val file = try {
+            File.createTempFile("video_magico_", ".mp4", dir)
+        } catch (_: java.io.IOException) {
+            feedback = Feedback(false, context.getString(R.string.video_record_error), "CAMERA_ERROR")
+            return
+        }
+        playing = false
         seconds = 0
+        clip?.file?.delete()
         clip = null
         feedback = null
-        val output = FileOutputOptions.Builder(file).build()
-        recording = capture.output.prepareRecording(context, output)
-            .apply { if (micGranted) withAudioEnabled() }
-            .start(ContextCompat.getMainExecutor(context)) { event ->
-                if (event is VideoRecordEvent.Finalize) {
-                    recordingActive = false
-                    recording = null
-                    if (event.hasError()) {
-                        feedback = Feedback(
-                            ok = false,
-                            text = "CameraX error ${event.error}",
-                            code = "VIDEO_UNREADABLE"
-                        )
+        val output = FileOutputOptions.Builder(file)
+            .setDurationLimitMillis(VideoValidator.MAX_DURATION_MS)
+            .build()
+        recordingFile = file
+        recordingActive = true
+        try {
+            recording = capture.output.prepareRecording(context, output)
+                .apply { if (micGranted) withAudioEnabled() }
+                .start(ContextCompat.getMainExecutor(context)) { event ->
+                    if (recordingFile != file) {
+                        if (event is VideoRecordEvent.Finalize) file.delete()
+                        return@start
                     }
-                    if (file.exists() && file.length() > 0) {
-                        val retriever = MediaMetadataRetriever()
-                        val durationMs = try {
-                            retriever.setDataSource(file.absolutePath)
-                            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-                                ?.toLongOrNull() ?: 0L
-                        } catch (e: Exception) {
-                            0L
-                        } finally {
-                            runCatching { retriever.release() }
+                    when (event) {
+                        is VideoRecordEvent.Status -> {
+                            seconds = (event.recordingStats.recordedDurationNanos / 1_000_000_000L).toInt()
                         }
-                        val durationS = ((durationMs + 500) / 1000).toInt()
-                        val mb = megabytes(file.length())
-                        if (durationS > 60) {
-                            feedback = Feedback(
-                                ok = false,
-                                text = context.getString(R.string.video_too_long, durationS),
-                                code = "VIDEO_TOO_LONG (cliente)"
-                            )
-                        } else if (file.length() > 200L * 1024L * 1024L) {
-                            feedback = Feedback(
-                                ok = false,
-                                text = context.getString(R.string.video_too_large, mb),
-                                code = "MEDIA_TOO_LARGE (cliente)"
-                            )
-                        } else {
-                            val renamed = File(file.parentFile, "video_magico_${durationS}s.mp4")
-                            if (file.renameTo(renamed)) {
-                                clip = Clip(renamed, durationS, mb)
+                        is VideoRecordEvent.Finalize -> {
+                            recordingActive = false
+                            recording = null
+                            recordingFile = null
+                            if (event.error == VideoRecordEvent.Finalize.ERROR_NONE ||
+                                event.error == VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
+                            ) {
+                                validationFile = file
                             } else {
-                                clip = Clip(file, durationS, mb)
+                                file.delete()
+                                feedback = Feedback(false, context.getString(R.string.video_record_error), "VIDEO_UNREADABLE")
                             }
                         }
                     }
                 }
-            }
-        recordingActive = true
-    }
-
-    LaunchedEffect(selectedSlug) {
-        if (recordingActive) stopRecording()
-        clip = null
-        playing = false
-        feedback = null
-    }
-
-    LaunchedEffect(recordingActive) {
-        if (recordingActive) {
-            while (recordingActive) {
-                delay(1000)
-                seconds += 1
-                if (seconds >= 60) {
-                    stopRecording()
-                    break
-                }
-            }
+        } catch (_: RuntimeException) {
+            recordingActive = false
+            recordingFile = null
+            file.delete()
+            feedback = Feedback(false, context.getString(R.string.video_record_error), "CAMERA_ERROR")
         }
     }
 
-    val shownSeconds = clip?.duracionS ?: seconds
-    val totalSeconds = 60
+    val shownSeconds = clip?.durationS ?: seconds
+    val totalSeconds = (VideoValidator.MAX_DURATION_MS / 1000).toInt()
 
     Column(
         modifier = modifier
@@ -308,7 +340,9 @@ fun VideoScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         CharacterPicker(
-            characters = state.characters,
+            characters = characters,
+            onSearchQueryChange = vm::ensurePickerCharacters,
+            loading = state.pickerLoading,
             selectedSlug = selectedSlug,
             onSelect = { slug ->
                 vm.selectCharacter(slug)
@@ -317,7 +351,26 @@ fun VideoScreen(
             label = stringResource(R.string.select_character)
         )
 
-        if (!cameraGranted) {
+        SegmentedControl(
+            options = listOf(
+                SegmentOption(VideoSource.RECORD, stringResource(R.string.video_tab_record), Icons.Filled.FiberManualRecord),
+                SegmentOption(VideoSource.GALLERY, stringResource(R.string.video_tab_gallery), Icons.Filled.PhotoLibrary)
+            ),
+            selected = source,
+            enabled = !recordingActive && !preparing && !uploading,
+            onSelect = {
+                if (it != source) {
+                    playing = false
+                    clip?.file?.delete()
+                    clip = null
+                    seconds = 0
+                    feedback = null
+                    source = it
+                }
+            }
+        )
+
+        if (source == VideoSource.RECORD && !cameraGranted) {
             PermissionPanel(
                 title = stringResource(
                     if (permissionAsked) R.string.permission_denied_title
@@ -325,14 +378,16 @@ fun VideoScreen(
                 ),
                 body = stringResource(
                     if (permissionAsked) R.string.permission_denied_body
-                    else R.string.permission_camera_body
+                    else R.string.video_camera_permission_body
                 ),
                 primaryLabel = stringResource(R.string.grant_permission),
                 onPrimary = {
                     permissionsLauncher.launch(
                         arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
                     )
-                }
+                },
+                secondaryLabel = stringResource(R.string.use_gallery),
+                onSecondary = { source = VideoSource.GALLERY }
             )
         }
 
@@ -349,26 +404,35 @@ fun VideoScreen(
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
                     clip != null && !recordingActive -> {
-                        AndroidView(
-                            factory = { ctx ->
-                                VideoView(ctx).apply {
-                                    setVideoPath(clip?.file?.absolutePath)
-                                    setOnCompletionListener { view ->
-                                        playing = false
-                                        view.seekTo(0)
-                                    }
-                                    setOnErrorListener { _, _, _ -> true }
-                                }
-                            },
-                            update = { view ->
-                                if (playing) {
-                                    if (!view.isPlaying) view.start()
-                                } else if (view.isPlaying) {
-                                    view.pause()
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        val path = clip?.file?.absolutePath
+                        key(path) {
+                            var previewPlayer by remember { mutableStateOf<VideoView?>(null) }
+                            DisposableEffect(path) {
+                                onDispose { previewPlayer?.stopPlayback() }
+                            }
+                            AndroidView(
+                                factory = { ctx ->
+                                    VideoView(ctx).apply {
+                                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                                        setOnCompletionListener { view ->
+                                            playing = false
+                                            view.seekTo(0)
+                                        }
+                                        setOnErrorListener { _, _, _ ->
+                                            playing = false
+                                            feedback = Feedback(false, context.getString(R.string.video_read_error))
+                                            true
+                                        }
+                                        setVideoPath(path)
+                                    }.also { previewPlayer = it }
+                                },
+                                update = { view ->
+                                    if (playing && !view.isPlaying) view.start()
+                                    else if (!playing && view.isPlaying) view.pause()
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         Surface(
                             modifier = Modifier
                                 .align(Alignment.Center)
@@ -377,7 +441,10 @@ fun VideoScreen(
                             color = AnuarioColors.Scrim,
                             border = BorderStroke(AnuarioStroke.accent, AnuarioColors.Dorado)
                         ) {
-                            IconButton(onClick = { playing = !playing }) {
+                            IconButton(
+                                onClick = { playing = !playing },
+                                modifier = Modifier.anuarioFocusBorder(CircleShape)
+                            ) {
                                 Icon(
                                     imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                     contentDescription = stringResource(
@@ -389,7 +456,7 @@ fun VideoScreen(
                             }
                         }
                     }
-                    cameraGranted -> AndroidView(
+                    cameraGranted && source == VideoSource.RECORD && active -> AndroidView(
                         factory = { previewView },
                         modifier = Modifier.fillMaxSize()
                     )
@@ -419,7 +486,8 @@ fun VideoScreen(
                     VideoTimerBadge(
                         shownSeconds = shownSeconds,
                         totalSeconds = totalSeconds,
-                        recordingActive = recordingActive
+                        recordingActive = recordingActive,
+                        reducedMotion = reducedMotion
                     )
 
                     Row(
@@ -438,18 +506,19 @@ fun VideoScreen(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
-                        if (clip != null && !recordingActive) {
+                        if (clip != null && !recordingActive && !uploading) {
                             OverlayCircleButton(
                                 icon = Icons.Filled.Refresh,
                                 contentDescription = stringResource(R.string.retake_btn),
                                 onClick = {
                                     playing = false
+                                    clip?.file?.delete()
                                     clip = null
                                     seconds = 0
                                     feedback = null
                                 }
                             )
-                        } else if (cameraGranted && !recordingActive) {
+                        } else if (clip == null && source == VideoSource.RECORD && cameraGranted && !recordingActive && !preparing) {
                             OverlayCircleButton(
                                 icon = Icons.Filled.Cameraswitch,
                                 contentDescription = stringResource(R.string.flip_camera_cd),
@@ -492,7 +561,7 @@ fun VideoScreen(
                 Text(
                     text = stringResource(
                         R.string.video_meta,
-                        currentClip.duracionS,
+                        currentClip.durationS,
                         currentClip.megabytes
                     ),
                     style = AnuarioTextStyles.TabularMeta,
@@ -508,7 +577,7 @@ fun VideoScreen(
                 )
             }
 
-            if (cameraGranted && !micGranted) {
+            if (source == VideoSource.RECORD && cameraGranted && !micGranted) {
                 Surface(
                     shape = RoundedCornerShape(AnuarioRadius.sm),
                     color = AnuarioColors.AvisoFondo,
@@ -550,7 +619,8 @@ fun VideoScreen(
                     style = AnuarioTextStyles.TabularMeta,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = AnuarioColors.Verde
+                    color = AnuarioColors.Verde,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 LinearProgressIndicator(
                     progress = { progress.coerceIn(0f, 1f) },
@@ -561,25 +631,37 @@ fun VideoScreen(
                         .height(8.dp)
                         .clip(RoundedCornerShape(50))
                 )
+                if (state.activeVideoUploadCancelable) {
+                    DangerButton(
+                        text = stringResource(R.string.cancel_upload),
+                        onClick = vm::cancelVideoUpload,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ActionButtonRow { buttonModifier ->
             if (recordingActive) {
                 DangerButton(
                     text = stringResource(R.string.stop_recording),
                     icon = Icons.Filled.Stop,
                     onClick = { stopRecording() },
-                    modifier = Modifier.weight(1f)
+                    modifier = buttonModifier
                 )
             } else {
                 SecondaryButton(
-                    text = stringResource(R.string.start_recording),
-                    icon = Icons.Filled.FiberManualRecord,
-                    iconTint = AnuarioColors.Error,
-                    enabled = !uploading,
+                    text = stringResource(
+                        if (source == VideoSource.RECORD) R.string.start_recording else R.string.pick_video_btn
+                    ),
+                    icon = if (source == VideoSource.RECORD) Icons.Filled.FiberManualRecord else Icons.Filled.PhotoLibrary,
+                    iconTint = if (source == VideoSource.RECORD) AnuarioColors.Error else AnuarioColors.Verde,
+                    enabled = !uploading && !preparing &&
+                        (source == VideoSource.GALLERY || !cameraGranted || videoCapture != null),
                     onClick = {
-                        if (!cameraGranted) {
+                        if (source == VideoSource.GALLERY) {
+                            galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                        } else if (!cameraGranted) {
                             permissionsLauncher.launch(
                                 arrayOf(
                                     Manifest.permission.CAMERA,
@@ -590,14 +672,14 @@ fun VideoScreen(
                             startRecording()
                         }
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = buttonModifier
                 )
             }
 
             PrimaryButton(
                 text = stringResource(R.string.upload_video_btn),
                 icon = Icons.Filled.Upload,
-                enabled = clip != null && !uploading && !recordingActive && selectedSlug != null,
+                enabled = clip != null && !uploading && !recordingActive && !preparing && selectedSlug != null,
                 onClick = {
                     val current = clip ?: return@PrimaryButton
                     val slug = selectedSlug ?: return@PrimaryButton
@@ -610,14 +692,15 @@ fun VideoScreen(
                         onProgress = { fraction -> progress = fraction }
                     ) { outcome ->
                         uploading = false
-                        feedback = outcome.toFeedback(
-                            context,
-                            context.getString(R.string.video_success)
-                        )
+                        feedback = if (outcome is OpOutcome.Failure && outcome.code == "UPLOAD_CANCELLED") {
+                            Feedback(false, context.getString(R.string.video_upload_cancelled))
+                        } else {
+                            outcome.toFeedback(context, context.getString(R.string.video_success))
+                        }
                         if (outcome == OpOutcome.Ok) onOpenDetail(slug)
                     }
                 },
-                modifier = Modifier.weight(1f)
+                modifier = buttonModifier
             )
         }
     }

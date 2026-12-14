@@ -34,10 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.R
+import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
+import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
@@ -87,10 +91,26 @@ fun ParchmentMapCard(
         0f
     }
 
+    val largeText = LocalDensity.current.fontScale >= 1.5f
+    val mapHeight = if (largeText) maxOf(height, 260.dp) else height
+    val displayName = placeName.ifBlank { stringResource(R.string.gps_waiting) }
+    val unavailable = stringResource(R.string.gps_waiting)
+    val status = stringResource(
+        when {
+            followGps -> R.string.gps_live_short
+            locationGranted -> R.string.gps_inactive_cd
+            else -> R.string.permission_location_title
+        }
+    )
+    val mapSummary = stringResource(
+        R.string.gps_map_cd, displayName, latText.ifBlank { unavailable },
+        lonText.ifBlank { unavailable }, status
+    )
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(height),
+            .height(mapHeight),
         shape = RoundedCornerShape(AnuarioRadius.lg),
         color = AnuarioColors.TarjetaAlt,
         border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.BordeFuerte),
@@ -120,6 +140,7 @@ fun ParchmentMapCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
+                    .clearAndSetSemantics {}
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -169,6 +190,7 @@ fun ParchmentMapCard(
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
+                    .clearAndSetSemantics { contentDescription = mapSummary }
                     .padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -191,11 +213,11 @@ fun ParchmentMapCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = placeName.ifBlank { stringResource(R.string.gps_waiting) },
+                            text = displayName,
                             color = AnuarioColors.Pergamino,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            maxLines = if (largeText) 2 else 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -230,6 +252,11 @@ fun ParchmentMapCard(
                         .align(Alignment.BottomEnd)
                         .padding(10.dp)
                         .heightIn(min = 48.dp)
+                        .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.sm))
+                        .accessibleFieldSemantics(
+                            label = stringResource(if (followGps) R.string.gps_stop_cd else R.string.gps_start_cd),
+                            stateDescription = status
+                        )
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

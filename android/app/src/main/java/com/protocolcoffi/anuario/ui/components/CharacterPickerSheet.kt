@@ -1,7 +1,6 @@
 package com.protocolcoffi.anuario.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -25,15 +26,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.data.Personaje
+import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
+import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
@@ -60,13 +68,26 @@ fun CharacterPickerSheet(
     onSelect: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
-    onSearchQueryChange: ((String) -> Unit)? = null
+    onSearchQueryChange: ((String) -> Unit)? = null,
+    loading: Boolean = false
 ) {
     var open by remember { mutableStateOf(false) }
     var localQuery by remember { mutableStateOf("") }
-    val selected = characters.firstOrNull { it.slug == selectedSlug } ?: characters.firstOrNull()
+    val matching = characters.firstOrNull { it.slug == selectedSlug }
+    var lastSelected by remember(selectedSlug) { mutableStateOf(matching) }
+    LaunchedEffect(matching) {
+        if (matching != null) lastSelected = matching
+    }
+    val selected = matching ?: lastSelected ?: characters.firstOrNull()?.takeIf { selectedSlug == null }
     val emptyLabel = stringResource(R.string.meta_no_data)
     val noneLabel = stringResource(R.string.house_none)
+    val scale = LocalDensity.current.fontScale
+    val currentSelection = selected?.let { "${it.nombre}, ${it.casa ?: noneLabel}" } ?: emptyLabel
+    fun closePicker() {
+        open = false
+        localQuery = ""
+        onSearchQueryChange?.invoke("")
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -74,23 +95,26 @@ fun CharacterPickerSheet(
     ) {
         FieldLabel(label)
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.md))
+                .accessibleFieldSemantics(label, stateDescription = currentSelection),
             shape = RoundedCornerShape(AnuarioRadius.md),
             color = AnuarioColors.TarjetaElevada,
             border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.BordeFuerte),
             shadowElevation = AnuarioElevation.card,
             onClick = {
-                if (characters.isNotEmpty()) {
-                    localQuery = ""
-                    open = true
-                }
+                localQuery = ""
+                open = true
+                onSearchQueryChange?.invoke("")
             },
-            enabled = characters.isNotEmpty()
+            enabled = onSearchQueryChange != null || characters.isNotEmpty()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
+                    .clearAndSetSemantics {}
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -106,7 +130,7 @@ fun CharacterPickerSheet(
                             color = AnuarioColors.Tinta,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            maxLines = if (scale >= 1.5f) Int.MAX_VALUE else 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Row(
@@ -118,7 +142,7 @@ fun CharacterPickerSheet(
                                 text = selected.casa ?: noneLabel,
                                 color = AnuarioColors.TintaSecundaria,
                                 fontSize = 12.sp,
-                                maxLines = 1,
+                                maxLines = if (scale >= 1.5f) Int.MAX_VALUE else 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -158,7 +182,7 @@ fun CharacterPickerSheet(
         }
 
         ModalBottomSheet(
-            onDismissRequest = { open = false },
+            onDismissRequest = ::closePicker,
             sheetState = sheetState,
             containerColor = AnuarioColors.Pergamino,
             contentColor = AnuarioColors.Tinta
@@ -186,10 +210,21 @@ fun CharacterPickerSheet(
                     }
                 )
 
+                if (filtered.isEmpty()) {
+                    Text(
+                        text = stringResource(if (loading) R.string.loading_label else R.string.empty_title),
+                        color = AnuarioColors.TintaSecundaria,
+                        modifier = Modifier.padding(vertical = 12.dp).semantics {
+                            liveRegion = LiveRegionMode.Polite
+                        }
+                    )
+                }
+
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 380.dp),
+                        .heightIn(max = 380.dp)
+                        .selectableGroup(),
                     contentPadding = PaddingValues(bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -198,9 +233,10 @@ fun CharacterPickerSheet(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(role = Role.RadioButton) {
-                                    open = false
+                                .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.md))
+                                .selectable(selected = isSelected, role = Role.RadioButton) {
                                     onSelect(personaje.slug)
+                                    closePicker()
                                 },
                             shape = RoundedCornerShape(AnuarioRadius.md),
                             color = if (isSelected) AnuarioColors.VerdeFondo else AnuarioColors.Tarjeta,
@@ -217,7 +253,11 @@ fun CharacterPickerSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                PortraitThumb(personaje = personaje, size = 40.dp)
+                                PortraitThumb(
+                                    personaje = personaje,
+                                    size = 40.dp,
+                                    modifier = Modifier.clearAndSetSemantics {}
+                                )
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -227,7 +267,7 @@ fun CharacterPickerSheet(
                                         color = AnuarioColors.Tinta,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
+                                        maxLines = if (scale >= 1.5f) Int.MAX_VALUE else 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Row(
@@ -239,7 +279,7 @@ fun CharacterPickerSheet(
                                             text = personaje.casa ?: noneLabel,
                                             color = AnuarioColors.TintaSecundaria,
                                             fontSize = 12.sp,
-                                            maxLines = 1,
+                                            maxLines = if (scale >= 1.5f) Int.MAX_VALUE else 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }

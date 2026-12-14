@@ -1,6 +1,8 @@
 package com.protocolcoffi.anuario.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,13 +37,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.R
+import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
+import com.protocolcoffi.anuario.ui.a11y.rememberReducedMotion
 import com.protocolcoffi.anuario.ui.navigation.TabId
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
@@ -119,12 +125,15 @@ private fun RowScope.BottomItem(
     onSelect: (TabId) -> Unit
 ) {
     val active = tab == current
+    val colorAnimation = if (rememberReducedMotion()) snap<Color>() else spring<Color>()
     val pillColor by animateColorAsState(
         targetValue = if (active) AnuarioColors.Verde else Color.Transparent,
+        animationSpec = colorAnimation,
         label = "bottomNavPill"
     )
     val labelColor by animateColorAsState(
         targetValue = if (active) AnuarioColors.Verde else AnuarioColors.TintaSecundaria,
+        animationSpec = colorAnimation,
         label = "bottomNavLabel"
     )
 
@@ -133,6 +142,7 @@ private fun RowScope.BottomItem(
             .weight(1f)
             .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(12.dp))
+            .anuarioFocusBorder(RoundedCornerShape(12.dp))
             .selectable(
                 selected = active,
                 role = Role.Tab,
@@ -161,7 +171,8 @@ private fun RowScope.BottomItem(
             color = labelColor,
             fontSize = 11.sp,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = if (LocalDensity.current.fontScale >= 1.5f) Int.MAX_VALUE else 1,
             overflow = TextOverflow.Ellipsis
         )
     }

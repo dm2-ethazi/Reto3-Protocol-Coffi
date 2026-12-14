@@ -64,7 +64,7 @@ fun Modifier.accessibleFieldSemantics(
     error: String? = null,
     stateDescription: String? = null
 ): Modifier = semantics {
-    contentDescription = label
+    if (label.isNotBlank()) contentDescription = label
     error?.let { error(it) }
     stateDescription?.let { this.stateDescription = it }
 }

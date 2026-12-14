@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -28,15 +29,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.R
+import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
+import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
@@ -79,10 +84,14 @@ fun AnuarioTopBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onBack != null) {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.anuarioFocusBorder(CircleShape)
+                            .accessibleFieldSemantics(stringResource(R.string.action_back))
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
+                            contentDescription = null,
                             tint = AnuarioColors.Pergamino,
                             modifier = Modifier.size(22.dp)
                         )
@@ -103,7 +112,8 @@ fun AnuarioTopBar(
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.25).sp,
-                        maxLines = 1,
+                        modifier = Modifier.semantics { heading() },
+                        maxLines = if (LocalDensity.current.fontScale >= 1.5f) Int.MAX_VALUE else 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (!subtitle.isNullOrBlank()) {
@@ -121,10 +131,14 @@ fun AnuarioTopBar(
                 LanguageTagButton(tag = languageTag, onClick = onToggleLanguage)
 
                 if (onSettings != null) {
-                    IconButton(onClick = onSettings) {
+                    IconButton(
+                        onClick = onSettings,
+                        modifier = Modifier.anuarioFocusBorder(CircleShape)
+                            .accessibleFieldSemantics(stringResource(R.string.action_settings))
+                    ) {
                         Icon(
                             imageVector = Icons.Filled.Settings,
-                            contentDescription = stringResource(R.string.action_settings),
+                            contentDescription = null,
                             tint = AnuarioColors.Pergamino,
                             modifier = Modifier.size(22.dp)
                         )
@@ -159,13 +173,15 @@ private fun LanguageTagButton(tag: String, onClick: () -> Unit) {
                 AnuarioColors.Dorado.copy(alpha = 0.85f),
                 RoundedCornerShape(AnuarioRadius.sm)
             )
+            .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.sm))
             .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 6.dp)
-            .semantics { contentDescription = "$description · ${tag.uppercase()}" },
+            .accessibleFieldSemantics(description, stateDescription = tag.uppercase()),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = tag.uppercase(),
+            modifier = Modifier.clearAndSetSemantics {},
             color = AnuarioColors.Pergamino,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
