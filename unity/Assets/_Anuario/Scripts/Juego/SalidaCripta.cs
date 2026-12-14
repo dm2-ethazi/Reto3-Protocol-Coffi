@@ -13,23 +13,39 @@ namespace Anuario.Juego
         [SerializeField] private Vector3 tamVolumen = new Vector3(2f, 2.6f, 1.5f);
         [SerializeField] private float hundir = 3.3f;   // la losa mide 3,1 m: que no quede escalón
         [SerializeField] private AudioClip sonidoLosa;
+        [Header("Luz del final (tapa la pared del fondo del túnel)")]
+        [SerializeField] private float fondoTunel = 8.7f;        // m desde la losa hasta la pared que cierra el túnel
+        [SerializeField] private float alturaFondo = 4.6f;       // centro del hueco al final de la escalera (sube 2,8 m)
+        [SerializeField] private float brilloFondo = 24f;        // HDR: aunque la niebla lo apague, sigue saturando a blanco
+        [SerializeField] private float intensidadLuz = 28f;      // la luz del prefab (9) se queda corta para que deslumbre
+        [Header("Subida hacia la luz")]
+        [SerializeField] private float finalEn = 7f;             // m de túnel desde la losa: el final salta arriba de la escalera
+        [SerializeField] private float blancoMax = 0.8f;         // lo blanca que se pone la pantalla justo antes del final
 
         private Transform losa; private Vector3 losaPos;
         private Light luzFuera;
-        private float abierta, fundido, inicioPartida;
+        private GameObject resplandor;
+        private Transform jugador;
+        private float abierta, fundido, subida;
         private bool abriendo, final;
         private GUIStyle titulo, texto;
 
-        private bool Puede => Progreso.ElfoLibre && Progreso.AnuarioEncontrado && Progreso.UltimaPagina;
+        // sin la liberación de Dobby (ir a verle a la sala común) la losa no se abre: es él quien la abre
+        private bool Puede => Progreso.ElfoLiberado && Progreso.AnuarioEncontrado && Progreso.UltimaPagina;
 
         private void Start()
         {
-            inicioPartida = Time.time;
             losa = transform.Find("Losa");
+            var cfp = FindAnyObjectByType<Anuario.Jugador.ControladorPrimeraPersona>();
+            if (cfp != null) jugador = cfp.transform;
             if (losa != null) losaPos = losa.localPosition;
             luzFuera = GetComponentInChildren<Light>();
+            if (luzFuera != null) { luzFuera.intensity = intensidadLuz; luzFuera.range = Mathf.Max(luzFuera.range, 18f); }
+            CrearResplandor();
             var caja = gameObject.AddComponent<BoxCollider>();
-            caja.isTrigger = true; caja.size = tamVolumen; caja.center = new Vector3(0f, tamVolumen.y * 0.5f, 3f);   // ya dentro del túnel, pasada la losa
+            // arriba de la escalera (sube 2,8 m entre 1,2 y 8 m de túnel): antes saltaba a 3 m y casi no se veía la luz
+            float suelo = Mathf.Clamp01((finalEn - 1.2f) / 6.8f) * 2.8f;
+            caja.isTrigger = true; caja.size = new Vector3(tamVolumen.x, 4f, tamVolumen.z); caja.center = new Vector3(0f, suelo + 1f, finalEn);
             if (Puede) abierta = 1f;
             Colocar();
             Progreso.Cambio += Comprobar;
@@ -60,18 +76,76 @@ namespace Anuario.Juego
         {
             if (abriendo) { abierta = Mathf.MoveTowards(abierta, 1f, Time.deltaTime / 3f); Colocar(); if (abierta >= 1f) abriendo = false; }
             if (final) fundido = Mathf.MoveTowards(fundido, 1f, Time.unscaledDeltaTime / 2.5f);
+            else
+            {
+                // al subir por la escalera la luz lo llena todo: la pantalla se va poniendo blanca hasta el final
+                float objetivo = 0f;
+                if (abierta > 0.9f && jugador != null)
+                {
+                    var l = transform.InverseTransformPoint(jugador.position);
+                    if (Mathf.Abs(l.x) < 2f && l.z > 0f) objetivo = Mathf.SmoothStep(0f, blancoMax, Mathf.InverseLerp(1.5f, finalEn, l.z));
+                }
+                subida = Mathf.MoveTowards(subida, objetivo, Time.deltaTime * 1.5f);
+            }
         }
 
         private void Colocar()
         {
             if (losa != null) losa.localPosition = losaPos + Vector3.down * hundir * Mathf.SmoothStep(0f, 1f, abierta);
             if (luzFuera != null) luzFuera.enabled = abierta > 0.05f;
+            if (resplandor != null) resplandor.SetActive(abierta > 0.05f);
+        }
+
+        /// <summary>
+        /// Al fondo del túnel no se ve la pared: un plano blanco sin iluminar (más que blanco, para que la niebla no lo apague)
+        /// tapa todo el hueco, y delante unos halos aditivos lavan las paredes de los últimos metros. Solo se ve luz.
+        /// </summary>
+        private void CrearResplandor()
+        {
+            resplandor = new GameObject("Resplandor_Final");
+            resplandor.transform.SetParent(transform, false);
+
+            // plano opaco que tapa la pared del fondo; más ancho y alto que el túnel (2,6 m): lo que sobra queda tras los muros
+            var fondo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            fondo.name = "Fondo_Luz";
+            Destroy(fondo.GetComponent<Collider>());
+            fondo.transform.SetParent(resplandor.transform, false);
+            fondo.transform.localPosition = new Vector3(0f, alturaFondo, fondoTunel);
+            fondo.transform.localScale = new Vector3(4f, 5f, 1f);
+            var mFondo = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = "M_Luz_Final" };
+            mFondo.SetColor("_BaseColor", new Color(1f, 0.97f, 0.9f) * brilloFondo);
+            var rf = fondo.GetComponent<Renderer>(); rf.sharedMaterial = mFondo;
+            rf.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rf.receiveShadows = false;
+
+            // halos aditivos cada vez más grandes hacia la losa: el final del túnel se funde en la luz
+            var mHalo = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")) { name = "M_Halo_Final" };
+            mHalo.SetFloat("_Surface", 1f); mHalo.SetFloat("_Blend", 2f);
+            mHalo.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mHalo.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            mHalo.SetFloat("_ZWrite", 0f);
+            mHalo.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mHalo.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            mHalo.SetTexture("_BaseMap", Anuario.Ambiente.Efectos.Suave());
+            mHalo.SetColor("_BaseColor", new Color(1f, 0.96f, 0.88f, 1f) * 3f);
+            for (int i = 0; i < 4; i++)
+            {
+                var h = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                h.name = $"Halo_{i}";
+                Destroy(h.GetComponent<Collider>());
+                h.transform.SetParent(resplandor.transform, false);
+                float z = fondoTunel - 0.35f - i * 0.8f;
+                h.transform.localPosition = new Vector3(0f, alturaFondo - i * 0.3f, z);   // bajan con la escalera
+                h.transform.localScale = new Vector3(2.6f, 3.2f, 1f);   // del tamaño del túnel: más grandes se colaban por las juntas de la bóveda
+                var rh = h.GetComponent<Renderer>(); rh.sharedMaterial = mHalo;
+                rh.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rh.receiveShadows = false;
+            }
         }
 
         private void OnTriggerEnter(Collider otro)
         {
             if (final || abierta < 0.9f || otro.GetComponentInParent<Anuario.Jugador.ControladorPrimeraPersona>() == null) return;
             final = true;
+            fundido = subida;   // sigue desde lo blanca que ya estaba la pantalla
             Progreso.Escapar();
             var jugador = otro.GetComponentInParent<Anuario.Jugador.ControladorPrimeraPersona>();
             jugador.Bloqueado = true; jugador.BloquearCursor(false);
@@ -79,7 +153,14 @@ namespace Anuario.Juego
 
         private void OnGUI()
         {
-            if (!final) return;
+            if (!final)
+            {
+                if (subida <= 0.001f) return;
+                GUI.color = new Color(1f, 0.97f, 0.9f, subida);
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+                GUI.color = Color.white;
+                return;
+            }
             Anuario.Interfaz.EstiloUI.Empezar(Anuario.Interfaz.EstiloUI.Estilo.Piedra);   // pantalla final: losa como el menú principal
             float w = Screen.width, h = Screen.height;
             GUI.color = new Color(1f, 0.97f, 0.9f, fundido);
@@ -91,13 +172,14 @@ namespace Anuario.Juego
                 titulo = Anuario.Interfaz.EstiloUI.Titulo(0.05f);
                 texto = Anuario.Interfaz.EstiloUI.Texto(0.028f, TextAnchor.MiddleCenter);
             }
-            int seg = Mathf.RoundToInt(Time.time - inicioPartida);
+            int seg = Mathf.RoundToInt(Progreso.TiempoJugado);   // toda la partida, también lo jugado antes de guardar
+            string tiempo = seg >= 3600 ? $"{seg / 3600}:{seg / 60 % 60:00}:{seg % 60:00}" : $"{seg / 60}:{seg % 60:00}";
             var panel = new Rect(w * 0.18f, h * 0.2f, w * 0.64f, h * 0.55f);
             Anuario.Interfaz.EstiloUI.Panel(panel);
             GUI.Label(new Rect(panel.x, h * 0.25f, panel.width, h * 0.1f), "Has escapado de la cripta", titulo);
             Anuario.Interfaz.EstiloUI.Separador(panel.x + panel.width * 0.2f, h * 0.355f, panel.width * 0.6f);
             GUI.Label(new Rect(w * 0.22f, h * 0.38f, w * 0.56f, h * 0.14f),
-                $"Con el anuario completo bajo el brazo y Dobby libre, sales a la luz.\n{Progreso.NumPaginas} de {Progreso.TotalPaginas} páginas sueltas · {Anuario.Interaccion.FichaPersonaje.Descubiertos} de {Anuario.Interaccion.FichaPersonaje.Total} retratos\nTiempo: {seg / 60}:{seg % 60:00}", texto);
+                $"Con el anuario completo bajo el brazo y Dobby libre, sales a la luz.\n{Progreso.NumPaginas} de {Progreso.TotalPaginas} páginas sueltas · {Anuario.Interaccion.FichaPersonaje.Descubiertos} de {Anuario.Interaccion.FichaPersonaje.Total} retratos\nTiempo: {tiempo}", texto);
             float bw = w * 0.25f, bh = h * 0.07f;
             var rJugar = new Rect(w / 2 - bw - 10, h * 0.58f, bw, bh); var rSalir = new Rect(w / 2 + 10, h * 0.58f, bw, bh);
             if (Anuario.Interfaz.EstiloUI.Boton(rJugar, "Jugar otra vez"))

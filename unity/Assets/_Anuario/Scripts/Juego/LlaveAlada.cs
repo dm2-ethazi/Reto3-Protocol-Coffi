@@ -81,6 +81,7 @@ namespace Anuario.Juego
         {
             if (!Progreso.TryCasa(name, out casa)) { enabled = false; return; }
             if (Progreso.JaulaAbierta(casa)) { gameObject.SetActive(false); return; }   // ya se ganó esa jaula
+            if (Progreso.LlaveYaCaida(name)) { Progreso.ContarLlaveGuardada(casa); gameObject.SetActive(false); return; }   // derribada en la partida guardada
             Progreso.RegistrarLlave(casa);
             if (centroZona == Vector3.zero) ZonaDeLaSala();
             if (transform.childCount == 0) ModeloProvisional();
@@ -384,7 +385,7 @@ namespace Anuario.Juego
             esfera.enabled = false;
             Progreso.Avisar($"Has cogido una llave de {casa}");
             if (jaula != null) { estado = Estado.Volviendo; candado = jaula.ReservarCandado(); }
-            else { estado = Estado.Caida; Progreso.LlaveDerribada(casa); Destroy(gameObject); }
+            else { estado = Estado.Caida; Progreso.LlaveDerribada(casa, name); Destroy(gameObject); }
         }
 
         // ------------------------------------------------------------------ Hufflepuff: dormida sobre un mueble
@@ -505,7 +506,7 @@ namespace Anuario.Juego
             var rb = gameObject.AddComponent<Rigidbody>();
             rb.mass = 0.2f; rb.linearVelocity = vel * 0.5f + Vector3.up * 1.2f; rb.angularVelocity = Random.onUnitSphere * 9f;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            if (jaula == null) Progreso.LlaveDerribada(casa);   // sin jaula cuenta ya; con jaula, al llegar a su candado
+            if (jaula == null) Progreso.LlaveDerribada(casa, name);   // sin jaula cuenta ya; con jaula, al llegar a su candado
         }
 
         private void Caer()
@@ -542,7 +543,7 @@ namespace Anuario.Juego
             estado = Estado.Caida;
             if (sonidoCaida != null) AudioSource.PlayClipAtPoint(sonidoCaida, meta, 0.7f);
             jaula.AbrirCandado(candado);
-            Progreso.LlaveDerribada(casa);
+            Progreso.LlaveDerribada(casa, name);
             Destroy(gameObject);
         }
 

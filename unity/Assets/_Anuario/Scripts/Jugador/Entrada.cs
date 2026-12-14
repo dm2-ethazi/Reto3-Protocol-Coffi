@@ -14,12 +14,15 @@ namespace Anuario.Jugador
     ///  Acción              Teclado y ratón          Mando
     ///  Moverse             WASD / flechas           stick izquierdo
     ///  Mirar               ratón                    stick derecho
-    ///  Correr              Mayúsculas               pulsar el stick izquierdo (L3)
+    ///  Correr              Mayúsculas               stick izquierdo a tope (o mantener L3); con poca inclinación, más despacio
     ///  Saltar              Espacio                  A / Cruz
     ///  Usar                E                        X / Cuadrado
     ///  Volver              Esc                      B / Círculo
-    ///  Lanzar hechizo      clic izquierdo           gatillo derecho (RT / R2)
-    ///  Hechizo siguiente   rueda / 1 2 3            RB / R1 (LB / L1 el anterior)
+    ///  Lanzar hechizo      clic izquierdo           (cada hechizo tiene su botón, abajo)
+    ///  Elegir hechizo      rueda / 1 2 3            -
+    ///  Rayo                1 + clic                 gatillo derecho (RT / R2)
+    ///  Lumos               2 + clic                 Y / Triángulo
+    ///  Abrir               3 + clic                 gatillo izquierdo (LT / L2)
     ///  Pausa               Esc                      Start / Options
     ///  Preajuste gráfico   F1                       Select / Share
     ///  En los menús: cruceta o stick para moverse, A para aceptar, B para volver, LB/RB para cambiar de pestaña.
@@ -304,12 +307,21 @@ namespace Anuario.Jugador
             return 0;
         }
 
-        /// <summary>Hechizo elegido directamente con 1, 2, 3 (-1 si nada).</summary>
+        /// <summary>Hechizo elegido directamente con 1, 2, 3 del teclado (-1 si nada). Los del mando van en <see cref="HechizoMando"/>.</summary>
         public static int HechizoDirecto()
         {
-            if (Pulsado(spell1)) return 0;
-            if (Pulsado(spell2)) return 1;
-            if (Pulsado(spell3)) return 2;
+            if (Pulsado(spell1) && !DeMando(spell1)) return 0;
+            if (Pulsado(spell2) && !DeMando(spell2)) return 1;
+            if (Pulsado(spell3) && !DeMando(spell3)) return 2;
+            return -1;
+        }
+
+        /// <summary>Mando: un botón por hechizo que lo lanza directamente (RT Rayo, Y / Triángulo Lumos, LT Abrir); -1 si nada.</summary>
+        public static int HechizoMando()
+        {
+            if (Pulsado(spell1) && DeMando(spell1)) return 0;
+            if (Pulsado(spell2) && DeMando(spell2)) return 1;
+            if (Pulsado(spell3) && DeMando(spell3)) return 2;
             return -1;
         }
 
@@ -339,5 +351,7 @@ namespace Anuario.Jugador
 
         /// <summary>El nombre del botón de "Usar" para los avisos ("E" o "X").</summary>
         public static string TeclaUsar => UsandoMando ? Boton("oeste") : "E";
+        /// <summary>Cómo se lanza cada hechizo (0 Rayo, 1 Lumos, 2 Abrir) para las pistas: "tecla 1" o el botón del mando.</summary>
+        public static string TeclaHechizo(int i) => UsandoMando ? Boton(i == 0 ? "rt" : i == 1 ? "norte" : "lt") : $"tecla {i + 1}";
     }
 }

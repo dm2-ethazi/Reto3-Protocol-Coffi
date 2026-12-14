@@ -18,6 +18,7 @@ namespace Anuario.Jugador
         [Header("Movimiento")]
         [SerializeField] private float velocidadAndar = 2.5f;
         [SerializeField] private float velocidadCorrer = 4.5f;
+        [SerializeField, Range(0.5f, 0.95f)] private float inclinacionAndar = 0.75f;   // mando: a partir de aquí el stick pasa de andar a correr
         [SerializeField] private float gravedad = -15f;
         [Tooltip("Altura del salto en metros")]
         [SerializeField] private float alturaSalto = 1.0f;
@@ -84,6 +85,15 @@ namespace Anuario.Jugador
         {
             Vector2 entrada = Entrada.Mover();
             float velocidad = Entrada.Correr ? velocidadCorrer : velocidadAndar;
+            if (Entrada.UsandoMando && !Entrada.Correr)
+            {
+                // con el stick la velocidad sigue a cuánto se inclina: poco = paso lento, hasta 3/4 = andar, a tope = correr
+                float m = entrada.magnitude;
+                velocidad = m <= inclinacionAndar
+                    ? velocidadAndar * m / inclinacionAndar
+                    : Mathf.Lerp(velocidadAndar, velocidadCorrer, (m - inclinacionAndar) / (1f - inclinacionAndar));
+                if (m > 1e-4f) entrada /= m;   // la magnitud ya va en la velocidad: aquí solo la dirección
+            }
             Vector3 horizontal = (transform.right * entrada.x + transform.forward * entrada.y) * velocidad;
 
             if (controlador.isGrounded) { ultimoEnSuelo = Time.time; if (velocidadVertical < 0f) velocidadVertical = -2f; }

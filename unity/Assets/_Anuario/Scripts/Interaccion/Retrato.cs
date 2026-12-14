@@ -251,7 +251,7 @@ namespace Anuario.Interaccion
         private string Saludo()
         {
             if (Anuario.Juego.Progreso.AnuarioEncontrado) return Anuario.Juego.Progreso.UltimaPagina ? "¡El anuario está completo! Sal antes de que la mazmorra termine de hundirse." : "¡Llevas el anuario! Le falta la última página: está en el cofre de las criptas.";
-            if (Anuario.Juego.Progreso.ElfoLibre) return "Dicen que Dobby por fin es libre. Hacía años que no oía reír a nadie aquí abajo.";
+            if (Anuario.Juego.Progreso.ElfoLiberado) return "Dicen que Dobby por fin es libre. Hacía años que no oía reír a nadie aquí abajo.";
             if (casaAla.HasValue && Anuario.Juego.Progreso.Colocado(casaAla.Value))
                 return $"Has devuelto el emblema de {casaAla.Value} al anuario. Mi casa no lo olvidará.";
             if (casaAla.HasValue && Anuario.Juego.Progreso.JaulaAbierta(casaAla.Value))
@@ -280,7 +280,7 @@ namespace Anuario.Interaccion
             if (casaAla.HasValue && !Anuario.Juego.Progreso.Colocado(casaAla.Value) && Anuario.Juego.Progreso.RejaAbierta(casaAla.Value.ToString()))
                 opciones.Add("Recuerda: " + Anuario.Juego.Progreso.PistaPrueba(casaAla.Value) + ".");
             if (casaAla.HasValue && Anuario.Juego.Progreso.Colocado(casaAla.Value)) opciones.Add($"El emblema de {casaAla.Value} vuelve a brillar en el anuario. Gracias.");
-            if (Anuario.Juego.Progreso.ElfoLibre) opciones.Add("Dobby pasó por aquí dando saltos. Nunca lo había visto sonreír.");
+            if (Anuario.Juego.Progreso.ElfoLiberado) opciones.Add("Dobby pasó por aquí dando saltos. Nunca lo había visto sonreír.");
             if (Anuario.Juego.Progreso.Vision) opciones.Add("Tus ojos brillan en azul... has mirado en la bola de la torre, ¿verdad?");
             var a = Alumno(); if (a != null && !string.IsNullOrWhiteSpace(a.frase)) opciones.Add($"«{a.frase}»");
             int i = Random.Range(0, opciones.Count);

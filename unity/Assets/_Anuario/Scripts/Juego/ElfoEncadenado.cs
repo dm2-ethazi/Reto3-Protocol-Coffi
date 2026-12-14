@@ -62,8 +62,9 @@ namespace Anuario.Juego
             MontarEsqueleto();
             proximoTiron = Time.time + Random.Range(4f, 8f);
             for (int i = 0; i < 4; i++) CrearCadena(i);
-            if (Progreso.ElfoLibre) { for (int i = 0; i < 4; i++) Romper(i, false); Ocultar(); Progreso.Cambio += Comprobar; return; }
+            if (Progreso.ElfoLiberado) { for (int i = 0; i < 4; i++) Romper(i, false); Ocultar(); Progreso.Cambio += Comprobar; return; }
             for (int i = 0; i < 4; i++) if (Progreso.Colocado(Progreso.Orden[i])) Romper(i, false);
+            if (Progreso.ElfoLibre) esperando = true;   // partida guardada sin cadenas pero sin haber ido a verle: sigue esperando
             Progreso.Cambio += Comprobar;
         }
 
@@ -480,6 +481,7 @@ namespace Anuario.Juego
         {
             Chasquido(transform.position + Vector3.up * alto * 0.6f);
             Ocultar();
+            Progreso.LiberarElfo();   // ya puede abrir la salida de las criptas
             Progreso.Avisar("Dobby desaparece con un chasquido. Te esperará en las criptas");
         }
 

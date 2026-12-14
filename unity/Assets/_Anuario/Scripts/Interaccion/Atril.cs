@@ -61,7 +61,9 @@ namespace Anuario.Interaccion
             get { foreach (var c in Anuario.Juego.Progreso.Orden) if (Anuario.Juego.Progreso.EnMano(c)) return true; return false; }
         }
 
-        private bool PuedeCoger => libro != null && Anuario.Juego.Progreso.Completo && !Anuario.Juego.Progreso.AnuarioEncontrado && !EmblemaEnMano;
+        // solo entero: los cuatro emblemas y todas las páginas sueltas (la última, la de las criptas, se pone después)
+        private bool PuedeCoger => libro != null && Anuario.Juego.Progreso.Completo && Anuario.Juego.Progreso.PaginasCompletas
+                                   && !Anuario.Juego.Progreso.AnuarioEncontrado && !EmblemaEnMano;
 
         public override bool Disponible => base.Disponible && !Anuario.Juego.AnuarioPerdido.EnCurso;
 
@@ -78,6 +80,8 @@ namespace Anuario.Interaccion
             {
                 if (EmblemaEnMano) return "E - Colocar el emblema en el anuario";
                 if (PuedeCoger) return "E - Coger el anuario";
+                if (libro != null && Anuario.Juego.Progreso.Completo && !Anuario.Juego.Progreso.AnuarioEncontrado)
+                    return $"E - Leer el anuario (le faltan {Anuario.Juego.Progreso.PaginasQueFaltan} páginas sueltas para cogerlo)";
                 return "E - Leer el anuario";
             }
         }
@@ -243,8 +247,8 @@ namespace Anuario.Interaccion
             int cad = Anuario.Juego.Progreso.CadenasElfo;
             string d = $"<b>Retratos descubiertos:</b> {FichaPersonaje.Descubiertos} de {FichaPersonaje.Total}\n" +
                        $"<b>Páginas sueltas:</b> {Anuario.Juego.Progreso.NumPaginas} de {Anuario.Juego.Progreso.TotalPaginas}\n\n" +
-                       $"<b>Dobby:</b> {(cad == 0 ? "libre" : $"atado con {cad} cadena{(cad == 1 ? "" : "s")}")}\n" +
-                       $"<b>El anuario:</b> {(Anuario.Juego.Progreso.AnuarioEncontrado ? "en tus manos" : cad == 0 ? "listo para cogerlo del atril" : "sobre el atril, a falta de emblemas")}\n" +
+                       $"<b>Dobby:</b> {(Anuario.Juego.Progreso.ElfoLiberado ? "libre" : cad == 0 ? "sin cadenas, te espera en la sala común" : $"atado con {cad} cadena{(cad == 1 ? "" : "s")}")}\n" +
+                       $"<b>El anuario:</b> {(Anuario.Juego.Progreso.AnuarioEncontrado ? "en tus manos" : cad > 0 ? "sobre el atril, a falta de emblemas" : !Anuario.Juego.Progreso.PaginasCompletas ? $"sobre el atril, a falta de {Anuario.Juego.Progreso.PaginasQueFaltan} páginas sueltas" : "listo para cogerlo del atril")}\n" +
                        $"<b>La última página:</b> {(Anuario.Juego.Progreso.UltimaPagina ? "recuperada" : "en el cofre de las criptas")}\n\n" +
                        (Anuario.Juego.Progreso.Vision ? $"<i>La visión de la bola dura aún {Mathf.CeilToInt(Anuario.Juego.Progreso.VisionQueda)} s.</i>\n\n" : "") +
                        $"<b>Ahora:</b> {Anuario.Juego.Progreso.Objetivo()}";

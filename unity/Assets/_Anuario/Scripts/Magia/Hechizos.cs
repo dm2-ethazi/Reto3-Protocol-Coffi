@@ -111,7 +111,11 @@ namespace Anuario.Magia
             apuntado = actual == Tipo.Abrir ? BlancoAbrir(out _) : null;
             resaltado.Marcar(apuntado != null ? apuntado.transform : null, -camara.forward);
 
-            if (Anuario.Jugador.Entrada.Lanzar(true) && Time.time >= listo)
+            // mando: cada hechizo tiene su botón y se lanza al pulsarlo (sin pasar por el elegido)
+            int mando = Anuario.Jugador.Entrada.HechizoMando();
+            if (mando >= 0) Elegir((Tipo)mando);
+
+            if ((mando >= 0 || Anuario.Jugador.Entrada.Lanzar(true)) && Time.time >= listo)
             {
                 listo = Time.time + espera;
                 brazo.Lanzar();
@@ -353,13 +357,15 @@ namespace Anuario.Magia
             for (int i = 0; i < Nombres.Length; i++)
             {
                 bool sel = i == (int)actual;
-                string txt = $"{i + 1}  {Nombres[i]}" + (i == (int)Tipo.Lumos && luzLumos != null && luzLumos.enabled ? " *" : "");
+                // con mando, el botón de cada hechizo en vez de 1 2 3
+                string tecla = Anuario.Jugador.Entrada.UsandoMando ? Anuario.Jugador.Entrada.Boton(i == 0 ? "rt" : i == 1 ? "norte" : "lt") : (i + 1).ToString();
+                string txt = $"{tecla}  {Nombres[i]}" + (i == (int)Tipo.Lumos && luzLumos != null && luzLumos.enabled ? " *" : "");
                 var c = sel ? Anuario.Interfaz.EstiloUI.OroClaro : new Color(0.85f, 0.82f, 0.75f, 0.6f);
                 Etiqueta(new Rect(x, y, h * 0.3f, h * 0.035f), (sel ? "> " : "   ") + txt, c);
                 y += h * 0.03f;
             }
             if (Time.time < avisoHasta) Etiqueta(new Rect(x, h * 0.86f, h * 0.5f, h * 0.035f), aviso, new Color(0.95f, 0.75f, 0.6f));
-            else if (apuntado != null) Etiqueta(new Rect(x, h * 0.86f, h * 0.5f, h * 0.035f), apuntado is Cofre c && c.Aviso.Contains("Cerrar") || apuntado is Reja && apuntado.Aviso.Contains("Bajar") ? "Clic - Cerrar con magia" : "Clic - Abrir con magia", new Color(1f, 0.85f, 0.5f));
+            else if (apuntado != null) Etiqueta(new Rect(x, h * 0.86f, h * 0.5f, h * 0.035f), apuntado is Cofre c && c.Aviso.Contains("Cerrar") || apuntado is Reja && apuntado.Aviso.Contains("Bajar") ? $"{TeclaAbrir} - Cerrar con magia" : $"{TeclaAbrir} - Abrir con magia", new Color(1f, 0.85f, 0.5f));
 
             // punto de mira
             float r = Mathf.Max(2f, h * 0.0025f);
@@ -368,6 +374,8 @@ namespace Anuario.Magia
             GUI.DrawTexture(new Rect(Screen.width * 0.5f - r, h * 0.5f - r, r * 2f, r * 2f), Texture2D.whiteTexture);
             GUI.color = prev;
         }
+
+        private static string TeclaAbrir => Anuario.Jugador.Entrada.UsandoMando ? Anuario.Jugador.Entrada.Boton("lt") : "Clic";
 
         private void Etiqueta(Rect zona, string texto, Color color)
         {

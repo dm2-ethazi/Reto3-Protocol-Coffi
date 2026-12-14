@@ -48,7 +48,7 @@ namespace Anuario.Interfaz
             {
                 "Move" => "Moverse", "Look" => "Mirar", "Sprint" => "Correr (pulsar)", "Jump" => "Saltar", "Interact" => "Usar / hablar",
                 "Close" => "Volver", "Pause" => "Pausa", "Cast" => "Lanzar hechizo", "NextSpell" => "Hechizo siguiente",
-                "PreviousSpell" => "Hechizo anterior", "GraphicsPreset" => "Calidad gráfica", "Navigate" => "navegar",
+                "PreviousSpell" => "Hechizo anterior", "Spell1" => "Rayo", "Spell2" => "Lumos", "Spell3" => "Abrir", "GraphicsPreset" => "Calidad gráfica", "Navigate" => "navegar",
                 "Submit" => "aceptar", "NextTab" => "pestaña siguiente", "PreviousTab" => "pestaña anterior",
                 "Apply" => "aplicar", "ResetDefaults" => "restablecer", _ => accion
             };

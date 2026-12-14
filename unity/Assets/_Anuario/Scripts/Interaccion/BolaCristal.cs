@@ -174,11 +174,13 @@ namespace Anuario.Interaccion
             int paginas = Anuario.Juego.Progreso.TotalPaginas - Anuario.Juego.Progreso.NumPaginas;
             string extra = paginas > 0 ? $" Quedan {paginas} páginas sueltas en los cofres: brillan en azul." : "";
             if (casa == null)
-                return !Anuario.Juego.Progreso.AnuarioEncontrado ? "Un ojo se abre en la niebla: el anuario del atril ya está entero. Cógelo." + extra
+                return !Anuario.Juego.Progreso.AnuarioEncontrado
+                         ? (paginas > 0 ? "Un ojo se abre en la niebla: el anuario del atril no se dejará coger hasta tener todas sus páginas." + extra
+                                        : "Un ojo se abre en la niebla: el anuario del atril ya está entero. Cógelo.")
                      : !Anuario.Juego.Progreso.UltimaPagina ? "Un ojo se abre en la niebla: la última página espera en el cofre de las criptas." + extra
                      : "La bola ve la luz del día al final del túnel de las criptas. Corre." + extra;
             if (casaSimbolo == Anuario.Juego.Casa.Ravenclaw && llaves > 0)
-                sala = $"Las {llaves} llaves de Ravenclaw se dejan ver mientras dure la visión: atráelas con el hechizo Abrir (tecla 3).";
+                sala = $"Las {llaves} llaves de Ravenclaw se dejan ver mientras dure la visión: atráelas con el hechizo Abrir ({Anuario.Jugador.Entrada.TeclaHechizo(2)}).";
             else if (Anuario.Juego.Progreso.EnMano(casaSimbolo.Value)) sala = $"El emblema de {casa} pesa en tu bolsillo: llévalo al atril.";
             else if (Anuario.Juego.Progreso.JaulaAbierta(casaSimbolo.Value)) sala = $"La jaula de {casa} está abierta: el emblema te espera.";
             else if (llaves > 0) sala = $"Faltan {llaves} llaves de {casa}; mientras dure la visión brillan en azul, también las escondidas.";

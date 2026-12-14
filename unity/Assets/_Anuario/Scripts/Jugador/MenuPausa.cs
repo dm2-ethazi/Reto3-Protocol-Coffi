@@ -22,8 +22,13 @@ namespace Anuario.Jugador
         private int altoEstilos;
         private int foco;            // botón elegido con el mando o las flechas (0 Continuar, 1 Ajustes, 2 Salir)
 
+        private static MenuPausa instancia;
+        /// <summary>La pausa (o sus ajustes) está abierta: el reloj de la partida no corre.</summary>
+        public static bool EnPausa => instancia != null && (instancia.abierto || (instancia.ajustes != null && instancia.ajustes.Abierto));
+
         private void Awake()
         {
+            instancia = this;
             control = GetComponent<ControladorPrimeraPersona>();
             ajustes = GetComponent<MenuAjustes>();
             if (ajustes == null) ajustes = gameObject.AddComponent<MenuAjustes>();

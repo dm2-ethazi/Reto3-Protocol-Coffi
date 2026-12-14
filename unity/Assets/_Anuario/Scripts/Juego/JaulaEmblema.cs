@@ -44,6 +44,7 @@ namespace Anuario.Juego
         private float primerTramo;   // el tramo de arriba se acorta al recoger la cadena
         private Vector3 ancla, arribaJaula = Vector3.up, giroJaula;
         private float escalaEslabon = 1f, yaw, semilla;
+        private CapsuleCollider colCadena;
 
         /// <summary>Ya ha subido lo bastante para coger el emblema.</summary>
         public bool Abierta => k > 0.7f;
@@ -54,6 +55,7 @@ namespace Anuario.Juego
             semilla = Random.value * 100f;
             yaw = transform.eulerAngles.y;
             MedirModelo();
+            CrearColision();
             CrearCadena();
             if (Progreso.JaulaAbierta(casa)) { while (k < 1f) Recoger(largoEslabon); }
             Progreso.Cambio += Comprobar;
@@ -80,6 +82,23 @@ namespace Anuario.Juego
             alturaCandados = altoJaula * 0.35f;
         }
 
+        /// <summary>
+        /// Cápsula sólida del tamaño de la jaula para que el jugador no la atraviese. Se mueve con la jaula (balanceo y
+        /// subida), por eso lleva un Rigidbody cinemático. No tapa el emblema: solo se puede coger con la jaula ya arriba.
+        /// </summary>
+        private void CrearColision()
+        {
+            float esc = Mathf.Max(1e-4f, transform.lossyScale.x);
+            var col = gameObject.AddComponent<CapsuleCollider>();
+            col.direction = 1;   // eje Y
+            col.radius = Mathf.Max(0.05f, radioCandados - 0.02f) / esc;
+            col.height = Mathf.Max(altoJaula, col.radius * 2f * esc) / esc;
+            col.center = Vector3.up * altoJaula * 0.5f / esc;
+            var rb = gameObject.AddComponent<Rigidbody>();
+            rb.isKinematic = true; rb.useGravity = false;
+            rb.interpolation = RigidbodyInterpolation.None;
+        }
+
         /// <summary>Cadena desde la bóveda (rayo hacia arriba) hasta la argolla de la jaula.</summary>
         private void CrearCadena()
         {
@@ -103,6 +122,11 @@ namespace Anuario.Juego
             escalaEslabon = largoEslabon / alto * 1.08f;   // un poco más largo para que las piezas se solapen y no se vean huecos
             var padre = new GameObject($"Cadena_{casa}").transform;   // fuera de la jaula: la cadena no gira con ella
             padre.SetParent(transform.parent, true);
+            // colisión de la cadena: una cápsula fina de la argolla a la bóveda que se recoloca cada fotograma (Dibujar)
+            var cc = new GameObject("Colision_Cadena");
+            cc.transform.SetParent(padre, false);
+            colCadena = cc.AddComponent<CapsuleCollider>(); colCadena.direction = 1; colCadena.radius = 0.06f;
+            var rbc = cc.AddComponent<Rigidbody>(); rbc.isKinematic = true; rbc.useGravity = false;
             for (int i = 0; i < n; i++)
             {
                 var e = Instantiate(modeloEslabon, padre).transform;
@@ -197,6 +221,16 @@ namespace Anuario.Juego
             arribaJaula = (arribaJaula + giroJaula * Time.deltaTime * 10f).normalized;
             var rot = Quaternion.FromToRotation(Vector3.up, arribaJaula) * Quaternion.Euler(0f, yaw, 0f);
             transform.SetPositionAndRotation(p[u] - arribaJaula * altoJaula, rot);
+            if (colCadena != null)
+            {
+                // la cadena casi siempre va recta: basta una cápsula de la argolla al ancla
+                var tramo = p[0] - p[u]; float largo = tramo.magnitude;
+                colCadena.transform.SetPositionAndRotation((p[0] + p[u]) * 0.5f,
+                    Quaternion.FromToRotation(Vector3.up, largo < 1e-4f ? Vector3.up : tramo / largo));
+                float esc = Mathf.Max(1e-4f, colCadena.transform.lossyScale.y);   // por si la sala va escalada
+                colCadena.radius = 0.06f / esc;
+                colCadena.height = largo / esc + colCadena.radius * 2f;
+            }
             // cada pieza de cadena en su tramo, girada 90° respecto a la anterior como los eslabones de verdad
             for (int i = 0; i < eslabones.Count && i < u; i++)
             {

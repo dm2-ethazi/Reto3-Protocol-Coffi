@@ -405,7 +405,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "Cast",
+                    "action": "Spell1",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -423,11 +423,11 @@
                 {
                     "name": "",
                     "id": "264e4dad-d769-485f-80e5-1b4cea7de28d",
-                    "path": "<Gamepad>/rightShoulder",
+                    "path": "<Gamepad>/leftTrigger",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "NextSpell",
+                    "action": "Spell3",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -445,11 +445,11 @@
                 {
                     "name": "",
                     "id": "11ed5c8a-e167-4db2-ae3e-5d7b80bda154",
-                    "path": "<Gamepad>/leftShoulder",
+                    "path": "<Gamepad>/buttonNorth",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "PreviousSpell",
+                    "action": "Spell2",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
