@@ -230,6 +230,7 @@ def test_listado_pagina_y_devuelve_el_total(
     assert cuerpo["size"] == 1
     assert cuerpo["total"] == 2
     assert [item["slug"] for item in cuerpo["items"]] == ["ronald-weasley"]
+    assert "id" not in cuerpo["items"][0]
     assert repositorio.filtros["casa"] == "Gryffindor"
     assert repositorio.filtros["rol"] is None
     assert repositorio.filtros["q"] == "harr"
@@ -268,6 +269,7 @@ def test_detalle_devuelve_la_ficha(client: TestClient, auth_headers: dict[str, s
     assert respuesta.status_code == 200
     cuerpo = respuesta.json()
     assert cuerpo["slug"] == "harry-potter"
+    assert "id" not in cuerpo
     assert cuerpo["varita"]["madera"] == "Holly"
     assert cuerpo["ubicacion"]["nombre_lugar"] == "Vitoria-Gasteiz"
 
@@ -369,6 +371,7 @@ def test_alta_devuelve_201_y_location(client: TestClient, auth_headers: dict[str
     assert respuesta.status_code == 201
     assert respuesta.headers["location"] == "/api/v1/characters/nymphadora-tonks"
     assert respuesta.json()["slug"] == "nymphadora-tonks"
+    assert "id" not in respuesta.json()
     assert repositorio.creados[0][1] == "desktop"
     assert conexion.commits == 1
     assert conexion.rollbacks == 0

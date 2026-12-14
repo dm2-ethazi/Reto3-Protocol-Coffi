@@ -30,7 +30,9 @@ def test_normaliza_el_personaje_completo() -> None:
     assert harry.casa == "Gryffindor"
     assert harry.vivo is None
     assert harry.alias == ["The Boy Who Lived", "The Chosen One"]
-    assert harry.varita is None
+    assert harry.varita == Varita(
+        madera="Holly", nucleo="phoenix feather", longitud_cm=27.9
+    )
     assert len(harry.row_hash) == 64
     assert set(harry.row_hash) <= set("0123456789abcdef")
 
@@ -77,7 +79,23 @@ def test_casa_se_acepta_sin_importar_las_mayusculas() -> None:
     assert esfinge is not None and esfinge.casa == "Ravenclaw"
 
 
-def test_aplana_la_varita_anidada() -> None:
+def test_aplana_la_lista_de_wands() -> None:
+    recurso = {
+        "id": "abc",
+        "attributes": {
+            "name": "X",
+            "wands": ["10¾', Vine, dragon heartstring"],
+        },
+    }
+    normalizada = Normalizador().ficha(recurso)
+
+    assert normalizada is not None
+    assert normalizada.varita == Varita(
+        madera="Vine", nucleo="dragon heartstring", longitud_cm=27.3
+    )
+
+
+def test_aplana_la_varita_anidada_antigua() -> None:
     recurso = {
         "id": "abc",
         "attributes": {
@@ -88,19 +106,48 @@ def test_aplana_la_varita_anidada() -> None:
     normalizada = Normalizador().ficha(recurso)
 
     assert normalizada is not None
-    assert normalizada.varita == Varita(madera="Holly", nucleo="Phoenix feather", longitud_cm=27.9)
+    assert normalizada.varita == Varita(
+        madera="Holly", nucleo="Phoenix feather", longitud_cm=27.9
+    )
+
+
+def test_elige_la_varita_con_mas_datos_y_no_la_temporal() -> None:
+    recurso = {
+        "id": "abc",
+        "attributes": {
+            "name": "X",
+            "wands": [
+                "Unknown length, wood and core",
+                "11', Holly, phoenix feather",
+                "10', Vine, dragon heartstring (temporarily)",
+            ],
+        },
+    }
+    normalizada = Normalizador().ficha(recurso)
+
+    assert normalizada is not None
+    assert normalizada.varita == Varita(
+        madera="Holly", nucleo="phoenix feather", longitud_cm=27.9
+    )
 
 
 def test_varita_vacia_o_inesperada_es_null() -> None:
     normalizador = Normalizador()
 
-    vacia = normalizador.ficha(
-        {"id": "abc", "attributes": {"name": "X", "wand": {"wood": "", "length": None}}}
+    vacia = normalizador.ficha({"id": "abc", "attributes": {"name": "X", "wands": []}})
+    rara = normalizador.ficha(
+        {
+            "id": "abc",
+            "attributes": {"name": "X", "wands": ["Unknown length, wood and core"]},
+        }
     )
-    rara = normalizador.ficha({"id": "abc", "attributes": {"name": "X", "wand": "Holly"}})
+    anidada = normalizador.ficha(
+        {"id": "abc", "attributes": {"name": "X", "wand": "Holly"}}
+    )
 
     assert vacia is not None and vacia.varita is None
     assert rara is not None and rara.varita is None
+    assert anidada is not None and anidada.varita is None
 
 
 def test_acentos_en_nfc_y_trim_sin_perder_el_original() -> None:
@@ -133,7 +180,7 @@ def test_rol_y_descripcion_nunca_vienen_de_la_fuente() -> None:
 
     assert normalizada is not None
     assert normalizada.rol is None
-    assert normalizada.descripcion is None
+    assert not hasattr(normalizada, "descripcion")
 
 
 def test_huella_estable_y_sensible_a_los_campos_de_fuente() -> None:

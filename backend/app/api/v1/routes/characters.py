@@ -67,9 +67,12 @@ router = APIRouter(tags=["personajes"], dependencies=[Depends(get_current_client
     response_model=PaginaPersonajes,
     summary="Lista personajes paginados con filtros",
     description=(
-        "Filtra por texto, casa y rol. `q` busca por palabra o prefijo de palabra en el "
-        "nombre y en los alias, sin distinguir mayúsculas ni tildes y sin coincidir con "
-        "trozos de otra palabra; ordena primero el nombre exacto y después el prefijo. "
+        "Filtra por texto, casa y rol. Solo devuelve fichas con nombre propio; el `id` "
+        "interno no se publica. `q` busca por palabra o prefijo de palabra en el "
+        "nombre propio y en los alias, sin distinguir mayúsculas ni tildes, con los símbolos "
+        "como separadores y sin coincidir con trozos de otra palabra, con nombres "
+        "descriptivos de la fuente ni con alias prestados; ordena primero el nombre exacto "
+        "y después el prefijo. "
         "Devuelve {items, page, size, total}; page empieza en 1, size va de 1 a 100 y "
         "vale 25 por defecto (§3)."
     ),
@@ -111,7 +114,10 @@ def listar_personajes(
     "/characters/{slug}",
     response_model=Personaje,
     summary="Ficha completa de un personaje",
-    description="Identidad, casa, rol, varita, alias, medios y ubicación de un slug vivo.",
+    description=(
+        "Identidad, casa, rol, varita, alias, medios y ubicación de un slug vivo. "
+        "El `id` interno no se publica; la clave es el slug."
+    ),
     responses={401: _SIN_TOKEN, 404: _NO_ENCONTRADO, 409: _SIN_POSTGRES},
 )
 def detalle_personaje(

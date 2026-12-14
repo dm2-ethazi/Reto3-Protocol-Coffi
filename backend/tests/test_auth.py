@@ -1,8 +1,10 @@
 from fastapi.testclient import TestClient
 
-from app.core.security import Scope, scope_requerido
+from app.core.security import Scope, hash_password, scope_requerido, verificar_password
 
 UNITY = {"Authorization": "Bearer test-unity"}
+JAIRO = {"Authorization": "Bearer test-jairo"}
+CREDENCIALES = {"usuario": "jairo", "password": "secreto"}
 
 
 def test_trace_requires_token(client: TestClient) -> None:
@@ -74,6 +76,72 @@ def test_desktop_sigue_escribiendo(client: TestClient, auth_headers: dict[str, s
     )
 
     assert response.status_code != 403
+
+
+def test_login_devuelve_el_token_y_los_scopes(client: TestClient) -> None:
+    respuesta = client.post("/api/v1/auth/token", json=CREDENCIALES)
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"token": "test-jairo", "cliente": "jairo", "scopes": ["read"]}
+    assert "secreto" not in respuesta.text
+
+
+def test_login_con_password_incorrecta(client: TestClient) -> None:
+    respuesta = client.post(
+        "/api/v1/auth/token",
+        json={"usuario": "jairo", "password": "no-es"},
+    )
+
+    assert respuesta.status_code == 401
+    assert respuesta.json()["code"] == "UNAUTHORIZED"
+
+
+def test_login_con_usuario_desconocido(client: TestClient) -> None:
+    respuesta = client.post(
+        "/api/v1/auth/token",
+        json={"usuario": "nadie", "password": "secreto"},
+    )
+
+    assert respuesta.status_code == 401
+    assert respuesta.json()["code"] == "UNAUTHORIZED"
+
+
+def test_token_de_usuario_lee(client: TestClient) -> None:
+    """El token emitido vale como Bearer en las rutas de negocio."""
+
+    respuesta = client.get("/api/v1/characters/harry-potter/trace", headers=JAIRO)
+
+    assert respuesta.status_code == 404
+    assert respuesta.json()["code"] == "CHARACTER_NOT_FOUND"
+
+
+def test_token_de_usuario_respeta_sus_scopes(client: TestClient) -> None:
+    respuesta = client.delete(
+        "/api/v1/sources/binary/characters/harry-potter?tipo=video",
+        headers=JAIRO,
+    )
+
+    assert respuesta.status_code == 403
+    assert respuesta.json()["code"] == "FORBIDDEN"
+
+
+def test_api_users_acepta_el_json_del_entorno() -> None:
+    from app.core.config import Settings
+
+    settings = Settings(
+        api_tokens={},
+        api_users='{"jairo": {"password_hash": "x", "token": "t", "scopes": ["read"]}}',
+    )
+
+    assert settings.api_users["jairo"].scopes == ["read"]
+
+
+def test_hash_y_verificacion_de_password() -> None:
+    almacenado = hash_password("secreto", iterations=1000)
+
+    assert verificar_password("secreto", almacenado)
+    assert not verificar_password("otra", almacenado)
+    assert not verificar_password("secreto", "formato-invalido")
 
 
 def test_scope_requerido_por_metodo_y_ruta() -> None:

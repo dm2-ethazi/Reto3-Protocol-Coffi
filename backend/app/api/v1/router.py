@@ -7,6 +7,7 @@ rutas derivadas (`/trace`), que es el orden en el que aparecen en la documentaci
 from fastapi import APIRouter
 
 from app.api.v1.routes import (
+    auth,
     characters,
     exports,
     imports,
@@ -19,6 +20,7 @@ from app.api.v1.routes import (
 )
 
 router = APIRouter()
+router.include_router(auth.router)
 router.include_router(characters.router)
 router.include_router(media.router)
 router.include_router(sources_binary.router)

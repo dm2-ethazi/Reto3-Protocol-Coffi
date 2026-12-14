@@ -2,14 +2,16 @@
 
 Aplica las reglas de limpieza de la fuente con el módulo compartido `limpieza`: NFC, trim,
 nulos y el texto «null» como NULL, alias sin vacíos ni duplicados, nombres que no sean
-solo números, casa del catálogo y `vivo` derivado de `died`. El slug nunca colisiona: si
-la fuente no trae uno utilizable se deriva del `potterdb_id`, y dos fichas distintas de
-la misma pasada reciben sufijos `-2`, `-3`…
+solo números, casa del catálogo, varita desde `attributes.wands` y `vivo` derivado de
+`died` con la misma función que la capa XML. El slug nunca colisiona: si la fuente no
+trae uno utilizable se deriva del `potterdb_id`, y dos fichas distintas de la misma
+pasada reciben sufijos `-2`, `-3`…
 """
 
 import hashlib
 import json
 import logging
+import re
 from collections.abc import Mapping
 from typing import Any, Final
 
@@ -18,6 +20,7 @@ from app.core.limpieza import (
     MAX_MADERA,
     MAX_NOMBRE,
     url_imagen,
+    vivo_de,
 )
 from app.core.limpieza import (
     lista as limpiar_lista,
@@ -62,19 +65,249 @@ def _texto_corto(valor: Any) -> str | None:
     return None if limpio is None else limpio[:MAX_MADERA].strip() or None
 
 
-def _varita(attributes: Mapping[str, Any]) -> Varita | None:
-    """`attributes.wand` (anidado) → `varita.madera`, `nucleo`, `longitud_cm`."""
+#: Fracciones de pulgada que PotterDB escribe en `wands` («10¾'»).
+_FRACCIONES: Final[dict[str, float]] = {"¼": 0.25, "½": 0.5, "¾": 0.75}
 
-    datos = attributes.get("wand")
-    if not isinstance(datos, Mapping):
+_LONGITUD_PULGADAS: Final[re.Pattern[str]] = re.compile(
+    r"(?P<entero>\d+)(?:[.,](?P<decimal>\d+))?\s*(?P<fraccion>[¼½¾])?"
+)
+
+#: Maderas conocidas; se buscan de la más larga a la más corta para no cortar «English oak».
+_MADERAS: Final[tuple[str, ...]] = (
+    "english oak",
+    "black walnut",
+    "sugar maple",
+    "silver lime",
+    "blackthorn",
+    "hawthorn",
+    "hornbeam",
+    "rosewood",
+    "redwood",
+    "driftwood",
+    "sycamore",
+    "chestnut",
+    "dogwood",
+    "juniper",
+    "sequoia",
+    "snakewood",
+    "acacia",
+    "walnut",
+    "willow",
+    "cherry",
+    "cedar",
+    "cypress",
+    "poplar",
+    "rowan",
+    "alder",
+    "maple",
+    "holly",
+    "elder",
+    "yew",
+    "ash",
+    "oak",
+    "birch",
+    "elm",
+    "fir",
+    "pine",
+    "spruce",
+    "beech",
+    "aspen",
+    "bamboo",
+    "hazel",
+    "olive",
+    "pear",
+    "apple",
+    "vine",
+)
+
+#: Núcleos conocidos; las frases largas van primero.
+_NUCLEOS: Final[tuple[str, ...]] = (
+    "white river monster spine",
+    "snallygaster heartstring",
+    "horned serpent horn",
+    "thunderbird tail feather",
+    "thestral tail hair",
+    "unicorn tail hair",
+    "dragon heartstring",
+    "phoenix feather",
+    "wampus cat hair",
+    "jackalope antler",
+    "dittany stalk",
+    "kneazle whisker",
+    "troll whisker",
+    "mermaid hair",
+    "kelpie hair",
+    "unicorn hair",
+    "thestral hair",
+    "veela hair",
+    "coral",
+    "shell",
+    "bone",
+)
+
+#: Palabras que identifican un núcleo cuando la fuente no usa una frase conocida.
+_MATERIALES_NUCLEO: Final[re.Pattern[str]] = re.compile(
+    r"\b(feather|hair|heartstring|whisker|horn|spine|scale|tail)\b", re.IGNORECASE
+)
+
+#: Una varita temporal o dudosa pierde ante una definitiva con los mismos datos.
+_TEMPORAL: Final[re.Pattern[str]] = re.compile(
+    r"temporar|former|possib|looks like", re.IGNORECASE
+)
+
+
+def _longitud_cm(texto: str) -> float | None:
+    """Pulgada de `wands` → cm; «Unknown length» no es una longitud.
+
+    PotterDB escribe la medida en pulgadas con «'»: 11' son 27,9 cm. Si el texto
+    declara «cm», se respeta el valor tal cual.
+    """
+
+    if "length" in texto.casefold():
         return None
-    longitud = _numero(datos.get("length"))
+    encontrado = _LONGITUD_PULGADAS.search(texto)
+    if encontrado is None:
+        return None
+    valor = float(encontrado.group("entero"))
+    if encontrado.group("decimal"):
+        valor += float(f"0.{encontrado.group('decimal')}")
+    valor += _FRACCIONES.get(encontrado.group("fraccion") or "", 0.0)
+    if re.search(r"\bcm\b", texto, re.IGNORECASE):
+        return round(valor, 1)
+    return round(valor * 2.54, 1)
+
+
+def _longitud_legacy(valor: Any) -> float | None:
+    """Longitud del `wand` antiguo: número o texto; con «'» se convierte a cm."""
+
+    if isinstance(valor, bool) or valor is None:
+        return None
+    if isinstance(valor, int | float):
+        return float(valor)
+    if isinstance(valor, str):
+        if re.search(r"['\"′’¼½¾]", valor):
+            return _longitud_cm(valor)
+        return _numero(valor)
+    return None
+
+
+def _encontrar(texto: str, opciones: tuple[str, ...]) -> str | None:
+    """Primera opción conocida que aparece como palabra completa."""
+
+    for opcion in sorted(opciones, key=len, reverse=True):
+        encontrado = re.search(rf"\b{re.escape(opcion)}\b", texto, re.IGNORECASE)
+        if encontrado:
+            return encontrado.group(0)
+    return None
+
+
+def _es_parte_nucleo(parte: str) -> bool:
+    """La parte describe el núcleo (aunque sea desconocido) y no la madera."""
+
+    bajo = parte.casefold()
+    if "unknown" in bajo:
+        return False
+    return "core" in bajo or _encontrar(parte, _NUCLEOS) is not None
+
+
+def _madera(partes: list[str]) -> str | None:
+    """Madera: una palabra conocida en una parte que no sea longitud ni núcleo."""
+
+    for parte in partes:
+        if _longitud_cm(parte) is not None or _es_parte_nucleo(parte):
+            continue
+        encontrada = _encontrar(parte, _MADERAS)
+        if encontrado := encontrada:
+            return encontrado
+    return None
+
+
+def _nucleo(partes: list[str]) -> str | None:
+    """Núcleo: frase conocida o material junto a la palabra «core»."""
+
+    for parte in partes:
+        if "unknown" in parte.casefold():
+            continue
+        encontrado = _encontrar(parte, _NUCLEOS)
+        if encontrado:
+            return encontrado
+        if "core" in parte.casefold() and _MATERIALES_NUCLEO.search(parte):
+            candidato = re.sub(r"\bcore\b.*$", "", parte, flags=re.IGNORECASE).strip(" ,")
+            if candidato and "wood" not in candidato.casefold():
+                return candidato
+    return None
+
+
+def _varita_desde_texto(texto: str) -> Varita | None:
+    """Un texto de `wands` → compuesto; None si no hay ningún dato utilizable."""
+
+    limpio = limpiar_texto(texto)
+    if limpio is None:
+        return None
+    partes = [parte.strip() for parte in limpio.split(",") if parte.strip()]
+    longitud = next(
+        (medida for parte in partes if (medida := _longitud_cm(parte)) is not None),
+        None,
+    )
+    varita = Varita(
+        madera=_texto_corto(_madera(partes)),
+        nucleo=_texto_corto(_nucleo(partes)),
+        longitud_cm=longitud,
+    )
+    return None if varita == Varita() else varita
+
+
+def _varita_desde_mapa(datos: Mapping[str, Any]) -> Varita | None:
+    """Compatibilidad con el `attributes.wand` que describía el contrato §4.2."""
+
     varita = Varita(
         madera=_texto_corto(datos.get("wood")),
         nucleo=_texto_corto(datos.get("core")),
-        longitud_cm=longitud if longitud is None or 0 <= longitud <= 999.9 else None,
+        longitud_cm=_longitud_legacy(datos.get("length")),
     )
     return None if varita == Varita() else varita
+
+
+def _varita(attributes: Mapping[str, Any]) -> Varita | None:
+    """`attributes.wands` (lista de textos) → `varita`; admite el `wand` antiguo.
+
+    PotterDB devuelve una lista de frases como «11', Holly, phoenix feather». Se elige
+    la varita con más datos y, a igualdad, la que no es temporal ni dudosa.
+    """
+
+    candidatos: list[tuple[Varita, bool]] = []
+    wands = attributes.get("wands")
+    if isinstance(wands, str):
+        wands = [wands]
+    if isinstance(wands, list):
+        for elemento in wands:
+            if isinstance(elemento, Mapping):
+                varita = _varita_desde_mapa(elemento)
+                temporal = False
+            elif isinstance(elemento, str):
+                varita = _varita_desde_texto(elemento)
+                temporal = bool(_TEMPORAL.search(elemento))
+            else:
+                continue
+            if varita is not None:
+                candidatos.append((varita, temporal))
+    antigua = attributes.get("wand")
+    if isinstance(antigua, Mapping):
+        varita = _varita_desde_mapa(antigua)
+        if varita is not None:
+            candidatos.append((varita, False))
+    if not candidatos:
+        return None
+
+    def _puntos(candidato: tuple[Varita, bool]) -> tuple[int, bool]:
+        varita, temporal = candidato
+        datos = sum(
+            valor is not None
+            for valor in (varita.madera, varita.nucleo, varita.longitud_cm)
+        )
+        return datos, not temporal
+
+    return max(candidatos, key=_puntos)[0]
 
 
 def _huella(ficha: FichaFuente) -> str:
@@ -148,7 +381,7 @@ class Normalizador:
             genero=limpiar_texto(attributes.get("gender")),
             casa=casa,
             patronus=limpiar_texto(attributes.get("patronus")),
-            vivo=False if limpiar_texto(attributes.get("died")) is not None else None,
+            vivo=vivo_de(attributes.get("died")),
             alias=limpiar_lista(attributes.get("alias_names")),
             varita=_varita(attributes),
             retrato_url=url_imagen(attributes.get("image")),

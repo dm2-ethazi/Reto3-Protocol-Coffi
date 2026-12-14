@@ -11,8 +11,6 @@ misma transacción, como exige §4.2.2.
 
 import hashlib
 import json
-import re
-import unicodedata
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, Final
 from uuid import UUID
@@ -98,12 +96,12 @@ _ADOPTAR = (
 
 _UPSERT = (
     "INSERT INTO personaje AS p ("
-    " potterdb_id, slug, nombre, nombre_original, especie, genero, casa, rol, descripcion,"
+    " potterdb_id, slug, nombre, nombre_original, especie, genero, casa, rol,"
     " patronus, vivo, alias, varita, ubicacion, retrato_ref, video_ref, video_duracion_s,"
     " import_id, row_hash)"
     " VALUES ("
     " %(potterdb_id)s, %(slug)s, %(nombre)s, %(nombre_original)s, %(especie)s,"
-    " %(genero)s, %(casa)s, %(rol)s, %(descripcion)s, %(patronus)s, %(vivo)s,"
+    " %(genero)s, %(casa)s, %(rol)s, %(patronus)s, %(vivo)s,"
     " %(alias)s::text[],"
     " CASE WHEN %(varita_madera)s::text IS NULL"
     "           AND %(varita_nucleo)s::text IS NULL"
@@ -136,7 +134,6 @@ _UPSERT = (
     "              THEN p.alias ELSE EXCLUDED.alias END,"
     " vivo = COALESCE(EXCLUDED.vivo, p.vivo),"
     " rol = COALESCE(EXCLUDED.rol, p.rol),"
-    " descripcion = COALESCE(EXCLUDED.descripcion, p.descripcion),"
     " retrato_ref = COALESCE(EXCLUDED.retrato_ref, p.retrato_ref),"
     " video_ref = COALESCE(EXCLUDED.video_ref, p.video_ref),"
     " video_duracion_s = COALESCE(EXCLUDED.video_duracion_s, p.video_duracion_s),"
@@ -191,7 +188,10 @@ _Q5 = (
     " RETURNING " + _COLUMNAS
 )
 
-_LISTAR_BASE: Final[str] = f"SELECT {_COLUMNAS} FROM personaje p WHERE p.borrado_en IS NULL"
+_LISTAR_BASE: Final[str] = (
+    f"SELECT {_COLUMNAS} FROM personaje p"
+    " WHERE p.borrado_en IS NULL AND f_nombre_propio(p.nombre)"
+)
 
 _DETALLE: Final[str] = (
     f"SELECT {_COLUMNAS} FROM personaje p WHERE p.slug = %s AND p.borrado_en IS NULL"
@@ -201,6 +201,7 @@ _CASAS: Final[str] = (
     "SELECT c.nombre, count(p.id) AS personajes"
     " FROM casa c"
     " LEFT JOIN personaje p ON p.casa = c.nombre AND p.borrado_en IS NULL"
+    "                       AND f_nombre_propio(p.nombre)"
     " GROUP BY c.nombre"
     " ORDER BY c.nombre"
 )
@@ -231,7 +232,10 @@ _INSERTAR: Final[str] = (
     " RETURNING " + _COLUMNAS
 )
 
-_CONTAR: Final[str] = "SELECT count(*) AS total FROM personaje p WHERE p.borrado_en IS NULL"
+_CONTAR: Final[str] = (
+    "SELECT count(*) AS total FROM personaje p"
+    " WHERE p.borrado_en IS NULL AND f_nombre_propio(p.nombre)"
+)
 
 # Lápida de §4.3: la fila sigue para que una reimportación no la resucite (§4.2.1).
 _LAPIDA: Final[str] = (
@@ -569,97 +573,90 @@ def _parametros_csv(fila: FichaCsv, import_id: UUID) -> dict[str, Any]:
 #: Más términos que esto no es una búsqueda: es una consulta abusiva.
 _MAX_TERMINOS: Final[int] = 6
 
-#: La forma canónica la calcula PostgreSQL (`f_busqueda`, migración 008); esta es la
-#: misma regla en Python para preparar el patrón y ordenar por relevancia.
-_HAYSTACK_NOMBRE: Final[str] = "f_busqueda(p.nombre)"
-_HAYSTACK_ALIAS: Final[str] = "f_busqueda(array_to_string(p.alias, ' '))"
+#: La forma canónica la calcula PostgreSQL (`f_busqueda`, migración 008): minúsculas, sin
+#: tildes y con cada símbolo como separador. La consulta se normaliza con esa misma
+#: función, así que no hay dos reglas que puedan discrepar (õ, ß, ø, comillas…).
+_CANONICO: Final[str] = "SELECT btrim(f_busqueda(%(q)s)) AS canonico"
+
+#: Nombre solo si es propio: las fichas descriptivas de la fuente («…who congratulated
+#: Harry Potter») no cuentan como nombre del personaje (migración 010).
+_HAYSTACK_NOMBRE: Final[str] = "f_busqueda_nombre(p.nombre)"
+
+#: Alias sin la nota de quién lo usa: «Harry (by family)» se busca por «harry», no por
+#: «family», y un alias prestado no cuenta (migración 009).
+_HAYSTACK_ALIAS: Final[str] = "f_busqueda_alias(p.alias)"
 
 
-def _sin_acentos(texto: str) -> str:
-    """Minúsculas, sin tildes y con cualquier signo convertido en separador."""
+def _condicion_busqueda(terminos: Sequence[str]) -> tuple[list[str], dict[str, Any]]:
+    """Cada término debe empezar una palabra del nombre propio o de un alias (§4.3).
 
-    plano = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode("ascii")
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", plano.lower()).split())
+    El patrón es «% término%»: el espacio delante exige principio de palabra, así que
+    «harry» no casa dentro de otra palabra ni en descripciones de la fuente. Sin términos
+    (solo signos) no se devuelve todo: la condición es FALSE.
+    """
 
-
-def _escapar_like(texto: str) -> str:
-    """Deja literal un término: `%`, `_` y `\\` no son comodines del usuario."""
-
-    return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
-def _terminos(q: str) -> list[str]:
-    """Palabras normalizadas de la consulta; las comillas y signos no rompen nada."""
-
-    return _sin_acentos(q).split()[:_MAX_TERMINOS]
-
-
-def _condiciones_busqueda(q: str) -> tuple[list[str], list[Any]]:
-    """Cada término debe empezar una palabra de un nombre o de un alias."""
-
-    terminos = _terminos(q)
     if not terminos:
-        # Solo signos o comodines: no hay nada que buscar, no se devuelve todo.
-        return ["FALSE"], []
-    condiciones: list[str] = []
-    parametros: list[Any] = []
-    for termino in terminos:
-        patron = f"% {_escapar_like(termino)}%"
+        return ["FALSE"], {}
+    # Una ficha con nombre descriptivo no es un personaje del anuario para el buscador,
+    # aunque un alias coincida: el nombre vacío de f_busqueda_nombre() solo quita el
+    # nombre, así que la ficha se descarta aquí.
+    condiciones: list[str] = ["f_nombre_propio(p.nombre)"]
+    parametros: dict[str, Any] = {}
+    for indice, termino in enumerate(terminos):
+        clave = f"termino_{indice}"
         condiciones.append(
-            f"({_HAYSTACK_NOMBRE} LIKE %s ESCAPE '\\'"
-            f" OR {_HAYSTACK_ALIAS} LIKE %s ESCAPE '\\')"
+            f"({_HAYSTACK_NOMBRE} LIKE %({clave})s OR {_HAYSTACK_ALIAS} LIKE %({clave})s)"
         )
-        parametros.extend((patron, patron))
+        parametros[clave] = f"% {termino}%"
     return condiciones, parametros
 
 
-def _orden_relevancia(q: str) -> tuple[str, list[Any]]:
-    """Nombre exacto, nombre que empieza por la consulta, palabra del nombre, resto."""
+def _orden_relevancia(terminos: Sequence[str]) -> tuple[str, dict[str, Any]]:
+    """Nombre exacto, nombre que empieza por el primer término, palabra del nombre, resto."""
 
-    terminos = _terminos(q)
     exacto = " ".join(terminos)
-    primero = terminos[0] if terminos else ""
+    primero = terminos[0]
     expresion = (
-        f"CASE WHEN {_HAYSTACK_NOMBRE} = %s THEN 0"
-        f" WHEN {_HAYSTACK_NOMBRE} LIKE %s ESCAPE '\\' THEN 1"
-        f" WHEN {_HAYSTACK_NOMBRE} LIKE %s ESCAPE '\\' THEN 2 ELSE 3 END"
+        f"CASE WHEN {_HAYSTACK_NOMBRE} = %(exacto)s THEN 0"
+        f" WHEN {_HAYSTACK_NOMBRE} LIKE %(prefijo)s THEN 1"
+        f" WHEN {_HAYSTACK_NOMBRE} LIKE %(palabra)s THEN 2 ELSE 3 END"
     )
-    parametros: list[Any] = [
-        f" {_escapar_like(exacto)}",
-        f" {_escapar_like(primero)}%",
-        f"% {_escapar_like(primero)}%",
-    ]
+    parametros: dict[str, Any] = {
+        "exacto": f" {exacto} ",
+        "prefijo": f" {primero}%",
+        "palabra": f"% {primero}%",
+    }
     return expresion, parametros
 
 
 def _filtros(
     casa: str | None,
     rol: str | None,
-    q: str | None,
-) -> tuple[list[str], list[Any]]:
+    terminos: Sequence[str] | None,
+) -> tuple[list[str], dict[str, Any]]:
     """Condiciones de §4.3 compartidas por el listado paginado y su total."""
 
     condiciones: list[str] = []
-    parametros: list[Any] = []
+    parametros: dict[str, Any] = {}
     if casa is not None:
-        condiciones.append("p.casa = %s")
-        parametros.append(casa)
+        condiciones.append("p.casa = %(casa)s")
+        parametros["casa"] = casa
     if rol is not None:
         # La columna es texto libre: las filas antiguas guardan «Estudiante» o
         # «Profesora». Se comparan todas las variantes conocidas sin tocar los datos.
         if rol.casefold() == "resto":
             conocidos = variantes_rol("alumnado") + variantes_rol("profesorado")
-            condiciones.append("(p.rol IS NOT NULL AND NOT (lower(p.rol) = ANY(%s)))")
-            parametros.append(conocidos)
+            condiciones.append("(p.rol IS NOT NULL AND NOT (lower(p.rol) = ANY(%(rol)s)))")
+            parametros["rol"] = conocidos
         else:
-            condiciones.append("lower(p.rol) = ANY(%s)")
-            parametros.append(variantes_rol(rol))
-    if q is not None:
+            condiciones.append("lower(p.rol) = ANY(%(rol)s)")
+            parametros["rol"] = variantes_rol(rol)
+    if terminos is not None:
         # Nombre y alias, por palabra o prefijo de palabra; el slug queda fuera
         # porque se deriva del nombre y solo añadía ruido.
-        condiciones_q, parametros_q = _condiciones_busqueda(q)
+        condiciones_q, parametros_q = _condicion_busqueda(terminos)
         condiciones.extend(condiciones_q)
-        parametros.extend(parametros_q)
+        parametros |= parametros_q
     return condiciones, parametros
 
 
@@ -731,6 +728,22 @@ class RepositorioPostgres:
         """Usa la conexión de la petición: el repositorio no abre ni confirma transacciones."""
 
         self._conexion = conexion
+        #: Términos ya normalizados por la base, por consulta: el listado y su total
+        #: comparten la misma lista sin repetir la petición a PostgreSQL.
+        self._terminos: dict[str, list[str]] = {}
+
+    def _palabras(self, q: str) -> list[str]:
+        """Palabras de la consulta en la forma canónica de `f_busqueda` (§4.3).
+
+        Normaliza PostgreSQL, no Python: la consulta y las columnas pasan por la misma
+        función, así que un símbolo o una tilde no se interpretan de dos maneras.
+        """
+
+        if q not in self._terminos:
+            fila = self._fila(_CANONICO, {"q": q})
+            texto = "" if fila is None else str(fila.get("canonico") or "")
+            self._terminos[q] = texto.split()[:_MAX_TERMINOS]
+        return self._terminos[q]
 
     # -- lectura ------------------------------------------------------------
 
@@ -746,18 +759,19 @@ class RepositorioPostgres:
     ) -> list[Personaje]:
         """Listado con los filtros de §4.3; nunca devuelve filas con borrado_en."""
 
-        condiciones, parametros = _filtros(casa, rol, q)
+        terminos = None if q is None else self._palabras(q)
+        condiciones, parametros = _filtros(casa, rol, terminos)
         consulta = _LISTAR_BASE
         if condiciones:
             consulta = f"{consulta} AND {' AND '.join(condiciones)}"
         columna = _ORDEN.get(orden, "p.nombre")
-        if q is not None and _terminos(q):
+        if terminos:
             # Con texto manda la relevancia y, dentro de ella, el orden pedido.
-            relevancia, parametros_orden = _orden_relevancia(q)
+            relevancia, parametros_orden = _orden_relevancia(terminos)
             columna = f"{relevancia}, {columna}"
-            parametros.extend(parametros_orden)
-        consulta = f"{consulta} ORDER BY {columna}, p.id LIMIT %s OFFSET %s"
-        parametros.extend((limite, desde))
+            parametros |= parametros_orden
+        consulta = f"{consulta} ORDER BY {columna}, p.id LIMIT %(limite)s OFFSET %(desde)s"
+        parametros |= {"limite": limite, "desde": desde}
         return [a_personaje(fila) for fila in self._filas(consulta, parametros)]
 
     def contar(
@@ -769,7 +783,8 @@ class RepositorioPostgres:
     ) -> int:
         """Total de filas vivas con los mismos filtros que el listado (§3)."""
 
-        condiciones, parametros = _filtros(casa, rol, q)
+        terminos = None if q is None else self._palabras(q)
+        condiciones, parametros = _filtros(casa, rol, terminos)
         consulta = _CONTAR
         if condiciones:
             consulta = f"{consulta} AND {' AND '.join(condiciones)}"
@@ -1293,7 +1308,6 @@ class RepositorioPostgres:
             "genero": ficha.genero,
             "casa": ficha.casa,
             "rol": ficha.rol,
-            "descripcion": ficha.descripcion,
             "patronus": ficha.patronus,
             "vivo": ficha.vivo,
             "alias": ficha.alias,

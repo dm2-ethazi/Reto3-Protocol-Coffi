@@ -191,27 +191,29 @@ def test_listar_sin_filtros_pagina() -> None:
 
     consulta, parametros = conexion.cursores[0].consultas[0]
     assert "p.borrado_en IS NULL" in consulta
-    assert "LIMIT %s OFFSET %s" in consulta
-    assert parametros == [20, 0]
+    assert "f_nombre_propio(p.nombre)" in consulta
+    assert "LIMIT %(limite)s OFFSET %(desde)s" in consulta
+    assert parametros == {"limite": 20, "desde": 0}
     assert [personaje.slug for personaje in resultado] == ["harry-potter"]
     assert conexion.cursores[0].cerrado
 
 
 def test_listar_con_casa_rol_y_busqueda() -> None:
-    conexion = ConexionFalsa(([], None))
+    conexion = ConexionFalsa(([{"canonico": "harr"}], None), ([], None))
 
     RepositorioPostgres(conexion).listar(casa="Gryffindor", rol="Estudiante", q="harr", desde=40)
 
-    consulta, parametros = conexion.cursores[0].consultas[0]
-    assert "p.casa = %s" in consulta
-    assert "lower(p.rol) = ANY(%s)" in consulta
-    assert "f_busqueda(p.nombre) LIKE %s ESCAPE" in consulta
-    assert "f_busqueda(array_to_string(p.alias, ' ')) LIKE %s ESCAPE" in consulta
+    consulta, parametros = conexion.cursores[1].consultas[0]
+    assert "p.casa = %(casa)s" in consulta
+    assert "lower(p.rol) = ANY(%(rol)s)" in consulta
+    assert "f_nombre_propio(p.nombre)" in consulta
+    assert "f_busqueda_nombre(p.nombre) LIKE" in consulta
+    assert "f_busqueda_alias(p.alias) LIKE" in consulta
     assert "p.nombre ILIKE" not in consulta and "p.slug ILIKE" not in consulta
-    assert "ORDER BY CASE WHEN f_busqueda(p.nombre) = %s THEN 0" in consulta
-    assert parametros == [
-        "Gryffindor",
-        [
+    assert "ORDER BY CASE WHEN f_busqueda_nombre(p.nombre) = %(exacto)s" in consulta
+    assert parametros == {
+        "casa": "Gryffindor",
+        "rol": [
             "alumna",
             "alumnado",
             "alumnas",
@@ -222,80 +224,79 @@ def test_listar_con_casa_rol_y_busqueda() -> None:
             "student",
             "students",
         ],
-        "% harr%",
-        "% harr%",
-        " harr",
-        " harr%",
-        "% harr%",
-        20,
-        40,
-    ]
+        "termino_0": "% harr%",
+        "exacto": " harr ",
+        "prefijo": " harr%",
+        "palabra": "% harr%",
+        "limite": 20,
+        "desde": 40,
+    }
 
 
 def test_busqueda_coincide_por_palabra_no_por_trozo() -> None:
-    conexion = ConexionFalsa(([], None))
+    conexion = ConexionFalsa(([{"canonico": "harry"}], None), ([], None))
 
     RepositorioPostgres(conexion).listar(q="harry")
 
-    consulta, parametros = conexion.cursores[0].consultas[0]
+    consulta, parametros = conexion.cursores[1].consultas[0]
     # El espacio delante del término es lo que impide «Charybdis» o «Harry» dentro
-    # de otra palabra: `% harry%` solo casa al principio de una palabra.
+    # de otra palabra: solo casa al principio de una palabra.
     assert "% harry%" not in consulta
-    assert parametros[0] == "% harry%"
-    assert "ESCAPE" in consulta
+    assert parametros["termino_0"] == "% harry%"
 
 
 def test_busqueda_ignora_tildes_y_mayusculas() -> None:
-    conexion = ConexionFalsa(([], None))
+    conexion = ConexionFalsa(([{"canonico": "hermione"}], None), ([], None))
 
     RepositorioPostgres(conexion).listar(q="HERMÍONE")
 
-    consulta, parametros = conexion.cursores[0].consultas[0]
-    assert parametros[:2] == ["% hermione%", "% hermione%"]
-    assert parametros[2:5] == [" hermione", " hermione%", "% hermione%"]
+    # La forma canónica la pide el repositorio a PostgreSQL con f_busqueda(), la misma
+    # función que normaliza el nombre y el alias: una sola regla, no dos.
+    assert conexion.cursores[0].consultas[0][1] == {"q": "HERMÍONE"}
+    consulta, parametros = conexion.cursores[1].consultas[0]
+    assert "f_busqueda_nombre(p.nombre)" in consulta
+    assert parametros["termino_0"] == "% hermione%"
 
 
 def test_busqueda_no_interpreta_comodines_ni_comillas() -> None:
-    conexion = ConexionFalsa(([], None))
+    conexion = ConexionFalsa(([{"canonico": "100 d arte"}], None), ([], None))
 
     RepositorioPostgres(conexion).listar(q="100%_d'arte")
 
-    _, parametros = conexion.cursores[0].consultas[0]
-    # Los signos se convierten en separadores antes de llegar a LIKE: `%` y `_` de la
-    # consulta son texto, nunca comodines de SQL.
-    assert parametros[:6] == [
-        "% 100%",
+    _, parametros = conexion.cursores[1].consultas[0]
+    # f_busqueda() convierte los signos en separadores antes de comparar: `%`, `_` y
+    # las comillas de la consulta no llegan a la base como comodines de LIKE.
+    assert [parametros["termino_0"], parametros["termino_1"], parametros["termino_2"]] == [
         "% 100%",
         "% d%",
-        "% d%",
-        "% arte%",
         "% arte%",
     ]
-    assert "\\%" not in parametros[0] and "\\_" not in parametros[0]
 
 
 def test_busqueda_con_varios_terminos_exige_todos() -> None:
-    conexion = ConexionFalsa(([], None))
+    conexion = ConexionFalsa(([{"canonico": "harry potter"}], None), ([], None))
 
     RepositorioPostgres(conexion).listar(q="harry potter")
 
-    consulta, parametros = conexion.cursores[0].consultas[0]
-    # Dos términos en el WHERE y dos comprobaciones de prefijo para ordenar.
-    assert consulta.count("f_busqueda(p.nombre) LIKE %s") == 4
-    assert " AND " in consulta.split("WHERE", 1)[1].split("ORDER BY", 1)[0]
-    assert parametros[:4] == ["% harry%", "% harry%", "% potter%", "% potter%"]
-    assert parametros[4:7] == [" harry potter", " harry%", "% harry%"]
+    consulta, parametros = conexion.cursores[1].consultas[0]
+    # Dos términos en el WHERE (con su alias) y dos comprobaciones de prefijo al ordenar.
+    assert consulta.count("f_busqueda_nombre(p.nombre) LIKE %(") == 4
+    assert parametros["termino_0"] == "% harry%"
+    assert parametros["termino_1"] == "% potter%"
+    assert parametros["exacto"] == " harry potter "
+    assert parametros["prefijo"] == " harry%"
 
 
 def test_busqueda_sin_letras_no_devuelve_todo() -> None:
-    conexion = ConexionFalsa(([], None))
+    conexion = ConexionFalsa(([{"canonico": ""}], None), ([], None))
 
     RepositorioPostgres(conexion).listar(q="%%''--")
 
-    consulta, parametros = conexion.cursores[0].consultas[0]
-    assert consulta.endswith("ORDER BY p.nombre, p.id LIMIT %s OFFSET %s")
+    consulta, parametros = conexion.cursores[1].consultas[0]
+    assert consulta.endswith("ORDER BY p.nombre, p.id LIMIT %(limite)s OFFSET %(desde)s")
+    # Sin palabras canónicas no hay nada que buscar: FALSE, nunca toda la tabla.
     assert "FALSE" in consulta
-    assert parametros == [20, 0]
+    assert parametros == {"limite": 20, "desde": 0}
 
 
 def test_detalle_no_encontrado() -> None:
@@ -314,6 +315,7 @@ def test_casas_cuenta_personajes_vivos() -> None:
 
     assert casas[0].nombre == "Gryffindor"
     assert casas[0].personajes == 3
+    assert "f_nombre_propio(p.nombre)" in conexion.cursores[0].consultas[0][0]
 
 
 def test_medios_exige_personaje_existente() -> None:
@@ -535,14 +537,15 @@ def test_parchear_personaje_borrado() -> None:
 
 
 def test_contar_comparte_los_filtros_del_listado() -> None:
-    conexion = ConexionFalsa(([{"total": 7}], None))
+    conexion = ConexionFalsa(([{"canonico": "harr"}], None), ([{"total": 7}], None))
 
     total = RepositorioPostgres(conexion).contar(casa="Gryffindor", q="harr")
 
-    consulta, parametros = conexion.cursores[0].consultas[0]
+    consulta, parametros = conexion.cursores[1].consultas[0]
     assert "count(*) AS total" in consulta
     assert "p.borrado_en IS NULL" in consulta
-    assert parametros == ["Gryffindor", "% harr%", "% harr%"]
+    assert "f_nombre_propio(p.nombre)" in consulta
+    assert parametros == {"casa": "Gryffindor", "termino_0": "% harr%"}
     assert total == 7
 
 
@@ -647,6 +650,8 @@ def test_upsert_alta() -> None:
     consulta, parametros = conexion.cursores[1].consultas[0]
     assert "ON CONFLICT (potterdb_id) DO UPDATE" in consulta
     assert "'nombre' = ANY(%(editados)s::text[])" in consulta
+    assert "descripcion" not in parametros
+    assert "descripcion" not in consulta.split("RETURNING")[0]
     assert parametros["editados"] == []
     assert resultado.accion == "alta"
     assert resultado.slug == "harry-potter"
@@ -983,8 +988,8 @@ def test_filtro_resto_encuentra_los_valores_heredados() -> None:
     total = RepositorioPostgres(conexion).contar(rol="resto")
 
     consulta, parametros = conexion.cursores[0].consultas[0]
-    assert "(p.rol IS NOT NULL AND NOT (lower(p.rol) = ANY(%s)))" in consulta
-    assert "estudiante" in parametros[0]
+    assert "(p.rol IS NOT NULL AND NOT (lower(p.rol) = ANY(%(rol)s)))" in consulta
+    assert "estudiante" in parametros["rol"]
     assert total == 2
 
 

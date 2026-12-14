@@ -189,7 +189,10 @@ def test_q6_borra_relee_y_recalcula_vivo(servicio: ServicioXml) -> None:
     ]
     assert proyeccion.llamadas == [("albus-dumbledore", None)]
     q(servicio, "Q6", proyeccion, slug="harry-potter")
-    assert proyeccion.llamadas == [("albus-dumbledore", None)]  # Harry no tenía muerte
+    assert proyeccion.llamadas == [
+        ("albus-dumbledore", None),
+        ("harry-potter", None),
+    ]
     with pytest.raises(CharacterNotFoundError):
         q(servicio, "Q6", slug="harry-potter")
 
@@ -322,7 +325,7 @@ def test_crear_sin_casa_y_sin_campos(servicio: ServicioXml) -> None:
         AltaDocumental(slug="neville-longbottom"), personaje(casa=None), proyeccion
     )
     assert vista.coleccion == "sin-casa" and vista.documento.control == []
-    assert proyeccion.llamadas == []
+    assert proyeccion.llamadas == [("neville-longbottom", None)]
 
 
 def test_crear_rechaza_claves_copiadas(servicio: ServicioXml) -> None:
@@ -339,3 +342,4 @@ def test_claves_y_crudo(servicio: ServicioXml) -> None:
 
 def test_vivo_de() -> None:
     assert vivo_de("1998") is False and vivo_de(None) is None and vivo_de("") is None
+    assert vivo_de("null") is None

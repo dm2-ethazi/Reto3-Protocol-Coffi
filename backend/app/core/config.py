@@ -4,11 +4,38 @@ Todo lo que cambia entre máquinas se define aquí; los secretos van como `Secre
 no se impriman por accidente, y las rutas de datos cuelgan siempre de `data_dir`.
 """
 
+import json
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class UsuarioApi(BaseModel):
+    """Usuario opcional de `API_USERS`: canjea contraseña por su token.
+
+    Es una extensión apagada por defecto. El contrato §2.4 deja fuera las cuentas con
+    registro y contraseña, así que `API_TOKENS` sigue siendo la vía principal.
+    """
+
+    password_hash: str = Field(min_length=1)
+    token: SecretStr
+    scopes: list[str] = Field(default_factory=lambda: ["read", "write", "admin"])
+
+    @field_validator("scopes")
+    @classmethod
+    def _scopes_conocidos(cls, valor: list[str]) -> list[str]:
+        """Rechaza permisos con nombre desconocido ya al arrancar."""
+
+        permitidos = {"read", "write", "admin"}
+        desconocidos = set(valor) - permitidos
+        if desconocidos:
+            raise ValueError(
+                f"permisos desconocidos {sorted(desconocidos)}; válidos: read, write, admin"
+            )
+        return valor
 
 
 class Settings(BaseSettings):
@@ -31,6 +58,8 @@ class Settings(BaseSettings):
     db_timeout_s: int = 3
     api_tokens: dict[str, str] = Field(default_factory=dict)
     api_scopes: dict[str, list[str]] = Field(default_factory=dict)
+    #: Usuarios opcionales con contraseña. Vacío = solo tokens por cliente.
+    api_users: Annotated[dict[str, UsuarioApi], NoDecode] = Field(default_factory=dict)
     log_level: str = "INFO"
     log_dir: Path = Path("data/logs")
     data_dir: Path = Path("data")
@@ -50,6 +79,20 @@ class Settings(BaseSettings):
     media_max_lado_px: int = 2048
     video_max_s: int = 60
     upload_chunk_bytes: int = 5 * 1024 * 1024
+
+    @field_validator("api_users", mode="before")
+    @classmethod
+    def _usuarios_vacios(cls, valor: object) -> object:
+        """Acepta la variable vacía como «sin usuarios», igual que API_SCOPES."""
+
+        if valor is None or valor == "":
+            return {}
+        if isinstance(valor, str):
+            try:
+                return json.loads(valor)
+            except json.JSONDecodeError as exc:
+                raise ValueError("API_USERS debe ser un objeto JSON") from exc
+        return valor
 
     @field_validator("api_scopes", mode="before")
     @classmethod

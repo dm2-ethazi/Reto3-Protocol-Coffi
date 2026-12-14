@@ -44,8 +44,8 @@ el 7844.
 
 ### Tokens de la API
 
-Cada cliente usa su propio token de `API_TOKENS` en el `.env` (40 caracteres hex),
-siempre en la cabecera `Authorization: Bearer <token>`. Se comprueban con
+Cada cliente usa su propio token de `API_TOKENS` en el `.env`, siempre en la
+cabecera `Authorization: Bearer <token>`. Se comprueban con
 `bash scripts/probar-token.sh` (local y URL pública).
 
 `API_SCOPES` decide qué puede hacer cada token: `read` (consultas), `write` (altas,
@@ -53,22 +53,48 @@ cambios, subidas y borrados de medios) y `admin` (importaciones, snapshots y
 `/persistence/run`). Un cliente que no aparezca conserva los tres. Unity solo tiene
 `read`: si intenta escribir recibe `403 FORBIDDEN`.
 
+`API_USERS` es opcional y está vacío por defecto. Si se configura, `POST
+/api/v1/auth/token` canjea usuario y contraseña por el token de ese usuario y sus
+permisos. Los tokens por cliente siguen funcionando sin este paso. El contrato §2.4
+deja fuera las cuentas con registro y contraseña: es una extensión, no un requisito.
+
 Dos avisos que se confunden con «token inválido»:
 
 - **403 con `Error 1010`**: no es el token; Cloudflare bloquea las peticiones sin
   `User-Agent`. Basta con enviar uno (`-A 'MiCliente/1.0'` en `curl`).
 - **401 `UNAUTHORIZED`**: el token no llega, va con espacios/saltos de línea o no
-  es el del `.env`. La cabecera debe ser exactamente `Bearer ` + los 40 hex.
+  es el del `.env`. La cabecera debe ser exactamente `Bearer ` + el token configurado.
 
 ## Búsqueda y roles
 
-`GET /characters?q=` busca por **palabra o prefijo de palabra** en el nombre y en los
-alias: `harry` encuentra «Harry James Potter» y «Harry Trigg», pero no «Charybdis».
+`GET /characters?q=` busca por **palabra o prefijo de palabra** en el nombre propio y en
+los alias: `harry` encuentra «Harry James Potter» y «Harry Trigg», pero no «Charybdis».
 No distingue mayúsculas ni tildes (`Hermíone` = `hermione`), no interpreta `%`, `_` ni
 comillas como comodines y exige que todos los términos aparezcan. El slug queda fuera
 porque se deriva del nombre y solo añadía ruido. El orden es: nombre exacto, nombre que
 empieza por la consulta, palabra del nombre y, al final, alias. La forma canónica la da
 `f_busqueda()` (migración `008`), con índice trigrama.
+
+Dos reglas más deciden qué **no** devuelve la búsqueda, para no confundir una ficha de la
+fuente con la persona que menciona:
+
+- **Solo nombres propios** (`010` y `011`): «Gryffindor fifth-year who congratulated
+  Harry Potter» o «Weasley family chickens» no son nombres de personaje y no aparecen
+  al buscar ni en el listado. Siguen en la capa relacional, en el CSV y en el detalle
+  por slug.
+- **Sin alias prestados** (`009`): en «Hermy (by Grawp)» el alias es Hermy; en «Harry
+  Potter (under disguise of…)» el alias no es de ese personaje y no cuenta. Los alias
+  legítimos siguen: `padfoot` encuentra a Sirius y `the boy who lived` a Harry.
+
+El listado `/characters` y el conteo de `/houses` aplican la misma regla de nombre
+propio. `GET /characters` no publica el `id` interno: el cliente usa `slug`. El CSV de
+23 columnas sí conserva `id`.
+
+Cada listado se pagina con `page` y `size` (`{items, page, size, total}`), **25 por
+defecto y 100 como máximo**; `size=101` o más responde `400 VALIDATION_ERROR`. Una
+petición nunca devuelve el catálogo entero (~4 100 personajes con nombre propio; 5 500
+fichas en la capa relacional): para recorrerlo se piden las páginas con `page=1..N`, con
+`N = ceil(total / size)`.
 
 `rol` es un campo propio de la aplicación: la importación de PotterDB nunca lo escribe
 (contrato §4.2.2). Para que el anuario tenga alumnado y profesorado hay una siembra

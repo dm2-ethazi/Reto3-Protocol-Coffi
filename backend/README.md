@@ -14,11 +14,30 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 Copia `.env.example` a `.env` en la raíz del repositorio y cambia los tokens. La API
 lee `.env` desde `backend/` o desde la raíz; `.env` está ignorado por Git.
 
+## Usuarios opcionales (`API_USERS`)
+
+El contrato §2.4 deja fuera las cuentas con registro y contraseña: `API_TOKENS` sigue
+siendo la vía principal. Para quien pida login, `API_USERS` permite un usuario con
+contraseña y su propio token:
+
+```bash
+cd backend
+uv run python -m app.cli.usuarios --usuario jairo
+# pega el JSON en API_USERS del .env
+```
+
+`POST /api/v1/auth/token` recibe `{"usuario": "jairo", "password": "…"}` y devuelve
+`{token, cliente, scopes}`. La contraseña se guarda como hash PBKDF2-SHA256 y nunca se
+escribe en el log. Si `API_USERS` está vacío, la ruta responde 401 y todo sigue
+funcionando con `API_TOKENS`. El hash lleva `$`: si el `.env` lo lee Docker Compose,
+pon el JSON entre comillas simples (`API_USERS='{…}'`) para que no se interpole.
+
 ## Rutas
 
 | Método | Ruta | Token | Respuesta |
 |---|---|---|---|
 | GET | `/health` | No | `{estado, version, capas}`; `xml` consulta BaseX de verdad |
+| POST | `/api/v1/auth/token` | No | Canjea usuario y contraseña de `API_USERS` por su token; vacío = solo `API_TOKENS` |
 | GET | `/api/v1/characters/{slug}/trace` | Sí | Presencia y checksum por capa |
 | GET | `/api/v1/exports/csv/characters` | Sí | CSV de 23 columnas en streaming ([#9](#csv-de-personajes-9)) |
 | POST | `/api/v1/imports/csv?modo=merge` | Sí | `202 {import_id, altas, actualizaciones, …}`: importa el CSV |
@@ -110,10 +129,13 @@ revierte sin filas a medias (`502 POTTERDB_UNAVAILABLE`).
 sobrescribe: una página que cambia deja la versión anterior intacta.
 - Solo se procesan las páginas cuya huella cambia; el índice se confirma **después** del
 `commit`, así que una importación fallida no deja páginas marcadas como leídas.
-- Normalización: `attributes.wand` se aplana a `varita`, nulos y cadenas vacías son NULL,
-alias sin vacíos ni duplicados, NFC con trim y `vivo` derivado de `died` (vacío =
-desconocido). Se descarta el personaje sin `id`, sin nombre o con una casa fuera del
-catálogo.
+- Normalización: `attributes.wands` (lista de textos como «11', Holly, phoenix
+feather») se aplana a `varita`; la longitud se convierte de pulgadas a cm. Se acepta
+el `attributes.wand` anidado antiguo. Nulos y cadenas vacías son NULL, alias sin vacíos
+ni duplicados, NFC con trim y `vivo` derivado de `died` (vacío = desconocido). Se
+descarta el personaje sin `id`, sin nombre o con una casa fuera del catálogo.
+- `descripcion` no se lee de la fuente: es editorial (contrato §4.2.1) y el UPSERT no
+la toca. La columna, la API y el CSV la conservan.
 - `INSERT … ON CONFLICT (potterdb_id) DO UPDATE` con `CASE WHEN 'campo' = ANY(campos_editados)`
 por columna de fuente: repetir la importación sin cambios informa 0 actualizaciones, y una
 lápida (`borrado_en`) no se resucita.
@@ -212,8 +234,8 @@ Errores: sin conexión, credenciales rechazadas o 5xx → `503 BASEX_UNAVAILABLE
 3. `resena` y `control` se conservan siempre.
 4. Si nada cambia, no se escribe (`sin_cambios`) y el documento conserva su `import-id`.
 5. Si la casa ha cambiado, el documento se mueve de colección en la misma actualización.
-6. Devuelve `vivo`: `false` si hay muerte y `null` (desconocido) si no, para que la importación
-   lo proyecte en PostgreSQL.
+6. Devuelve `vivo` con `vivo_de()`, la misma función que usa el normalizador: `false` si hay
+   muerte y `null` (sin muerte registrada) si no. Nunca inventa `true`.
 
 `ficha_desde_potterdb` traduce un recurso `character` de PotterDB (`born`, `died`,
 `family_members`, `jobs`, `titles`, `alias_names`) con la limpieza de §4.2: NFC, trim, vacío a
@@ -304,8 +326,8 @@ guardar nada.
 - **`vivo`** es la única excepción de §4.6: escribir la muerte la recalcula en PostgreSQL en la
   misma petición (`false` si hay muerte, `null` si no). Se actualiza la fila sin confirmar, se
   escribe BaseX y solo entonces se confirma; si BaseX falla o el XML no valida, la fila se revierte.
-  Borrar una ficha con muerte devuelve `vivo` a `null`. Sin PostgreSQL la escritura XML sigue
-  funcionando y `verify` (#15) detecta el desfase.
+  Borrar una ficha devuelve `vivo` a `null`, con o sin muerte, porque el documento ya no
+  existe. Sin PostgreSQL la escritura XML sigue funcionando y `verify` (#15) detecta el desfase.
 
 ```bash
 curl -X PUT -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
