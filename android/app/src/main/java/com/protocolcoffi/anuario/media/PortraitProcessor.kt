@@ -47,8 +47,10 @@ object PortraitProcessor {
     internal data class CropRect(val left: Int, val top: Int, val size: Int)
 
     internal fun computeSquareCrop(width: Int, height: Int, zoom: Float): CropRect {
+        val minSide = min(width, height)
+        if (minSide <= 0) return CropRect(0, 0, 0)
         val scale = if (zoom.isFinite()) zoom.coerceIn(1f, 2f) else 1f
-        val side = (min(width, height) / scale).roundToInt()
+        val side = (minSide / scale).roundToInt().coerceIn(1, minSide)
         return CropRect((width - side) / 2, (height - side) / 2, side)
     }
 

@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -179,28 +180,55 @@ fun DetailScreen(
                         .padding(start = 2.dp)
                         .semantics { heading() }
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ActionTile(
-                        label = stringResource(R.string.update_portrait),
-                        icon = Icons.Filled.PhotoCamera,
-                        completed = personaje.tieneRetrato,
-                        onClick = { onOpenPortrait(personaje.slug) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ActionTile(
-                        label = stringResource(R.string.record_video),
-                        icon = Icons.Filled.Videocam,
-                        completed = personaje.tieneVideo,
-                        onClick = { onOpenVideo(personaje.slug) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ActionTile(
-                        label = stringResource(R.string.set_location),
-                        icon = Icons.Filled.Place,
-                        completed = personaje.ubicacion != null,
-                        onClick = { onOpenGps(personaje.slug) },
-                        modifier = Modifier.weight(1f)
-                    )
+                val largeText = LocalDensity.current.fontScale >= 1.5f
+                if (largeText) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActionTile(
+                            label = stringResource(R.string.update_portrait),
+                            icon = Icons.Filled.PhotoCamera,
+                            completed = personaje.tieneRetrato,
+                            onClick = { onOpenPortrait(personaje.slug) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        ActionTile(
+                            label = stringResource(R.string.record_video),
+                            icon = Icons.Filled.Videocam,
+                            completed = personaje.tieneVideo,
+                            onClick = { onOpenVideo(personaje.slug) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        ActionTile(
+                            label = stringResource(R.string.set_location),
+                            icon = Icons.Filled.Place,
+                            completed = personaje.ubicacion != null,
+                            onClick = { onOpenGps(personaje.slug) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ActionTile(
+                            label = stringResource(R.string.update_portrait),
+                            icon = Icons.Filled.PhotoCamera,
+                            completed = personaje.tieneRetrato,
+                            onClick = { onOpenPortrait(personaje.slug) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        ActionTile(
+                            label = stringResource(R.string.record_video),
+                            icon = Icons.Filled.Videocam,
+                            completed = personaje.tieneVideo,
+                            onClick = { onOpenVideo(personaje.slug) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        ActionTile(
+                            label = stringResource(R.string.set_location),
+                            icon = Icons.Filled.Place,
+                            completed = personaje.ubicacion != null,
+                            onClick = { onOpenGps(personaje.slug) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -226,21 +254,36 @@ fun DetailScreen(
                     text = stringResource(R.string.dossier_label)
                 )
 
-                // Cuadrícula editorial de atributos clave
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AttributePillCell(
-                        label = stringResource(R.string.species_label),
-                        value = personaje.especie ?: stringResource(R.string.meta_no_data),
-                        modifier = Modifier.weight(1f)
-                    )
-                    AttributePillCell(
-                        label = stringResource(R.string.gender_label),
-                        value = personaje.genero ?: stringResource(R.string.meta_no_data),
-                        modifier = Modifier.weight(1f)
-                    )
+                // Cuadrícula editorial de atributos clave (se apila con fuentes grandes)
+                if (LocalDensity.current.fontScale >= 1.5f) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AttributePillCell(
+                            label = stringResource(R.string.species_label),
+                            value = personaje.especie ?: stringResource(R.string.meta_no_data),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        AttributePillCell(
+                            label = stringResource(R.string.gender_label),
+                            value = personaje.genero ?: stringResource(R.string.meta_no_data),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AttributePillCell(
+                            label = stringResource(R.string.species_label),
+                            value = personaje.especie ?: stringResource(R.string.meta_no_data),
+                            modifier = Modifier.weight(1f)
+                        )
+                        AttributePillCell(
+                            label = stringResource(R.string.gender_label),
+                            value = personaje.genero ?: stringResource(R.string.meta_no_data),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
                 AttributePillCell(
@@ -659,6 +702,7 @@ private fun DetailVideoSession(
     onRetry: () -> Unit
 ) {
     var videoView by remember { mutableStateOf<VideoView?>(null) }
+    var prepared by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var positionMs by remember { mutableIntStateOf(0) }
     var durationMs by remember { mutableIntStateOf((duracionS ?: 0) * 1000) }
@@ -693,6 +737,7 @@ private fun DetailVideoSession(
                     VideoView(ctx).apply {
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                         setOnPreparedListener {
+                            prepared = true
                             durationMs = if (it.duration > 0) it.duration else durationMs
                         }
                         setOnCompletionListener {
@@ -701,11 +746,15 @@ private fun DetailVideoSession(
                             seekTo(0)
                         }
                         setOnErrorListener { _, _, _ ->
+                            prepared = false
                             playing = false
                             playbackError = true
                             true
                         }
-                        setVideoURI(Uri.parse(url), mapOf("Authorization" to "Bearer $token"))
+                        val headers = token.trim().takeIf { it.isNotEmpty() }
+                            ?.let { mapOf("Authorization" to "Bearer $it") }
+                            ?: emptyMap()
+                        setVideoURI(Uri.parse(url), headers)
                     }.also { videoView = it }
                 },
                 modifier = Modifier.fillMaxSize()
@@ -733,14 +782,22 @@ private fun DetailVideoSession(
                         }
                     }
                 ) {
-                    Icon(
-                        imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(
-                            if (playing) R.string.pause_video else R.string.play_video
-                        ),
-                        tint = AnuarioColors.Pergamino,
-                        modifier = Modifier.size(30.dp)
-                    )
+                    if (playing && !prepared && !playbackError) {
+                        CircularProgressIndicator(
+                            color = AnuarioColors.Dorado,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(
+                                if (playing) R.string.pause_video else R.string.play_video
+                            ),
+                            tint = AnuarioColors.Pergamino,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
                 }
             }
 

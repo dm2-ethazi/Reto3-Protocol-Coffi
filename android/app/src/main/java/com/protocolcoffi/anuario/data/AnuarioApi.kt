@@ -325,16 +325,29 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                continuation.resumeWithException(networkError())
+                if (continuation.isActive) {
+                    continuation.resumeWithException(networkError())
+                }
             }
 
             override fun onResponse(call: Call, response: Response) {
+                if (!continuation.isActive) {
+                    response.close()
+                    return
+                }
                 try {
-                    continuation.resume(response.use { parseResponse(it, requireAuth, token) })
+                    val parsed = response.use { parseResponse(it, requireAuth, token) }
+                    if (continuation.isActive) {
+                        continuation.resume(parsed)
+                    }
                 } catch (_: IOException) {
-                    continuation.resumeWithException(networkError())
+                    if (continuation.isActive) {
+                        continuation.resumeWithException(networkError())
+                    }
                 } catch (e: ApiException) {
-                    continuation.resumeWithException(e)
+                    if (continuation.isActive) {
+                        continuation.resumeWithException(e)
+                    }
                 }
             }
         })

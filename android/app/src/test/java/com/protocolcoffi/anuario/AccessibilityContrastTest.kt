@@ -16,8 +16,16 @@ class AccessibilityContrastTest {
 
     @Test fun paletteMeetsContractContrastThresholds() = with(AnuarioColors) {
         checkContrast("Tinta/Pergamino", Tinta, Pergamino, 14.5)
+        checkContrast("TintaSecundaria/Pergamino", TintaSecundaria, Pergamino, 7.0)
+        checkContrast("TintaTerciaria/Pergamino", TintaTerciaria, Pergamino, 4.5)
+        checkContrast("TintaTerciaria/TarjetaElevada", TintaTerciaria, TarjetaElevada, 4.5)
         checkContrast("Pergamino/Verde", Pergamino, Verde, 10.0)
         checkContrast("Dorado oscuro/Pergamino", DoradoOscuro, Pergamino, 4.5)
+        checkContrast("Dorado oscuro/TarjetaElevada", DoradoOscuro, TarjetaElevada, 4.5)
+        checkContrast("Dorado oscuro/AvisoFondo", DoradoOscuro, AvisoFondo, 4.5)
+        checkContrast("Verde/VerdeFondo", Verde, VerdeFondo, 7.0)
+        checkContrast("Error/ErrorFondo", Error, ErrorFondo, 7.0)
+        checkContrast("SinCasa/Tinta", casaFondo(null), casaTexto(null), 10.0)
         checkContrast("Hufflepuff/Tinta", casaFondo("Hufflepuff"), casaTexto("Hufflepuff"), 9.0)
         for (casa in listOf("Gryffindor", "Slytherin", "Ravenclaw")) {
             checkContrast(casa, casaFondo(casa), casaTexto(casa), 9.0)

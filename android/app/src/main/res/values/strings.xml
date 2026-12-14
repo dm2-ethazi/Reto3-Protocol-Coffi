@@ -55,6 +55,7 @@
     <string name="retry">Reintentar</string>
     <string name="open_settings">Abrir Ajustes</string>
     <string name="upload_offline">Sin conexión. La captura se conserva para reintentar.</string>
+    <string name="upload_in_progress">Ya hay una subida en curso.</string>
     <string name="uploading">Subiendo…</string>
 
     <!-- Ficha -->

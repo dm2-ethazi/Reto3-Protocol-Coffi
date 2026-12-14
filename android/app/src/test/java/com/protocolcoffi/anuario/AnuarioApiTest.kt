@@ -200,6 +200,22 @@ class AnuarioApiTest {
         assertEquals(2, server.requestCount)
     }
 
+    @Test fun rejectsOutOfRangeLocationBeforeSendingHttp() = runTest {
+        val error = runCatching { api.putLocation(baseUrl, "luna", 95.0, -2.6, "Vitoria") }
+            .exceptionOrNull() as ApiException
+        assertEquals("VALIDATION_ERROR", error.code)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test fun mapsUnreachableServerToNetworkUnavailableWithoutTokenLeak() = runTest {
+        server.shutdown()
+        val error = runCatching { api.getCharacter(baseUrl, "luna") }
+            .exceptionOrNull() as ApiException
+        assertEquals("NETWORK_UNAVAILABLE", error.code)
+        assertEquals(0, error.httpStatus)
+        assertFalse(error.stackTraceToString().contains(TOKEN))
+    }
+
     private fun respond(body: String, status: Int = 200) {
         server.enqueue(MockResponse().setResponseCode(status).setBody(body))
     }

@@ -128,6 +128,8 @@ fun GpsScreen(
     var saving by remember { mutableStateOf(false) }
     var requestedCoordinates by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var validateForm by remember { mutableStateOf(false) }
+    var loadedSlug by remember { mutableStateOf<String?>(null) }
+    var userEdited by remember { mutableStateOf(false) }
     val geocoding = requestedCoordinates != null
     val rangeError = stringResource(R.string.location_range_error)
     val nameError = stringResource(R.string.location_name_error)
@@ -144,21 +146,27 @@ fun GpsScreen(
     }
 
     LaunchedEffect(selectedSlug, personaje?.ubicacion) {
+        val slugChanged = selectedSlug != loadedSlug
+        if (!slugChanged && userEdited) return@LaunchedEffect
+        loadedSlug = selectedSlug
+        if (slugChanged) {
+            userEdited = false
+            followGps = false
+            requestedCoordinates = null
+            validateForm = false
+            feedback = null
+        }
         val ubicacion = personaje?.ubicacion
         if (ubicacion != null) {
             latText = coord(ubicacion.latitud)
             lonText = coord(ubicacion.longitud)
             placeName = ubicacion.nombreLugar
-        } else {
+        } else if (slugChanged) {
             val preset = PRESETS.first()
             latText = coord(preset.lat)
             lonText = coord(preset.lon)
             placeName = preset.nombre
         }
-        followGps = false
-        requestedCoordinates = null
-        validateForm = false
-        feedback = null
     }
 
     val client = remember(context) { LocationServices.getFusedLocationProviderClient(context) }
@@ -263,7 +271,10 @@ fun GpsScreen(
             locationGranted = locationGranted,
             followGps = followGps,
             reducedMotion = reducedMotion,
-            onToggleFollowGps = { followGps = !followGps }
+            onToggleFollowGps = {
+                userEdited = true
+                followGps = !followGps
+            }
         )
 
         if (!locationGranted) {
@@ -310,6 +321,7 @@ fun GpsScreen(
                                     selected = active,
                                     role = Role.RadioButton,
                                     onClick = {
+                                        userEdited = true
                                         latText = coord(preset.lat)
                                         lonText = coord(preset.lon)
                                         placeName = preset.nombre
@@ -361,15 +373,16 @@ fun GpsScreen(
                 modifier = Modifier.semantics { heading() }
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val latField: @Composable (Modifier) -> Unit = { fieldMod ->
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = fieldMod,
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     FieldLabel(stringResource(R.string.latitude_label))
                     AnuarioTextField(
                         value = latText,
                         onValueChange = {
+                            userEdited = true
                             latText = it
                             followGps = false
                             requestedCoordinates = null
@@ -381,14 +394,17 @@ fun GpsScreen(
                         contentDescriptionLabel = stringResource(R.string.latitude_label)
                     )
                 }
+            }
+            val lonField: @Composable (Modifier) -> Unit = { fieldMod ->
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = fieldMod,
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     FieldLabel(stringResource(R.string.longitude_label))
                     AnuarioTextField(
                         value = lonText,
                         onValueChange = {
+                            userEdited = true
                             lonText = it
                             followGps = false
                             requestedCoordinates = null
@@ -401,6 +417,17 @@ fun GpsScreen(
                     )
                 }
             }
+            if (LocalDensity.current.fontScale >= 1.5f) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    latField(Modifier.fillMaxWidth())
+                    lonField(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    latField(Modifier.weight(1f))
+                    lonField(Modifier.weight(1f))
+                }
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 FieldLabel(
@@ -410,6 +437,7 @@ fun GpsScreen(
                 AnuarioTextField(
                     value = placeName,
                     onValueChange = {
+                        userEdited = true
                         placeName = it
                         requestedCoordinates = null
                     },

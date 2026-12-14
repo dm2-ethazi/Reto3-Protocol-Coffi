@@ -158,6 +158,33 @@ fun VideoScreen(
     var uploading by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var playing by remember { mutableStateOf(false) }
+    var previousSlug by remember { mutableStateOf(selectedSlug) }
+
+    // Al cambiar de personaje destino se detiene cualquier grabación y se descarta el clip
+    // anterior para no subir por error el vídeo de un personaje a otro.
+    LaunchedEffect(selectedSlug) {
+        val old = previousSlug
+        previousSlug = selectedSlug
+        if (old != null && selectedSlug != old) {
+            recordingActive = false
+            recording?.stop()
+            recording = null
+            recordingFile = null
+            validationFile = null
+            galleryUri = null
+            playing = false
+            seconds = 0
+            clip?.file?.delete()
+            clip = null
+            feedback = null
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            clip?.file?.delete()
+        }
+    }
 
     val previewView = remember {
         PreviewView(context).apply {

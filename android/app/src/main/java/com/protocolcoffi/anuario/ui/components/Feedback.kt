@@ -45,16 +45,24 @@ data class Feedback(
 /** Traduce el resultado del ViewModel a un mensaje localizado con traza del contrato. */
 fun OpOutcome.toFeedback(context: Context, successText: String): Feedback = when (this) {
     OpOutcome.Ok -> Feedback(ok = true, text = successText)
-    is OpOutcome.Failure -> Feedback(
-        ok = false,
-        text = serverMessage?.takeIf { it.isNotBlank() }
-            ?: context.getString(R.string.error_generic_title),
-        code = buildString {
-            if (httpStatus > 0) append(httpStatus).append(' ')
-            append(code)
-            requestId?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+    is OpOutcome.Failure -> {
+        val localizedText = when (code) {
+            "UPLOAD_CANCELLED" -> context.getString(R.string.video_upload_cancelled)
+            "UPLOAD_IN_PROGRESS" -> context.getString(R.string.upload_in_progress)
+            "NETWORK_UNAVAILABLE" -> context.getString(R.string.upload_offline)
+            else -> serverMessage?.takeIf { it.isNotBlank() }
+                ?: context.getString(R.string.error_generic_title)
         }
-    )
+        Feedback(
+            ok = false,
+            text = localizedText,
+            code = buildString {
+                if (httpStatus > 0) append(httpStatus).append(' ')
+                append(code)
+                requestId?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+            }
+        )
+    }
 }
 
 /**

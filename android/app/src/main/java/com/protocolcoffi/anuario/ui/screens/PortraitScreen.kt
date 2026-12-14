@@ -138,6 +138,7 @@ fun PortraitScreen(
     var permissionAsked by remember { mutableStateOf(false) }
     var processed by remember { mutableStateOf<PortraitProcessor.Processed?>(null) }
     var sourcePhoto by remember { mutableStateOf<PortraitSource?>(null) }
+    var sourceCameraFile by remember { mutableStateOf<File?>(null) }
     var captureFile by remember { mutableStateOf<File?>(null) }
     var processedZoom by remember { mutableStateOf<Float?>(null) }
     var processing by remember { mutableStateOf(false) }
@@ -145,8 +146,11 @@ fun PortraitScreen(
     var feedback by remember { mutableStateOf<Feedback?>(null) }
     var uploading by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
+    var previousSlug by remember { mutableStateOf(selectedSlug) }
 
     fun clearPhoto() {
+        sourceCameraFile?.delete()
+        sourceCameraFile = null
         captureFile = null
         processed = null
         processedZoom = null
@@ -155,9 +159,18 @@ fun PortraitScreen(
         feedback = null
     }
 
-    LaunchedEffect(selectedSlug) { clearPhoto() }
+    LaunchedEffect(selectedSlug) {
+        val old = previousSlug
+        previousSlug = selectedSlug
+        if (old != null && selectedSlug != old) {
+            clearPhoto()
+            cropZoom = 1f
+        }
+    }
     DisposableEffect(Unit) {
         onDispose {
+            sourceCameraFile?.delete()
+            sourceCameraFile = null
             captureFile = null
         }
     }
@@ -282,6 +295,7 @@ fun PortraitScreen(
                         return
                     }
                     captureFile = null
+                    sourceCameraFile = file
                     sourcePhoto = PortraitSource(Uri.fromFile(file), file.name, "camara")
                 }
 

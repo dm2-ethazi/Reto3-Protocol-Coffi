@@ -305,19 +305,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         onResult: (OpOutcome) -> Unit
     ) {
         if (videoUploadJob?.isCompleted == false) {
-            onResult(OpOutcome.Failure("UPLOAD_IN_PROGRESS", 0, null, "Ya hay una subida en curso"))
+            onResult(OpOutcome.Failure("UPLOAD_IN_PROGRESS", 0, null, null))
             return
         }
         _state.update { it.copy(activeVideoUploadCancelable = true) }
         videoUploadJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             val outcome = try {
-                api.uploadVideo(_state.value.apiUrl, slug, file, onProgress)
+                api.uploadVideo(_state.value.apiUrl, slug, file) { fraction ->
+                    viewModelScope.launch { onProgress(fraction) }
+                }
                 _state.update { it.copy(activeVideoUploadCancelable = false) }
                 refreshAfterCapture(slug)
                 OpOutcome.Ok
             } catch (e: CancellationException) {
                 if (videoUploadJob === currentCoroutineContext().job) {
-                    onResult(OpOutcome.Failure("UPLOAD_CANCELLED", 0, null, "Subida cancelada"))
+                    onResult(OpOutcome.Failure("UPLOAD_CANCELLED", 0, null, null))
                 }
                 throw e
             } catch (e: ApiException) {

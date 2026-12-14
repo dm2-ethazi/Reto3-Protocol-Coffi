@@ -25,6 +25,8 @@ class MediaValidationTest {
         assertEquals(CropRect(500, 0, 3000), PortraitProcessor.computeSquareCrop(4000, 3000, 1f))
         assertEquals(CropRect(1000, 500, 2000), PortraitProcessor.computeSquareCrop(4000, 3000, 1.5f))
         assertEquals(CropRect(750, 1250, 1500), PortraitProcessor.computeSquareCrop(3000, 4000, 2f))
+        assertEquals(CropRect(0, 0, 0), PortraitProcessor.computeSquareCrop(0, 1000, 1f))
+        assertEquals(CropRect(0, 0, 800), PortraitProcessor.computeSquareCrop(800, 800, Float.NaN))
         assertEquals(512, PortraitProcessor.computeSquareCrop(1024, 1024, 2f).size)
         assertEquals(511, PortraitProcessor.computeSquareCrop(1022, 1022, 2f).size)
         assertEquals(1024, PortraitProcessor.computeOutputSide(3000))

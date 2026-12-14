@@ -101,7 +101,8 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                     is AppDestination.Detail -> DetailScreen(
                         state = state,
                         personaje = state.detail?.takeIf { it.slug == currentDest.slug }
-                            ?: state.characters.firstOrNull { it.slug == currentDest.slug },
+                            ?: state.characters.firstOrNull { it.slug == currentDest.slug }
+                            ?: state.pickerCharacters.firstOrNull { it.slug == currentDest.slug },
                         onRetry = { vm.openDetail(currentDest.slug) },
                         onOpenSettings = navigator::openSettings,
                         onOpenPortrait = { slug ->

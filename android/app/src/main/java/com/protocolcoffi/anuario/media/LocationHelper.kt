@@ -48,11 +48,15 @@ object LocationHelper {
                     suspendCancellableCoroutine { continuation ->
                         geocoder.getFromLocation(lat, lon, 1, object : Geocoder.GeocodeListener {
                             override fun onGeocode(addresses: MutableList<Address>) {
-                                continuation.resume(addresses.firstOrNull())
+                                if (continuation.isActive) {
+                                    continuation.resume(addresses.firstOrNull())
+                                }
                             }
 
                             override fun onError(errorMessage: String?) {
-                                continuation.resume(null)
+                                if (continuation.isActive) {
+                                    continuation.resume(null)
+                                }
                             }
                         })
                     }

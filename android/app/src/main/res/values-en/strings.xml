@@ -55,6 +55,7 @@
     <string name="retry">Retry</string>
     <string name="open_settings">Open Settings</string>
     <string name="upload_offline">No network. Capture stays ready to retry.</string>
+    <string name="upload_in_progress">An upload is already in progress.</string>
     <string name="uploading">Uploading…</string>
 
     <!-- Profile -->
