@@ -13,7 +13,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Recorte 1:1 + reescalado + compresión del autorretrato antes de enviarlo.
+ * Recorte 1:1 (con zoom y desplazamiento 2D) + reescalado + compresión del autorretrato.
  * Reglas del contrato §4.7: JPEG/PNG, lado >= 512 px y máximo 8 MB.
  *
  * Incluye defensas frente a bombas de descompresión (dimensiones o megapíxeles extremos)
@@ -24,6 +24,7 @@ object PortraitProcessor {
     const val MIN_SIDE = 512
     const val MAX_BYTES = 8L * 1024L * 1024L
     const val TARGET_SIDE = 1024
+    const val MAX_ZOOM = 3f
 
     internal const val MAX_RAW_INPUT_BYTES = 50L * 1024L * 1024L
     internal const val MAX_INPUT_DIMENSION = 16_384
@@ -58,12 +59,32 @@ object PortraitProcessor {
 
     internal data class CropRect(val left: Int, val top: Int, val size: Int)
 
-    internal fun computeSquareCrop(width: Int, height: Int, zoom: Float): CropRect {
+    /**
+     * Calcula el rectángulo cuadrado 1:1 exacto.
+     *
+     * `panX` y `panY` están normalizados en `[-1f, 1f]`:
+     * - `0f` centra el encuadre;
+     * - `+1f` desplaza la imagen al máximo hacia derecha/abajo (recortando el borde izq./sup.);
+     * - `-1f` desplaza la imagen al máximo hacia izquierda/arriba (recortando el borde der./inf.).
+     */
+    internal fun computeSquareCrop(
+        width: Int,
+        height: Int,
+        zoom: Float,
+        panX: Float = 0f,
+        panY: Float = 0f
+    ): CropRect {
         val minSide = min(width, height)
         if (minSide <= 0) return CropRect(0, 0, 0)
-        val scale = if (zoom.isFinite()) zoom.coerceIn(1f, 2f) else 1f
+        val scale = if (zoom.isFinite()) zoom.coerceIn(1f, MAX_ZOOM) else 1f
         val side = (minSide / scale).roundToInt().coerceIn(1, minSide)
-        return CropRect((width - side) / 2, (height - side) / 2, side)
+        val slackX = (width - side).coerceAtLeast(0)
+        val slackY = (height - side).coerceAtLeast(0)
+        val safePanX = if (panX.isFinite()) panX.coerceIn(-1f, 1f) else 0f
+        val safePanY = if (panY.isFinite()) panY.coerceIn(-1f, 1f) else 0f
+        val left = ((slackX / 2f) * (1f - safePanX)).roundToInt().coerceIn(0, slackX)
+        val top = ((slackY / 2f) * (1f - safePanY)).roundToInt().coerceIn(0, slackY)
+        return CropRect(left, top, side)
     }
 
     internal fun computeOutputSide(cropSide: Int, maxSide: Int = TARGET_SIDE): Int =
@@ -85,12 +106,33 @@ object PortraitProcessor {
         return sample
     }
 
+    /** Lee las dimensiones reales tras aplicar la orientación EXIF, sin decodificar píxeles. */
+    fun inspectOrientedBounds(context: Context, uri: Uri): Pair<Int, Int>? = runCatching {
+        val resolver = context.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (!isSafeInputDimensions(bounds.outWidth, bounds.outHeight)) return@runCatching null
+        val orientation = resolver.openInputStream(uri)?.use {
+            ExifInterface(it).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        }
+        val swapsAxes = orientation == ExifInterface.ORIENTATION_ROTATE_90 ||
+            orientation == ExifInterface.ORIENTATION_ROTATE_270 ||
+            orientation == ExifInterface.ORIENTATION_TRANSPOSE ||
+            orientation == ExifInterface.ORIENTATION_TRANSVERSE
+        if (swapsAxes) bounds.outHeight to bounds.outWidth else bounds.outWidth to bounds.outHeight
+    }.getOrNull()
+
     @Synchronized
     fun process(
         context: Context,
         uri: Uri,
         zoom: Float,
         displayName: String?,
+        panX: Float = 0f,
+        panY: Float = 0f,
         protectedFile: File? = null
     ): Result {
         val resolver = context.contentResolver
@@ -122,7 +164,7 @@ object PortraitProcessor {
             if (!isSafeInputDimensions(bounds.outWidth, bounds.outHeight)) {
                 return Result.Failed("Dimensiones de imagen no válidas")
             }
-            val effectiveSide = computeSquareCrop(bounds.outWidth, bounds.outHeight, zoom).size
+            val effectiveSide = computeSquareCrop(bounds.outWidth, bounds.outHeight, zoom, panX, panY).size
             if (effectiveSide < MIN_SIDE) return Result.TooSmall(effectiveSide)
 
             val sample = computeSampleSize(bounds.outWidth, bounds.outHeight, zoom)
@@ -142,7 +184,7 @@ object PortraitProcessor {
             val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
             if (rotated !== bitmap) bitmaps += rotated
 
-            val crop = computeSquareCrop(rotated.width, rotated.height, zoom)
+            val crop = computeSquareCrop(rotated.width, rotated.height, zoom, panX, panY)
             val cropped = Bitmap.createBitmap(rotated, crop.left, crop.top, crop.size, crop.size)
             if (cropped !== rotated) bitmaps += cropped
 

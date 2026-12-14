@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.provider.Settings
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -70,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -81,6 +83,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -139,6 +142,7 @@ fun VideoScreen(
     var source by remember { mutableStateOf(VideoSource.RECORD) }
 
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
+    var canSwitchCamera by remember { mutableStateOf(true) }
     var cameraGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -215,6 +219,10 @@ fun VideoScreen(
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            clipChildren = true
+            clipToPadding = true
+            clipToOutline = true
+            outlineProvider = ViewOutlineProvider.BACKGROUND
         }
     }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
@@ -298,6 +306,24 @@ fun VideoScreen(
                 try {
                     val currentProvider = future.get()
                     cameraProvider = currentProvider
+                    val hasFront = runCatching {
+                        currentProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
+                    }.getOrDefault(false)
+                    val hasBack = runCatching {
+                        currentProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
+                    }.getOrDefault(false)
+                    canSwitchCamera = hasFront && hasBack
+                    val resolvedLens = when {
+                        lensFacing == CameraSelector.LENS_FACING_BACK && hasBack -> CameraSelector.LENS_FACING_BACK
+                        lensFacing == CameraSelector.LENS_FACING_FRONT && hasFront -> CameraSelector.LENS_FACING_FRONT
+                        hasBack -> CameraSelector.LENS_FACING_BACK
+                        hasFront -> CameraSelector.LENS_FACING_FRONT
+                        else -> lensFacing
+                    }
+                    if (resolvedLens != lensFacing) {
+                        lensFacing = resolvedLens
+                        return@addListener
+                    }
                     val preview = Preview.Builder().build().also {
                         it.setSurfaceProvider(previewView.surfaceProvider)
                     }
@@ -307,8 +333,9 @@ fun VideoScreen(
                         )
                         .build()
                     val capture = VideoCapture.withOutput(recorder)
-                    val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+                    val selector = CameraSelector.Builder().requireLensFacing(resolvedLens).build()
                     boundUseCases = listOf(preview, capture)
+                    currentProvider.unbindAll()
                     currentProvider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
                     videoCapture = capture
                 } catch (_: Exception) {
@@ -474,7 +501,11 @@ fun VideoScreen(
         ) {
             Column {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .zIndex(2f)
+                        .background(AnuarioColors.Tinta)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -498,7 +529,9 @@ fun VideoScreen(
                                 feedback = null
                             }
                         )
-                    } else if (clip == null && source == VideoSource.RECORD && cameraGranted && !recordingActive && !preparing) {
+                    } else if (clip == null && source == VideoSource.RECORD && cameraGranted &&
+                        !recordingActive && !preparing && canSwitchCamera
+                    ) {
                         OverlayCircleButton(
                             icon = Icons.Filled.Cameraswitch,
                             contentDescription = stringResource(R.string.flip_camera_cd),
@@ -512,7 +545,7 @@ fun VideoScreen(
                         )
                     }
                 }
-                Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clipToBounds()) {
                     when {
                         clip != null && !recordingActive -> {
                             val path = clip?.file?.absolutePath
@@ -579,7 +612,7 @@ fun VideoScreen(
                         }
                         cameraGranted && source == VideoSource.RECORD && active -> AndroidView(
                             factory = { previewView },
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize().clipToBounds()
                         )
                         else -> Box(
                             modifier = Modifier.fillMaxSize(),

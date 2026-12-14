@@ -33,6 +33,17 @@ class MediaValidationTest {
         assertEquals(700, PortraitProcessor.computeOutputSide(700))
     }
 
+    @Test fun computesPannedSquareCropWithinSafeBounds() {
+        // 4000x3000 a zoom 1x: slackX = 1000, slackY = 0
+        assertEquals(CropRect(0, 0, 3000), PortraitProcessor.computeSquareCrop(4000, 3000, 1f, panX = 1f, panY = 0f))
+        assertEquals(CropRect(1000, 0, 3000), PortraitProcessor.computeSquareCrop(4000, 3000, 1f, panX = -1f, panY = 0f))
+        // 4000x3000 a zoom 2x: side = 1500, slackX = 2500, slackY = 1500
+        assertEquals(CropRect(0, 0, 1500), PortraitProcessor.computeSquareCrop(4000, 3000, 2f, panX = 2f, panY = 2f))
+        assertEquals(CropRect(2500, 1500, 1500), PortraitProcessor.computeSquareCrop(4000, 3000, 2f, panX = -2f, panY = -2f))
+        // NaN / Infinity deben centrar sin fallar
+        assertEquals(CropRect(1250, 750, 1500), PortraitProcessor.computeSquareCrop(4000, 3000, 2f, panX = Float.NaN, panY = Float.POSITIVE_INFINITY))
+    }
+
     @Test fun enforcesVideoDurationAndOriginalSize() {
         val max = VideoValidator.MAX_ORIGINAL_BYTES
         assertEquals(ValidationStatus.OK, VideoValidator.validateMetrics(60_000, max))

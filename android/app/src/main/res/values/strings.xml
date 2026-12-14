@@ -95,6 +95,9 @@
     <string name="pick_gallery_btn">Elegir foto</string>
     <string name="retake_btn">Repetir captura</string>
     <string name="flip_camera_cd">Cambiar de cámara</string>
+    <string name="switch_camera_short">Cambiar</string>
+    <string name="camera_front_tag">Cámara frontal · 1:1</string>
+    <string name="camera_back_tag">Cámara trasera · 1:1</string>
     <string name="upload_portrait_btn">Enviar retrato</string>
     <string name="portrait_rules">JPEG o PNG · máx. 8 MB · mínimo 512 px · encuadre cuadrado 1:1</string>
     <string name="spec_format_image">JPEG / PNG</string>
@@ -102,7 +105,11 @@
     <string name="spec_max_8mb">≤ 8 MB</string>
     <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">Encuadre 1:1</string>
-    <string name="preview_tag">VISTA PREVIA</string>
+    <string name="crop_gesture_hint">Pellizca para hacer zoom y arrastra para encuadrar</string>
+    <string name="crop_zoom_in_cd">Acercar imagen</string>
+    <string name="crop_zoom_out_cd">Alejar imagen</string>
+    <string name="crop_reset_cd">Centrar encuadre</string>
+    <string name="preview_tag">ENCUADRE 1:1</string>
     <string name="camera_tag">1:1</string>
     <string name="portrait_empty">Elige una imagen de la galería para encuadrarla en formato cuadrado.</string>
     <string name="portrait_hint">Encuadra el rostro dentro de las guías doradas.</string>

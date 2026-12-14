@@ -32,11 +32,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
@@ -77,6 +80,69 @@ fun StudioCropOverlay(
         }
 
         // 4 escuadras doradas (esquinas superior izq., superior der., inferior izq., inferior der.)
+        drawLine(bracketColor, Offset(left, top), Offset(left + bracketLen, top), stroke, StrokeCap.Round)
+        drawLine(bracketColor, Offset(left, top), Offset(left, top + bracketLen), stroke, StrokeCap.Round)
+
+        drawLine(bracketColor, Offset(right - bracketLen, top), Offset(right, top), stroke, StrokeCap.Round)
+        drawLine(bracketColor, Offset(right, top), Offset(right, top + bracketLen), stroke, StrokeCap.Round)
+
+        drawLine(bracketColor, Offset(left, bottom), Offset(left + bracketLen, bottom), stroke, StrokeCap.Round)
+        drawLine(bracketColor, Offset(left, bottom - bracketLen), Offset(left, bottom), stroke, StrokeCap.Round)
+
+        drawLine(bracketColor, Offset(right - bracketLen, bottom), Offset(right, bottom), stroke, StrokeCap.Round)
+        drawLine(bracketColor, Offset(right, bottom - bracketLen), Offset(right, bottom), stroke, StrokeCap.Round)
+    }
+}
+
+/**
+ * Marco de recorte WYSIWYG 1:1 con máscara oscura exterior, borde dorado nítido,
+ * escuadras en las esquinas y cuadrícula de tercios que se resalta al mover/hacer zoom.
+ */
+@Composable
+fun CropWindowOverlay(
+    inset: Dp,
+    interacting: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val m = inset.toPx().coerceIn(0f, size.minDimension / 4f)
+        val left = m
+        val top = m
+        val right = size.width - m
+        val bottom = size.height - m
+        val frameW = (right - left).coerceAtLeast(0f)
+        val frameH = (bottom - top).coerceAtLeast(0f)
+
+        // Máscara oscura exterior al encuadre 1:1 exacto que se va a guardar
+        val maskColor = Color(0x9E0E130F)
+        drawRect(maskColor, Offset(0f, 0f), Size(size.width, top))
+        drawRect(maskColor, Offset(0f, bottom), Size(size.width, size.height - bottom))
+        drawRect(maskColor, Offset(0f, top), Size(left, frameH))
+        drawRect(maskColor, Offset(right, top), Size(size.width - right, frameH))
+
+        // Cuadrícula de tercios dentro del recorte 1:1
+        val gridAlpha = if (interacting) 0.55f else 0.24f
+        val gridColor = AnuarioColors.Pergamino.copy(alpha = gridAlpha)
+        val gridStroke = 1.dp.toPx()
+        val thirdW = frameW / 3f
+        val thirdH = frameH / 3f
+        drawLine(gridColor, Offset(left + thirdW, top), Offset(left + thirdW, bottom), gridStroke)
+        drawLine(gridColor, Offset(left + thirdW * 2f, top), Offset(left + thirdW * 2f, bottom), gridStroke)
+        drawLine(gridColor, Offset(left, top + thirdH), Offset(right, top + thirdH), gridStroke)
+        drawLine(gridColor, Offset(left, top + thirdH * 2f), Offset(right, top + thirdH * 2f), gridStroke)
+
+        // Borde dorado del cuadrado exacto 1:1
+        drawRect(
+            color = AnuarioColors.Dorado.copy(alpha = if (interacting) 0.95f else 0.78f),
+            topLeft = Offset(left, top),
+            size = Size(frameW, frameH),
+            style = Stroke(width = 1.5.dp.toPx())
+        )
+
+        // Escuadras reforzadas en las 4 esquinas
+        val bracketLen = 22.dp.toPx()
+        val stroke = 3.dp.toPx()
+        val bracketColor = AnuarioColors.Dorado
         drawLine(bracketColor, Offset(left, top), Offset(left + bracketLen, top), stroke, StrokeCap.Round)
         drawLine(bracketColor, Offset(left, top), Offset(left, top + bracketLen), stroke, StrokeCap.Round)
 
