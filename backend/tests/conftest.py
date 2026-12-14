@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
+from app.core.security import hash_password
 from app.main import create_app
 
 
@@ -14,6 +15,13 @@ def settings(tmp_path: Path) -> Settings:
     return Settings(
         api_tokens={"desktop": "test-token", "unity": "test-unity"},
         api_scopes={"unity": ["read"]},
+        api_users={
+            "jairo": {
+                "password_hash": hash_password("secreto", iterations=1000),
+                "token": "test-jairo",
+                "scopes": ["read"],
+            }
+        },
         # Aísla del .env local (en CI no existe): ni PostgreSQL ni BaseX reales.
         database_url=None,
         basex_password=None,

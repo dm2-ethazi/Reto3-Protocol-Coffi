@@ -76,6 +76,16 @@ def texto(valor: Any) -> str | None:
     return limpio
 
 
+def vivo_de(muerte: Any) -> bool | None:
+    """Proyección única de §4.6: false si hay muerte; si no, desconocido.
+
+    La usan el normalizador (respaldo cuando BaseX no está) y la capa XML. Nunca
+    devuelve `True`: la ausencia de muerte no demuestra que el personaje esté vivo.
+    """
+
+    return False if texto(muerte) is not None else None
+
+
 def nombre(valor: Any) -> str | None:
     """Texto de una sola línea que además contiene alguna letra.
 

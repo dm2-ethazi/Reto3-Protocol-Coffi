@@ -4,8 +4,10 @@ Los tokens salen de `API_TOKENS` y se comparan con `hmac.compare_digest` para qu
 de respuesta no delate cuántos caracteres coinciden.
 """
 
+import hashlib
 import hmac
 import logging
+import secrets
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated
@@ -64,6 +66,36 @@ def scopes_de(settings: Settings, cliente: str) -> frozenset[Scope]:
     return frozenset(Scope(scope) for scope in configurados)
 
 
+def hash_password(password: str, *, iterations: int = 600_000) -> str:
+    """Contraseña → `pbkdf2_sha256$iteraciones$sal$hash` para `API_USERS`.
+
+    La sal es aleatoria en cada llamada. El CLI `app.cli.usuarios` imprime la entrada
+    completa para pegar en `.env`; la contraseña no se guarda en claro.
+    """
+
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    return f"pbkdf2_sha256${iterations}${salt.hex()}${digest.hex()}"
+
+
+def verificar_password(password: str, almacenado: str) -> bool:
+    """Comprueba una contraseña contra el hash de `API_USERS` en tiempo constante."""
+
+    try:
+        algoritmo, iteraciones, salt, esperado = almacenado.split("$")
+        if algoritmo != "pbkdf2_sha256":
+            return False
+        derivado = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            bytes.fromhex(salt),
+            int(iteraciones),
+        )
+    except (TypeError, ValueError):
+        return False
+    return hmac.compare_digest(derivado.hex(), esperado)
+
+
 @dataclass(frozen=True)
 class ClientIdentity:
     """Cliente autenticado y los permisos de su token."""
@@ -75,14 +107,33 @@ class ClientIdentity:
         return scope in self.scopes
 
 
-async def get_current_client(
+def _autorizar(request: Request, identidad: ClientIdentity) -> ClientIdentity:
+    """Comprueba el permiso de la ruta y deja el cliente en el estado de la petición."""
+
+    requerido = scope_requerido(request.method, request.url.path)
+    if not identidad.puede(requerido):
+        logger.warning(
+            "token_sin_permiso",
+            extra={
+                "cliente": identidad.name,
+                "scope": requerido.value,
+                "metodo": request.method,
+                "ruta": request.url.path,
+            },
+        )
+        raise ScopeRequiredError(identidad.name, requerido)
+    request.state.client = identidad.name
+    return identidad
+
+
+def get_current_client(
     request: Request,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
         Depends(bearer_scheme),
     ],
 ) -> ClientIdentity:
-    """Valida el Bearer contra API_TOKENS y comprueba el permiso de la ruta."""
+    """Valida el Bearer contra API_TOKENS o API_USERS y comprueba el permiso de la ruta."""
 
     token = credentials.credentials.strip() if credentials is not None else ""
     if not token:
@@ -91,20 +142,19 @@ async def get_current_client(
     settings = get_app_settings(request)
     for name, expected in settings.api_tokens.items():
         if hmac.compare_digest(token, expected):
-            identidad = ClientIdentity(name=name, scopes=scopes_de(settings, name))
-            requerido = scope_requerido(request.method, request.url.path)
-            if not identidad.puede(requerido):
-                logger.warning(
-                    "token_sin_permiso",
-                    extra={
-                        "cliente": name,
-                        "scope": requerido.value,
-                        "metodo": request.method,
-                        "ruta": request.url.path,
-                    },
-                )
-                raise ScopeRequiredError(name, requerido)
-            request.state.client = name
-            return identidad
+            return _autorizar(
+                request,
+                ClientIdentity(name=name, scopes=scopes_de(settings, name)),
+            )
+
+    for nombre, usuario in settings.api_users.items():
+        if hmac.compare_digest(token, usuario.token.get_secret_value()):
+            return _autorizar(
+                request,
+                ClientIdentity(
+                    name=nombre,
+                    scopes=frozenset(Scope(scope) for scope in usuario.scopes),
+                ),
+            )
 
     raise UnauthorizedError()

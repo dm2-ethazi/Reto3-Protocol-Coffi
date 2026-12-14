@@ -13,6 +13,11 @@ e índices viven en SQL explícito y se aplican con migraciones numeradas.
 | `004_personaje.sql` | `personaje`, CHECK del compuesto y del slug, índices |
 | `005_medio.sql` | `medio` (metadatos de ANR1) |
 | `006_potterdb_identidad.sql` | `personaje.potterdb_id` UNIQUE, `especie`, `genero`, `patronus`; `estado`, `ruta`, `poster`, `codec` y `bitrate` en `medio` (§4.2.1, §5.1) |
+| `007_importacion_cerrojo.sql` | un solo `en_curso` en `importacion` (escritor único) |
+| `008_busqueda.sql` | `f_busqueda()` y su índice trigrama |
+| `009_busqueda_alias.sql` | `f_busqueda_alias()`: alias sin notas ni nombres prestados |
+| `010_busqueda_nombre_propio.sql` | `f_nombre_propio()` y `f_busqueda_nombre()` |
+| `011_listado_personajes.sql` | el listado y `/houses` usan `f_nombre_propio()`; admite «the» en nombres cortos |
 
 El issue pide «`001_tipos` … `004_casas`», pero `personaje.import_id` tiene FK a `importacion` y
 `medio.slug` a `personaje.slug`: el orden lo manda la dependencia, no la numeración del enunciado.

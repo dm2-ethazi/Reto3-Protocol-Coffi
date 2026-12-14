@@ -105,9 +105,13 @@ class CampoEditado(BaseModel):
 
 
 class Personaje(BaseModel):
-    """Fila de la tabla personaje, con los tipos compuestos ya descompuestos."""
+    """Fila de la tabla personaje, con los tipos compuestos ya descompuestos.
 
-    id: int
+    El `id` interno no se publica: el cliente usa `slug`, la clave de la URL y del
+    documento. La columna sigue en PostgreSQL y en el CSV de 23 columnas.
+    """
+
+    id: int = Field(exclude=True)
     slug: str
     potterdb_id: str | None
     nombre: str
@@ -157,6 +161,9 @@ class FichaFuente(BaseModel):
     `row_hash` se calcula solo con los campos de fuente, para que repetir la importación
     sin cambios informe 0 actualizaciones. `retrato_url` no entra en la huella: es la
     imagen de la fuente y sirve para descargar el retrato una sola vez.
+
+    No hay `descripcion`: PotterDB no la trae y el contrato §4.2.1 la declara editorial.
+    La columna de PostgreSQL y la API la conservan; la importación nunca la escribe.
     """
 
     potterdb_id: str
@@ -168,7 +175,6 @@ class FichaFuente(BaseModel):
     genero: str | None = None
     casa: str | None = None
     rol: str | None = None
-    descripcion: str | None = None
     patronus: str | None = None
     vivo: bool | None = None
     alias: list[str] = Field(default_factory=list)

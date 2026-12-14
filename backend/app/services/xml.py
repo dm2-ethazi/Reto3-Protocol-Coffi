@@ -20,6 +20,7 @@ from app.core.errors import (
     ValidationFailedError,
     XmlFieldReadOnlyError,
 )
+from app.core.limpieza import vivo_de
 from app.models.documento import (
     CAMPOS_DOCUMENTALES,
     CAMPOS_FUENTE_XML,
@@ -74,12 +75,6 @@ class ProyeccionVivo(Protocol):
     def actualizar_vivo(self, slug: str, vivo: bool | None) -> bool:
         """Recalcula la columna `vivo` de la fila; devuelve si existía."""
         ...
-
-
-def vivo_de(muerte: str | None) -> bool | None:
-    """Proyección de §4.6: false si el documento tiene muerte; si no, desconocido."""
-
-    return False if muerte else None
 
 
 def _slug(valor: str) -> str:
@@ -252,7 +247,7 @@ class ServicioXml:
             coleccion=coleccion,
             movido_desde=anterior_ruta.split("/", 1)[0] if movido and anterior_ruta else None,
             conservados_por_edicion=conservados,
-            vivo=False if nuevo.muerte else None,
+            vivo=vivo_de(nuevo.muerte),
         )
         logger.info(
             "xml_narrativa",
@@ -309,7 +304,8 @@ class ServicioXml:
         )
         ruta = ruta_documento(coleccion_de(identidad.casa), alta.slug)
         vivo = vivo_de(documento.muerte)
-        if proyeccion is not None and documento.muerte:
+        if proyeccion is not None:
+            # El XML es la verdad: sin muerte, la proyección vuelve a «sin muerte registrada».
             proyeccion.actualizar_vivo(alta.slug, vivo)
         self._repo.guardar(ruta, a_xml(documento))
         logger.info("xml_creado", extra={"slug": alta.slug, "campos": campos})
@@ -352,12 +348,13 @@ class ServicioXml:
     def retirar(self, slug: str, proyeccion: ProyeccionVivo | None = None) -> tuple[int, int]:
         """DELETE y Q6: borra el documento y lo relee; (borrados, quedan).
 
-        Si la ficha tenía muerte, `vivo` vuelve a desconocido: ya no hay de dónde derivarlo.
+        Sin documento no hay muerte de la que derivar: `vivo` vuelve a desconocido siempre.
         """
 
         _, xml = self.crudo(slug)
         documento = desde_xml(xml)
-        if proyeccion is not None and documento.muerte:
+        if proyeccion is not None:
+            # Sin documento no hay muerte de la que derivar: vuelve a desconocido.
             proyeccion.actualizar_vivo(documento.slug, None)
         borrados = self._repo.borrar(documento.slug)
         quedan = 0 if self._repo.buscar(documento.slug) is None else 1
