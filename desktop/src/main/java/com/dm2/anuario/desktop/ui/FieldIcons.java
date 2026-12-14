@@ -1,0 +1,60 @@
+package com.dm2.anuario.desktop.ui;
+
+import javafx.geometry.Pos;
+import javafx.scene.control.Control;
+import javafx.scene.control.Label;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+
+/**
+ * Pone un icono pequeño delante de un campo de formulario y limita su anchura.
+ *
+ * <p>El campo está dentro de una rejilla; se sustituye por una fila con el icono y el campo, y se
+ * conservan su columna, su fila y su alineación. Así el formulario del editor no repite la misma
+ * estructura en el FXML y el icono siempre va pegado al campo.</p>
+ */
+final class FieldIcons {
+
+    /** Utilidad estática: no se instancia. */
+    private FieldIcons() {
+    }
+
+    /**
+     * Envuelve el campo con un icono a su izquierda.
+     *
+     * @param field campo del formulario, ya colocado en la rejilla
+     * @param icon  nombre del icono en {@link Icons}
+     * @param width ancho máximo del campo, para que no se estire por toda la ventana
+     */
+    static void decorate(Control field, String icon, double width) {
+        if (!(field.getParent() instanceof GridPane grid)) {
+            return;
+        }
+        Integer column = GridPane.getColumnIndex(field);
+        Integer row = GridPane.getRowIndex(field);
+        Integer columnSpan = GridPane.getColumnSpan(field);
+        Integer rowSpan = GridPane.getRowSpan(field);
+        javafx.geometry.VPos valignment = GridPane.getValignment(field);
+
+        Label holder = new Label();
+        holder.setGraphic(Icons.of(icon, 14));
+        holder.getStyleClass().add("field-icon");
+        holder.setMinWidth(Region.USE_PREF_SIZE);
+
+        field.setMaxWidth(width);
+        HBox.setHgrow(field, Priority.ALWAYS);
+
+        HBox box = new HBox(6, holder, field);
+        box.setAlignment(valignment == javafx.geometry.VPos.TOP ? Pos.TOP_LEFT : Pos.CENTER_LEFT);
+        box.getStyleClass().add("field-with-icon");
+
+        grid.getChildren().remove(field);
+        grid.add(box, column == null ? 0 : column, row == null ? 0 : row,
+                columnSpan == null ? 1 : columnSpan, rowSpan == null ? 1 : rowSpan);
+        if (valignment != null) {
+            GridPane.setValignment(box, valignment);
+        }
+    }
+}

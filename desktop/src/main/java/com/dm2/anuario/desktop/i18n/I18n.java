@@ -88,9 +88,11 @@ public final class I18n {
      */
     public String role(String role) {
         if (role == null || role.isBlank()) {
-            return t("role.otros");
+            return t("role.none");
         }
-        String key = "role." + role.toLowerCase(Locale.ROOT);
+        // El servidor llama «resto» al grupo que la interfaz llama «Otros».
+        String value = "resto".equalsIgnoreCase(role) ? "otros" : role;
+        String key = "role." + value.toLowerCase(Locale.ROOT);
         String label = t(key);
         return label.equals(key) ? role : label;
     }

@@ -5,8 +5,10 @@ import com.dm2.anuario.desktop.config.AppConfig;
 import com.dm2.anuario.desktop.i18n.I18n;
 import com.dm2.anuario.desktop.ui.AjustesController;
 import com.dm2.anuario.desktop.ui.Destination;
+import com.dm2.anuario.desktop.ui.Fonts;
 import com.dm2.anuario.desktop.ui.InicioController;
 import com.dm2.anuario.desktop.ui.ShellController;
+import com.dm2.anuario.desktop.ui.ShortcutsOverlay;
 import com.dm2.anuario.desktop.ui.Svg;
 import com.dm2.anuario.desktop.ui.Theme;
 import com.dm2.anuario.desktop.ui.ViewLoader;
@@ -51,9 +53,13 @@ public final class App extends Application {
     @Override
     public void start(Stage stage) {
         primaryStage = stage;
+        // La fuente va incrustada: se registra antes de montar ninguna pantalla.
+        Fonts.load();
         config = new AppConfig();
         i18n = new I18n(config.language());
         api = new ApiClient(config);
+        // Alt sola muestra los atajos en cualquier ventana, también en las que se abran después.
+        ShortcutsOverlay.install(i18n);
 
         scene = new Scene(new StackPane(), 1280, 820);
         Theme.apply(scene, config.theme());
@@ -116,7 +122,7 @@ public final class App extends Application {
         stage.setMinHeight(500);
         stage.setResizable(true);
 
-        ajustes.setOnClose(stage::close);
+        stage.setOnCloseRequest(event -> ajustes.saveServerOnClose());
         ajustes.setOnThemeChanged(() -> Theme.apply(scene, config.theme()));
         stage.setOnHidden(event -> {
             settingsStage = null;

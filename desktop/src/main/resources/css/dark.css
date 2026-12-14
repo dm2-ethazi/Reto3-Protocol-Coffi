@@ -221,9 +221,10 @@
     -fx-fill: #EDE6D6;
 }
 
+/* Texto guía de los campos vacíos: claro, porque sobre el azul de noche el gris casi no se lee. */
 .text-field {
     -fx-text-fill: #F2EDE3;
-    -fx-prompt-text-fill: #8A836F;
+    -fx-prompt-text-fill: #A9A08C;
 }
 
 .combo-box .list-cell {
@@ -507,10 +508,15 @@
 
 .login-form-panel .text-field,
 .login-form-panel .password-field {
-    -fx-background-color: #FFFDF7;
-    -fx-text-fill: #1B1B1B;
-    -fx-prompt-text-fill: #8C8474;
+    -fx-background-color: #1F2637;
+    -fx-text-fill: #F2EDE3;
+    -fx-prompt-text-fill: #A9A08C;
     -fx-border-color: #4A5470;
+}
+
+.combo-box .arrow,
+.combo-box-base .arrow {
+    -fx-background-color: #D8CFBA;
 }
 
 .dialog-pane {
@@ -609,4 +615,122 @@
 
 .help-list {
     -fx-text-fill: #F2EDE3;
+}
+
+/* --- Ventana de filtros ------------------------------------------------------- */
+
+/* Lista de grupos dentro de la ventana de filtros. */
+.filters-scroll,
+.filters-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.filters-scroll .scroll-bar:vertical {
+    -fx-background-color: transparent;
+}
+
+/* Calendario del filtro: el mes y los días siguen el tema oscuro. */
+.date-picker-popup {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #3A4460;
+}
+
+.date-picker-popup > .month-year-pane {
+    -fx-background-color: #2C3550;
+}
+
+.date-picker-popup > * > .spinner > .label,
+.date-picker-popup > * > .spinner .button .left-arrow,
+.date-picker-popup > * > .spinner .button .right-arrow {
+    -fx-text-fill: #F2EDE3;
+    -fx-fill: #F2EDE3;
+}
+
+.date-picker-popup .day-name-cell,
+.date-picker-popup .week-number-cell {
+    -fx-text-fill: #C9BFA8;
+}
+
+.date-picker-popup .day-cell {
+    -fx-background-color: #1B2130;
+    -fx-text-fill: #F2EDE3;
+}
+
+.date-picker-popup .day-cell:hover {
+    -fx-background-color: #2C3550;
+}
+
+.date-picker-popup .day-cell:selected {
+    -fx-background-color: #B08D57;
+    -fx-text-fill: #161A24;
+}
+
+.date-picker-popup .day-cell:disabled {
+    -fx-text-fill: #6E7A96;
+}
+
+.date-picker-popup .today {
+    -fx-border-color: #B08D57;
+}
+
+/* --- Chips de filtro, tarjetas de ayuda y campos con icono ------------------- */
+
+.filters-footer {
+    -fx-border-color: #3A4460 transparent transparent transparent;
+}
+
+.chip {
+    -fx-background-color: #232B3D;
+    -fx-border-color: #4A5570;
+    -fx-text-fill: #E9E1CF;
+}
+
+.chip:hover {
+    -fx-background-color: #2C3651;
+}
+
+.chip:selected {
+    -fx-background-color: #B08D57;
+    -fx-border-color: #B08D57;
+    -fx-text-fill: #161A24;
+}
+
+.field-icon .icon {
+    -fx-fill: #C9B98F;
+}
+
+.help-card {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #38405A;
+}
+
+.keycap {
+    -fx-background-color: #232B3D;
+    -fx-border-color: #4A5570;
+    -fx-text-fill: #E9E1CF;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 2, 0, 0, 1);
+}
+
+.help-plus {
+    -fx-text-fill: #C9B98F;
+}
+
+.help-action {
+    -fx-text-fill: #E9E1CF;
+}
+
+/* --- Capa de atajos (Alt) ----------------------------------------------------- */
+
+.shortcuts-layer {
+    -fx-background-color: rgba(0, 0, 0, 0.55);
+}
+
+.shortcuts-panel {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #3A4460;
+}
+
+.shortcuts-scroll,
+.shortcuts-scroll > .viewport {
+    -fx-background-color: transparent;
 }
