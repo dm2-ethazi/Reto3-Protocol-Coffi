@@ -1,6 +1,0 @@
-Sonidos de la Sala: grabaciones CC0 de Kenney y OpenGameArt (origen de cada uno en CREDITOS.txt).
-Los monta Herramientas/sonidos_cc0.py: efectos cortos en .wav y músicas y bucles largos en .ogg (pesan mucho menos).
-Para cambiar uno, se sustituye el archivo manteniendo el nombre y su .meta (el GUID es lo que usa la escena).
-Reja_Subir / Reja_Golpe: reja levadiza, losa y cadenas. Cofre_Abrir / Cofre_Cerrar: cofres. Fuego_Bucle: antorchas, braseros y chimenea.
-Goteo_Bucle: cripta y bodega. Viento_Galeria / Viento_Cripta: fondo de cada sala. Musica_*: calma, tensión y final.
-Ya no hay sonido de pasos (se quitó a petición).

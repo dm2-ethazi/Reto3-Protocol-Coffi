@@ -192,7 +192,7 @@ Material:
     return g
 
 
-# ---------------- texturas PBR CC0 de Poly Haven (origen y licencia en unity/_texturas_origen/LEEME.txt)
+# ---------------- texturas PBR CC0 de Poly Haven (origen y licencia en unity/README.md)
 ORIGEN_CC0 = os.path.normpath(os.path.join(AQUI, '..', '_texturas_origen'))
 TEX_CC0 = TEX + '/CC0'
 
