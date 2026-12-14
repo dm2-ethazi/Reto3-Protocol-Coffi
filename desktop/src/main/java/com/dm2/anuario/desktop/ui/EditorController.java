@@ -1,5 +1,6 @@
 package com.dm2.anuario.desktop.ui;
 
+import com.dm2.anuario.desktop.api.ApiException;
 import com.dm2.anuario.desktop.model.Character;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -11,12 +12,12 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -41,22 +42,23 @@ public final class EditorController extends BaseController implements RoutedScre
     /** Marca interna del elemento «Nueva especie»: no es una especie, no se guarda. */
     private static final String NEW_SPECIES = "\u0000nueva-especie";
 
-    /** Formato admitido de slug: minúsculas y guiones, sin guion inicial ni final. */
-    private static final String SLUG_PATTERN = "[a-z0-9]+(-[a-z0-9]+)*";
+    /** Intentos al generar el slug: si el nombre ya existe, se prueba con un número detrás. */
+    private static final int MAX_SLUG_ATTEMPTS = 20;
+
+    /** Longitud máxima del slug que admite el servidor. */
+    private static final int MAX_SLUG_LENGTH = 120;
 
     /** Números con coma o punto decimal y, si se admite, signo negativo. */
     private static final String NUMBER_PATTERN = "\\d*([.,]\\d*)?";
 
     @FXML private Label formTitle;
     @FXML private Label errorLabel;
-    @FXML private TextField slugField;
     @FXML private TextField nameField;
     @FXML private ComboBox<String> houseBox;
     @FXML private ComboBox<String> roleBox;
     @FXML private ComboBox<String> speciesBox;
     @FXML private TextField genderField;
     @FXML private TextField patronusField;
-    @FXML private TextArea descriptionArea;
     @FXML private TextField aliasField;
     @FXML private TextField wandWoodField;
     @FXML private TextField wandCoreField;
@@ -88,14 +90,12 @@ public final class EditorController extends BaseController implements RoutedScre
         Ui.tooltip(saveButton, i18n, "tip.save");
         Ui.tooltip(cancelButton, i18n, "tip.cancel");
         Ui.accessible(saveButton, i18n.t("action.save") + " (Ctrl+S)");
-        Ui.accessible(slugField, i18n.t("editor.slug"));
         Ui.accessible(nameField, i18n.t("editor.name"));
         Ui.accessible(houseBox, i18n.t("editor.house"));
         Ui.accessible(roleBox, i18n.t("editor.role"));
         Ui.accessible(speciesBox, i18n.t("ficha.species"));
         Ui.accessible(genderField, i18n.t("ficha.gender"));
         Ui.accessible(patronusField, i18n.t("ficha.patronus"));
-        Ui.accessible(descriptionArea, i18n.t("editor.description"));
         Ui.accessible(aliasField, i18n.t("ficha.alias"));
         Ui.accessible(wandWoodField, i18n.t("editor.wandWood"));
         Ui.accessible(wandCoreField, i18n.t("editor.wandCore"));
@@ -104,6 +104,20 @@ public final class EditorController extends BaseController implements RoutedScre
         Ui.accessible(lonField, i18n.t("editor.lon"));
         Ui.accessible(placeField, i18n.t("editor.place"));
         Ui.accessible(muggleBox, i18n.t("editor.muggle"));
+        // Icono delante de cada campo y ancho acotado: el formulario no se estira.
+        FieldIcons.decorate(nameField, "person", 300);
+        FieldIcons.decorate(houseBox, "home", 300);
+        FieldIcons.decorate(roleBox, "badge", 300);
+        FieldIcons.decorate(speciesBox, "pets", 300);
+        FieldIcons.decorate(genderField, "face", 300);
+        FieldIcons.decorate(patronusField, "shield", 300);
+        FieldIcons.decorate(aliasField, "tag", 640);
+        FieldIcons.decorate(wandWoodField, "wand", 300);
+        FieldIcons.decorate(wandCoreField, "wand", 300);
+        FieldIcons.decorate(wandCmField, "straighten", 300);
+        FieldIcons.decorate(latField, "place", 300);
+        FieldIcons.decorate(lonField, "place", 300);
+        FieldIcons.decorate(placeField, "place", 300);
         onlyNumbers(wandCmField, false);
         onlyNumbers(latField, true);
         onlyNumbers(lonField, true);
@@ -238,7 +252,7 @@ public final class EditorController extends BaseController implements RoutedScre
             /** «Sin rol» para el vacío y la etiqueta traducida del resto. */
             @Override
             public String toString(String value) {
-                return i18n.role(value);
+                return value == null || value.isBlank() ? i18n.t("role.none") : i18n.role(value);
             }
 
             /** El desplegable no es editable: el valor ya es el canónico. */
@@ -299,15 +313,12 @@ public final class EditorController extends BaseController implements RoutedScre
         }
     }
 
-    /** Deja el formulario vacío; el slug solo se puede escribir al crear. */
+    /** Deja el formulario vacío. */
     private void clear() {
-        slugField.clear();
-        slugField.setDisable(!creating);
         nameField.clear();
         fillSpecies(null);
         genderField.clear();
         patronusField.clear();
-        descriptionArea.clear();
         aliasField.clear();
         wandWoodField.clear();
         wandCoreField.clear();
@@ -324,7 +335,6 @@ public final class EditorController extends BaseController implements RoutedScre
 
     /** Vuelca la ficha en los campos; los alias se editan separados por «|». */
     private void populate(Character value) {
-        slugField.setText(value.slug);
         nameField.setText(value.nombre);
         houseBox.setValue(value.casa == null ? "" : value.casa);
         roleBox.setValue(value.rol == null ? "" : value.rol);
@@ -334,7 +344,6 @@ public final class EditorController extends BaseController implements RoutedScre
         fillSpecies(value.especie);
         genderField.setText(value.genero == null ? "" : value.genero);
         patronusField.setText(value.patronus == null ? "" : value.patronus);
-        descriptionArea.setText(value.descripcion == null ? "" : value.descripcion);
         aliasField.setText(String.join(" | ", value.alias));
         wandWoodField.setText(value.varitaMadera == null ? "" : value.varitaMadera);
         wandCoreField.setText(value.varitaNucleo == null ? "" : value.varitaNucleo);
@@ -354,14 +363,16 @@ public final class EditorController extends BaseController implements RoutedScre
             return;
         }
         Character draft = original == null ? new Character() : original.copy();
-        draft.slug = slugField.getText().trim();
         draft.nombre = nameField.getText().trim();
+        if (creating) {
+            // El slug se genera del nombre: no se enseña ni se pregunta.
+            draft.slug = slugify(draft.nombre);
+        }
         draft.casa = emptyToNull(houseBox.getValue());
         draft.rol = emptyToNull(roleBox.getValue());
         draft.especie = emptyToNull(speciesText());
         draft.genero = emptyToNull(genderField.getText());
         draft.patronus = emptyToNull(patronusField.getText());
-        draft.descripcion = emptyToNull(descriptionArea.getText());
         draft.alias = splitAliases(aliasField.getText());
         draft.varitaMadera = emptyToNull(wandWoodField.getText());
         draft.varitaNucleo = emptyToNull(wandCoreField.getText());
@@ -373,13 +384,53 @@ public final class EditorController extends BaseController implements RoutedScre
 
         saveButton.setDisable(true);
         showError(null);
-        Async.run(() -> creating ? api.create(draft) : api.update(draft), saved -> {
+        if (creating) {
+            create(draft, draft.slug, 1);
+            return;
+        }
+        Async.run(() -> api.update(draft), saved -> {
             saveButton.setDisable(false);
             nav.showFicha(saved.slug == null || saved.slug.isBlank() ? draft.slug : saved.slug);
         }, error -> {
             saveButton.setDisable(false);
             Ui.error(i18n, window(), error);
         });
+    }
+
+    /** Alta con el slug generado; si ese nombre ya existe, se prueba con un número detrás. */
+    private void create(Character draft, String base, int attempt) {
+        Async.run(() -> api.create(draft), saved -> {
+            saveButton.setDisable(false);
+            nav.showFicha(saved.slug == null || saved.slug.isBlank() ? draft.slug : saved.slug);
+        }, error -> {
+            if (error instanceof ApiException apiError
+                    && "SLUG_ALREADY_EXISTS".equals(apiError.code())
+                    && attempt < MAX_SLUG_ATTEMPTS) {
+                draft.slug = base + "-" + (attempt + 1);
+                create(draft, base, attempt + 1);
+                return;
+            }
+            saveButton.setDisable(false);
+            Ui.error(i18n, window(), error);
+        });
+    }
+
+    /**
+     * Slug a partir del nombre: minúsculas, sin tildes ni eñes, espacios a guiones y fuera los
+     * signos. Un nombre sin letras latinas deja un slug genérico.
+     */
+    static String slugify(String name) {
+        if (name == null) {
+            return "personaje";
+        }
+        String text = Normalizer.normalize(name.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+        if (text.length() > MAX_SLUG_LENGTH) {
+            text = text.substring(0, MAX_SLUG_LENGTH).replaceAll("-+$", "");
+        }
+        return text.isEmpty() ? "personaje" : text;
     }
 
     /** Especie escrita o elegida; el elemento «Nueva especie» no se guarda como valor. */
@@ -398,8 +449,7 @@ public final class EditorController extends BaseController implements RoutedScre
 
     /**
      * Validación previa al envío, con el mismo criterio que el servidor: en un alta, nombre, rol,
-     * casa, especie y patronus son obligatorios; el slug lleva formato y latitud/longitud van en
-     * pareja y dentro de rango.
+     * casa, especie y patronus son obligatorios; latitud y longitud van en pareja y dentro de rango.
      *
      * @return clave de error ya traducida, o {@code null} si el formulario es válido
      */
@@ -409,12 +459,7 @@ public final class EditorController extends BaseController implements RoutedScre
             if (nameField.getText() == null || nameField.getText().isBlank()) {
                 missing.add(i18n.t("editor.name"));
             }
-            if (roleBox.getValue() == null || roleBox.getValue().isBlank()) {
-                missing.add(i18n.t("editor.role"));
-            }
-            if (houseBox.getValue() == null || houseBox.getValue().isBlank()) {
-                missing.add(i18n.t("editor.house"));
-            }
+            // El rol y la casa son opcionales: sin ellos la ficha se guarda con «Sin rol» o «Sin casa».
             if (speciesText().isBlank()) {
                 missing.add(i18n.t("ficha.species"));
             }
@@ -426,12 +471,6 @@ public final class EditorController extends BaseController implements RoutedScre
             }
         } else if (nameField.getText() == null || nameField.getText().isBlank()) {
             return i18n.t("editor.error.name");
-        }
-        if (creating) {
-            String slug = slugField.getText() == null ? "" : slugField.getText().trim();
-            if (!slug.matches(SLUG_PATTERN)) {
-                return i18n.t("editor.error.slug");
-            }
         }
         if (!wandCmField.getText().isBlank() && parseNumber(wandCmField.getText()) == null) {
             return i18n.t("editor.error.number");

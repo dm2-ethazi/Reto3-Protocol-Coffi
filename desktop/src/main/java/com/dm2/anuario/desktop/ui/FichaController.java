@@ -187,8 +187,8 @@ public final class FichaController extends BaseController implements RoutedScree
         int index = 0;
         index = row(index, "ficha.originalName", originalName());
         index = row(index, "ficha.species", marked(character.especie, character.editado("especie")));
-        index = row(index, "ficha.gender", marked(character.genero, character.editado("genero")));
-        index = row(index, "ficha.patronus", marked(character.patronus, character.editado("patronus")));
+        index = row(index, "ficha.gender", marked(genderText(character.genero), character.editado("genero")));
+        index = row(index, "ficha.patronus", marked(patronusText(character.patronus), character.editado("patronus")));
         index = row(index, "ficha.wand", marked(character.varitaTexto(), character.editado("varita")));
         index = row(index, "ficha.alias", marked(join(character.alias), character.editado("alias")));
         index = row(index, "ficha.location", location(character));
@@ -198,7 +198,6 @@ public final class FichaController extends BaseController implements RoutedScree
         index = row(index, "ficha.jobs", marked(join(character.puestos), character.editado("puestos")));
         index = row(index, "ficha.titles", marked(join(character.titulos), character.editado("titulos")));
         index = row(index, "ficha.description", character.descripcion);
-        index = row(index, "ficha.potterdbId", character.potterdbId);
         row(index, "ficha.updated", updated(character.actualizadoEn));
     }
 
@@ -434,6 +433,34 @@ public final class FichaController extends BaseController implements RoutedScree
             return "";
         }
         return marked(original, character.editado("nombre_original"));
+    }
+
+    /** Género en el idioma activo; un valor que no nombra hombre ni mujer se deja tal cual. */
+    private String genderText(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        String text = raw.toLowerCase(Locale.ROOT);
+        if (text.contains("female") || text.contains("woman") || text.contains("girl")) {
+            return i18n.t("filter.gender.female");
+        }
+        if (text.contains("male") || text.contains("man") || text.contains("boy")) {
+            return i18n.t("filter.gender.male");
+        }
+        return raw;
+    }
+
+    /** Patrónus conocido en el idioma activo; si no está en la lista, se deja el original. */
+    private String patronusText(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        String key = AnuarioController.patronusKey(raw);
+        if (key == null) {
+            return raw;
+        }
+        String label = i18n.t("patronus." + key);
+        return label.equals("patronus." + key) ? raw : label;
     }
 
     /** Lugar del personaje con sus coordenadas, que también vienen en la ficha. */

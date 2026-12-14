@@ -7,6 +7,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.TextField;
 import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
@@ -15,11 +17,13 @@ import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.io.IOException;
+import java.util.Objects;
 
 /**
- * Ajustes: idioma y tema con vista previa; los dos se aplican al elegirlos y se guardan en el
- * perfil (§6.2). Desde el shell ofrece «Cerrar sesión» y «Volver al anuario»; abierto desde la
- * portada es una ventana pequeña que solo se cierra.
+ * Ajustes: idioma, tema, servidor y token con vista previa. El idioma y el tema se aplican al
+ * elegirlos; la dirección y el token se guardan al salir del campo y al cerrar la pantalla (§6.2).
+ * Desde el shell ofrece «Cerrar sesión» y «Volver al anuario»; abierto desde la portada es una
+ * ventana pequeña que solo se cierra.
  */
 public final class AjustesController extends BaseController implements RoutedScreen {
 
@@ -27,6 +31,11 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML private Label languageLabel;
     @FXML private Label themeLabel;
     @FXML private Label hintLabel;
+    @FXML private Label serverLabel;
+    @FXML private Label urlLabel;
+    @FXML private Label tokenLabel;
+    @FXML private Label urlIcon;
+    @FXML private Label tokenIcon;
     @FXML private Label previewTitle;
     @FXML private Label previewHint;
     @FXML private Label previewColName;
@@ -36,36 +45,66 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML private Label previewRole2;
     @FXML private Label previewRole3;
     @FXML private ComboBox<String> languageBox;
+    @FXML private TextField urlField;
+    @FXML private PasswordField tokenField;
+    @FXML private TextField tokenShowField;
+    @FXML private Button showTokenButton;
     @FXML private ToggleButton lightButton;
     @FXML private ToggleButton darkButton;
     @FXML private ToggleGroup themeGroup;
     @FXML private Button logoutButton;
     @FXML private Button backButton;
-    @FXML private Button closeButton;
+    @FXML private javafx.scene.layout.HBox footerBar;
 
     /** Evita aplicar un cambio mientras el propio formulario se está rellenando. */
     private boolean filling;
 
+    /** {@code true} mientras el token se ve en claro. */
+    private boolean tokenVisible;
+
     /** Ventana pequeña abierta desde la portada: sin sesión que cerrar ni anuario al que volver. */
     private boolean standalone;
-
-    /** Cierre de la ventana pequeña; lo conecta la aplicación. */
-    private Runnable onClose = () -> { };
 
     /** Aviso de cambio de tema a la ventana principal; lo conecta la aplicación. */
     private Runnable onThemeChanged = () -> { };
 
     @FXML
-    /** Rellena idioma, tema y vista previa con los valores activos. */
+    /** Rellena idioma, tema, servidor y vista previa con los valores activos. */
     private void initialize() {
         filling = true;
         Ui.icon(logoutButton, "logout");
         Ui.icon(backButton, "home");
-        Ui.icon(closeButton, "close");
+        urlIcon.setGraphic(Icons.of("link", 14));
+        tokenIcon.setGraphic(Icons.of("key", 14));
+        Ui.tooltip(urlField, i18n, "tip.url");
+        Ui.tooltip(tokenField, i18n, "tip.token");
+        Ui.tooltip(tokenShowField, i18n, "tip.token");
+        Ui.tooltip(showTokenButton, i18n, "tip.showToken");
         Ui.tooltip(languageBox, i18n, "tip.language");
         Ui.tooltip(lightButton, i18n, "tip.theme");
         Ui.tooltip(darkButton, i18n, "tip.theme");
         languageBox.setConverter(languageConverter());
+        // El campo visible comparte el texto del oculto: se alternan sin copiar valores.
+        tokenShowField.textProperty().bindBidirectional(tokenField.textProperty());
+        urlField.setText(config.baseUrl());
+        tokenField.setText(config.token());
+        // La dirección y el token se guardan al salir del campo: no hay botón Guardar.
+        urlField.focusedProperty().addListener((observable, old, focused) -> {
+            if (!focused) {
+                storeServer();
+            }
+        });
+        tokenField.focusedProperty().addListener((observable, old, focused) -> {
+            if (!focused) {
+                storeServer();
+            }
+        });
+        tokenShowField.focusedProperty().addListener((observable, old, focused) -> {
+            if (!focused) {
+                storeServer();
+            }
+        });
+        Ui.icon(showTokenButton, "visibility");
         fillLanguages();
         fillTheme();
         applyTexts();
@@ -83,11 +122,6 @@ public final class AjustesController extends BaseController implements RoutedScr
     public void setStandalone(boolean standalone) {
         this.standalone = standalone;
         applyMode();
-    }
-
-    /** Conecta el cierre de la ventana pequeña. */
-    public void setOnClose(Runnable onClose) {
-        this.onClose = onClose;
     }
 
     /**
@@ -118,8 +152,9 @@ public final class AjustesController extends BaseController implements RoutedScr
         logoutButton.setManaged(!standalone);
         backButton.setVisible(!standalone);
         backButton.setManaged(!standalone);
-        closeButton.setVisible(standalone);
-        closeButton.setManaged(standalone);
+        // Abierta desde la portada no hay acciones de sesión: el pie no deja un hueco vacío.
+        footerBar.setVisible(!standalone);
+        footerBar.setManaged(!standalone);
     }
 
     @FXML
@@ -173,11 +208,26 @@ public final class AjustesController extends BaseController implements RoutedScr
     }
 
     @FXML
+    /** Alterna el token oculto y el visible sin perder lo escrito. */
+    private void toggleToken() {
+        tokenVisible = !tokenVisible;
+        tokenField.setVisible(!tokenVisible);
+        tokenField.setManaged(!tokenVisible);
+        tokenShowField.setVisible(tokenVisible);
+        tokenShowField.setManaged(tokenVisible);
+        Ui.icon(showTokenButton, tokenVisible ? "visibilityOff" : "visibility");
+        Ui.tooltip(showTokenButton, i18n, tokenVisible ? "tip.hideToken" : "tip.showToken");
+        Ui.accessible(showTokenButton, i18n.t(tokenVisible ? "tip.hideToken" : "tip.showToken"));
+        (tokenVisible ? tokenShowField : tokenField).requestFocus();
+    }
+
+    @FXML
     /** Pregunta antes de cerrar la sesión; si se cancela, no pasa nada. */
     private void logout() {
         if (nav == null) {
             return;
         }
+        storeServer();
         boolean confirmed = Ui.confirm(i18n, window(),
                 i18n.t("logout.header"), i18n.t("logout.body"));
         if (confirmed) {
@@ -188,15 +238,33 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML
     /** Vuelve a la ventana del anuario; solo existe cuando se abre desde el shell. */
     private void back() {
+        storeServer();
         if (nav != null) {
             nav.show(Destination.ANUARIO);
         }
     }
 
-    @FXML
-    /** Cierra la ventana pequeña abierta desde la portada. */
-    private void close() {
-        onClose.run();
+    /** Guarda la dirección y el token antes de que la X cierre la ventana pequeña. */
+    public void saveServerOnClose() {
+        storeServer();
+    }
+
+    /**
+     * Guarda la dirección y el token si han cambiado. Se llama al salir de cada campo y al cerrar
+     * la pantalla; si la escritura falla, se avisa sin cortar el resto.
+     */
+    private void storeServer() {
+        if (filling) {
+            return;
+        }
+        String url = urlField.getText() == null ? "" : urlField.getText();
+        String token = tokenField.getText() == null ? "" : tokenField.getText();
+        if (Objects.equals(url.trim(), config.baseUrl()) && Objects.equals(token, config.token())) {
+            return;
+        }
+        config.baseUrl(url);
+        config.token(token);
+        saveQuietly();
     }
 
     /** Rellena el desplegable con los doce idiomas y deja seleccionado el activo. */
@@ -218,6 +286,12 @@ public final class AjustesController extends BaseController implements RoutedScr
         languageLabel.setText(i18n.t("ajustes.language"));
         themeLabel.setText(i18n.t("ajustes.theme"));
         hintLabel.setText(i18n.t("ajustes.hint"));
+        serverLabel.setText(i18n.t("ajustes.server"));
+        urlLabel.setText(i18n.t("ajustes.url"));
+        tokenLabel.setText(i18n.t("ajustes.token"));
+        urlField.setPromptText(i18n.t("ajustes.urlPrompt"));
+        tokenField.setPromptText(i18n.t("ajustes.tokenPrompt"));
+        tokenShowField.setPromptText(i18n.t("ajustes.tokenPrompt"));
         previewTitle.setText(i18n.t("ajustes.preview"));
         previewHint.setText(i18n.t("ajustes.previewHint"));
         previewColName.setText(i18n.t("anuario.col.name"));
@@ -227,7 +301,6 @@ public final class AjustesController extends BaseController implements RoutedScr
         darkButton.setText(i18n.t("theme.dark"));
         logoutButton.setText(i18n.t("ajustes.logout"));
         backButton.setText(i18n.t("ajustes.back"));
-        closeButton.setText(i18n.t("ajustes.close"));
         previewRole1.setText(i18n.role("alumnado"));
         previewRole2.setText(i18n.role("alumnado"));
         previewRole3.setText(i18n.role("alumnado"));
@@ -235,9 +308,12 @@ public final class AjustesController extends BaseController implements RoutedScr
         Ui.accessible(languageBox, i18n.t("ajustes.language"));
         Ui.accessible(lightButton, i18n.t("theme.light"));
         Ui.accessible(darkButton, i18n.t("theme.dark"));
+        Ui.accessible(urlField, i18n.t("ajustes.url"));
+        Ui.accessible(tokenField, i18n.t("ajustes.token"));
         Ui.tooltip(logoutButton, i18n, "tip.logout");
         Ui.tooltip(backButton, i18n, "tip.backAnuario");
-        Ui.tooltip(closeButton, i18n, "tip.closeSettings");
+        Ui.tooltip(showTokenButton, i18n, tokenVisible ? "tip.hideToken" : "tip.showToken");
+        Ui.accessible(showTokenButton, i18n.t(tokenVisible ? "tip.hideToken" : "tip.showToken"));
         fillLanguages();
     }
 
@@ -256,7 +332,7 @@ public final class AjustesController extends BaseController implements RoutedScr
         };
     }
 
-    /** Guarda el idioma y el tema en el perfil; si falla, avisa sin cortar el cambio. */
+    /** Guarda idioma, tema, dirección y token en el perfil; si falla, avisa sin cortar el cambio. */
     private void saveQuietly() {
         try {
             config.save();

@@ -4,7 +4,9 @@ import com.dm2.anuario.desktop.i18n.I18n;
 import com.dm2.anuario.desktop.model.Character;
 import com.dm2.anuario.desktop.model.CharacterPage;
 import com.dm2.anuario.desktop.model.House;
+import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
@@ -14,7 +16,6 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContentDisplay;
-import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.TableColumn;
@@ -25,18 +26,27 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
-import javafx.util.StringConverter;
 
+import java.text.Collator;
+import java.text.Normalizer;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.FormatStyle;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Function;
 
-/** Anuario: tabla paginada con búsqueda, filtro por tipo de lista y orden por columna (§6.2). */
+/** Anuario: tabla paginada con búsqueda, filtro en ventana y orden por columna (§6.2). */
 public final class AnuarioController extends BaseController implements RoutedScreen, Refreshable {
 
     /** Casas del contrato cuando {@code GET /houses} no responde: el filtro nunca queda vacío. */
@@ -52,10 +62,16 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** Tope de páginas al traer la lista completa para los filtros que la API no admite. */
     private static final int MAX_FULL_PAGES = 100;
 
-    /** Tipos de filtro de la barra; el segundo control cambia según el elegido. */
-    private enum FilterType {
+    /**
+     * Patrónus reales de la saga, por nombre normalizado. Un valor de la base de datos solo cuenta
+     * si coincide entero con uno de estos; si mezcla dos animales o no es un animal, se descarta.
+     * Mayúsculas, espacios, paréntesis y años no importan.
+     */
+    private static final Map<String, String> PATRONUS_FORMS = patronusForms();
+
+    /** Grupos de filtro de la ventana; el calendario es el único que no tiene lista. */
+    enum FilterType {
         ROLE("anuario.role"),
-        SPECIES("ficha.species"),
         GENDER("ficha.gender"),
         PATRONUS("ficha.patronus"),
         UPDATED("filter.type.updated");
@@ -69,28 +85,25 @@ public final class AnuarioController extends BaseController implements RoutedScr
         }
 
         /** Nombre del tipo en el idioma activo. */
-        private String label(I18n i18n) {
+        String label(I18n i18n) {
             return i18n.t(labelKey);
         }
     }
 
     @FXML private TextField searchField;
     @FXML private VBox houseIndex;
-    @FXML private ComboBox<FilterType> filterType;
-    @FXML private ComboBox<String> filterValue;
-    @FXML private DatePicker filterDate;
+    @FXML private Button filterButton;
     @FXML private ComboBox<Integer> sizeBox;
     @FXML private TableView<Character> table;
     @FXML private TableColumn<Character, String> colNombre;
     @FXML private TableColumn<Character, String> colCasa;
     @FXML private TableColumn<Character, String> colRol;
-    @FXML private TableColumn<Character, String> colVivo;
     @FXML private TableColumn<Character, String> colEspecie;
-    @FXML private TableColumn<Character, String> colLugar;
     @FXML private TableColumn<Character, String> colActualizado;
     @FXML private Button searchButton;
     @FXML private Button clearSearchButton;
     @FXML private Button newButton;
+    @FXML private Button reportButton;
     @FXML private Button refreshButton;
     @FXML private Button prevButton;
     @FXML private Button nextButton;
@@ -107,7 +120,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** Página pedida al servidor; empieza en 1. */
     private int page = 1;
 
-    /** Tamaño de página elegido en el desplegable. */
+    /** Tamaño de página elegido en el desplegable; empieza en 25. */
     private int size = 25;
 
     /** Total de páginas que informó el servidor. */
@@ -125,11 +138,27 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** La primera carga ya terminó; hasta entonces no se muestran totales. */
     private boolean ready;
 
-    /** Evita que rellenar los filtros dispare otra búsqueda en cascada. */
+    /** Evita que rellenar el índice de casas dispare otra búsqueda en cascada. */
     private boolean suppressFilters;
 
     /** Casa elegida en el índice; vacío es «Todas» y {@link #NO_HOUSE} es «Sin casa». */
     private String selectedHouse = "";
+
+    /** Filtros activos por grupo: un valor por grupo; sin clave, ese grupo no filtra. */
+    private final Map<FilterType, String> activeValues = new EnumMap<>(FilterType.class);
+
+    /** Día activo del filtro de actualización; {@code null} si no se filtra por fecha. */
+    private LocalDate activeDate;
+
+    /** Lista completa sin filtros, solo para calcular las opciones de la ventana. */
+    private List<Character> optionRows;
+
+    /** Opciones ya calculadas: abrir la ventana no pide ni calcula nada. */
+    private final ObjectProperty<Map<FilterType, List<FiltrosDialog.Option>>> filterOptions =
+            new SimpleObjectProperty<>(Map.of());
+
+    /** Hay una carga de opciones en segundo plano: no se lanza otra. */
+    private boolean prefetching;
 
     /** Todas las filas de la búsqueda actual, para los filtros que la API no admite. */
     private List<Character> fullRows;
@@ -143,17 +172,29 @@ public final class AnuarioController extends BaseController implements RoutedScr
     @FXML
     /** Monta columnas, filtros y tabla; al final carga las casas y la primera página. */
     private void initialize() {
-        columns.addAll(List.of(colNombre, colCasa, colRol, colVivo, colEspecie, colLugar, colActualizado));
+        columns.addAll(List.of(colNombre, colCasa, colRol, colEspecie, colActualizado));
         prepareAccessibility();
 
         bindColumn(colNombre, c -> c.nombre);
         bindColumn(colCasa, c -> i18n.house(c.casa));
         // Sin rol asignado se dice «sin rol», igual que en la ficha: la raya ocultaba el dato.
         bindColumn(colRol, c -> i18n.role(c.rol));
-        bindColumn(colVivo, c -> vital(c.vivo));
         bindColumn(colEspecie, c -> Ui.orDash(c.especie));
-        bindColumn(colLugar, c -> Ui.orDash(c.nombreLugar));
         bindColumn(colActualizado, c -> updated(c.actualizadoEn));
+
+        // La API solo ordena por nombre, slug y fecha: esas tres columnas no ofrecen orden.
+        colCasa.setSortable(false);
+        colRol.setSortable(false);
+        colEspecie.setSortable(false);
+        colNombre.setCellFactory(column -> new javafx.scene.control.TableCell<>() {
+            /** Muestra el nombre completo al pasar el ratón por encima. */
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                setTooltip(empty || item == null || item.isBlank() ? null : new javafx.scene.control.Tooltip(item));
+            }
+        });
 
         table.setItems(items);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -188,15 +229,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
             }
         });
 
-        filterType.setConverter(filterTypeConverter());
-        filterType.getItems().setAll(FilterType.values());
-        filterType.setValue(FilterType.ROLE);
-        filterType.setOnAction(event -> typeChanged());
-        filterValue.setConverter(valueConverter());
-        filterDate.setPromptText(i18n.t("filter.datePrompt"));
-        filterValue.setOnAction(event -> filterChanged());
-        filterDate.setOnAction(event -> filterChanged());
-        fillValues(null);
+        paintFilter();
         houseIndex.setAccessibleText(i18n.t("anuario.houses"));
 
         searchField.setOnAction(event -> search());
@@ -211,6 +244,9 @@ public final class AnuarioController extends BaseController implements RoutedScr
         loadHouses();
         ready = true;
         load();
+        // Las opciones quedan calculadas antes de que nadie abra la ventana de filtros.
+        publishOptions();
+        prefetchOptions();
     }
 
     /** Iconos, tooltips y textos accesibles de los controles de la pantalla. */
@@ -218,20 +254,22 @@ public final class AnuarioController extends BaseController implements RoutedScr
         Ui.icon(searchButton, "search");
         Ui.icon(clearSearchButton, "close");
         Ui.icon(newButton, "add");
+        Ui.icon(reportButton, "download");
         Ui.icon(refreshButton, "refresh");
         Ui.icon(prevButton, "chevronLeft");
         Ui.icon(nextButton, "chevronRight");
+        Ui.icon(filterButton, "filter");
 
         Ui.tooltip(searchButton, i18n, "tip.search");
         Ui.tooltip(clearSearchButton, i18n, "tip.clearSearch");
         Ui.accessible(clearSearchButton, i18n.t("tip.clearSearch"));
         Ui.tooltip(newButton, i18n, "tip.new");
+        Ui.tooltip(reportButton, i18n, "tip.report");
+        Ui.accessible(reportButton, i18n.t("anuario.report"));
         Ui.tooltip(refreshButton, i18n, "tip.refresh");
         Ui.tooltip(prevButton, i18n, "tip.prev");
         Ui.tooltip(nextButton, i18n, "tip.next");
-        Ui.tooltip(filterType, i18n, "anuario.filterType");
-        Ui.tooltip(filterValue, i18n, "anuario.filterType");
-        Ui.tooltip(filterDate, i18n, "filter.datePrompt");
+        Ui.tooltip(filterButton, i18n, "filters.title");
         Ui.tooltip(sizeBox, i18n, "tip.pageSize");
         Ui.tooltip(searchField, i18n, "tip.searchField");
 
@@ -239,8 +277,6 @@ public final class AnuarioController extends BaseController implements RoutedScr
         Ui.accessible(searchButton, i18n.t("tip.search"));
         Ui.accessible(refreshButton, i18n.t("tip.refresh"));
         Ui.accessible(newButton, i18n.t("tip.new"));
-        Ui.accessible(filterType, i18n.t("anuario.filterType"));
-        Ui.accessible(filterDate, i18n.t("filter.datePrompt"));
         Ui.accessible(sizeBox, i18n.t("tip.pageSize"));
         Ui.accessible(prevButton, i18n.t("tip.prev"));
         Ui.accessible(nextButton, i18n.t("tip.next"));
@@ -302,7 +338,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
     }
 
     @FXML
-    /** Alta: el editor se abre sin personaje y con el slug editable. */
+    /** Alta: el editor se abre vacío, sin personaje. */
     private void newCharacter() {
         nav.showEditor(null);
     }
@@ -314,6 +350,64 @@ public final class AnuarioController extends BaseController implements RoutedScr
         // La recarga manual descarta la lista guardada: puede haber cambiado en el servidor.
         fullKey = null;
         load();
+        prefetchOptions();
+    }
+
+    /**
+     * Genera el informe de la búsqueda actual en PDF y lo guarda donde elija la persona. Trae todas
+     * las filas de la búsqueda, no solo la página visible, y aplica los mismos filtros de la tabla.
+     */
+    @FXML
+    private void downloadReport() {
+        if (busy) {
+            return;
+        }
+        busy = true;
+        setBusy(true);
+        String q = searchText();
+        String house = houseParameter();
+        String role = serverRole();
+        String sort = sortParameter();
+        boolean local = localMode();
+        String summary = filterSummary();
+        String filters = i18n.t("anuario.filter").equals(summary)
+                ? i18n.t("report.noFilters") : summary;
+        String generated = java.time.LocalDateTime.now().format(DateTimeFormatter
+                .ofPattern("dd/MM/yyyy HH:mm", Locale.of(i18n.language())));
+
+        Map<String, String> texts = new LinkedHashMap<>();
+        texts.put("title", i18n.t("report.title"));
+        texts.put("subtitle", i18n.t("report.subtitle", generated));
+        texts.put("filters", i18n.t("report.filters", filters));
+        texts.put("footer", i18n.t("report.footer"));
+        texts.put("colNombre", i18n.t("anuario.col.name"));
+        texts.put("colCasa", i18n.t("anuario.col.house"));
+        texts.put("colRol", i18n.t("anuario.col.role"));
+        texts.put("colEspecie", i18n.t("anuario.col.species"));
+        texts.put("colActualizado", i18n.t("anuario.col.updated"));
+
+        Async.run(() -> {
+            List<Character> rows = fetchAll(q, house, role, sort);
+            if (local) {
+                rows = rows.stream().filter(this::matches).toList();
+            }
+            List<InformePdf.Fila> data = new ArrayList<>();
+            for (Character character : rows) {
+                data.add(new InformePdf.Fila(Ui.orDash(character.nombre), i18n.house(character.casa),
+                        i18n.role(character.rol), Ui.orDash(character.especie),
+                        updated(character.actualizadoEn)));
+            }
+            texts.put("total", i18n.t("report.total", data.size()));
+            return InformePdf.build(data, texts);
+        }, bytes -> {
+            busy = false;
+            setBusy(false);
+            Ui.saveFile(i18n, window(), "informe-anuario.pdf", bytes);
+        }, error -> {
+            busy = false;
+            setBusy(false);
+            Ui.error(i18n, window(), error);
+        });
     }
 
     /** Editar el seleccionado; también se invoca con Ctrl+E desde el shell. */
@@ -353,6 +447,130 @@ public final class AnuarioController extends BaseController implements RoutedScr
     @Override
     public void onShown(Route route) {
         // La pantalla se construye de nuevo al volver del editor o de la ficha.
+        paintFilter();
+        publishOptions();
+    }
+
+    /** Abre la ventana al instante: las opciones ya están calculadas y no se pide nada. */
+    @FXML
+    private void openFilters() {
+        FiltrosDialog.show(i18n, window(), filterOptions, activeValues, activeDate)
+                .ifPresent(this::applyFilter);
+    }
+
+    /** Recalcula las opciones de la ventana, en el orden fijo de los grupos. */
+    private void publishOptions() {
+        Map<FilterType, List<FiltrosDialog.Option>> options = new EnumMap<>(FilterType.class);
+        options.put(FilterType.ROLE, roleOptions());
+        options.put(FilterType.GENDER, genderOptions());
+        options.put(FilterType.PATRONUS, patronusOptions());
+        options.put(FilterType.UPDATED, List.of());
+        filterOptions.set(Collections.unmodifiableMap(options));
+    }
+
+    /**
+     * Trae la lista completa sin filtros en segundo plano, solo para calcular las opciones. No
+     * toca el indicador ni bloquea la pantalla, y no se repite si ya está en marcha.
+     */
+    private void prefetchOptions() {
+        if (prefetching) {
+            return;
+        }
+        prefetching = true;
+        Async.run(() -> fetchAll("", null, null, null), rows -> {
+            prefetching = false;
+            optionRows = rows;
+            publishOptions();
+        }, error -> prefetching = false);
+    }
+
+    /** Roles del contrato con su nombre traducido, en el orden del contrato. */
+    private List<FiltrosDialog.Option> roleOptions() {
+        List<FiltrosDialog.Option> roles = new ArrayList<>();
+        for (String role : Character.ROLES) {
+            roles.add(new FiltrosDialog.Option(role, i18n.role(role)));
+        }
+        return roles;
+    }
+
+    /** Solo tres opciones de género: hombre, mujer y sin género. */
+    private List<FiltrosDialog.Option> genderOptions() {
+        return List.of(
+                new FiltrosDialog.Option("male", i18n.t("filter.gender.male")),
+                new FiltrosDialog.Option("female", i18n.t("filter.gender.female")),
+                new FiltrosDialog.Option(NO_GENDER, i18n.t("filter.gender.none")));
+    }
+
+    /** Patrónus reales que aparecen en el anuario, sin duplicados y en orden alfabético. */
+    private List<FiltrosDialog.Option> patronusOptions() {
+        if (optionRows == null) {
+            return List.of();
+        }
+        Map<String, FiltrosDialog.Option> byKey = new LinkedHashMap<>();
+        for (Character character : optionRows) {
+            String key = patronusKey(character.patronus);
+            if (key != null) {
+                byKey.putIfAbsent(key, new FiltrosDialog.Option(key, patronusLabel(key)));
+            }
+        }
+        List<FiltrosDialog.Option> options = new ArrayList<>(byKey.values());
+        Collator collator = Collator.getInstance(Locale.of(i18n.language()));
+        collator.setStrength(Collator.PRIMARY);
+        options.sort((first, second) -> collator.compare(first.label(), second.label()));
+        return options;
+    }
+
+    /** Aplica todos los filtros elegidos a la vez y recarga desde la primera página. */
+    private void applyFilter(FiltrosDialog.Choice choice) {
+        activeValues.clear();
+        if (choice.values() != null) {
+            activeValues.putAll(choice.values());
+        }
+        activeDate = choice.date();
+        paintFilter();
+        page = 1;
+        load();
+    }
+
+    /** El botón de filtro muestra el filtro activo, o solo «Filtrar» si no hay ninguno. */
+    private void paintFilter() {
+        String text = filterSummary();
+        filterButton.setText(text);
+        filterButton.setAccessibleText(i18n.t("filters.title") + ": " + text);
+    }
+
+    /** Resumen de los filtros activos, o «Filtrar» si no hay ninguno. */
+    private String filterSummary() {
+        List<String> parts = new ArrayList<>();
+        String role = activeValue(FilterType.ROLE);
+        if (!role.isEmpty()) {
+            parts.add(i18n.role(role));
+        }
+        String gender = activeValue(FilterType.GENDER);
+        if (!gender.isEmpty()) {
+            parts.add(genderLabel(gender));
+        }
+        String patronus = activeValue(FilterType.PATRONUS);
+        if (!patronus.isEmpty()) {
+            parts.add(patronusLabel(patronus));
+        }
+        if (activeDate != null) {
+            parts.add(dateLabel(activeDate));
+        }
+        return parts.isEmpty() ? i18n.t("anuario.filter") : String.join(" · ", parts);
+    }
+
+    /** Valor activo de un grupo; vacío si ese grupo no filtra. */
+    private String activeValue(FilterType type) {
+        String value = activeValues.get(type);
+        return value == null ? "" : value;
+    }
+
+    /** Día del filtro en formato corto del idioma activo. */
+    private String dateLabel(LocalDate value) {
+        return DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
+                .withLocale(Locale.of(i18n.language()))
+                .format(value);
     }
 
     /** Casas del servidor; si no responde se usan las cuatro del contrato para no bloquear. */
@@ -428,12 +646,6 @@ public final class AnuarioController extends BaseController implements RoutedScr
         }
     }
 
-    /** Vivo, fallecido o desconocido, con los mismos textos que la ficha. */
-    private String vital(Boolean vivo) {
-        return vivo == null ? i18n.t("ficha.unknown")
-                : i18n.t(vivo ? "ficha.alive" : "ficha.dead");
-    }
-
     /** Fecha de la tabla en formato corto del idioma activo; sin fecha legible, una raya. */
     private String updated(String value) {
         if (value == null || value.isBlank()) {
@@ -470,28 +682,27 @@ public final class AnuarioController extends BaseController implements RoutedScr
     }
 
     /**
-     * El servidor solo filtra por texto, casa y rol. Los demás tipos, «Otros» y «Sin casa» se
+     * El servidor solo filtra por texto, casa y rol. Los demás grupos, «Otros» y «Sin casa» se
      * resuelven en el escritorio con la lista completa.
      */
     private boolean localMode() {
-        if (NO_HOUSE.equals(selectedHouse)) {
+        if (NO_HOUSE.equals(selectedHouse) || activeDate != null) {
             return true;
         }
-        String value = filterValue.getValue();
-        if (filterType.getValue() != FilterType.ROLE) {
+        if (!activeValue(FilterType.GENDER).isEmpty()
+                || !activeValue(FilterType.PATRONUS).isEmpty()) {
             return true;
         }
-        return "otros".equalsIgnoreCase(value == null ? "" : value);
+        return "otros".equalsIgnoreCase(activeValue(FilterType.ROLE));
     }
 
-    /** Rol que se pide al servidor; vacío y «Otros» se filtran en el escritorio. */
+    /** Rol que se pide al servidor; «Otros» y los demás grupos se filtran en el escritorio. */
     private String serverRole() {
-        String value = filterValue.getValue();
-        if (filterType.getValue() != FilterType.ROLE || value == null || value.isBlank()
-                || "otros".equalsIgnoreCase(value)) {
+        String role = activeValue(FilterType.ROLE);
+        if (role.isEmpty() || "otros".equalsIgnoreCase(role)) {
             return null;
         }
-        return value;
+        return role;
     }
 
     /** Texto del buscador. */
@@ -519,7 +730,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** Lista completa en memoria y filtrado local; se guarda para no repetir las peticiones. */
     private void loadLocal() {
         String sort = sortParameter();
-        String key = searchText() + "\u0000" + selectedHouse + "\u0000" + serverRole() + "\u0000" + sort;
+        String key = cacheKey(searchText(), selectedHouse, serverRole(), sort);
         if (fullRows != null && key.equals(fullKey)) {
             busy = false;
             setBusy(false);
@@ -535,6 +746,11 @@ public final class AnuarioController extends BaseController implements RoutedScr
             applyLocal();
             loadPending();
         }, this::failed);
+    }
+
+    /** Clave de la lista completa: si la consulta coincide, la lista guardada sirve tal cual. */
+    private String cacheKey(String q, String house, String role, String sort) {
+        return q + "\u0000" + house + "\u0000" + role + "\u0000" + sort;
     }
 
     /** Recorre las páginas de 100 en 100 hasta traer la búsqueda completa. */
@@ -555,9 +771,23 @@ public final class AnuarioController extends BaseController implements RoutedScr
     private void failed(Throwable error) {
         busy = false;
         setBusy(false);
+        // Sin conexión no es «ningún resultado»: la tabla lo dice para no confundir.
+        items.clear();
+        page = 1;
+        pages = 1;
+        total = 0;
+        pageLabel.setText(i18n.t("anuario.page", 1, 1));
         totalLabel.setText("—");
+        placeholder(i18n.t("status.offline"));
         Ui.error(i18n, window(), error);
         loadPending();
+    }
+
+    /** Texto que se ve cuando la tabla no tiene filas. */
+    private void placeholder(String text) {
+        Label label = new Label(text);
+        label.getStyleClass().add("muted");
+        table.setPlaceholder(label);
     }
 
     /** Si llegó otra búsqueda mientras se cargaba, se lanza ahora con los filtros actuales. */
@@ -570,10 +800,15 @@ public final class AnuarioController extends BaseController implements RoutedScr
 
     /** Vuelca la página del servidor en la tabla y actualiza contadores y botones. */
     private void applyPage(CharacterPage result) {
+        placeholder(i18n.t("anuario.empty"));
         items.setAll(result.items());
-        page = result.page();
-        if (result.size() > 0) {
-            size = result.size();
+        // Si mientras cargaba se pidió otra página, otro tamaño o una búsqueda, manda lo pedido:
+        // la respuesta que llega es de la consulta anterior y no debe pisar la nueva.
+        if (!reloadPending) {
+            page = result.page();
+            if (result.size() > 0) {
+                size = result.size();
+            }
         }
         pages = result.pages();
         total = result.total();
@@ -583,7 +818,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
 
     /** Aplica los filtros locales sobre la lista completa y pagina el resultado. */
     private void applyLocal() {
-        fillValues(filterValue.getValue());
+        placeholder(i18n.t("anuario.empty"));
         List<Character> rows = fullRows.stream().filter(this::matches).toList();
         total = rows.size();
         pages = Math.max(1, (int) Math.ceil((double) total / size));
@@ -608,32 +843,35 @@ public final class AnuarioController extends BaseController implements RoutedScr
         nextButton.setDisable(page >= pages);
     }
 
-    /** ¿Cumple la ficha los filtros que se resuelven en el escritorio? */
+    /** ¿Cumple la ficha todos los filtros activos? Cada grupo se combina con los demás. */
     private boolean matches(Character character) {
         if (NO_HOUSE.equals(selectedHouse) && character.casa != null && !character.casa.isBlank()) {
             return false;
         }
-        FilterType type = filterType.getValue() == null ? FilterType.ROLE : filterType.getValue();
-        String value = filterValue.getValue() == null ? "" : filterValue.getValue();
-        return switch (type) {
-            case ROLE -> value.isBlank() || ("otros".equalsIgnoreCase(value)
-                    ? other(character)
-                    : value.equalsIgnoreCase(character.rol));
-            case SPECIES -> value.isBlank() || value.equalsIgnoreCase(character.especie);
-            case GENDER -> value.isBlank()
-                    || (NO_GENDER.equals(value)
-                            ? character.genero == null || character.genero.isBlank()
-                            : value.equalsIgnoreCase(character.genero));
-            case PATRONUS -> value.isBlank() || value.equalsIgnoreCase(character.patronus);
-            case UPDATED -> filterDate.getValue() == null
-                    || filterDate.getValue().equals(updatedDate(character));
-        };
+        String role = activeValue(FilterType.ROLE);
+        if (!role.isEmpty() && !("otros".equalsIgnoreCase(role)
+                ? other(character) : role.equalsIgnoreCase(character.rol))) {
+            return false;
+        }
+        String gender = activeValue(FilterType.GENDER);
+        if (!gender.isEmpty() && !gender.equals(genderKey(character.genero))) {
+            return false;
+        }
+        String patronus = activeValue(FilterType.PATRONUS);
+        if (!patronus.isEmpty() && !patronus.equals(patronusKey(character.patronus))) {
+            return false;
+        }
+        return activeDate == null || activeDate.equals(updatedDate(character));
     }
 
-    /** «Otros» es quien no es profesorado ni alumnado, incluidos los que no tienen rol. */
+    /**
+     * «Otros» es quien no es profesorado ni alumnado, incluidos los que no tienen rol. El servidor
+     * guarda ese grupo como {@code resto}; los dos nombres cuentan igual.
+     */
     private boolean other(Character character) {
         return character.rol == null || character.rol.isBlank()
-                || "otros".equalsIgnoreCase(character.rol);
+                || "otros".equalsIgnoreCase(character.rol)
+                || "resto".equalsIgnoreCase(character.rol);
     }
 
     /** Día local de la última actualización; {@code null} si la fecha no se puede leer. */
@@ -649,14 +887,6 @@ public final class AnuarioController extends BaseController implements RoutedScr
         }
     }
 
-    /** Cambiar un filtro reinicia la paginación (salvo mientras se rellenan las listas). */
-    private void filterChanged() {
-        if (ready && !suppressFilters) {
-            page = 1;
-            load();
-        }
-    }
-
     /** Bloquea la pantalla y muestra el indicador mientras hay una petición en vuelo. */
     private void setBusy(boolean value) {
         spinner.setVisible(value);
@@ -664,12 +894,14 @@ public final class AnuarioController extends BaseController implements RoutedScr
         searchButton.setDisable(value);
         refreshButton.setDisable(value);
         newButton.setDisable(value);
+        reportButton.setDisable(value);
         clearSearchButton.setDisable(value);
         sizeBox.setDisable(value);
         houseIndex.setDisable(value);
-        filterType.setDisable(value);
-        filterValue.setDisable(value);
-        filterDate.setDisable(value);
+        filterButton.setDisable(value);
+        // Los botones de página también: pulsar dos veces seguidas perdía el segundo clic.
+        prevButton.setDisable(value || page <= 1);
+        nextButton.setDisable(value || page >= pages);
     }
 
     /** Ventana de la tabla, dueña de los diálogos de error. */
@@ -677,113 +909,94 @@ public final class AnuarioController extends BaseController implements RoutedScr
         return table.getScene() == null ? null : table.getScene().getWindow();
     }
 
-    /** El tipo de filtro se muestra con su nombre traducido. */
-    private StringConverter<FilterType> filterTypeConverter() {
-        return new StringConverter<>() {
-            /** Nombre del tipo en el idioma activo. */
-            @Override
-            public String toString(FilterType value) {
-                return value == null ? "" : value.label(i18n);
-            }
-
-            /** El desplegable no es editable: el tipo ya está elegido. */
-            @Override
-            public FilterType fromString(String text) {
-                return filterType.getValue();
-            }
-        };
+    /** Nombre visible de un patrónus; si falta la traducción, el nombre interno. */
+    private String patronusLabel(String key) {
+        String label = i18n.t("patronus." + key);
+        return label.equals("patronus." + key) ? key : label;
     }
 
-    /** El valor del filtro se muestra traducido cuando es un rol o «sin género». */
-    private StringConverter<String> valueConverter() {
-        return new StringConverter<>() {
-            /** «Todos» para el vacío, el rol traducido y «sin género». */
-            @Override
-            public String toString(String value) {
-                return label(value);
-            }
-
-            /** El desplegable no es editable: el valor ya es el canónico. */
-            @Override
-            public String fromString(String text) {
-                return text == null ? "" : text.trim();
-            }
-        };
-    }
-
-    /** Texto visible de un valor del filtro. */
-    private String label(String value) {
-        if (value == null || value.isEmpty()) {
-            return i18n.t("filter.any");
+    /** Nombre visible de un género. */
+    private String genderLabel(String value) {
+        if ("male".equals(value)) {
+            return i18n.t("filter.gender.male");
         }
-        if (NO_GENDER.equals(value)) {
-            return i18n.t("filter.gender.none");
+        if ("female".equals(value)) {
+            return i18n.t("filter.gender.female");
         }
-        return filterType.getValue() == FilterType.ROLE ? i18n.role(value) : value;
-    }
-
-    /** Cambiar el tipo reinicia el valor, rellena el segundo control y vuelve a buscar. */
-    private void typeChanged() {
-        fillValues(null);
-        filterChanged();
+        return i18n.t("filter.gender.none");
     }
 
     /**
-     * Rellena el segundo control con los valores del tipo elegido: roles, especies, géneros y
-     * patrónus que existen, o el calendario para la fecha. Conserva el valor si sigue en la lista.
+     * Género normalizado a los tres valores de la ventana. Los datos de origen traen frases
+     * («Female (likely)», «At least one male»); lo que no nombra hombre ni mujer es «sin género».
      */
-    private void fillValues(String selected) {
-        FilterType type = filterType.getValue();
-        List<String> values = new ArrayList<>();
-        values.add("");
-        switch (type) {
-            case ROLE -> values.addAll(Character.ROLES);
-            case SPECIES -> {
-                Set<String> species = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-                species.addAll(EditorController.SPECIES);
-                for (Character character : dataRows()) {
-                    if (character.especie != null && !character.especie.isBlank()) {
-                        species.add(character.especie.trim());
-                    }
-                }
-                values.addAll(species);
-            }
-            case GENDER -> {
-                values.add(NO_GENDER);
-                values.addAll(distinct(character -> character.genero));
-            }
-            case PATRONUS -> values.addAll(distinct(character -> character.patronus));
-            case UPDATED -> {
-                // La fecha se elige en el calendario: no hay lista de valores.
+    static String genderKey(String raw) {
+        if (raw == null) {
+            return NO_GENDER;
+        }
+        String text = raw.toLowerCase(Locale.ROOT);
+        if (text.contains("female") || text.contains("woman") || text.contains("girl")) {
+            return "female";
+        }
+        if (text.contains("male") || text.contains("man") || text.contains("boy")) {
+            return "male";
+        }
+        return NO_GENDER;
+    }
+
+    /**
+     * Patrónus normalizado a su animal, o {@code null} si no es un patrónus conocido. Se quitan
+     * años, paréntesis y signos, y cada trozo tiene que ser exactamente un animal de la lista:
+     * un valor con dos animales distintos no se puede asignar a uno solo y se descarta.
+     */
+    static String patronusKey(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String text = Normalizer.normalize(raw.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .replaceAll("\\d+", " ")
+                .replaceAll("[^a-z ]+", "|");
+        Set<String> keys = new LinkedHashSet<>();
+        for (String piece : text.split("\\|")) {
+            String clean = piece
+                    .replaceAll("\\b(patronus|form|corporeal|unknown|giant|sized|likely|possibly"
+                            + "|maybe|non|the|an|a|of|is|with|and)\\b", " ")
+                    .replaceAll("\\s+", " ")
+                    .trim();
+            String key = PATRONUS_FORMS.get(clean);
+            if (key != null) {
+                keys.add(key);
             }
         }
-        boolean dateOnly = type == FilterType.UPDATED;
-        suppressFilters = true;
-        filterValue.getItems().setAll(values);
-        filterValue.setValue(!dateOnly && values.contains(selected) ? selected : "");
-        filterValue.setVisible(!dateOnly);
-        filterValue.setManaged(!dateOnly);
-        filterDate.setVisible(dateOnly);
-        filterDate.setManaged(dateOnly);
-        suppressFilters = false;
-        Ui.accessible(filterValue, type.label(i18n));
+        return keys.size() == 1 ? keys.iterator().next() : null;
     }
 
-    /** Datos ya cargados con los que se completan los desplegables; vacío mientras no llegan. */
-    private List<Character> dataRows() {
-        return fullRows == null ? List.of() : fullRows;
+    /** Animales de patrónus que existen en la saga, con los alias que usan los datos. */
+    private static Map<String, String> patronusForms() {
+        Map<String, String> forms = new LinkedHashMap<>();
+        forms.put("stag", "stag");
+        forms.put("doe", "doe");
+        forms.put("hind", "doe");
+        forms.put("otter", "otter");
+        forms.put("jack russell terrier", "terrier");
+        forms.put("jack russell", "terrier");
+        forms.put("terrier", "terrier");
+        forms.put("phoenix", "phoenix");
+        forms.put("cat", "cat");
+        forms.put("wolf", "wolf");
+        forms.put("dog", "dog");
+        forms.put("hound", "dog");
+        forms.put("hare", "hare");
+        forms.put("jack rabbit", "hare");
+        forms.put("swan", "swan");
+        forms.put("lynx", "lynx");
+        forms.put("boar", "boar");
+        forms.put("fox", "fox");
+        forms.put("horse", "horse");
+        forms.put("mare", "horse");
+        forms.put("weasel", "weasel");
+        forms.put("goat", "goat");
+        return Map.copyOf(forms);
     }
-
-    /** Valores distintos y ordenados de un campo de texto, sin los vacíos. */
-    private List<String> distinct(Function<Character, String> field) {
-        Set<String> values = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        for (Character character : dataRows()) {
-            String value = field.apply(character);
-            if (value != null && !value.isBlank()) {
-                values.add(value.trim());
-            }
-        }
-        return new ArrayList<>(values);
-    }
-
 }

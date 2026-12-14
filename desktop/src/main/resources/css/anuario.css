@@ -1,10 +1,11 @@
 /* Anuario Digital · identidad pergamino (#F5EFE1), tinta (#1B1B1B) y dorado (#B08D57). */
 
-/* Familias con respaldo: latino, cirílico, chino y japonés. La primera instalada se usa y
-   JavaFX completa los glifos que falten con las fuentes del sistema. */
+/* Tipografía única de la app: Alegreya Sans va incrustada en /fonts, así que no depende de lo
+   que haya instalado. Los caracteres que la fuente no tiene (chino, japonés) salen de las
+   familias de respaldo del sistema. */
 .root {
-    -fx-font-family: "Inter", "Segoe UI", "Noto Sans", "Microsoft YaHei UI", "Yu Gothic UI",
-            "Meiryo UI", "Malgun Gothic", "Arial Unicode MS", "System";
+    -fx-font-family: "Alegreya Sans", "Segoe UI", "Noto Sans", "Microsoft YaHei UI",
+            "Yu Gothic UI", "Meiryo UI", "Malgun Gothic", "Arial Unicode MS", "System";
     -fx-font-size: 14px;
     -fx-text-fill: #1B1B1B;
 }
@@ -221,6 +222,24 @@
     -fx-border-width: 2;
 }
 
+/* La flecha del desplegable usa el mismo papel que el campo, también en los editables. */
+.combo-box .arrow-button,
+.combo-box-base .arrow-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.combo-box .arrow,
+.combo-box-base .arrow {
+    -fx-background-color: #4A4436;
+}
+
+.combo-box-base > .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 8 4 8 12;
+}
+
 .combo-box .list-cell {
     -fx-text-fill: #1B1B1B;
     -fx-background-color: #FFFDF7;
@@ -241,6 +260,7 @@
 .date-picker .text-field {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
+    -fx-prompt-text-fill: #8C8474;
 }
 
 .date-picker .arrow-button {
@@ -644,7 +664,6 @@
 
 .code-area,
 .vars-area {
-    -fx-font-family: "Consolas";
     -fx-font-size: 12px;
 }
 
@@ -913,6 +932,28 @@
     -fx-fill: #6B6252;
 }
 
+/* Token de acceso en Ajustes: el ojo vive dentro del campo y el texto deja libre su hueco. */
+.token-box .text-field,
+.token-box .password-field {
+    -fx-padding: 8 40 8 12;
+}
+
+/* Los puntos de la contraseña son un carácter de la fuente y en este tipo salen enormes:
+   el oculto usa la letra del sistema, con puntos de tamaño normal. El aviso y el campo
+   visible conservan la tipografía de la app. Vale para el token de Ajustes y para el
+   campo de contraseña del inicio de sesión. */
+.token-box .password-field,
+.password-row .password-field {
+    -fx-font-family: "System";
+    -fx-font-size: 13px;
+}
+
+.token-box .password-field .prompt-text,
+.password-row .password-field .prompt-text {
+    -fx-font-family: "Alegreya Sans", "Segoe UI", "Noto Sans", "System";
+    -fx-font-size: 13px;
+}
+
 /* --- Diálogos y avisos ------------------------------------------------------- */
 
 .ajustes-root {
@@ -926,8 +967,8 @@
     -fx-border-radius: 16;
     -fx-border-width: 1;
     -fx-padding: 0 0 4 0;
-    -fx-font-family: "Inter", "Segoe UI", "Noto Sans", "Microsoft YaHei UI", "Yu Gothic UI",
-            "Meiryo UI", "Malgun Gothic", "Arial Unicode MS", "System";
+    -fx-font-family: "Alegreya Sans", "Segoe UI", "Noto Sans", "Microsoft YaHei UI",
+            "Yu Gothic UI", "Meiryo UI", "Malgun Gothic", "Arial Unicode MS", "System";
 }
 
 .dialog-pane > .header-panel {
@@ -1067,14 +1108,10 @@
     -fx-border-width: 2;
 }
 
-.segmented .segment-left {
-    -fx-background-radius: 8 0 0 8;
-    -fx-border-radius: 8 0 0 8;
-}
-
+.segmented .segment-left,
 .segmented .segment-right {
-    -fx-background-radius: 0 8 8 0;
-    -fx-border-radius: 0 8 8 0;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
 }
 
 .preview-panel {
@@ -1169,4 +1206,124 @@
     -fx-text-fill: #1B1B1B;
     -fx-font-size: 13.5px;
     -fx-line-spacing: 5px;
+}
+
+/* --- Chips de filtro, tarjetas de ayuda y campos con icono ------------------- */
+
+/* Lista de la ventana de filtros: se desplaza dentro de la ventana y no estira el diálogo. */
+.filters-scroll,
+.filters-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.filters-scroll {
+    -fx-padding: 0 4 0 0;
+    -fx-background-insets: 0;
+}
+
+.filters-scroll .scroll-bar:vertical {
+    -fx-background-color: transparent;
+}
+
+/* Opción de filtro: una celda de la rejilla, del mismo tamaño que sus vecinas. */
+.chip {
+    -fx-background-color: #EFE6D2;
+    -fx-background-radius: 8;
+    -fx-border-color: #D6C9AC;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 7 12 7 12;
+    -fx-text-fill: #1B1B1B;
+    -fx-font-size: 13px;
+    -fx-cursor: hand;
+}
+
+.chip:hover {
+    -fx-background-color: #E4D9BE;
+}
+
+.chip:selected {
+    -fx-background-color: #1E3B2F;
+    -fx-border-color: #1E3B2F;
+    -fx-text-fill: #F5EFE1;
+}
+
+.chip:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+/* Pie de la ventana de filtros: «Quitar filtro» a la izquierda y las acciones a la derecha. */
+.filters-footer {
+    -fx-border-color: #DED3B8 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 12 0 0 0;
+}
+
+.field-icon .icon {
+    -fx-fill: #5C5443;
+}
+
+.help-card {
+    -fx-background-color: #FFFDF7;
+    -fx-background-radius: 10;
+    -fx-border-color: #DED3B8;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 10 14 10 14;
+}
+
+.help-keys {
+    -fx-min-width: 160;
+}
+
+.keycap {
+    -fx-background-color: linear-gradient(to bottom, #FFFDF7, #EFE6D2);
+    -fx-background-radius: 6;
+    -fx-border-color: #C9B98F;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+    -fx-padding: 3 9 3 9;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+    -fx-effect: dropshadow(gaussian, rgba(30, 59, 47, 0.20), 2, 0, 0, 1);
+}
+
+.help-plus {
+    -fx-text-fill: #5C5443;
+    -fx-font-weight: bold;
+}
+
+.help-action {
+    -fx-text-fill: #2B2B2B;
+    -fx-font-size: 13px;
+}
+
+/* --- Capa de atajos (Alt) ----------------------------------------------------- */
+
+/* Fondo suave: deja ver la pantalla que hay detrás. */
+.shortcuts-layer {
+    -fx-background-color: rgba(20, 30, 24, 0.42);
+}
+
+/* Lista centrada, con el mismo papel y borde que las tarjetas de la app. */
+.shortcuts-panel {
+    -fx-background-color: #FBF7EC;
+    -fx-background-radius: 14;
+    -fx-border-color: #DED3B8;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(20, 30, 24, 0.35), 28, 0.18, 0, 10);
+}
+
+.shortcuts-scroll,
+.shortcuts-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.shortcuts-scroll {
+    /* Margen a la derecha y abajo: la barra no tapa el borde de las tarjetas. */
+    -fx-padding: 0 12 14 0;
+    -fx-background-insets: 0;
 }

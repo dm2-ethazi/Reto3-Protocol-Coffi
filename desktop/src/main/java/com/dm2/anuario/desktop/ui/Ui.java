@@ -4,7 +4,9 @@ import com.dm2.anuario.desktop.api.ApiException;
 import com.dm2.anuario.desktop.i18n.I18n;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ButtonType;
@@ -15,6 +17,7 @@ import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -40,7 +43,6 @@ public final class Ui {
     public static Dialog<ButtonType> errorDialog(I18n i18n, Window owner, Throwable throwable) {
         String header;
         String message;
-        StringBuilder meta = new StringBuilder();
         String hint = null;
 
         if (throwable instanceof ApiException api) {
@@ -48,13 +50,6 @@ public final class Ui {
             // El mensaje de una caída de red trae host y puerto: se sustituye por uno genérico.
             message = "NETWORK_ERROR".equals(api.code()) || api.getMessage() == null
                     ? "" : api.getMessage();
-            meta.append(i18n.t("error.code")).append(": ").append(api.code());
-            if (api.status() > 0) {
-                meta.append(" · HTTP ").append(api.status());
-            }
-            if (api.requestId() != null && !api.requestId().isBlank()) {
-                meta.append('\n').append(i18n.t("error.requestId")).append(": ").append(api.requestId());
-            }
             if ("UNAUTHORIZED".equals(api.code())) {
                 hint = i18n.t("error.unauthorizedHint");
             } else if ("NETWORK_ERROR".equals(api.code())) {
@@ -68,7 +63,7 @@ public final class Ui {
 
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle(i18n.t("error.title"));
-        return finish(alert, i18n, owner, header, body(message, meta.toString(), hint));
+        return finish(alert, i18n, owner, header, body(message, null, hint));
     }
 
     /** Versión bloqueante de {@link #errorDialog}: construye el diálogo y lo muestra. */
@@ -88,17 +83,39 @@ public final class Ui {
      * como cancelar, que es lo seguro para un borrado.
      */
     public static boolean confirm(I18n i18n, Window owner, String header, String content) {
-        ButtonType confirm = new ButtonType(i18n.t("action.confirm"), ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancel = new ButtonType(i18n.t("action.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        alert.setTitle(i18n.t("confirm.title"));
-        alert.initOwner(owner);
-        alert.setHeaderText(header);
-        alert.setGraphic(null);
-        alert.getDialogPane().setContent(body(content, null, null));
-        alert.getDialogPane().getButtonTypes().setAll(confirm, cancel);
-        prepare(alert);
-        return alert.showAndWait().filter(confirm::equals).isPresent();
+        // Los dos botones van dentro del contenido: así el ancho sale del texto y no se recorta.
+        Button accept = new Button(i18n.t("action.confirm"));
+        accept.getStyleClass().add("primary");
+        Button cancel = new Button(i18n.t("action.cancel"));
+
+        Dialog<Boolean> dialog = new Dialog<>();
+        dialog.initOwner(owner);
+        dialog.setTitle(i18n.t("confirm.title"));
+        dialog.setHeaderText(header);
+        dialog.getDialogPane().setGraphic(Svg.fit("/img/escudo.svg", 34, 40));
+
+        HBox buttons = new HBox(10, cancel, accept);
+        buttons.setAlignment(Pos.CENTER_RIGHT);
+        dialog.getDialogPane().setContent(new VBox(16, body(content, null, null), buttons));
+
+        // Tipo oculto: mantiene Escape y la X cerrando como «cancelar».
+        ButtonType escape = new ButtonType(i18n.t("action.close"),
+                ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().setAll(escape);
+        accept.setOnAction(event -> dialog.setResult(true));
+        cancel.setOnAction(event -> dialog.setResult(false));
+        prepare(dialog);
+        if (dialog.getDialogPane().lookupButton(escape) instanceof ButtonBase hidden) {
+            hidden.setVisible(false);
+            hidden.setManaged(false);
+        }
+        // Sin barra de botones: los dos botones ya están dentro del contenido.
+        if (dialog.getDialogPane().lookup(".button-bar") instanceof Node bar) {
+            bar.setVisible(false);
+            bar.setManaged(false);
+        }
+        dialog.setResultConverter(button -> false);
+        return dialog.showAndWait().orElse(false);
     }
 
     /**
