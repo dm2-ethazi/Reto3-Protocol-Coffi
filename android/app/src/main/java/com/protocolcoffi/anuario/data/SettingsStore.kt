@@ -2,6 +2,7 @@ package com.protocolcoffi.anuario.data
 
 import android.content.Context
 import com.protocolcoffi.anuario.BuildConfig
+import com.protocolcoffi.anuario.ui.i18n.AppLanguages
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.net.URI
 import java.util.Locale
@@ -20,9 +21,9 @@ class SettingsStore(context: Context) {
     data class SessionStatus(val hasToken: Boolean, val encrypted: Boolean)
 
     var language: String
-        get() = prefs.getString(KEY_LANGUAGE, defaultLanguage()) ?: defaultLanguage()
+        get() = AppLanguages.normalize(prefs.getString(KEY_LANGUAGE, null) ?: defaultLanguage())
         set(value) {
-            prefs.edit().putString(KEY_LANGUAGE, if (value == "en") "en" else "es").apply()
+            prefs.edit().putString(KEY_LANGUAGE, AppLanguages.normalize(value)).apply()
         }
 
     fun saveConnection(url: String, newToken: String?): SessionStatus = synchronized(credentialLock) {
@@ -209,9 +210,6 @@ class SettingsStore(context: Context) {
             }
         }
 
-        private fun defaultLanguage(): String {
-            val tag = Locale.getDefault().language.lowercase(Locale.ROOT)
-            return if (tag == "en") "en" else "es"
-        }
+        private fun defaultLanguage(): String = AppLanguages.systemDefault()
     }
 }

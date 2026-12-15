@@ -11,6 +11,7 @@ import com.protocolcoffi.anuario.data.ApiException
 import com.protocolcoffi.anuario.data.CharacterPage
 import com.protocolcoffi.anuario.data.Personaje
 import com.protocolcoffi.anuario.data.SettingsStore
+import com.protocolcoffi.anuario.ui.i18n.AppLanguages
 import com.protocolcoffi.anuario.ui.state.AppError
 import com.protocolcoffi.anuario.ui.state.AppState
 import com.protocolcoffi.anuario.ui.state.OpOutcome
@@ -384,7 +385,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Cambia el idioma de la interfaz en caliente (AppCompat per-app locales). */
     fun setLanguage(language: String) {
-        val normalized = if (language == "en") "en" else "es"
+        val normalized = AppLanguages.normalize(language)
         if (_state.value.language == normalized) return
         settingsStore.language = normalized
         _state.update { it.copy(language = normalized) }

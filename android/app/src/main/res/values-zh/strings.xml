@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">霍格沃茨年鉴</string>
+
+    <!-- 导航 -->
+    <string name="tab_anuario">年鉴</string>
+    <string name="tab_retrato">肖像</string>
+    <string name="tab_video">视频</string>
+    <string name="tab_gps">GPS</string>
+    <string name="title_anuario">霍格沃茨年鉴</string>
+    <string name="title_detail">人物档案</string>
+    <string name="title_retrato">麻瓜自画像</string>
+    <string name="title_video">魔法视频</string>
+    <string name="title_gps">麻瓜地点</string>
+    <string name="title_settings">设置</string>
+    <string name="action_back">返回</string>
+    <string name="action_settings">打开设置</string>
+    <string name="action_language">切换界面语言</string>
+    <string name="language_short">ZH</string>
+
+    <!-- 年鉴 -->
+    <string name="search_hint">按姓名或别名搜索…</string>
+    <string name="search_clear">清除搜索</string>
+    <string name="filter_houses">按学院筛选</string>
+    <string name="house_all">全部</string>
+    <string name="house_none">无学院</string>
+    <string name="house_filter_cd">按%1$s筛选</string>
+    <plurals name="results_count">
+        <item quantity="other">%2$d 个人物中的第 %1$d 个</item>
+    </plurals>
+    <string name="empty_title">年鉴中没有匹配项</string>
+    <string name="empty_body">请尝试取消学院筛选，或搜索其他姓名或别名。</string>
+    <string name="clear_filters">清除筛选</string>
+    <string name="loading_label">正在加载年鉴…</string>
+    <plurals name="load_more">
+        <item quantity="other">加载更多（剩余 %1$d 个）</item>
+    </plurals>
+    <string name="meta_portrait">肖像</string>
+    <string name="meta_no_data">—</string>
+    <string name="meta_video_seconds">%1$d 秒</string>
+    <string name="character_open_cd">打开 %1$s 的档案</string>
+    <string name="character_portrait_cd">%1$s 的肖像</string>
+
+    <!-- 面向用户的友好错误提示 -->
+    <string name="error_network_title">无网络连接</string>
+    <string name="error_network_body">我们无法连接到服务器。请检查您的网络连接，然后重试。</string>
+    <string name="error_token_title">访问未授权</string>
+    <string name="error_token_body">无法向服务器验证访问权限。请在“设置”中检查连接设置。</string>
+    <string name="error_rate_limit_title">请求过于频繁</string>
+    <string name="error_rate_limit_body">请等待 %1$d 秒后再试。</string>
+    <string name="error_generic_title">服务不可用</string>
+    <string name="error_generic_body">服务器出现了临时问题。您的本地更改不会丢失。</string>
+    <string name="error_support_ref">参考编号：%1$s</string>
+    <string name="error_file_too_large">文件超出允许的最大大小。</string>
+    <string name="error_unsupported_media">不支持该文件格式。</string>
+    <string name="error_validation_generic">请检查所填信息，然后重试。</string>
+    <string name="error_not_found">未找到所请求的项目。</string>
+    <string name="retry">重试</string>
+    <string name="open_settings">打开设置</string>
+    <string name="open_app_settings">打开系统设置</string>
+    <string name="upload_offline">无网络连接。已保存拍摄内容，稍后可重试。</string>
+    <string name="upload_in_progress">已有上传正在进行中，请等待完成。</string>
+    <string name="uploading">正在上传…</string>
+
+    <!-- 档案 -->
+    <string name="alive">在世</string>
+    <string name="deceased">已故</string>
+    <string name="quick_actions">拍摄并更新</string>
+    <string name="update_portrait">自画像</string>
+    <string name="record_video">视频 ≤ 60 秒</string>
+    <string name="set_location">GPS 地点</string>
+    <string name="description_label">描述</string>
+    <string name="dossier_label">魔法档案</string>
+    <string name="aliases_label">已知别名</string>
+    <string name="species_label">种族</string>
+    <string name="gender_label">性别</string>
+    <string name="patronus_label">守护神</string>
+    <string name="wand_label">魔杖</string>
+    <string name="no_wand">未登记魔杖</string>
+    <string name="location_label">最喜欢的麻瓜地点</string>
+    <string name="no_location">尚未指定麻瓜地点。</string>
+    <string name="video_card_title">魔法介绍视频</string>
+    <string name="no_video">尚未上传介绍视频（最长 60 秒）。</string>
+    <string name="play_video">播放视频</string>
+    <string name="pause_video">暂停视频</string>
+    <string name="portrait_zoom_cd">放大 %1$s 的肖像</string>
+
+    <!-- 自画像 -->
+    <string name="select_character">目标人物</string>
+    <string name="camera_tab">相机</string>
+    <string name="gallery_tab">相册</string>
+    <string name="capture_btn">拍照</string>
+    <string name="pick_gallery_btn">选择照片</string>
+    <string name="retake_btn">重新拍摄</string>
+    <string name="flip_camera_cd">切换相机</string>
+    <string name="switch_camera_short">切换</string>
+    <string name="camera_front_tag">前置相机 · 1:1</string>
+    <string name="camera_back_tag">后置相机 · 1:1</string>
+    <string name="upload_portrait_btn">上传肖像</string>
+    <string name="portrait_rules">JPEG 或 PNG · 最大 8 MB · 至少 512 px · 1:1 方形裁剪</string>
+    <string name="spec_format_image">JPEG / PNG</string>
+    <string name="spec_min_px">≥ 512 px</string>
+    <string name="spec_max_8mb">≤ 8 MB</string>
+    <string name="spec_ratio_1_1">1:1</string>
+    <string name="crop_label">1:1 构图</string>
+    <string name="crop_gesture_hint">双指缩放并拖动以调整画面</string>
+    <string name="crop_zoom_in_cd">放大图片</string>
+    <string name="crop_zoom_out_cd">缩小图片</string>
+    <string name="crop_reset_cd">居中构图</string>
+    <string name="preview_tag">1:1 构图</string>
+    <string name="camera_tag">1:1</string>
+    <string name="portrait_empty">请从相册选择一张图片，将其裁剪为方形。</string>
+    <string name="portrait_hint">请将面部置于金色参考线内。</string>
+    <string name="permission_camera_title">需要相机权限</string>
+    <string name="permission_camera_body">仅在实时拍摄自画像时使用。</string>
+    <string name="permission_denied_title">相机权限被拒绝</string>
+    <string name="permission_denied_body">应用仍可正常使用。您可以启用权限，或从相册选择照片。</string>
+    <string name="grant_permission">授予权限</string>
+    <string name="use_gallery">使用相册</string>
+    <string name="portrait_file_summary">%1$s · %2$d × %3$d px · %4$s MB</string>
+    <string name="portrait_success">自画像已上传，可在人物档案中查看。</string>
+    <string name="portrait_too_small">分辨率不足（%1$d px）。最小尺寸为 512 px。</string>
+    <string name="portrait_too_large">图片大小为 %1$s MB，超出 8 MB 的上限。</string>
+    <string name="portrait_unsupported">不支持的格式。请使用 JPEG 或 PNG 图片。</string>
+    <string name="camera_error_generic">无法启动相机。请检查权限，或从相册选择照片。</string>
+
+    <!-- 视频 -->
+    <string name="video_rules">MP4 视频 · 最长 60 秒 · 最大 200 MB</string>
+    <string name="spec_format_video">MP4</string>
+    <string name="spec_max_60s">≤ 60 秒</string>
+    <string name="spec_max_200mb">≤ 200 MB</string>
+    <string name="video_tab_record">录制</string>
+    <string name="video_tab_gallery">相册</string>
+    <string name="pick_video_btn">选择视频</string>
+    <string name="start_recording">录制视频</string>
+    <string name="stop_recording">停止</string>
+    <string name="cancel_upload">取消上传</string>
+    <string name="upload_video_btn">上传视频</string>
+    <string name="video_empty">点击“录制视频”或选择不超过 60 秒的片段。</string>
+    <string name="video_meta">%1$d 秒 · %2$s MB</string>
+    <string name="video_too_long">视频时长为 %1$d 秒，最长不能超过 60 秒。</string>
+    <string name="video_too_large">视频大小为 %1$s MB，超过 200 MB 的上限。</string>
+    <string name="video_success">视频已发布到人物档案。</string>
+    <string name="video_uploading">正在准备上传…</string>
+    <string name="upload_progress">正在上传视频… %1$d %%</string>
+    <string name="permission_mic_body">您可以在无声情况下录制，或开启麦克风权限。</string>
+    <string name="video_playback_error">目前无法播放该视频。请重试。</string>
+
+    <!-- GPS -->
+    <string name="gps_rules">请输入有效坐标，或使用 GPS 自动填写。</string>
+    <string name="latitude_label">纬度</string>
+    <string name="longitude_label">经度</string>
+    <string name="place_name_label">麻瓜地点名称</string>
+    <string name="place_name_hint">例如：维多利亚或比斯开桥</string>
+    <string name="suggest_geocoder">推荐名称</string>
+    <string name="suggesting_geocoder">正在查找地点…</string>
+    <string name="save_location_btn">保存地点</string>
+    <string name="gps_source">GPS</string>
+    <string name="gps_waiting">正在等待 GPS 信号…</string>
+    <string name="gps_live_short">实时 GPS</string>
+    <string name="gps_presets">精选地点</string>
+    <string name="gps_coords_section">坐标和名称</string>
+    <string name="location_success">麻瓜地点已保存，可在人物档案中查看。</string>
+    <string name="location_range_error">纬度请输入 -90 到 90 之间的数值，经度请输入 -180 到 180 之间的数值。</string>
+    <string name="location_name_error">地点名称长度须为 3 到 100 个字符。</string>
+    <string name="permission_location_title">需要位置权限</string>
+    <string name="permission_location_body">GPS 仅在您在此处使用时开启；没有权限时，您可以输入坐标或选择地点。</string>
+    <string name="geocoder_empty">未找到这些坐标对应的地点名称。</string>
+    <string name="coords_line">%1$s, %2$s</string>
+
+    <!-- 设置 -->
+    <string name="settings_section_status">连接与状态</string>
+    <string name="settings_section_advanced">高级设置</string>
+    <string name="settings_advanced_subtitle">仅在需要更换服务器或更新访问密钥时使用。</string>
+    <string name="settings_advanced_expand">显示高级设置</string>
+    <string name="settings_advanced_collapse">隐藏高级设置</string>
+    <string name="settings_api_url">服务器地址</string>
+    <string name="settings_token_new">新访问密钥</string>
+    <string name="settings_token_new_placeholder">留空以保留此服务器的密钥</string>
+    <string name="settings_token_hint">已保存的密钥受到保护且永不显示。如果更换服务器，请输入该服务器的密钥。</string>
+    <string name="settings_security_active">安全连接已开启</string>
+    <string name="settings_security_missing">需要配置访问权限</string>
+    <string name="settings_language">语言</string>
+    <string name="settings_lang_es">Español</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_health_btn">检查连接</string>
+    <string name="settings_footer_title">霍格沃茨年鉴 · 版本 1.0</string>
+    <string name="settings_footer_data">数据通过安全连接实时同步。</string>
+    <string name="settings_saved">更改已保存，连接已更新。</string>
+    <string name="settings_save_btn">保存更改</string>
+    <string name="settings_url_invalid">请输入有效的 HTTPS 地址（或用于测试的本地地址）。</string>
+    <string name="health_checking">正在检查与服务器的连接…</string>
+    <string name="health_ok_title">服务可用</string>
+    <string name="health_attention_title">服务部分异常</string>
+    <string name="health_fail">无法连接到服务器。请检查您的网络连接。</string>
+    <string name="health_layer_ok">正常</string>
+    <string name="health_layer_issue">异常</string>
+    <string name="health_layer_json">目录</string>
+    <string name="health_layer_csv">记录</string>
+    <string name="health_layer_xml">档案</string>
+    <string name="health_layer_binary">媒体</string>
+    <string name="health_layer_relational">数据库</string>
+
+    <!-- 无障碍与状态 -->
+    <string name="no_portrait_cd">无肖像</string>
+    <string name="no_video_cd">无视频</string>
+    <string name="video_available_cd">有视频</string>
+    <plurals name="video_duration_cd">
+        <item quantity="other">视频时长 %1$d 秒</item>
+    </plurals>
+    <string name="location_available_cd">麻瓜地点：%1$s</string>
+    <string name="no_location_cd">无麻瓜地点</string>
+    <string name="gps_inactive_cd">GPS 已暂停</string>
+    <string name="gps_start_cd">开启实时 GPS</string>
+    <string name="gps_stop_cd">暂停实时 GPS</string>
+    <string name="gps_map_cd">%1$s。纬度 %2$s。经度 %3$s。%4$s</string>
+    <string name="gps_unavailable">无法获取 GPS 位置。</string>
+    <string name="portrait_read_error">无法处理该图片。</string>
+    <string name="video_read_error">无法读取该视频。</string>
+    <string name="video_record_error">无法录制视频。</string>
+    <string name="video_upload_cancelled">已取消上传。</string>
+    <string name="media_completed_cd">可用</string>
+    <string name="video_camera_permission_body">相机用于录制介绍视频。您也可以从相册选择片段。</string>
+    <string name="gps_manual_cd">手动位置</string>
+    <string name="close_portrait_cd">关闭肖像</string>
+    <string name="tab_anuario_compact">索引</string>
+    <string name="tab_retrato_compact">照片</string>
+    <string name="portrait_input_too_large">请选择不超过 50 MB 的原始图片。</string>
+    <string name="crop_pan_left">图片向左移动</string>
+    <string name="crop_pan_right">图片向右移动</string>
+    <string name="crop_pan_up">图片向上移动</string>
+    <string name="crop_pan_down">图片向下移动</string>
+    <string name="settings_key_invalid">请输入不含空格或无效字符的密钥（最多 256 个字符）。</string>
+    <string name="house_scan_continue">搜索更多页面</string>
+    <plurals name="house_scan_count">
+        <item quantity="other">目前已找到 %1$d 个人物</item>
+    </plurals>
+
+    <!-- 语言选择与动态字段 -->
+    <string name="language_dropdown_cd">选择语言</string>
+    <string name="language_selected_cd">已选择 %1$s</string>
+    <string name="role_staff">教职员工</string>
+    <string name="role_student">学生</string>
+    <string name="role_other">其他</string>
+    <string name="gender_male">男</string>
+    <string name="gender_female">女</string>
+    <string name="wand_wood_label">木材</string>
+    <string name="wand_core_label">杖芯</string>
+    <string name="wand_length_label">长度</string>
+    <string name="patronus_stag">雄鹿</string>
+    <string name="patronus_doe">雌鹿</string>
+    <string name="patronus_otter">水獭</string>
+    <string name="patronus_terrier">梗犬</string>
+    <string name="patronus_phoenix">凤凰</string>
+    <string name="patronus_cat">猫</string>
+    <string name="patronus_wolf">狼</string>
+    <string name="patronus_dog">狗</string>
+    <string name="patronus_hare">野兔</string>
+    <string name="patronus_swan">天鹅</string>
+    <string name="patronus_lynx">猞猁</string>
+    <string name="patronus_boar">野猪</string>
+</resources>

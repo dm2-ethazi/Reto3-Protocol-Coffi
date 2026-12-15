@@ -92,9 +92,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
             languageTag = state.language,
             onBack = if (navigator.isRoot) null else navigator::back,
             onSettings = if (destination is AppDestination.Settings) null else navigator::openSettings,
-            onToggleLanguage = {
-                vm.setLanguage(if (state.language == "es") "en" else "es")
-            }
+            onSelectLanguage = vm::setLanguage
         )
 
         Box(

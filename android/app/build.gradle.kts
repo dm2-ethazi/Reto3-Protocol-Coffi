@@ -142,7 +142,9 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
-        resourceConfigurations += listOf("es", "en")
+        resourceConfigurations += listOf(
+            "es", "en", "eu", "ca", "gl", "fr", "de", "it", "pt", "ja", "ru", "zh"
+        )
 
         buildConfigField(
             "String",

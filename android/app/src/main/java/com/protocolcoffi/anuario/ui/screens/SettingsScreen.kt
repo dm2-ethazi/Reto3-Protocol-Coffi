@@ -65,8 +65,7 @@ import com.protocolcoffi.anuario.ui.components.FieldLabel
 import com.protocolcoffi.anuario.ui.components.HealthLayersPanel
 import com.protocolcoffi.anuario.ui.components.PrimaryButton
 import com.protocolcoffi.anuario.ui.components.SectionCard
-import com.protocolcoffi.anuario.ui.components.SegmentOption
-import com.protocolcoffi.anuario.ui.components.SegmentedControl
+import com.protocolcoffi.anuario.ui.components.SettingsLanguageDropdown
 import com.protocolcoffi.anuario.ui.components.TokenSecurityBadge
 import com.protocolcoffi.anuario.ui.state.AppState
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
@@ -142,14 +141,9 @@ fun SettingsScreen(
                     color = AnuarioColors.Verde
                 )
             }
-            SegmentedControl(
-                options = listOf(
-                    SegmentOption("es", stringResource(R.string.settings_lang_es)),
-                    SegmentOption("en", stringResource(R.string.settings_lang_en))
-                ),
-                selected = state.language,
-                onSelect = vm::setLanguage,
-                role = Role.RadioButton
+            SettingsLanguageDropdown(
+                selectedTag = state.language,
+                onSelectLanguage = vm::setLanguage
             )
         }
 

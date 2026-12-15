@@ -83,6 +83,7 @@ import com.protocolcoffi.anuario.data.Personaje
 import com.protocolcoffi.anuario.data.mediaUrl
 import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
 import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
+import com.protocolcoffi.anuario.ui.i18n.CharacterFieldLocalizer
 import com.protocolcoffi.anuario.ui.components.ActionTile
 import com.protocolcoffi.anuario.ui.components.ErrorPanel
 import com.protocolcoffi.anuario.ui.components.FieldLabel
@@ -269,6 +270,13 @@ fun DetailScreen(
                 )
 
                 // Cuadrícula editorial de atributos clave (se apila con fuentes grandes)
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val localizedGender = CharacterFieldLocalizer.localizeGender(context, personaje.genero)
+                    ?: stringResource(R.string.meta_no_data)
+                val localizedPatronus = CharacterFieldLocalizer.localizePatronus(context, personaje.patronus)
+                    ?: stringResource(R.string.meta_no_data)
+                val localizedWand = CharacterFieldLocalizer.formatWand(context, personaje.varita)
+                    ?: stringResource(R.string.no_wand)
                 if (LocalDensity.current.fontScale >= 1.5f) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AttributePillCell(
@@ -278,7 +286,7 @@ fun DetailScreen(
                         )
                         AttributePillCell(
                             label = stringResource(R.string.gender_label),
-                            value = personaje.genero ?: stringResource(R.string.meta_no_data),
+                            value = localizedGender,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -294,7 +302,7 @@ fun DetailScreen(
                         )
                         AttributePillCell(
                             label = stringResource(R.string.gender_label),
-                            value = personaje.genero ?: stringResource(R.string.meta_no_data),
+                            value = localizedGender,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -302,7 +310,7 @@ fun DetailScreen(
 
                 AttributePillCell(
                     label = stringResource(R.string.patronus_label),
-                    value = personaje.patronus ?: stringResource(R.string.meta_no_data),
+                    value = localizedPatronus,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -341,8 +349,7 @@ fun DetailScreen(
                                 style = AnuarioTextStyles.Eyebrow
                             )
                             Text(
-                                text = personaje.varita?.resumen()
-                                    ?: stringResource(R.string.no_wand),
+                                text = localizedWand,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = AnuarioColors.Tinta
@@ -608,7 +615,8 @@ private fun DetailHeroCard(
                         }
                     }
                 }
-                personaje.rol?.takeIf { it.isNotBlank() }?.let { role ->
+                val heroContext = androidx.compose.ui.platform.LocalContext.current
+                CharacterFieldLocalizer.localizeRole(heroContext, personaje.rol)?.let { role ->
                     Text(
                         text = role,
                         style = AnuarioTextStyles.EditorialBody,

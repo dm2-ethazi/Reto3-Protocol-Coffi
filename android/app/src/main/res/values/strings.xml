@@ -239,4 +239,28 @@
         <item quantity="one">%1$d personaje encontrado hasta ahora</item>
         <item quantity="other">%1$d personajes encontrados hasta ahora</item>
     </plurals>
+
+    <!-- Selector de idioma y campos dinámicos (paridad con app Java) -->
+    <string name="language_dropdown_cd">Seleccionar idioma</string>
+    <string name="language_selected_cd">%1$s, seleccionado</string>
+    <string name="role_staff">Profesorado</string>
+    <string name="role_student">Alumnado</string>
+    <string name="role_other">Otros</string>
+    <string name="gender_male">Hombre</string>
+    <string name="gender_female">Mujer</string>
+    <string name="wand_wood_label">Madera</string>
+    <string name="wand_core_label">Núcleo</string>
+    <string name="wand_length_label">Longitud</string>
+    <string name="patronus_stag">Ciervo</string>
+    <string name="patronus_doe">Cierva</string>
+    <string name="patronus_otter">Nutria</string>
+    <string name="patronus_terrier">Terrier</string>
+    <string name="patronus_phoenix">Fénix</string>
+    <string name="patronus_cat">Gato</string>
+    <string name="patronus_wolf">Lobo</string>
+    <string name="patronus_dog">Perro</string>
+    <string name="patronus_hare">Liebre</string>
+    <string name="patronus_swan">Cisne</string>
+    <string name="patronus_lynx">Lince</string>
+    <string name="patronus_boar">Jabalí</string>
 </resources>

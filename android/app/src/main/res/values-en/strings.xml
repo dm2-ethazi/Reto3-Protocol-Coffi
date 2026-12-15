@@ -239,4 +239,28 @@
         <item quantity="one">%1$d character found so far</item>
         <item quantity="other">%1$d characters found so far</item>
     </plurals>
+
+    <!-- Language dropdown & dynamic character fields (Java app parity) -->
+    <string name="language_dropdown_cd">Select language</string>
+    <string name="language_selected_cd">%1$s, selected</string>
+    <string name="role_staff">Staff</string>
+    <string name="role_student">Student</string>
+    <string name="role_other">Other</string>
+    <string name="gender_male">Male</string>
+    <string name="gender_female">Female</string>
+    <string name="wand_wood_label">Wood</string>
+    <string name="wand_core_label">Core</string>
+    <string name="wand_length_label">Length</string>
+    <string name="patronus_stag">Stag</string>
+    <string name="patronus_doe">Doe</string>
+    <string name="patronus_otter">Otter</string>
+    <string name="patronus_terrier">Terrier</string>
+    <string name="patronus_phoenix">Phoenix</string>
+    <string name="patronus_cat">Cat</string>
+    <string name="patronus_wolf">Wolf</string>
+    <string name="patronus_dog">Dog</string>
+    <string name="patronus_hare">Hare</string>
+    <string name="patronus_swan">Swan</string>
+    <string name="patronus_lynx">Lynx</string>
+    <string name="patronus_boar">Boar</string>
 </resources>

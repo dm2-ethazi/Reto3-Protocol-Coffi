@@ -65,7 +65,7 @@ fun AnuarioTopBar(
     languageTag: String,
     onBack: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
-    onToggleLanguage: () -> Unit,
+    onSelectLanguage: (String) -> Unit,
     subtitle: String? = null
 ) {
     val largeText = LocalDensity.current.fontScale >= 1.5f
@@ -142,7 +142,10 @@ fun AnuarioTopBar(
                     )
                 }
 
-                LanguageTagButton(tag = languageTag, onClick = onToggleLanguage)
+                TopBarLanguageDropdown(
+                    selectedTag = languageTag,
+                    onSelectLanguage = onSelectLanguage
+                )
 
                 if (onSettings != null) {
                     IconButton(

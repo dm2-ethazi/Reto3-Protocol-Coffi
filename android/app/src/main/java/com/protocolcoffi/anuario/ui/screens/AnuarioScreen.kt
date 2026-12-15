@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +67,7 @@ import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.data.Personaje
 import com.protocolcoffi.anuario.ui.HouseFilter
 import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
+import com.protocolcoffi.anuario.ui.i18n.CharacterFieldLocalizer
 import com.protocolcoffi.anuario.ui.components.CharacterCardSkeleton
 import com.protocolcoffi.anuario.ui.components.EmptyState
 import com.protocolcoffi.anuario.ui.components.ErrorPanel
@@ -414,8 +416,9 @@ private fun CharacterCard(personaje: Personaje, onSelect: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        val context = LocalContext.current
                         HouseBadge(casa = personaje.casa)
-                        personaje.rol?.takeIf { it.isNotBlank() }?.let { role ->
+                        CharacterFieldLocalizer.localizeRole(context, personaje.rol)?.let { role ->
                             Text(
                                 text = role,
                                 color = AnuarioColors.TintaSecundaria,
