@@ -1,5 +1,6 @@
 using Anuario.Juego;
 using UnityEngine;
+using Anuario.Interfaz;
 
 namespace Anuario.Interaccion
 {
@@ -20,11 +21,22 @@ namespace Anuario.Interaccion
             "Tu varita te ayudará: el Rayo rompe lo que estorba, Lumos revela lo que no se ve y Abrir vence a los cerrojos.\n\n" +
             "Cuando brillen los cuatro, baja a las criptas. Allí te espera el anuario.\n\n" +
             "— Un alumno que no llegó tan lejos";
+        [TextArea(8, 20)]
+        [Tooltip("Texto de la nota en inglés (vacío: el de arriba)")]
+        [SerializeField] private string textoIngles =
+            "If you are reading this, you too have fallen through the hole in the ceiling.\n\n" +
+            "Beneath the castle sleeps the old Hogwarts yearbook. Its pages were wiped clean when the four houses " +
+            "hid their emblems in these halls.\n\n" +
+            "Find the four emblems (Gryffindor, Hufflepuff, Ravenclaw and Slytherin) and bring them to the lectern in the " +
+            "entrance hall. Each one will restore its page and open the way to the next house.\n\n" +
+            "Your wand will help you: the Bolt breaks what stands in your way, Lumos reveals what cannot be seen and Unlock defeats any lock.\n\n" +
+            "When all four shine, go down to the crypts. The yearbook awaits you there.\n\n" +
+            "— A student who did not make it this far";
 
         private float aparicion;
         private GUIStyle estilo;
 
-        public override string Aviso => "E - Leer la nota";
+        public override string Aviso => Idioma.T("E - Leer la nota", "E - Read the note");
         protected override Vector3 PuntoFoco => transform.position;
         protected override Vector3 PosicionCamara => transform.position + Vector3.up * 0.75f - transform.forward * 0.35f;
 
@@ -48,7 +60,7 @@ namespace Anuario.Interaccion
             GUI.color = new Color(1, 1, 1, aparicion);
             Anuario.Interfaz.EstiloUI.Panel(r);
             float m = w * 0.1f;
-            GUI.Label(new Rect(r.x + m, r.y + m, r.width - 2 * m, r.height - 2 * m), texto, estilo);
+            GUI.Label(new Rect(r.x + m, r.y + m, r.width - 2 * m, r.height - 2 * m), Anuario.Interfaz.Idioma.Ingles && !string.IsNullOrEmpty(textoIngles) ? textoIngles : texto, estilo);
             GUI.color = col;
         }
     }

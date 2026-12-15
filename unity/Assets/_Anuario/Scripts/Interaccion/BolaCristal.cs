@@ -1,3 +1,4 @@
+using Anuario.Interfaz;
 ﻿using UnityEngine;
 
 namespace Anuario.Interaccion
@@ -26,6 +27,8 @@ namespace Anuario.Interaccion
         [SerializeField] private Texture imagen;
         [Tooltip("Texto de la visión cuando no hay nada especial que contar")]
         [TextArea] [SerializeField] private string texto = "La bola muestra lo que está por venir...";
+        [Tooltip("Lo mismo en inglés (vacío: el de arriba)")]
+        [TextArea] [SerializeField] private string textoIngles = "The ball shows what is yet to come...";
         [Header("Brillo")]
         [Tooltip("Color del resplandor de la bola")]
         [SerializeField] private Color colorBrillo = new Color(0.45f, 0.7f, 1f);
@@ -48,7 +51,7 @@ namespace Anuario.Interaccion
         private static readonly Texture2D[] simbolos = new Texture2D[5];
         private GUIStyle estiloSimbolo;
 
-        public override string Aviso => "E - Mirar la bola de cristal";
+        public override string Aviso => Idioma.T("E - Mirar la bola de cristal", "E - Look into the crystal ball");
 
         private Vector3 Centro => transform.position + Vector3.up * alturaBola * Escala;
         protected override Vector3 PuntoFoco => Centro;
@@ -181,19 +184,19 @@ namespace Anuario.Interaccion
             foreach (var l in Anuario.Juego.LlaveAlada.Todas)
                 if (l != null && l.Pendiente && casaSimbolo.HasValue && l.CasaLlave == casaSimbolo.Value) llaves++;
             int paginas = Anuario.Juego.Progreso.TotalPaginas - Anuario.Juego.Progreso.NumPaginas;
-            string extra = paginas > 0 ? $" Quedan {paginas} páginas sueltas en los cofres: brillan en azul." : "";
+            string extra = paginas > 0 ? Idioma.T($" Quedan {paginas} páginas sueltas en los cofres: brillan en azul.", $" {paginas} loose pages remain in the chests: they glow blue.") : "";
             if (casa == null)
                 return !Anuario.Juego.Progreso.AnuarioEncontrado
-                         ? (paginas > 0 ? "Un ojo se abre en la niebla: el anuario del atril no se dejará coger hasta tener todas sus páginas." + extra
-                                        : "Un ojo se abre en la niebla: el anuario del atril ya está entero. Cógelo.")
-                     : !Anuario.Juego.Progreso.UltimaPagina ? "Un ojo se abre en la niebla: la última página espera en el cofre de las criptas." + extra
-                     : "La bola ve la luz del día al final del túnel de las criptas. Corre." + extra;
+                         ? (paginas > 0 ? Idioma.T("Un ojo se abre en la niebla: el anuario del atril no se dejará coger hasta tener todas sus páginas.", "An eye opens in the mist: the yearbook on the lectern will not let itself be taken until it has all its pages.") + extra
+                                        : Idioma.T("Un ojo se abre en la niebla: el anuario del atril ya está entero. Cógelo.", "An eye opens in the mist: the yearbook on the lectern is whole again. Take it."))
+                     : !Anuario.Juego.Progreso.UltimaPagina ? Idioma.T("Un ojo se abre en la niebla: la última página espera en el cofre de las criptas.", "An eye opens in the mist: the last page waits in the chest in the crypts.") + extra
+                     : Idioma.T("La bola ve la luz del día al final del túnel de las criptas. Corre.", "The ball sees daylight at the end of the crypt tunnel. Run.") + extra;
             if (casaSimbolo == Anuario.Juego.Casa.Ravenclaw && llaves > 0)
-                sala = $"Las {llaves} llaves de Ravenclaw se dejan ver mientras dure la visión: atráelas con el hechizo Abrir ({Anuario.Jugador.Entrada.TeclaHechizo(2)}).";
-            else if (Anuario.Juego.Progreso.EnMano(casaSimbolo.Value)) sala = $"El emblema de {casa} pesa en tu bolsillo: llévalo al atril.";
-            else if (Anuario.Juego.Progreso.JaulaAbierta(casaSimbolo.Value)) sala = $"La jaula de {casa} está abierta: el emblema te espera.";
-            else if (llaves > 0) sala = $"Faltan {llaves} llaves de {casa}; mientras dure la visión brillan en azul, también las escondidas.";
-            return $"El símbolo de {casa} arde en el cristal. {sala}{extra}";
+                sala = Idioma.T($"Las {llaves} llaves de Ravenclaw se dejan ver mientras dure la visión: atráelas con el hechizo Abrir ({Anuario.Jugador.Entrada.TeclaHechizo(2)}).", $"The {llaves} Ravenclaw keys show themselves while the vision lasts: pull them in with the Unlock spell ({Anuario.Jugador.Entrada.TeclaHechizo(2)}).");
+            else if (Anuario.Juego.Progreso.EnMano(casaSimbolo.Value)) sala = Idioma.T($"El emblema de {casa} pesa en tu bolsillo: llévalo al atril.", $"The {casa} emblem weighs in your pocket: take it to the lectern.");
+            else if (Anuario.Juego.Progreso.JaulaAbierta(casaSimbolo.Value)) sala = Idioma.T($"La jaula de {casa} está abierta: el emblema te espera.", $"The {casa} cage is open: the emblem awaits you.");
+            else if (llaves > 0) sala = Idioma.T($"Faltan {llaves} llaves de {casa}; mientras dure la visión brillan en azul, también las escondidas.", $"{llaves} {casa} keys are missing; while the vision lasts they glow blue, even the hidden ones.");
+            return Idioma.T($"El símbolo de {casa} arde en el cristal. {sala}{extra}", $"The {casa} symbol burns in the crystal. {sala}{extra}");
         }
 
         protected override void AlTerminar()
@@ -229,7 +232,7 @@ namespace Anuario.Interaccion
         {
             if (!Abierto || k < 0.05f) return;
             DibujarSimbolo();
-            string msg = string.IsNullOrEmpty(textoActual) ? this.texto : textoActual;
+            string msg = !string.IsNullOrEmpty(textoActual) ? textoActual : Anuario.Interfaz.Idioma.Ingles && !string.IsNullOrEmpty(textoIngles) ? textoIngles : this.texto;
             if (string.IsNullOrEmpty(msg)) return;
             Anuario.Interfaz.EstiloUI.Empezar();
             estilo ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontStyle = FontStyle.Italic, fontSize = Mathf.RoundToInt(Screen.height * 0.026f) };

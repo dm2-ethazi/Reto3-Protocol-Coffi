@@ -1,4 +1,5 @@
 using UnityEngine;
+using Anuario.Interfaz;
 
 namespace Anuario.Interaccion
 {
@@ -35,7 +36,7 @@ namespace Anuario.Interaccion
         // Antes se podía abrir a través de las piedras y el emblema salía flotando dentro de ellas.
         private Rompible escombros;
         private bool Enterrado => escombros != null && escombros.Tapando;
-        public override string Aviso => Enterrado ? escombros.Aviso : sellado && k < 0.5f ? "Sellado con magia" : (k > 0.5f ? "E - Cerrar cofre" : "E - Abrir cofre");
+        public override string Aviso => Enterrado ? escombros.Aviso : sellado && k < 0.5f ? Idioma.T("Sellado con magia", "Sealed with magic") : (k > 0.5f ? Idioma.T("E - Cerrar cofre", "E - Close chest") : Idioma.T("E - Abrir cofre", "E - Open chest"));
         public override bool Disponible => sentido == 0;   // enterrado también: así se ve el aviso de los escombros
 
         private void Awake()
@@ -80,8 +81,8 @@ namespace Anuario.Interaccion
         /// <summary>Lo llama el hechizo Abrir: rompe el sello y abre.</summary>
         public void AbrirConMagia(InteraccionJugador jugador)
         {
-            if (Enterrado) { Anuario.Juego.Progreso.Avisar("Hay escombros encima: rómpelos primero con el Rayo"); return; }
-            if (sellado) { sellado = false; Anuario.Juego.Progreso.Avisar("El sello del cofre se deshace"); }
+            if (Enterrado) { Anuario.Juego.Progreso.Avisar(Idioma.T("Hay escombros encima: rómpelos primero con el Rayo", "There is rubble on top: break it first with the Bolt")); return; }
+            if (sellado) { sellado = false; Anuario.Juego.Progreso.Avisar(Idioma.T("El sello del cofre se deshace", "The chest's seal dissolves")); }
             Interactuar(jugador);
         }
 
@@ -89,11 +90,11 @@ namespace Anuario.Interaccion
         {
             if (sentido != 0) return;
             if (Enterrado) { escombros.Interactuar(jugador); return; }
-            if (sellado && k < 0.5f) { Anuario.Juego.Progreso.Avisar("Está sellado con magia: prueba con el hechizo Abrir"); return; }
+            if (sellado && k < 0.5f) { Anuario.Juego.Progreso.Avisar(Idioma.T("Está sellado con magia: prueba con el hechizo Abrir", "It is sealed with magic: try the Unlock spell")); return; }
             if (k < 0.5f && name.Contains("Anuario"))
             {
                 // el cofre de las criptas guarda la última página del anuario: se abre con el libro, que se coge del atril
-                if (!Anuario.Juego.Progreso.AnuarioEncontrado) { Anuario.Juego.Progreso.Avisar("La cerradura tiene la forma de un libro: trae el anuario del atril del vestíbulo"); return; }
+                if (!Anuario.Juego.Progreso.AnuarioEncontrado) { Anuario.Juego.Progreso.Avisar(Idioma.T("La cerradura tiene la forma de un libro: trae el anuario del atril del vestíbulo", "The lock is shaped like a book: bring the yearbook from the lectern in the entrance hall")); return; }
                 Anuario.Juego.AnuarioPerdido.UltimaPaginaDesde(this);
             }
             sentido = k > 0.5f ? -1 : 1;

@@ -116,7 +116,7 @@ namespace Anuario.Jugador
                 if (Time.unscaledTime < avisoHasta)
                 {
                     // aviso corto arriba, sobre un panel opaco (contrato)
-                    string aviso = "Gráficos: " + preajuste + "   (F1 para cambiar)";
+                    string aviso = Idioma.T("Gráficos: ", "Graphics: ") + preajuste + Idioma.T("   (F1 para cambiar)", "   (F1 to change)");
                     float wa = texto.CalcSize(new GUIContent(aviso)).x + h * 0.04f;
                     EstiloUI.Panel(new Rect((w - wa) / 2f, h * 0.05f, wa, h * 0.05f));
                     GUI.Label(new Rect((w - wa) / 2f + h * 0.02f, h * 0.05f, wa, h * 0.05f), aviso, texto);
@@ -129,15 +129,15 @@ namespace Anuario.Jugador
             float x = w * 0.08f, bw = Mathf.Max(w * 0.22f, h * 0.4f), bh = h * 0.06f;
             EstiloUI.VeloLateral(x + bw + w * 0.06f, x + bw + w * 0.36f);
             float y = h * 0.22f;
-            GUI.Label(new Rect(x, y, bw * 1.5f, h * 0.09f), "Pausa", titulo);
+            GUI.Label(new Rect(x, y, bw * 1.5f, h * 0.09f), Idioma.T("Pausa", "Paused"), titulo);
             y += h * 0.1f;
             EstiloUI.Separador(x, y, bw);
             y += h * 0.04f;
-            if (Boton(new Rect(x, y, bw, bh), "Continuar", 0)) Cerrar();
+            if (Boton(new Rect(x, y, bw, bh), Idioma.T("Continuar", "Continue"), 0)) Cerrar();
             y += bh * 1.15f;
-            if (Boton(new Rect(x, y, bw, bh), "Ajustes", 1)) ajustes.Abrir(null);
+            if (Boton(new Rect(x, y, bw, bh), Idioma.T("Ajustes", "Settings"), 1)) ajustes.Abrir(null);
             y += bh * 1.15f;
-            if (Boton(new Rect(x, y, bw, bh), "Salir", 2))
+            if (Boton(new Rect(x, y, bw, bh), Idioma.T("Salir", "Quit"), 2))
             {
 #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying = false;
@@ -146,9 +146,9 @@ namespace Anuario.Jugador
 #endif
             }
             y += bh * 1.6f;
-            GUI.Label(new Rect(x + bh * 0.45f, y, bw, bh * 0.8f), "Gráficos: " + preajuste, texto);
-            GUI.Label(new Rect(x, h * 0.86f, w * 0.5f, h * 0.05f), Entrada.UsandoMando ? $"{Entrada.Boton("sur")}: aceptar   ·   {Entrada.Boton("este")}: volver   ·   {Entrada.Boton("select")}: cambiar gráficos"
-                : "Esc: volver   ·   F1: cambiar gráficos   ·   E: usar", texto);
+            GUI.Label(new Rect(x + bh * 0.45f, y, bw, bh * 0.8f), Idioma.T("Gráficos: ", "Graphics: ") + preajuste, texto);
+            GUI.Label(new Rect(x, h * 0.86f, w * 0.5f, h * 0.05f), Entrada.UsandoMando ? Idioma.T($"{Entrada.Boton("sur")}: aceptar   ·   {Entrada.Boton("este")}: volver   ·   {Entrada.Boton("select")}: cambiar gráficos", $"{Entrada.Boton("sur")}: accept   ·   {Entrada.Boton("este")}: back   ·   {Entrada.Boton("select")}: change graphics")
+                : Idioma.T("Esc: volver   ·   F1: cambiar gráficos   ·   E: usar", "Esc: back   ·   F1: change graphics   ·   E: use"), texto);
         }
     }
 }

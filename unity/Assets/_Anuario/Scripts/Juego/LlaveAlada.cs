@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Anuario.Interaccion;
+using Anuario.Interfaz;
 using Anuario.Magia;
 using UnityEngine;
 
@@ -257,8 +258,8 @@ namespace Anuario.Juego
                     if (sello != null && sello.Roto)
                     {
                         estado = Estado.Volando; vel = Vector3.up * 2.5f; NuevoDestino(true);
-                        Progreso.Avisar(prueba == Prueba.Lumos ? $"¡Una llave de {casa} sale volando hacia la oscuridad! Búscala con Lumos"
-                                                               : $"¡Una llave de {casa} sale volando!");
+                        Progreso.Avisar(prueba == Prueba.Lumos ? Idioma.T($"¡Una llave de {casa} sale volando hacia la oscuridad! Búscala con Lumos", $"A {casa} key flies off into the darkness! Look for it with Lumos")
+                                                               : Idioma.T($"¡Una llave de {casa} sale volando!", $"A {casa} key flies away!"));
                     }
                     return;
                 case Estado.EnCofre: Reposar(); return;
@@ -371,7 +372,7 @@ namespace Anuario.Juego
             Mostrar(1f);
             if (brillo != null) brillo.intensity = 1f;
             if (GetComponent<LlaveEnCofre>() == null) gameObject.AddComponent<LlaveEnCofre>().Iniciar(this, casa);
-            Progreso.Avisar($"Dentro del cofre hay una llave de {casa}: cógela");
+            Progreso.Avisar(Idioma.T($"Dentro del cofre hay una llave de {casa}: cógela", $"There is a {casa} key inside the chest: take it"));
         }
 
         /// <summary>Quieta dentro del cofre, flotando un poco. Si el cofre se cierra, vuelve a esconderse.</summary>
@@ -393,7 +394,7 @@ namespace Anuario.Juego
             Anuario.Ambiente.Efectos.Chispas(transform.position, colorBrillo, 18, 0.8f, 0.8f, 0.03f);
             if (sonidoCaida != null) AudioSource.PlayClipAtPoint(sonidoCaida, transform.position, 0.6f);
             esfera.enabled = false;
-            Progreso.Avisar($"Has cogido una llave de {casa}");
+            Progreso.Avisar(Idioma.T($"Has cogido una llave de {casa}", $"You took a {casa} key"));
             if (jaula != null) { estado = Estado.Volviendo; candado = jaula.ReservarCandado(); }
             else { estado = Estado.Caida; Progreso.LlaveDerribada(casa, name); Destroy(gameObject); }
         }
@@ -458,7 +459,7 @@ namespace Anuario.Juego
             rb.mass = 0.2f; rb.linearVelocity = Vector3.up * 0.5f; rb.angularVelocity = Random.onUnitSphere * 6f;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             if (GetComponent<LlaveEnCofre>() == null) gameObject.AddComponent<LlaveEnCofre>().Iniciar(this, casa);
-            Progreso.Avisar($"¡La llave de {casa} cae deslumbrada! Cógela con E antes de que despierte");
+            Progreso.Avisar(Idioma.T($"¡La llave de {casa} cae deslumbrada! Cógela con E antes de que despierte", $"The {casa} key drops dazzled! Grab it with E before it wakes"));
         }
 
         private void Aturdida()
@@ -474,7 +475,7 @@ namespace Anuario.Juego
             transform.rotation = Quaternion.identity; esfera.radius *= 2f;
             if (!Activas.Contains(this)) Activas.Add(this);
             if (audioAlas != null) audioAlas.Play();
-            Progreso.Avisar($"La llave de {casa} se ha despertado y vuelve a esconderse");
+            Progreso.Avisar(Idioma.T($"La llave de {casa} se ha despertado y vuelve a esconderse", $"The {casa} key has woken up and hides again"));
         }
 
         // ------------------------------------------------------------------ visión de la bola
@@ -504,8 +505,8 @@ namespace Anuario.Juego
             if (prueba != Prueba.Rayo && estado == Estado.Volando && visibilidad > 0.5f && Time.time - ultimoAvisoRayo > 3f)
             {
                 ultimoAvisoRayo = Time.time;
-                Progreso.Avisar(prueba == Prueba.Vision ? $"El Rayo atraviesa la llave de {casa}: atráela con el hechizo Abrir"
-                                                       : $"El Rayo no hace nada a las llaves de {casa}: deslúmbralas con Lumos");
+                Progreso.Avisar(prueba == Prueba.Vision ? Idioma.T($"El Rayo atraviesa la llave de {casa}: atráela con el hechizo Abrir", $"The Bolt passes through the {casa} key: pull it in with the Unlock spell")
+                                                       : Idioma.T($"El Rayo no hace nada a las llaves de {casa}: deslúmbralas con Lumos", $"The Bolt does nothing to the {casa} keys: dazzle them with Lumos"));
             }
             if (!Derribable) return;
             estado = Estado.Cayendo; tCaida = 0f;
@@ -570,7 +571,7 @@ namespace Anuario.Juego
     {
         private LlaveAlada llave; private Casa casa;
         public void Iniciar(LlaveAlada l, Casa c) { llave = l; casa = c; }
-        public override string Aviso => $"E - Coger la llave de {casa}";
+        public override string Aviso => Idioma.T($"E - Coger la llave de {casa}", $"E - Take the {casa} key");
         public override bool Disponible => llave != null && llave.Cogible;
         public override void Interactuar(InteraccionJugador jugador) { if (llave != null) llave.Recoger(); }
     }

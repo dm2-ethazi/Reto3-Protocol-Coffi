@@ -46,11 +46,11 @@ namespace Anuario.Interfaz
         {
             string n = accion switch
             {
-                "Move" => "Moverse", "Look" => "Mirar", "Sprint" => "Correr (pulsar)", "Jump" => "Saltar", "Interact" => "Usar / hablar",
-                "Close" => "Volver", "Pause" => "Pausa", "Cast" => "Lanzar hechizo", "NextSpell" => "Hechizo siguiente",
-                "PreviousSpell" => "Hechizo anterior", "Spell1" => "Rayo", "Spell2" => "Lumos", "Spell3" => "Abrir", "GraphicsPreset" => "Calidad gráfica", "Navigate" => "navegar",
-                "Submit" => "aceptar", "NextTab" => "pestaña siguiente", "PreviousTab" => "pestaña anterior",
-                "Apply" => "aplicar", "ResetDefaults" => "restablecer", _ => accion
+                "Move" => Idioma.T("Moverse", "Move"), "Look" => Idioma.T("Mirar", "Look"), "Sprint" => Idioma.T("Correr (pulsar)", "Sprint (press)"), "Jump" => Idioma.T("Saltar", "Jump"), "Interact" => Idioma.T("Usar / hablar", "Use / talk"),
+                "Close" => Idioma.T("Volver", "Back"), "Pause" => Idioma.T("Pausa", "Pause"), "Cast" => Idioma.T("Lanzar hechizo", "Cast spell"), "NextSpell" => Idioma.T("Hechizo siguiente", "Next spell"),
+                "PreviousSpell" => Idioma.T("Hechizo anterior", "Previous spell"), "Spell1" => Idioma.T("Rayo", "Bolt"), "Spell2" => "Lumos", "Spell3" => Idioma.T("Abrir", "Unlock"), "GraphicsPreset" => Idioma.T("Calidad gráfica", "Graphics quality"), "Navigate" => Idioma.T("navegar", "navigate"),
+                "Submit" => Idioma.T("aceptar", "accept"), "NextTab" => Idioma.T("pestaña siguiente", "next tab"), "PreviousTab" => Idioma.T("pestaña anterior", "previous tab"),
+                "Apply" => Idioma.T("aplicar", "apply"), "ResetDefaults" => Idioma.T("restablecer", "reset"), _ => accion
             };
             return n;
         }
@@ -132,7 +132,7 @@ namespace Anuario.Interfaz
                     }
                     string boton = Entrada.Boton(clave, t);
                     string que = juego.Count > 0 ? string.Join(" · ", juego) : "";
-                    string enMenu = menu.Count > 0 ? "Menús: " + string.Join(", ", menu) : "";
+                    string enMenu = menu.Count > 0 ? Idioma.T("Menús: ", "Menus: ") + string.Join(", ", menu) : "";
                     float hb = sBoton.CalcHeight(new GUIContent(boton), col);
                     float hq = que == "" ? 0 : sTexto.CalcHeight(new GUIContent(que), col);
                     float hm = enMenu == "" ? 0 : sMenu.CalcHeight(new GUIContent(enMenu), col);

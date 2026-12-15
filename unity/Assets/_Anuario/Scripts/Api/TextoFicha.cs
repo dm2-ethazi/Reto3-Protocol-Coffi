@@ -10,7 +10,7 @@ namespace Anuario.Api
     /// </summary>
     public static class TextoFicha
     {
-        public const string SinDatos = "Sin datos";
+        public static string SinDatos => IdiomaApi.T("Sin datos", "No data");
 
         /// <summary>Quita espacios al principio y al final, junta los repetidos (también tabuladores y saltos) y compone tildes.</summary>
         public static string Limpiar(string texto)
@@ -64,7 +64,8 @@ namespace Anuario.Api
         public static string Traducir(string texto)
         {
             var t = Limpiar(texto);
-            return Traducciones.TryGetValue(t.ToLowerInvariant(), out var es) ? es : t;
+            if (!Traducciones.TryGetValue(t.ToLowerInvariant(), out var es)) return t;
+            return IdiomaApi.Ingles ? char.ToUpperInvariant(t[0]) + t.Substring(1) : es;
         }
 
         /// <summary>
@@ -103,12 +104,12 @@ namespace Anuario.Api
         /// <summary>Mensaje claro para el jugador según el código HTTP y el código de error de la API.</summary>
         public static string MensajeError(long http, string codigo)
         {
-            if (http == 0) return "Sin conexión con el anuario. Puedes seguir recorriendo la sala.";
-            if (http == 401 || codigo == "UNAUTHORIZED") return "El anuario no acepta el token. Revísalo en Ajustes.";
-            if (http == 404) return "Este retrato no está en el anuario.";
-            if (http == 429) return "El anuario está muy ocupado. Prueba en un momento.";
-            if (http >= 500) return "El anuario no responde ahora mismo. Se reintentará al volver a mirar.";
-            return $"No se pudo leer la ficha (error {http}).";
+            if (http == 0) return IdiomaApi.T("Sin conexión con el anuario. Puedes seguir recorriendo la sala.", "No connection to the yearbook. You can keep exploring the room.");
+            if (http == 401 || codigo == "UNAUTHORIZED") return IdiomaApi.T("El anuario no acepta el token. Revísalo en Ajustes.", "The yearbook does not accept the token. Check it in Settings.");
+            if (http == 404) return IdiomaApi.T("Este retrato no está en el anuario.", "This portrait is not in the yearbook.");
+            if (http == 429) return IdiomaApi.T("El anuario está muy ocupado. Prueba en un momento.", "The yearbook is very busy. Try again in a moment.");
+            if (http >= 500) return IdiomaApi.T("El anuario no responde ahora mismo. Se reintentará al volver a mirar.", "The yearbook is not responding right now. It will retry when you look again.");
+            return IdiomaApi.T($"No se pudo leer la ficha (error {http}).", $"Could not read the profile (error {http}).");
         }
     }
 }

@@ -1,6 +1,7 @@
 using Anuario.Juego;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Anuario.Interfaz;
 
 namespace Anuario.Interaccion
 {
@@ -13,12 +14,12 @@ namespace Anuario.Interaccion
     public class Rompible : Interactuable
     {
         // al mirarlos dicen qué hacer (antes no decían nada y parecía que el cofre de debajo no se podía abrir)
-        public override string Aviso => roto ? "" : "Los escombros tapan algo: rómpelos con el Rayo";
+        public override string Aviso => roto ? "" : Idioma.T("Los escombros tapan algo: rómpelos con el Rayo", "The rubble is covering something: break it with the Bolt");
         public override bool Disponible => !roto;
         /// <summary>Sigue entero y tapando lo que haya debajo (el cofre de Gryffindor).</summary>
         public bool Tapando => !roto && isActiveAndEnabled;
         public override void Interactuar(InteraccionJugador jugador) =>
-            Progreso.Avisar(Anuario.Jugador.Entrada.UsandoMando ? $"Con las manos no se mueven: elige el Rayo ({Anuario.Jugador.Entrada.Boton("rb")}) y dispara ({Anuario.Jugador.Entrada.Boton("rt")})" : "Con las manos no se mueven: elige el Rayo (1) y haz clic");
+            Progreso.Avisar(Anuario.Jugador.Entrada.UsandoMando ? Idioma.T($"Con las manos no se mueven: elige el Rayo ({Anuario.Jugador.Entrada.Boton("rb")}) y dispara ({Anuario.Jugador.Entrada.Boton("rt")})", $"You can't move it by hand: choose the Bolt ({Anuario.Jugador.Entrada.Boton("rb")}) and fire ({Anuario.Jugador.Entrada.Boton("rt")})") : Idioma.T("Con las manos no se mueven: elige el Rayo (1) y haz clic", "You can't move it by hand: choose the Bolt (1) and click"));
 
         [SerializeField, Tooltip("Pedazos de roca que salen al romperse")] private int pedazos = 16;
         [SerializeField, Tooltip("Segundos que quedan los pedazos en el suelo antes de hundirse")] private float vidaPedazos = 6f;
@@ -51,7 +52,7 @@ namespace Anuario.Interaccion
             var mr = GetComponentInChildren<MeshRenderer>(true);
             Pedazos(caja, impacto, pedazos, vidaPedazos, mf != null ? mf.sharedMesh : null, mr != null ? mr.sharedMaterial : null);
             Polvo(caja);
-            Progreso.Avisar("Los escombros saltan en pedazos");
+            Progreso.Avisar(Idioma.T("Los escombros saltan en pedazos", "The rubble shatters into pieces"));
             gameObject.SetActive(false);
         }
 

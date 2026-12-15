@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Anuario.Juego;
 using UnityEngine;
+using Anuario.Interfaz;
 
 namespace Anuario.Interaccion
 {
@@ -17,6 +18,9 @@ namespace Anuario.Interaccion
         private static readonly Dictionary<string, string> Nombres = new Dictionary<string, string> {
             { "Vestibulo", "Vestíbulo" }, { "Claustro", "Claustro" }, { "Galeria", "Galería" }, { "Gryffindor", "Gryffindor" },
             { "Hufflepuff", "Hufflepuff" }, { "Ravenclaw", "Ravenclaw" }, { "Slytherin", "Slytherin" }, { "SalaComun", "Sala común" }, { "Criptas", "Criptas" } };
+        private static readonly Dictionary<string, string> NombresIngles = new Dictionary<string, string> {
+            { "Vestibulo", "Vestibule" }, { "Claustro", "Cloister" }, { "Galeria", "Gallery" }, { "Gryffindor", "Gryffindor" },
+            { "Hufflepuff", "Hufflepuff" }, { "Ravenclaw", "Ravenclaw" }, { "Slytherin", "Slytherin" }, { "SalaComun", "Common room" }, { "Criptas", "Crypts" } };
 
         private Vector3 centro, frente;
         private float tam;
@@ -26,7 +30,7 @@ namespace Anuario.Interaccion
         private readonly List<KeyValuePair<Rect, string>> salas = new List<KeyValuePair<Rect, string>>();
         private GUIStyle etiqueta, rotulo, leyenda;
 
-        public override string Aviso => "E - Mirar el mapa encantado";
+        public override string Aviso => Idioma.T("E - Mirar el mapa encantado", "E - Look at the enchanted map");
         protected override Vector3 PuntoFoco => centro;
         protected override Vector3 PosicionCamara => centro + frente * Mathf.Clamp(tam * 1.6f, 1.1f, 2.4f);
 
@@ -226,7 +230,7 @@ namespace Anuario.Interaccion
             foreach (var kv in mayor)
             {
                 var c = APantalla(new Vector3(kv.Value.center.x, 0f, kv.Value.center.y));
-                GUI.Label(new Rect(c.x - 120f, c.y - 14f, 240f, 28f), Nombres.TryGetValue(kv.Key, out var nom) ? nom : kv.Key, rotulo);
+                GUI.Label(new Rect(c.x - 120f, c.y - 14f, 240f, 28f), (Idioma.Ingles ? NombresIngles : Nombres).TryGetValue(kv.Key, out var nom) ? nom : kv.Key, rotulo);
             }
 
             // rejas: las uniones entre alas; cerradas en rojo, abiertas en verde
@@ -239,20 +243,20 @@ namespace Anuario.Interaccion
                 GUI.color = ab ? new Color(0.25f, 0.5f, 0.2f, 0.9f * k) : new Color(0.6f, 0.08f, 0.05f, 0.95f * k);
                 GUI.DrawTexture(new Rect(s.x - 7f, s.y - 7f, 14f, 14f), Texture2D.whiteTexture);
                 GUI.color = colr;
-                if (!ab) GUI.Label(new Rect(s.x - 70f, s.y + 6f, 140f, 22f), "reja", etiqueta);
+                if (!ab) GUI.Label(new Rect(s.x - 70f, s.y + 6f, 140f, 22f), Idioma.T("reja", "portcullis"), etiqueta);
             }
 
-            var atril = FindAnyObjectByType<Atril>(); if (atril != null) Punto(atril.transform.position, new Color(0.75f, 0.55f, 0.2f), 9f, "Atril");
-            var bola = FindAnyObjectByType<BolaCristal>(); if (bola != null) Punto(bola.transform.position, new Color(0.3f, 0.5f, 0.95f), 9f, "Bola");
-            Punto(transform.position, new Color(0.45f, 0.3f, 0.15f), 7f, "Mapa");
+            var atril = FindAnyObjectByType<Atril>(); if (atril != null) Punto(atril.transform.position, new Color(0.75f, 0.55f, 0.2f), 9f, Idioma.T("Atril", "Lectern"));
+            var bola = FindAnyObjectByType<BolaCristal>(); if (bola != null) Punto(bola.transform.position, new Color(0.3f, 0.5f, 0.95f), 9f, Idioma.T("Bola", "Ball"));
+            Punto(transform.position, new Color(0.45f, 0.3f, 0.15f), 7f, Idioma.T("Mapa", "Map"));
             var elfo = FindAnyObjectByType<ElfoEncadenado>();
-            if (elfo != null && Progreso.CadenasElfo > 0) Punto(elfo.transform.position, new Color(0.3f, 0.6f, 0.3f), 9f, $"Dobby ({Progreso.CadenasElfo} cadenas)");
+            if (elfo != null && Progreso.CadenasElfo > 0) Punto(elfo.transform.position, new Color(0.3f, 0.6f, 0.3f), 9f, Idioma.T($"Dobby ({Progreso.CadenasElfo} cadenas)", $"Dobby ({Progreso.CadenasElfo} chains)"));
             foreach (var p in FindObjectsByType<PaginaAnuario>(FindObjectsSortMode.None))
-                if (p.Pendiente) Punto(p.transform.position, new Color(0.9f, 0.85f, 0.7f), 7f, "Página");
+                if (p.Pendiente) Punto(p.transform.position, new Color(0.9f, 0.85f, 0.7f), 7f, Idioma.T("Página", "Page"));
             foreach (var j in FindObjectsByType<JaulaEmblema>(FindObjectsSortMode.None))
             {
                 if (!Progreso.TryCasa(j.name, out var c) || Progreso.Colocado(c)) continue;
-                string t = Progreso.EnMano(c) ? "" : Progreso.JaulaAbierta(c) ? "¡Emblema!" : $"Llaves {Progreso.LlavesCaidas(c)}/{Progreso.LlavesTotal(c)}";
+                string t = Progreso.EnMano(c) ? "" : Progreso.JaulaAbierta(c) ? Idioma.T("¡Emblema!", "Emblem!") : Idioma.T($"Llaves {Progreso.LlavesCaidas(c)}/{Progreso.LlavesTotal(c)}", $"Keys {Progreso.LlavesCaidas(c)}/{Progreso.LlavesTotal(c)}");
                 if (t != "") Punto(j.transform.position, new Color(0.85f, 0.65f, 0.25f), 8f, t);
             }
             if (Progreso.Vision)
@@ -266,13 +270,13 @@ namespace Anuario.Interaccion
             {
                 var fw = jug.transform.forward; fw.y = 0f;
                 for (int i = 1; i <= 3; i++) Punto(jug.transform.position + fw.normalized * i * 1.2f, new Color(0.7f, 0.1f, 0.08f, 0.6f), 3f);
-                Punto(jug.transform.position, new Color(0.75f, 0.1f, 0.08f), 8f, "Tú");
+                Punto(jug.transform.position, new Color(0.75f, 0.1f, 0.08f), 8f, Idioma.T("Tú", "You"));
             }
 
             GUI.color = new Color(1f, 1f, 1f, k);
             string ley = Progreso.Vision
-                ? $"<i>La visión de la bola señala las llaves que faltan ({Mathf.CeilToInt(Progreso.VisionQueda)} s).</i>   ·   E / Esc cerrar"
-                : "<i>Mira la bola de cristal de la torre y el mapa marcará cada llave.</i>   ·   E / Esc cerrar";
+                ? Idioma.T($"<i>La visión de la bola señala las llaves que faltan ({Mathf.CeilToInt(Progreso.VisionQueda)} s).</i>   ·   E / Esc cerrar", $"<i>The ball's vision points out the missing keys ({Mathf.CeilToInt(Progreso.VisionQueda)} s).</i>   ·   E / Esc close")
+                : Idioma.T("<i>Mira la bola de cristal de la torre y el mapa marcará cada llave.</i>   ·   E / Esc cerrar", "<i>Look into the crystal ball in the tower and the map will mark every key.</i>   ·   E / Esc close");
             GUI.Label(new Rect(zona.x, zona.yMax + 16, zona.width, 30f), ley, leyenda);
             GUI.color = col;
         }

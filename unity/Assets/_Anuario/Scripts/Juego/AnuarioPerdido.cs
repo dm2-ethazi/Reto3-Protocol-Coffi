@@ -1,4 +1,5 @@
 using Anuario.Ambiente;
+using Anuario.Interfaz;
 using UnityEngine;
 
 namespace Anuario.Juego
@@ -135,8 +136,8 @@ namespace Anuario.Juego
             inicio = transform.position; rotInicio = transform.rotation;
             arriba = inicio + Vector3.up * (esPagina ? 0.8f : 0.45f);
             Efectos.Chispas(inicio, new Color(1f, 0.8f, 0.45f), 30, 1f, 1.4f, 0.035f);
-            Progreso.Avisar(esPagina ? "Una hoja dorada sale del cofre: la última página del anuario"
-                                     : "El anuario se cierra solo y se levanta del atril, envuelto en polvo dorado");
+            Progreso.Avisar(esPagina ? Idioma.T("Una hoja dorada sale del cofre: la última página del anuario", "A golden leaf rises from the chest: the last page of the yearbook")
+                                     : Idioma.T("El anuario se cierra solo y se levanta del atril, envuelto en polvo dorado", "The yearbook closes by itself and lifts off the lectern, wrapped in golden dust"));
         }
 
         private Vector3 Delante(Camera cam) =>

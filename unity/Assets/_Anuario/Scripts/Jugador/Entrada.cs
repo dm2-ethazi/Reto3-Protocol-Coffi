@@ -1,3 +1,4 @@
+using Anuario.Interfaz;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -46,7 +47,7 @@ namespace Anuario.Jugador
         /// <summary>Nombre del mando para enseñarlo ("Mando de PlayStation"...).</summary>
         public static string NombreFamilia(TipoMando t) => t switch
         {
-            TipoMando.PlayStation => "PlayStation (DualShock / DualSense)", TipoMando.Switch => "Nintendo Switch Pro", _ => "Xbox (y genéricos)"
+            TipoMando.PlayStation => "PlayStation (DualShock / DualSense)", TipoMando.Switch => "Nintendo Switch Pro", _ => Idioma.T("Xbox (y genéricos)", "Xbox (and generic)")
         };
 
         private static TipoMando FamiliaDe(InputDevice d)
@@ -69,7 +70,7 @@ namespace Anuario.Jugador
                 case TipoMando.PlayStation:
                     switch (clave)
                     {
-                        case "sur": return "Cruz"; case "este": return "Círculo"; case "oeste": return "Cuadrado"; case "norte": return "Triángulo";
+                        case "sur": return Idioma.T("Cruz", "Cross"); case "este": return Idioma.T("Círculo", "Circle"); case "oeste": return Idioma.T("Cuadrado", "Square"); case "norte": return Idioma.T("Triángulo", "Triangle");
                         case "start": return "Options"; case "select": return "Create"; case "lb": return "L1"; case "rb": return "R1";
                         case "lt": return "L2"; case "rt": return "R2"; case "l3": return "L3"; case "r3": return "R3";
                     }
@@ -79,20 +80,20 @@ namespace Anuario.Jugador
                     {
                         // en Switch la B está abajo y la A a la derecha (al revés que en Xbox)
                         case "sur": return "B"; case "este": return "A"; case "oeste": return "Y"; case "norte": return "X";
-                        case "start": return "Botón +"; case "select": return "Botón −"; case "lb": return "L"; case "rb": return "R";
-                        case "lt": return "ZL"; case "rt": return "ZR"; case "l3": return "Pulsar stick izquierdo"; case "r3": return "Pulsar stick derecho";
+                        case "start": return Idioma.T("Botón +", "+ Button"); case "select": return Idioma.T("Botón −", "− Button"); case "lb": return "L"; case "rb": return "R";
+                        case "lt": return "ZL"; case "rt": return "ZR"; case "l3": return Idioma.T("Pulsar stick izquierdo", "Press left stick"); case "r3": return Idioma.T("Pulsar stick derecho", "Press right stick");
                     }
                     break;
                 default:
                     switch (clave)
                     {
                         case "sur": return "A"; case "este": return "B"; case "oeste": return "X"; case "norte": return "Y";
-                        case "start": return "Menú"; case "select": return "Vista"; case "lb": return "LB"; case "rb": return "RB";
+                        case "start": return Idioma.T("Menú", "Menu"); case "select": return Idioma.T("Vista", "View"); case "lb": return "LB"; case "rb": return "RB";
                         case "lt": return "LT"; case "rt": return "RT"; case "l3": return "L3"; case "r3": return "R3";
                     }
                     break;
             }
-            return clave switch { "stick_l" => "Stick izquierdo", "stick_r" => "Stick derecho", "cruceta" => "Cruceta", _ => clave };
+            return clave switch { "stick_l" => Idioma.T("Stick izquierdo", "Left stick"), "stick_r" => Idioma.T("Stick derecho", "Right stick"), "cruceta" => Idioma.T("Cruceta", "D-pad"), _ => clave };
         }
 
         /// <summary>Nombre del botón en el mando que se está usando.</summary>
@@ -216,7 +217,7 @@ namespace Anuario.Jugador
                     for (; k < b.Count && b[k].isPartOfComposite; k++) partes.Add(b[k].effectivePath);
                     i = k - 1;
                     if (partes.Count == 0 || partes[0].StartsWith("<Gamepad>") != mando) continue;
-                    n = partes[0].EndsWith("Arrow") ? "Flechas" : string.Concat(partes.ConvertAll(p => p.Substring(p.LastIndexOf('/') + 1).ToUpperInvariant()));
+                    n = partes[0].EndsWith("Arrow") ? Idioma.T("Flechas", "Arrows") : string.Concat(partes.ConvertAll(p => p.Substring(p.LastIndexOf('/') + 1).ToUpperInvariant()));
                     if (n.Length == 4 && n.Contains('W') && n.Contains('A') && n.Contains('S') && n.Contains('D')) n = "WASD";   // el compuesto va arriba, abajo, izquierda, derecha
                 }
                 else
@@ -245,22 +246,22 @@ namespace Anuario.Jugador
                 case "<Gamepad>/rightShoulder": return "RB";
                 case "<Gamepad>/leftTrigger": return "LT";
                 case "<Gamepad>/rightTrigger": return "RT";
-                case "<Gamepad>/leftStick": return "Stick izquierdo";
-                case "<Gamepad>/rightStick": return "Stick derecho";
-                case "<Gamepad>/leftStickPress": return "Pulsar stick izquierdo (L3)";
-                case "<Gamepad>/rightStickPress": return "Pulsar stick derecho (R3)";
-                case "<Gamepad>/dpad": return "Cruceta";
-                case "<Mouse>/delta": return "Ratón";
-                case "<Mouse>/leftButton": return "Clic izquierdo";
-                case "<Mouse>/rightButton": return "Clic derecho";
+                case "<Gamepad>/leftStick": return Idioma.T("Stick izquierdo", "Left stick");
+                case "<Gamepad>/rightStick": return Idioma.T("Stick derecho", "Right stick");
+                case "<Gamepad>/leftStickPress": return Idioma.T("Pulsar stick izquierdo (L3)", "Press left stick (L3)");
+                case "<Gamepad>/rightStickPress": return Idioma.T("Pulsar stick derecho (R3)", "Press right stick (R3)");
+                case "<Gamepad>/dpad": return Idioma.T("Cruceta", "D-pad");
+                case "<Mouse>/delta": return Idioma.T("Ratón", "Mouse");
+                case "<Mouse>/leftButton": return Idioma.T("Clic izquierdo", "Left click");
+                case "<Mouse>/rightButton": return Idioma.T("Clic derecho", "Right click");
                 case "<Mouse>/scroll/up":
-                case "<Mouse>/scroll/down": return "Rueda del ratón";
-                case "<Keyboard>/space": return "Espacio";
-                case "<Keyboard>/leftShift": return "Mayús izquierda";
+                case "<Mouse>/scroll/down": return Idioma.T("Rueda del ratón", "Mouse wheel");
+                case "<Keyboard>/space": return Idioma.T("Espacio", "Space");
+                case "<Keyboard>/leftShift": return Idioma.T("Mayús izquierda", "Left Shift");
                 case "<Keyboard>/escape": return "Esc";
-                case "<Keyboard>/enter": return "Intro";
-                case "<Keyboard>/numpadEnter": return "Intro";
-                case "<Keyboard>/tab": return "Tabulador";
+                case "<Keyboard>/enter": return Idioma.T("Intro", "Enter");
+                case "<Keyboard>/numpadEnter": return Idioma.T("Intro", "Enter");
+                case "<Keyboard>/tab": return "Tab";
             }
             string t = p.Substring(p.LastIndexOf('/') + 1);
             return t.Length <= 3 ? t.ToUpperInvariant() : char.ToUpperInvariant(t[0]) + t.Substring(1);
@@ -352,6 +353,6 @@ namespace Anuario.Jugador
         /// <summary>El nombre del botón de "Usar" para los avisos ("E" o "X").</summary>
         public static string TeclaUsar => UsandoMando ? Boton("oeste") : "E";
         /// <summary>Cómo se lanza cada hechizo (0 Rayo, 1 Lumos, 2 Abrir) para las pistas: "tecla 1" o el botón del mando.</summary>
-        public static string TeclaHechizo(int i) => UsandoMando ? Boton(i == 0 ? "rt" : i == 1 ? "norte" : "lt") : $"tecla {i + 1}";
+        public static string TeclaHechizo(int i) => UsandoMando ? Boton(i == 0 ? "rt" : i == 1 ? "norte" : "lt") : Idioma.T($"tecla {i + 1}", $"key {i + 1}");
     }
 }

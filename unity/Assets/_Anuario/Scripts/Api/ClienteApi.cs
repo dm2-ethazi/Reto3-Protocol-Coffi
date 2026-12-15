@@ -49,7 +49,7 @@ namespace Anuario.Api
         /// <summary>Pide GET /api/v1/characters/{slug}. Responde en el hilo principal con la ficha o con un mensaje de error.</summary>
         public static void PedirFicha(string slug, Action<Personaje> alRecibir, Action<string> alFallar)
         {
-            if (string.IsNullOrWhiteSpace(slug)) { alFallar?.Invoke("Este retrato no tiene personaje asignado."); return; }
+            if (string.IsNullOrWhiteSpace(slug)) { alFallar?.Invoke(IdiomaApi.T("Este retrato no tiene personaje asignado.", "This portrait has no character assigned.")); return; }
             Instancia.StartCoroutine(Instancia.Ficha(slug.Trim(), alRecibir, alFallar));
         }
 
@@ -89,7 +89,7 @@ namespace Anuario.Api
                 fichas[slug] = recibido;
                 alRecibir?.Invoke(recibido);
             }
-            else alFallar?.Invoke(error ?? "No se pudo leer la ficha.");
+            else alFallar?.Invoke(error ?? IdiomaApi.T("No se pudo leer la ficha.", "Could not read the profile."));
         }
 
         private IEnumerator Retrato(string slug, Action<Texture2D> alRecibir)
@@ -193,7 +193,7 @@ namespace Anuario.Api
         {
             url = (url ?? "").Trim().TrimEnd('/');
             token = (token ?? "").Trim();
-            if (url.Length == 0 || token.Length == 0) { fin?.Invoke(EstadoConexion.SinConfigurar, "Falta la dirección o el token."); return; }
+            if (url.Length == 0 || token.Length == 0) { fin?.Invoke(EstadoConexion.SinConfigurar, IdiomaApi.T("Falta la dirección o el token.", "The address or the token is missing.")); return; }
             Instancia.StartCoroutine(Instancia.Probar(url, token, fin));
         }
 
@@ -218,12 +218,12 @@ namespace Anuario.Api
                 r.timeout = TiempoPrueba;
                 yield return r.SendWebRequest();
                 if (r.result == UnityWebRequest.Result.ConnectionError || r.responseCode == 0)
-                { fin?.Invoke(EstadoConexion.SinConexion, $"Sin conexión: no se llega a {Host(url)} ({r.error})."); yield break; }
+                { fin?.Invoke(EstadoConexion.SinConexion, IdiomaApi.T($"Sin conexión: no se llega a {Host(url)} ({r.error}).", $"No connection: cannot reach {Host(url)} ({r.error}).")); yield break; }
                 if (r.responseCode != 200)
-                { fin?.Invoke(EstadoConexion.NoEsElAnuario, $"{Host(url)} responde, pero /health da {r.responseCode}. ¿Es la dirección del anuario?"); yield break; }
+                { fin?.Invoke(EstadoConexion.NoEsElAnuario, IdiomaApi.T($"{Host(url)} responde, pero /health da {r.responseCode}. ¿Es la dirección del anuario?", $"{Host(url)} responds, but /health returns {r.responseCode}. Is this the yearbook address?")); yield break; }
                 try { salud = JsonUtility.FromJson<Salud>(r.downloadHandler.text); } catch { /* no es JSON */ }
                 if (salud == null || string.IsNullOrEmpty(salud.estado))
-                { fin?.Invoke(EstadoConexion.NoEsElAnuario, $"{Host(url)} responde, pero no parece la API del anuario."); yield break; }
+                { fin?.Invoke(EstadoConexion.NoEsElAnuario, IdiomaApi.T($"{Host(url)} responde, pero no parece la API del anuario.", $"{Host(url)} responds, but it does not look like the yearbook API.")); yield break; }
             }
 
             // con el token: una ficha cualquiera (404 también vale: el token se ha aceptado)
@@ -235,13 +235,13 @@ namespace Anuario.Api
                 r.SetRequestHeader("Accept", "application/json");
                 yield return r.SendWebRequest();
                 long http = r.responseCode;
-                if (http == 401 || http == 403) { fin?.Invoke(EstadoConexion.TokenIncorrecto, "La API responde, pero no acepta el token."); yield break; }
-                if (http == 0) { fin?.Invoke(EstadoConexion.SinConexion, $"/health responde, pero la petición con token no llega ({r.error})."); yield break; }
-                if (http >= 500) { fin?.Invoke(EstadoConexion.Degradado, $"La API responde con error {http} al pedir una ficha."); yield break; }
+                if (http == 401 || http == 403) { fin?.Invoke(EstadoConexion.TokenIncorrecto, IdiomaApi.T("La API responde, pero no acepta el token.", "The API responds, but it does not accept the token.")); yield break; }
+                if (http == 0) { fin?.Invoke(EstadoConexion.SinConexion, IdiomaApi.T($"/health responde, pero la petición con token no llega ({r.error}).", $"/health responds, but the request with the token does not get through ({r.error}).")); yield break; }
+                if (http >= 500) { fin?.Invoke(EstadoConexion.Degradado, IdiomaApi.T($"La API responde con error {http} al pedir una ficha.", $"The API returns error {http} when requesting a profile.")); yield break; }
             }
-            string v = string.IsNullOrEmpty(salud.version) ? "" : $" · versión {salud.version}";
-            if (salud.estado == "ok") fin?.Invoke(EstadoConexion.Conectado, $"Conectado a {Host(url)}{v}.");
-            else fin?.Invoke(EstadoConexion.Degradado, $"Conectado a {Host(url)}{v}, pero alguna capa no responde ({salud.estado}).");
+            string v = string.IsNullOrEmpty(salud.version) ? "" : IdiomaApi.T($" · versión {salud.version}", $" · version {salud.version}");
+            if (salud.estado == "ok") fin?.Invoke(EstadoConexion.Conectado, IdiomaApi.T($"Conectado a {Host(url)}{v}.", $"Connected to {Host(url)}{v}."));
+            else fin?.Invoke(EstadoConexion.Degradado, IdiomaApi.T($"Conectado a {Host(url)}{v}, pero alguna capa no responde ({salud.estado}).", $"Connected to {Host(url)}{v}, but one layer is not responding ({salud.estado})."));
         }
 
         private static string Host(string url)

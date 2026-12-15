@@ -36,7 +36,7 @@ namespace Anuario.Juego
             if (indice == null) return;
             foreach (var c in indice.casas)
                 foreach (var r in c.retratos)
-                    alumnos.Add(new Alumno { nombre = r, casa = c.nombre, frase = c.lema });
+                    alumnos.Add(new Alumno { nombre = r, casa = c.nombre, frase = c.Lema });
         }
     }
 

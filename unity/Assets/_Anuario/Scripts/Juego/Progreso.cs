@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Anuario.Interfaz;
 
 namespace Anuario.Juego
 {
@@ -88,7 +89,7 @@ namespace Anuario.Juego
             Cargar();
             if (ultimaPagina) return;
             ultimaPagina = true; Guardar();
-            Avisar("La última página vuelve a su sitio: el anuario está completo");
+            Avisar(Idioma.T("La última página vuelve a su sitio: el anuario está completo", "The last page returns to its place: the yearbook is complete"));
             Cambio?.Invoke();
         }
 
@@ -134,9 +135,9 @@ namespace Anuario.Juego
             int i = (int)c; llavesCaidas[i]++;
             int quedan = llavesTotal[i] - llavesCaidas[i];
             if (JaulaAbierta(c)) return;
-            if (quedan > 0) { Avisar(quedan == 1 ? $"Queda una llave de {c}" : $"Quedan {quedan} llaves de {c}"); Cambio?.Invoke(); return; }
+            if (quedan > 0) { Avisar(quedan == 1 ? Idioma.T($"Queda una llave de {c}", $"One {c} key left") : Idioma.T($"Quedan {quedan} llaves de {c}", $"{quedan} {c} keys left")); Cambio?.Invoke(); return; }
             jaulas |= Bit(c); Guardar();
-            Avisar($"Las llaves de {c} abren su jaula: el emblema es tuyo");
+            Avisar(Idioma.T($"Las llaves de {c} abren su jaula: el emblema es tuyo", $"The {c} keys open its cage: the emblem is yours"));
             Cambio?.Invoke();
         }
 
@@ -146,14 +147,18 @@ namespace Anuario.Juego
         /// Ravenclaw (ingenio) solo las ve con la visión de la bola de cristal y las atrae con Abrir; Slytherin (astucia)
         /// las deslumbra con Lumos y las coge del suelo antes de que despierten.</summary>
         public static string NombrePrueba(Casa c) =>
-            c == Casa.Gryffindor ? "Prueba del valor" : c == Casa.Hufflepuff ? "Prueba de la paciencia" :
-            c == Casa.Ravenclaw ? "Prueba del ingenio" : "Prueba de la astucia";
+            c == Casa.Gryffindor ? Idioma.T("Prueba del valor", "Trial of courage") : c == Casa.Hufflepuff ? Idioma.T("Prueba de la paciencia", "Trial of patience") :
+            c == Casa.Ravenclaw ? Idioma.T("Prueba del ingenio", "Trial of wit") : Idioma.T("Prueba de la astucia", "Trial of cunning");
 
         public static string PistaPrueba(Casa c) =>
-            c == Casa.Gryffindor ? $"las llaves de Gryffindor vuelan y huyen: derríbalas con el Rayo ({Anuario.Jugador.Entrada.TeclaHechizo(0)}). Una está en el cofre tapado por escombros" :
-            c == Casa.Hufflepuff ? $"las llaves de Hufflepuff duermen escondidas sobre los muebles de la cocina: búscalas y cógelas con {Anuario.Jugador.Entrada.TeclaUsar}. Una está en el cofre sellado (hechizo Abrir)" :
-            c == Casa.Ravenclaw ? $"las llaves de Ravenclaw son invisibles: mira en la bola de cristal para verlas y atráelas con el hechizo Abrir ({Anuario.Jugador.Entrada.TeclaHechizo(2)})" :
-            $"las llaves de Slytherin solo se ven con Lumos ({Anuario.Jugador.Entrada.TeclaHechizo(1)}): mantén la luz sobre una hasta que caiga deslumbrada y cógela con {Anuario.Jugador.Entrada.TeclaUsar} antes de que despierte. Otra duerme bajo el sello del sarcófago";
+            c == Casa.Gryffindor ? Idioma.T($"las llaves de Gryffindor vuelan y huyen: derríbalas con el Rayo ({Anuario.Jugador.Entrada.TeclaHechizo(0)}). Una está en el cofre tapado por escombros",
+                                            $"the Gryffindor keys fly away: shoot them down with the Bolt ({Anuario.Jugador.Entrada.TeclaHechizo(0)}). One is in the chest buried under rubble") :
+            c == Casa.Hufflepuff ? Idioma.T($"las llaves de Hufflepuff duermen escondidas sobre los muebles de la cocina: búscalas y cógelas con {Anuario.Jugador.Entrada.TeclaUsar}. Una está en el cofre sellado (hechizo Abrir)",
+                                            $"the Hufflepuff keys sleep hidden on the kitchen furniture: find them and grab them with {Anuario.Jugador.Entrada.TeclaUsar}. One is in the sealed chest (Unlock spell)") :
+            c == Casa.Ravenclaw ? Idioma.T($"las llaves de Ravenclaw son invisibles: mira en la bola de cristal para verlas y atráelas con el hechizo Abrir ({Anuario.Jugador.Entrada.TeclaHechizo(2)})",
+                                           $"the Ravenclaw keys are invisible: look into the crystal ball to see them and pull them in with the Unlock spell ({Anuario.Jugador.Entrada.TeclaHechizo(2)})") :
+            Idioma.T($"las llaves de Slytherin solo se ven con Lumos ({Anuario.Jugador.Entrada.TeclaHechizo(1)}): mantén la luz sobre una hasta que caiga deslumbrada y cógela con {Anuario.Jugador.Entrada.TeclaUsar} antes de que despierte. Otra duerme bajo el sello del sarcófago",
+                     $"the Slytherin keys can only be seen with Lumos ({Anuario.Jugador.Entrada.TeclaHechizo(1)}): hold the light on one until it drops dazzled, and grab it with {Anuario.Jugador.Entrada.TeclaUsar} before it wakes. Another sleeps under the sarcophagus seal");
 
         // ------------------------------------------------------------------ visión de la bola de cristal
         /// <summary>Hasta cuándo dura la visión de la bola: lo escondido (llaves, páginas en cofres) brilla en azul,
@@ -166,7 +171,7 @@ namespace Anuario.Juego
         {
             bool nueva = !Vision;
             VisionHasta = Time.time + segundos;
-            if (nueva) Avisar($"La visión de la bola dura {Mathf.RoundToInt(segundos)} s: lo escondido brilla en azul");
+            if (nueva) Avisar(Idioma.T($"La visión de la bola dura {Mathf.RoundToInt(segundos)} s: lo escondido brilla en azul", $"The crystal ball vision lasts {Mathf.RoundToInt(segundos)} s: hidden things glow blue"));
             Cambio?.Invoke();
         }
 
@@ -196,7 +201,7 @@ namespace Anuario.Juego
             Cargar();
             if (PaginaEncontrada(n)) return;
             paginas |= 1 << n; Guardar();
-            Avisar($"Página suelta del anuario ({NumPaginas}/{Mathf.Max(TotalPaginas, NumPaginas)}): ábrela en el atril");
+            Avisar(Idioma.T($"Página suelta del anuario ({NumPaginas}/{Mathf.Max(TotalPaginas, NumPaginas)}): ábrela en el atril", $"Loose yearbook page ({NumPaginas}/{Mathf.Max(TotalPaginas, NumPaginas)}): open it at the lectern"));
             Cambio?.Invoke();
         }
 
@@ -232,7 +237,7 @@ namespace Anuario.Juego
             Cargar();
             if (Encontrado(c)) return;
             encontrados |= Bit(c);
-            Avisar($"Emblema de {c}. Llévalo al atril del vestíbulo.");
+            Avisar(Idioma.T($"Emblema de {c}. Llévalo al atril del vestíbulo.", $"{c} emblem. Take it to the lectern in the entrance hall."));
             Cambio?.Invoke();
         }
 
@@ -246,14 +251,18 @@ namespace Anuario.Juego
                 if (!EnMano(c)) continue;
                 colocados |= Bit(c); n++;
                 var abre = Siguiente(c);
-                Avisar(abre.HasValue ? $"El emblema de {c} brilla en el atril: la reja de {abre} se ha abierto y una cadena de Dobby se rompe"
-                                     : $"El emblema de {c} brilla en el atril y se rompe la última cadena de Dobby");
+                Avisar(abre.HasValue ? Idioma.T($"El emblema de {c} brilla en el atril: la reja de {abre} se ha abierto y una cadena de Dobby se rompe",
+                                                $"The {c} emblem glows on the lectern: the {abre} portcullis has opened and one of Dobby's chains breaks")
+                                     : Idioma.T($"El emblema de {c} brilla en el atril y se rompe la última cadena de Dobby",
+                                                $"The {c} emblem glows on the lectern and Dobby's last chain breaks"));
             }
             if (n > 0)
             {
                 if (Completo) Avisar(PaginasCompletas
-                    ? "Dobby ya no tiene cadenas y el anuario está entero: ve a ver a Dobby y coge el anuario. Abajo, en las criptas, se oye un portón"
-                    : $"Dobby ya no tiene cadenas: ve a verle. Al anuario aún le faltan {PaginasQueFaltan} páginas sueltas. Abajo, en las criptas, se oye un portón");
+                    ? Idioma.T("Dobby ya no tiene cadenas y el anuario está entero: ve a ver a Dobby y coge el anuario. Abajo, en las criptas, se oye un portón",
+                               "Dobby is free of his chains and the yearbook is whole: go see Dobby and take the yearbook. Below, in the crypts, a gate rumbles")
+                    : Idioma.T($"Dobby ya no tiene cadenas: ve a verle. Al anuario aún le faltan {PaginasQueFaltan} páginas sueltas. Abajo, en las criptas, se oye un portón",
+                               $"Dobby is free of his chains: go see him. The yearbook is still missing {PaginasQueFaltan} loose pages. Below, in the crypts, a gate rumbles"));
                 Guardar();
                 Cambio?.Invoke();
             }
@@ -265,7 +274,7 @@ namespace Anuario.Juego
             Cargar();
             if (anuarioEncontrado) return;
             anuarioEncontrado = true; Guardar();
-            Avisar("¡Tienes el anuario! Le falta una página: la última, en el cofre de las criptas");
+            Avisar(Idioma.T("¡Tienes el anuario! Le falta una página: la última, en el cofre de las criptas", "You have the yearbook! One page is missing: the last one, in the chest in the crypts"));
             Cambio?.Invoke();
         }
 
@@ -276,18 +285,18 @@ namespace Anuario.Juego
             foreach (var c in Orden)
             {
                 if (Colocado(c)) continue;
-                if (EnMano(c)) return $"Lleva el emblema de {c} al atril del vestíbulo";
-                if (JaulaAbierta(c)) return $"Coge el emblema de {c} de su jaula";
+                if (EnMano(c)) return Idioma.T($"Lleva el emblema de {c} al atril del vestíbulo", $"Take the {c} emblem to the lectern in the entrance hall");
+                if (JaulaAbierta(c)) return Idioma.T($"Coge el emblema de {c} de su jaula", $"Take the {c} emblem from its cage");
                 int total = LlavesTotal(c), caidas = LlavesCaidas(c);
-                return total > 0 ? $"{NombrePrueba(c)} ({caidas}/{total} llaves): {PistaPrueba(c)}"
-                                 : $"Ve a la sala de {c} y busca su jaula";
+                return total > 0 ? $"{NombrePrueba(c)} ({caidas}/{total} " + Idioma.T("llaves", "keys") + $"): {PistaPrueba(c)}"
+                                 : Idioma.T($"Ve a la sala de {c} y busca su jaula", $"Go to the {c} hall and find its cage");
             }
-            if (!ElfoLiberado) return "Ve a la sala común: Dobby ya no tiene cadenas y te espera para despedirse";
+            if (!ElfoLiberado) return Idioma.T("Ve a la sala común: Dobby ya no tiene cadenas y te espera para despedirse", "Go to the common room: Dobby is free of his chains and waits to say goodbye");
             if (!AnuarioEncontrado && !PaginasCompletas)
-                return $"Encuentra las páginas sueltas que faltan ({NumPaginas}/{TotalPaginas}): sin ellas el anuario no está completo. La bola de cristal las hace brillar";
-            if (!AnuarioEncontrado) return "Coge el anuario del atril del vestíbulo: ya está completo";
-            if (!UltimaPagina) return "Baja a las criptas: la última página del anuario está en el cofre del fondo";
-            return Escapado ? "" : "Escapa de la cripta por la escalera que sube a la luz";
+                return Idioma.T($"Encuentra las páginas sueltas que faltan ({NumPaginas}/{TotalPaginas}): sin ellas el anuario no está completo. La bola de cristal las hace brillar", $"Find the missing loose pages ({NumPaginas}/{TotalPaginas}): without them the yearbook is not complete. The crystal ball makes them glow");
+            if (!AnuarioEncontrado) return Idioma.T("Coge el anuario del atril del vestíbulo: ya está completo", "Take the yearbook from the lectern in the entrance hall: it is complete now");
+            if (!UltimaPagina) return Idioma.T("Baja a las criptas: la última página del anuario está en el cofre del fondo", "Go down to the crypts: the last page of the yearbook is in the chest at the back");
+            return Escapado ? "" : Idioma.T("Escapa de la cripta por la escalera que sube a la luz", "Escape the crypt by the stairs leading up to the light");
         }
 
         private static Casa? Siguiente(Casa c) => (int)c < 3 ? Orden[(int)c + 1] : (Casa?)null;
@@ -386,9 +395,9 @@ namespace Anuario.Juego
                 objetivo ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(h * 0.021f * esc), wordWrap = true, richText = true };
                 objetivo.normal.textColor = Anuario.Interfaz.EstiloUI.Tinta;
                 var ro = new Rect(16, h * 0.06f, Screen.width * 0.32f, h * 0.1f);
-                float alto = objetivo.CalcHeight(new GUIContent("Objetivo: " + obj), ro.width);
+                float alto = objetivo.CalcHeight(new GUIContent(Idioma.T("Objetivo: ", "Objective: ") + obj), ro.width);
                 Anuario.Interfaz.EstiloUI.Panel(new Rect(ro.x - 12, ro.y - 8, ro.width + 24, alto + 16));
-                GUI.color = Color.white; GUI.Label(new Rect(ro.x, ro.y, ro.width, alto), "<color=#FFB561><b>Objetivo:</b></color> " + obj, objetivo);
+                GUI.color = Color.white; GUI.Label(new Rect(ro.x, ro.y, ro.width, alto), "<color=#FFB561><b>" + Idioma.T("Objetivo:", "Objective:") + "</b></color> " + obj, objetivo);
             }
             // páginas sueltas debajo de los emblemas: hacen falta todas para coger el anuario
             float yv = y0 + s + 8;
@@ -398,7 +407,7 @@ namespace Anuario.Juego
                 Anuario.Interfaz.EstiloUI.Panel(rp);
                 var ep = new GUIStyle(estilo) { fontSize = Mathf.RoundToInt(h * 0.019f * esc) };
                 if (Progreso.PaginasCompletas) ep.normal.textColor = new Color(1f, 0.85f, 0.45f);
-                GUI.color = Color.white; GUI.Label(rp, $"Páginas  {Progreso.NumPaginas}/{Progreso.TotalPaginas}", ep);
+                GUI.color = Color.white; GUI.Label(rp, Idioma.T($"Páginas  {Progreso.NumPaginas}/{Progreso.TotalPaginas}", $"Pages  {Progreso.NumPaginas}/{Progreso.TotalPaginas}"), ep);
                 yv += rp.height + 6;
             }
             if (hud && Progreso.Vision)
@@ -407,7 +416,7 @@ namespace Anuario.Juego
                 Anuario.Interfaz.EstiloUI.Panel(rv);
                 var ev = new GUIStyle(estilo) { fontSize = Mathf.RoundToInt(h * 0.019f * esc) };
                 ev.normal.textColor = new Color(0.6f, 0.8f, 1f);
-                GUI.color = Color.white; GUI.Label(rv, $"Visión  {Mathf.CeilToInt(Progreso.VisionQueda)} s", ev);
+                GUI.color = Color.white; GUI.Label(rv, Idioma.T($"Visión  {Mathf.CeilToInt(Progreso.VisionQueda)} s", $"Vision  {Mathf.CeilToInt(Progreso.VisionQueda)} s"), ev);
             }
             if (hud && !Anuario.Jugador.MenuPausa.EnPausa && !Progreso.Escapado) Leyenda(h, esc);
             if (!string.IsNullOrEmpty(actual))
@@ -431,10 +440,13 @@ namespace Anuario.Juego
             bool m = Anuario.Jugador.Entrada.UsandoMando;
             string B(string clave) => Anuario.Jugador.Entrada.Boton(clave);
             var filas = m
-                ? new[] { ("Stick izq.", "Moverse"), ("Stick dcho.", "Mirar"), (B("sur"), "Saltar"), (B("oeste"), "Usar / hablar"),
-                          (B("rt"), "Rayo"), (B("norte"), "Lumos"), (B("lt"), "Abrir"), (B("start"), "Pausa") }
-                : new[] { ("WASD", "Moverse"), ("Mayús", "Correr"), ("Espacio", "Saltar"), ("E", "Usar / hablar"),
-                          ("1 2 3", "Elegir hechizo"), ("Clic", "Lanzar"), ("Esc", "Pausa") };
+                ? new[] { (Idioma.T("Stick izq.", "Left stick"), Idioma.T("Moverse", "Move")), (Idioma.T("Stick dcho.", "Right stick"), Idioma.T("Mirar", "Look")),
+                          (B("sur"), Idioma.T("Saltar", "Jump")), (B("oeste"), Idioma.T("Usar / hablar", "Use / talk")),
+                          (B("rt"), Idioma.T("Rayo", "Bolt")), (B("norte"), "Lumos"), (B("lt"), Idioma.T("Abrir", "Unlock")), (B("start"), Idioma.T("Pausa", "Pause")) }
+                : new[] { ("WASD", Idioma.T("Moverse", "Move")), (Idioma.T("Mayús", "Shift"), Idioma.T("Correr", "Run")),
+                          (Idioma.T("Espacio", "Space"), Idioma.T("Saltar", "Jump")), ("E", Idioma.T("Usar / hablar", "Use / talk")),
+                          ("1 2 3", Idioma.T("Elegir hechizo", "Choose spell")), (Idioma.T("Clic", "Click"), Idioma.T("Lanzar", "Cast")),
+                          ("Esc", Idioma.T("Pausa", "Pause")) };
             int fs = Mathf.Max(13, Mathf.RoundToInt(h * 0.017f * esc));
             if (sTecla == null || sTecla.fontSize != fs)
             {

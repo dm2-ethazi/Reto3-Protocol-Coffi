@@ -1,5 +1,6 @@
 using Anuario.Juego;
 using UnityEngine;
+using Anuario.Interfaz;
 
 namespace Anuario.Interaccion
 {
@@ -26,7 +27,7 @@ namespace Anuario.Interaccion
         private Vector3 basePos;
         private float aparicion;
 
-        public override string Aviso => "E - Coger la página del anuario";
+        public override string Aviso => Idioma.T("E - Coger la página del anuario", "E - Take the yearbook page");
         public override bool Disponible => Visible;
         /// <summary>Aún no recogida (para el mapa de la galería).</summary>
         public bool Pendiente => !Progreso.PaginaEncontrada(numero);

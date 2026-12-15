@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using Anuario.Interaccion;
+using Anuario.Interfaz;
 using UnityEngine;
 
 namespace Anuario.Juego
@@ -55,7 +56,7 @@ namespace Anuario.Juego
         private Vector3 losaSalida, posSalida;
         private static readonly Color ColorVoz = new Color(0.7f, 0.85f, 0.6f);
 
-        public override string Aviso => libre ? "" : esperando ? "E - Hablar con Dobby, ya libre" : "E - Hablar con Dobby";
+        public override string Aviso => libre ? "" : esperando ? Idioma.T("E - Hablar con Dobby, ya libre", "E - Talk to Dobby, now free") : Idioma.T("E - Hablar con Dobby", "E - Talk to Dobby");
         public override bool Disponible => !libre && !liberando;
         public bool PuedeAparecer => modelo != null;
 
@@ -91,10 +92,10 @@ namespace Anuario.Juego
             Casa? siguiente = null;
             foreach (var c in Progreso.Orden) if (!Progreso.Colocado(c)) { siguiente = c; break; }
             string pista = !siguiente.HasValue ? "" :
-                Progreso.EnMano(siguiente.Value) ? $"¡Lleva el emblema de {siguiente} al atril del vestíbulo!" :
-                Progreso.JaulaAbierta(siguiente.Value) ? $"La jaula de {siguiente} ya está abierta: coge su emblema." :
+                Progreso.EnMano(siguiente.Value) ? Idioma.T($"¡Lleva el emblema de {siguiente} al atril del vestíbulo!", $"Take the {siguiente} emblem to the lectern in the entrance hall!") :
+                Progreso.JaulaAbierta(siguiente.Value) ? Idioma.T($"La jaula de {siguiente} ya está abierta: coge su emblema.", $"The {siguiente} cage is already open: take its emblem.") :
                 char.ToUpper(Progreso.PistaPrueba(siguiente.Value)[0]) + Progreso.PistaPrueba(siguiente.Value).Substring(1) + ".";
-            Decir(quedan == 4 ? $"Cuatro cadenas atan a Dobby... una por casa. {pista}" : $"A Dobby le quedan {quedan} cadenas. {pista}");
+            Decir(quedan == 4 ? Idioma.T($"Cuatro cadenas atan a Dobby... una por casa. {pista}", $"Four chains bind Dobby... one for each house. {pista}") : Idioma.T($"A Dobby le quedan {quedan} cadenas. {pista}", $"Dobby has {quedan} chains left. {pista}"));
             hablando = 2.5f;
         }
 
@@ -224,7 +225,7 @@ namespace Anuario.Juego
             var p = new EsqueletoElfo.Postura();
             p.brazoI.z = -6f; p.brazoD.z = 6f; p.antebrazoI.x = p.antebrazoD.x = -12f;
             p.pecho.x = Mathf.Sin(t * 2.1f) * 1.5f;
-            if (frase == 0) { frase = 1; Decir("¿Las cadenas...? ¡Dobby ya no tiene cadenas!"); }
+            if (frase == 0) { frase = 1; Decir(Idioma.T("¿Las cadenas...? ¡Dobby ya no tiene cadenas!", "The chains...? Dobby has no more chains!")); }
             // 0 - 1.6: se mira las manos, incrédulo
             float mira = Suave(0f, 0.5f, t) * (1f - Suave(1.3f, 1.7f, t));
             float cuerpo = esq != null ? 0.35f : 1f;
@@ -256,7 +257,7 @@ namespace Anuario.Juego
             p.piernaI.x -= 15f * abre; p.espinillaI.x += 30f * abre;
             if (frase == 2 && t > 3.6f)
             {
-                frase = 3; Decir("¡Dobby es libre! ¡Libre como el humo de la chimenea!");
+                frase = 3; Decir(Idioma.T("¡Dobby es libre! ¡Libre como el humo de la chimenea!", "Dobby is free! Free as the smoke from the chimney!"));
                 Anuario.Ambiente.Efectos.Chispas(transform.position + Vector3.up * 0.5f, new Color(1f, 0.85f, 0.5f), 60, 1.4f, 1.8f, 0.035f);
             }
             // 5.4 - 8.6: reverencia lenta, se queda abajo y vuelve
@@ -268,7 +269,7 @@ namespace Anuario.Juego
             p.brazoD.x -= 45f * rev; p.brazoD.z -= 15f * rev; p.antebrazoD.x -= 85f * rev;   // mano al pecho
             p.brazoI.x += 30f * rev; p.brazoI.z -= 10f * rev;
             p.piernaD.x += 12f * rev; p.espinillaI.x += 10f * rev;
-            if (frase == 3 && t > 5.5f) { frase = 4; Decir("Dobby nunca olvidará esto. Baja a las criptas: la última página del anuario está en el cofre del fondo. Dobby te esperará allí."); }
+            if (frase == 3 && t > 5.5f) { frase = 4; Decir(Idioma.T("Dobby nunca olvidará esto. Baja a las criptas: la última página del anuario está en el cofre del fondo. Dobby te esperará allí.", "Dobby will never forget this. Go down to the crypts: the last page of the yearbook is in the chest at the back. Dobby will wait for you there.")); }
             // 8.6 - 9: se agacha y chasquea los dedos
             if (t > 8.6f) aplasta *= 1f - Mathf.Sin(Mathf.InverseLerp(8.6f, 9f, t) * Mathf.PI) * 0.15f;
             // chasquido: levanta la mano derecha
@@ -335,7 +336,7 @@ namespace Anuario.Juego
             p.antebrazoI.y -= 40f * aparece; p.antebrazoD.y += 40f * aparece;
             // aparece estirado y se asienta
             if (t < 0.35f) aplasta = 1f + Mathf.Sin(t / 0.35f * Mathf.PI) * 0.2f;
-            if (frase == 0 && t > 0.3f) { frase = 1; Decir("¡Lo has encontrado! Dobby sabía que lo conseguirías."); }
+            if (frase == 0 && t > 0.3f) { frase = 1; Decir(Idioma.T("¡Lo has encontrado! Dobby sabía que lo conseguirías.", "You found it! Dobby knew you would do it.")); }
             // 0.4 - 2.4: dos saltitos de alegría
             Salto(t, 0.4f, 0.8f, 0.14f, ref sube, ref aplasta);
             Salto(t, 1.3f, 0.8f, 0.18f, ref sube, ref aplasta);
@@ -351,7 +352,7 @@ namespace Anuario.Juego
             if (frase == 1 && t > 3.45f)
             {
                 frase = 2;
-                Decir("¡Por ahí se sale! Adiós, amigo de Dobby.");
+                Decir(Idioma.T("¡Por ahí se sale! Adiós, amigo de Dobby.", "That way out! Goodbye, Dobby's friend."));
                 Anuario.Ambiente.Efectos.Chispas(raizSalida.position + Vector3.up * alto * 0.5f, new Color(1f, 0.9f, 0.6f), 30, 1.2f, 1f, 0.03f);
                 Anuario.Ambiente.Efectos.Destello(losaSalida, new Color(1f, 0.9f, 0.7f), 4f, 6f, 0.5f);
                 if (sonidoDesaparecer != null) AudioSource.PlayClipAtPoint(sonidoDesaparecer, raizSalida.position, 0.8f);
@@ -490,7 +491,7 @@ namespace Anuario.Juego
             Chasquido(transform.position + Vector3.up * alto * 0.6f);
             Ocultar();
             Progreso.LiberarElfo();   // ya puede abrir la salida de las criptas
-            Progreso.Avisar("Dobby desaparece con un chasquido. Te esperará en las criptas");
+            Progreso.Avisar(Idioma.T("Dobby desaparece con un chasquido. Te esperará en las criptas", "Dobby vanishes with a snap. He will wait for you in the crypts"));
         }
 
         // ------------------------------------------------------------------ cadenas

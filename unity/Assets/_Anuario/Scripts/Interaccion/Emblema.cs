@@ -1,6 +1,7 @@
 using Anuario.Juego;
 using Anuario.Magia;
 using UnityEngine;
+using Anuario.Interfaz;
 
 namespace Anuario.Interaccion
 {
@@ -29,7 +30,7 @@ namespace Anuario.Interaccion
         private Vector3 basePos;
         private float aparicion;
 
-        public override string Aviso => $"E - Coger el emblema de {casa}";
+        public override string Aviso => Idioma.T($"E - Coger el emblema de {casa}", $"E - Take the {casa} emblem");
         public override bool Disponible => Visible && (jaula == null || jaula.Abierta);
         private Vector3 enJaula;   // posición dentro de la jaula, en el espacio de la jaula
         private bool soltado;

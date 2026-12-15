@@ -29,7 +29,7 @@ namespace Anuario.Juego
         private int altoEstilos;
 
         private bool HayPartida => PlayerPrefs.HasKey("Anuario.Progreso.v1") && Progreso.IntroVista;
-        private string[] Opciones => new[] { "Continuar", "Nueva partida", "Ajustes", "Salir" };
+        private string[] Opciones => new[] { Idioma.T("Continuar", "Continue"), Idioma.T("Nueva partida", "New game"), Idioma.T("Ajustes", "Settings"), Idioma.T("Salir", "Quit") };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Crear()
@@ -180,14 +180,15 @@ namespace Anuario.Juego
             GUI.color = new Color(0, 0, 0, fundido); GUI.DrawTexture(new Rect(0, 0, W, H), Texture2D.whiteTexture);
             GUI.color = col;
             var ops = Opciones;
+            string nombreJuego = Idioma.T("El Anuario Perdido", "The Lost Yearbook");
             // sin recuadro: solo el texto sobre la sala, con una sombra suave para que se lea (Ivan no quiere panel)
             float x = W * 0.07f, y = H * 0.18f, pad = H * 0.045f;
-            float ancho = Mathf.Max(W * 0.3f, titulo.CalcSize(new GUIContent("El Anuario Perdido")).x + 2 * pad);
+            float ancho = Mathf.Max(W * 0.3f, titulo.CalcSize(new GUIContent(nombreJuego)).x + 2 * pad);
             float alto = H * 0.06f, altoBotones = ops.Length * alto * 1.12f;
             var marco = new Rect(x, y, ancho, pad + H * 0.2f + altoBotones + H * 0.07f + pad * 0.5f);
             float cx = marco.x + pad, cw = marco.width - 2 * pad, cy = marco.y + pad;
-            ConSombra(new Rect(cx, cy, cw, H * 0.09f), "El Anuario Perdido", titulo);
-            ConSombra(new Rect(cx, cy + H * 0.09f, cw, H * 0.06f), "Escapa de la cripta con el anuario de la promoción", subtitulo);
+            ConSombra(new Rect(cx, cy, cw, H * 0.09f), nombreJuego, titulo);
+            ConSombra(new Rect(cx, cy + H * 0.09f, cw, H * 0.06f), Idioma.T("Escapa de la cripta con el anuario de la promoción", "Escape the crypt with the class yearbook"), subtitulo);
             EstiloUI.Separador(cx, cy + H * 0.165f, cw);
             cy += H * 0.2f;
             // con la confirmación abierta no se dibujan los botones del menú: quedaban debajo y se pulsaban a la vez
@@ -201,17 +202,17 @@ namespace Anuario.Juego
                 if (EstiloUI.Boton(r, ops[i], foco == i && activa, 0.028f)) Elegir(i);
                 GUI.enabled = true;
             }
-            ConSombra(new Rect(cx, marco.yMax - pad * 0.5f - H * 0.05f, cw, H * 0.04f), Entrada.UsandoMando ? $"Cruceta: elegir   ·   {Entrada.Boton("sur")}: aceptar" : "Ratón o flechas: elegir   ·   Intro: aceptar", pie);
+            ConSombra(new Rect(cx, marco.yMax - pad * 0.5f - H * 0.05f, cw, H * 0.04f), Entrada.UsandoMando ? Idioma.T($"Cruceta: elegir   ·   {Entrada.Boton("sur")}: aceptar", $"D-pad: choose   ·   {Entrada.Boton("sur")}: accept") : Idioma.T("Ratón o flechas: elegir   ·   Intro: aceptar", "Mouse or arrows: choose   ·   Enter: accept"), pie);
             if (confirmarNueva)
             {
                 EstiloUI.Velo(0.8f);
                 var panel = new Rect(W * 0.3f, H * 0.34f, W * 0.4f, H * 0.3f);
                 EstiloUI.Panel(panel);
-                GUI.Label(new Rect(panel.x, panel.y + H * 0.03f, panel.width, H * 0.05f), "¿Empezar de nuevo?", EstiloUI.Titulo(0.034f));
+                GUI.Label(new Rect(panel.x, panel.y + H * 0.03f, panel.width, H * 0.05f), Idioma.T("¿Empezar de nuevo?", "Start over?"), EstiloUI.Titulo(0.034f));
                 EstiloUI.Separador(panel.x + panel.width * 0.2f, panel.y + H * 0.09f, panel.width * 0.6f);
-                GUI.Label(new Rect(panel.x + 20, panel.y + H * 0.105f, panel.width - 40, H * 0.05f), "Se perderá la partida guardada.", EstiloUI.Texto(0.026f, TextAnchor.MiddleCenter));
+                GUI.Label(new Rect(panel.x + 20, panel.y + H * 0.105f, panel.width - 40, H * 0.05f), Idioma.T("Se perderá la partida guardada.", "Your saved game will be lost."), EstiloUI.Texto(0.026f, TextAnchor.MiddleCenter));
                 float bw = panel.width * 0.4f, bh = H * 0.062f, by = panel.yMax - bh - H * 0.03f;
-                if (EstiloUI.Boton(new Rect(panel.x + panel.width * 0.07f, by, bw, bh), Entrada.UsandoMando ? $"({Entrada.Boton("sur")}) Sí, empezar" : "Sí, empezar", Entrada.UsandoMando, 0.022f)) Empezar(true);   // marcado fijo solo con mando; con ratón, al pasar por encima
+                if (EstiloUI.Boton(new Rect(panel.x + panel.width * 0.07f, by, bw, bh), Entrada.UsandoMando ? $"({Entrada.Boton("sur")}) {Idioma.T("Sí, empezar", "Yes, start")}" : Idioma.T("Sí, empezar", "Yes, start"), Entrada.UsandoMando, 0.022f)) Empezar(true);   // marcado fijo solo con mando; con ratón, al pasar por encima
                 if (EstiloUI.Boton(new Rect(panel.xMax - panel.width * 0.07f - bw, by, bw, bh), Entrada.UsandoMando ? $"({Entrada.Boton("este")}) No" : "No", false, 0.022f)) confirmarNueva = false;
             }
         }

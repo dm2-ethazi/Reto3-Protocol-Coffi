@@ -1,4 +1,5 @@
 using UnityEngine;
+using Anuario.Interfaz;
 
 namespace Anuario.Interaccion
 {
@@ -61,15 +62,20 @@ namespace Anuario.Interaccion
         private Anuario.Juego.Casa? casaAla;  // la casa del ala donde cuelga (por el nombre del objeto)
         private Texture pintado;
         private int ultimoComentario = -1;
-        private static readonly string[] FrasesAmbiente = {
-            "Las paredes crujen más que antes... date prisa.", "Desde aquí oigo a Dobby llorar en la sala común.",
-            "Cuando la mazmorra se hundió, el anuario cayó a las criptas. Nadie ha vuelto a verlo.",
-            "No te fíes de la oscuridad: algo se mueve entre los escombros.", "Hace siglos que no veía la luz de una varita." };
-        private static readonly string[] TrasLaCortina = {
-            "¡Eh, tú! Corre la cortina, que aquí dentro no se ve nada.", "¿Hay alguien ahí? Hace años que nadie me visita.",
-            "Psst... Ábreme y te cuento cómo salir de aquí.", "¡Por fin unos pasos! Aparta este trapo, anda." };
+        // propiedades (no campos): así la frase sale en el idioma elegido en cada momento
+        private static string[] FrasesAmbiente => new[] {
+            Idioma.T("Las paredes crujen más que antes... date prisa.", "The walls creak more than before... hurry."),
+            Idioma.T("Desde aquí oigo a Dobby llorar en la sala común.", "From here I can hear Dobby crying in the common room."),
+            Idioma.T("Cuando la mazmorra se hundió, el anuario cayó a las criptas. Nadie ha vuelto a verlo.", "When the dungeon collapsed, the yearbook fell into the crypts. No one has seen it since."),
+            Idioma.T("No te fíes de la oscuridad: algo se mueve entre los escombros.", "Don't trust the darkness: something is moving among the rubble."),
+            Idioma.T("Hace siglos que no veía la luz de una varita.", "It has been ages since I saw the light of a wand.") };
+        private static string[] TrasLaCortina => new[] {
+            Idioma.T("¡Eh, tú! Corre la cortina, que aquí dentro no se ve nada.", "Hey, you! Draw the curtain, I can't see a thing in here."),
+            Idioma.T("¿Hay alguien ahí? Hace años que nadie me visita.", "Is anyone there? No one has visited me in years."),
+            Idioma.T("Psst... Ábreme y te cuento cómo salir de aquí.", "Psst... Open me up and I'll tell you how to get out of here."),
+            Idioma.T("¡Por fin unos pasos! Aparta este trapo, anda.", "Footsteps at last! Pull this rag aside, will you?") };
 
-        public override string Aviso => "E - Ver retrato";
+        public override string Aviso => Idioma.T("E - Ver retrato", "E - View portrait");
         /// <summary>Slug del personaje de este cuadro (vacío hasta Start si se reparte por orden).</summary>
         public string Slug => slug;
         /// <summary>Lo que se ve ahora en el lienzo (la foto de la API o el óleo de repuesto), para el anuario.</summary>
@@ -251,20 +257,24 @@ namespace Anuario.Interaccion
         private string Presentacion()
         {
             string casa = CasaPersonaje();
-            return $"¡Luz, por fin! Soy {Nombre()}{(string.IsNullOrEmpty(casa) ? "" : ", de " + casa)}. Dejaré la cortina abierta: ya no quiero volver a la oscuridad.";
+            return Idioma.T($"¡Luz, por fin! Soy {Nombre()}{(string.IsNullOrEmpty(casa) ? "" : ", de " + casa)}. Dejaré la cortina abierta: ya no quiero volver a la oscuridad.",
+                            $"Light, at last! I am {Nombre()}{(string.IsNullOrEmpty(casa) ? "" : ", of " + casa)}. I'll leave the curtain open: I never want to go back into the dark.");
         }
 
         /// <summary>Las veces siguientes: según cómo va la partida.</summary>
         private string Saludo()
         {
-            if (Anuario.Juego.Progreso.AnuarioEncontrado) return Anuario.Juego.Progreso.UltimaPagina ? "¡El anuario está completo! Sal antes de que la mazmorra termine de hundirse." : "¡Llevas el anuario! Le falta la última página: está en el cofre de las criptas.";
-            if (Anuario.Juego.Progreso.ElfoLiberado) return "Dicen que Dobby por fin es libre. Hacía años que no oía reír a nadie aquí abajo.";
+            if (Anuario.Juego.Progreso.AnuarioEncontrado) return Anuario.Juego.Progreso.UltimaPagina
+                ? Idioma.T("¡El anuario está completo! Sal antes de que la mazmorra termine de hundirse.", "The yearbook is complete! Get out before the dungeon finishes collapsing.")
+                : Idioma.T("¡Llevas el anuario! Le falta la última página: está en el cofre de las criptas.", "You have the yearbook! It is missing the last page: it is in the chest in the crypts.");
+            if (Anuario.Juego.Progreso.ElfoLiberado) return Idioma.T("Dicen que Dobby por fin es libre. Hacía años que no oía reír a nadie aquí abajo.", "They say Dobby is finally free. I haven't heard anyone laugh down here in years.");
             if (casaAla.HasValue && Anuario.Juego.Progreso.Colocado(casaAla.Value))
-                return $"Has devuelto el emblema de {casaAla.Value} al anuario. Mi casa no lo olvidará.";
+                return Idioma.T($"Has devuelto el emblema de {casaAla.Value} al anuario. Mi casa no lo olvidará.", $"You have returned the {casaAla.Value} emblem to the yearbook. My house will not forget it.");
             if (casaAla.HasValue && Anuario.Juego.Progreso.JaulaAbierta(casaAla.Value))
-                return $"¡La jaula de {casaAla.Value} está abierta! Coge el emblema y llévalo al atril.";
-            if (visitas == 2) return "¿Otra vez tú? Me alegra; las visitas escasean desde el derrumbe.";
-            return $"Hola de nuevo. Sigo aquí, {(Anuario.Juego.Progreso.NumColocados == 0 ? "esperando a que alguien devuelva un emblema" : $"contando emblemas: ya van {Anuario.Juego.Progreso.NumColocados}")}.";
+                return Idioma.T($"¡La jaula de {casaAla.Value} está abierta! Coge el emblema y llévalo al atril.", $"The {casaAla.Value} cage is open! Take the emblem to the lectern.");
+            if (visitas == 2) return Idioma.T("¿Otra vez tú? Me alegra; las visitas escasean desde el derrumbe.", "You again? I'm glad; visitors are scarce since the collapse.");
+            return Idioma.T($"Hola de nuevo. Sigo aquí, {(Anuario.Juego.Progreso.NumColocados == 0 ? "esperando a que alguien devuelva un emblema" : $"contando emblemas: ya van {Anuario.Juego.Progreso.NumColocados}")}.",
+                            $"Hello again. I'm still here, {(Anuario.Juego.Progreso.NumColocados == 0 ? "waiting for someone to return an emblem" : $"counting emblems: {Anuario.Juego.Progreso.NumColocados} so far")}.");
         }
 
         /// <summary>Lo que aconseja: la prueba de su ala si aún no está superada; si no, el siguiente paso de la partida.</summary>
@@ -274,10 +284,10 @@ namespace Anuario.Interaccion
                 && Anuario.Juego.Progreso.RejaAbierta(casaAla.Value.ToString()))
             {
                 var pista = Anuario.Juego.Progreso.PistaPrueba(casaAla.Value);
-                return $"{Anuario.Juego.Progreso.NombrePrueba(casaAla.Value)}: " + pista + ".";
+                return $"{Anuario.Juego.Progreso.NombrePrueba(casaAla.Value)}: " + pista + ".";   // NombrePrueba y PistaPrueba ya salen en el idioma elegido
             }
             var obj = Anuario.Juego.Progreso.Objetivo();
-            return string.IsNullOrEmpty(obj) ? null : "Un consejo: " + char.ToLower(obj[0]) + obj.Substring(1) + ".";
+            return string.IsNullOrEmpty(obj) ? null : Idioma.T("Un consejo: ", "A tip: ") + char.ToLower(obj[0]) + obj.Substring(1) + ".";
         }
 
         /// <summary>Cuando el jugador pasa cerca de un cuadro ya descubierto: un comentario, sin repetir el último.</summary>
@@ -285,10 +295,10 @@ namespace Anuario.Interaccion
         {
             var opciones = new System.Collections.Generic.List<string>(FrasesAmbiente);
             if (casaAla.HasValue && !Anuario.Juego.Progreso.Colocado(casaAla.Value) && Anuario.Juego.Progreso.RejaAbierta(casaAla.Value.ToString()))
-                opciones.Add("Recuerda: " + Anuario.Juego.Progreso.PistaPrueba(casaAla.Value) + ".");
-            if (casaAla.HasValue && Anuario.Juego.Progreso.Colocado(casaAla.Value)) opciones.Add($"El emblema de {casaAla.Value} vuelve a brillar en el anuario. Gracias.");
-            if (Anuario.Juego.Progreso.ElfoLiberado) opciones.Add("Dobby pasó por aquí dando saltos. Nunca lo había visto sonreír.");
-            if (Anuario.Juego.Progreso.Vision) opciones.Add("Tus ojos brillan en azul... has mirado en la bola de la torre, ¿verdad?");
+                opciones.Add(Idioma.T("Recuerda: ", "Remember: ") + Anuario.Juego.Progreso.PistaPrueba(casaAla.Value) + ".");
+            if (casaAla.HasValue && Anuario.Juego.Progreso.Colocado(casaAla.Value)) opciones.Add(Idioma.T($"El emblema de {casaAla.Value} vuelve a brillar en el anuario. Gracias.", $"The {casaAla.Value} emblem shines again in the yearbook. Thank you."));
+            if (Anuario.Juego.Progreso.ElfoLiberado) opciones.Add(Idioma.T("Dobby pasó por aquí dando saltos. Nunca lo había visto sonreír.", "Dobby came through here leaping about. I had never seen him smile."));
+            if (Anuario.Juego.Progreso.Vision) opciones.Add(Idioma.T("Tus ojos brillan en azul... has mirado en la bola de la torre, ¿verdad?", "Your eyes glow blue... you have looked into the ball in the tower, haven't you?"));
             var a = Alumno(); if (a != null && !string.IsNullOrWhiteSpace(a.frase)) opciones.Add($"«{a.frase}»");
             int i = Random.Range(0, opciones.Count);
             if (i == ultimoComentario && opciones.Count > 1) i = (i + 1) % opciones.Count;
@@ -305,9 +315,9 @@ namespace Anuario.Interaccion
         private string Quien()
         {
             var p = Anuario.Api.ClienteApi.EnMemoria(slug);
-            if (p != null && !string.IsNullOrWhiteSpace(p.nombre)) return "Retrato de " + Anuario.Api.TextoFicha.Limpiar(p.nombre);
+            if (p != null && !string.IsNullOrWhiteSpace(p.nombre)) return Idioma.T("Retrato de ", "Portrait of ") + Anuario.Api.TextoFicha.Limpiar(p.nombre);
             var a = Alumno();
-            return a != null ? $"Retrato de {a.nombre}" : "Retrato";
+            return a != null ? Idioma.T($"Retrato de {a.nombre}", $"Portrait of {a.nombre}") : Idioma.T("Retrato", "Portrait");
         }
 
         protected override void AlAvanzar(float k)

@@ -1,3 +1,4 @@
+using Anuario.Interfaz;
 using Anuario.Jugador;
 using UnityEngine;
 
@@ -55,7 +56,7 @@ namespace Anuario.Juego
                 camara.localPosition = camPos; camara.localRotation = Quaternion.Euler(8f, 0f, 0f);
                 control.Bloqueado = false;
                 Progreso.IntroVista = true;
-                Progreso.Avisar("Hay un pergamino en el suelo");
+                Progreso.Avisar(Idioma.T("Hay un pergamino en el suelo", "There is a scroll on the floor"));
                 Destroy(this);
             }
         }
@@ -71,7 +72,7 @@ namespace Anuario.Juego
             {
                 if (estilo == null) { estilo = new GUIStyle(GUI.skin.label) { font = Anuario.Interfaz.EstiloUI.Cinzel, alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(Screen.height * 0.034f) }; estilo.normal.textColor = Anuario.Interfaz.EstiloUI.Tinta; }
                 GUI.color = new Color(1, 1, 1, Mathf.Clamp01(Mathf.Sin(t / 0.35f * Mathf.PI)));
-                GUI.Label(new Rect(0, 0, Screen.width, Screen.height), "El suelo cedió bajo tus pies...", estilo);
+                GUI.Label(new Rect(0, 0, Screen.width, Screen.height), Idioma.T("El suelo cedió bajo tus pies...", "The floor gave way beneath your feet..."), estilo);
             }
             GUI.color = col;
         }

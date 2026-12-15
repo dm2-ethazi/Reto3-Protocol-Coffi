@@ -18,8 +18,8 @@ namespace Anuario.Jugador
 
         private static string Tecla(Accion a) => a switch
         {
-            Accion.Usar => "E", Accion.Volver => "Esc", Accion.Lanzar => "Clic", Accion.Siguiente => "Rueda",
-            Accion.Anterior => "Rueda", Accion.Saltar => "Espacio", Accion.Pausa => "Esc", Accion.Aceptar => "Intro", _ => "M"
+            Accion.Usar => "E", Accion.Volver => "Esc", Accion.Lanzar => Idioma.T("Clic", "Click"), Accion.Siguiente => Idioma.T("Rueda", "Wheel"),
+            Accion.Anterior => Idioma.T("Rueda", "Wheel"), Accion.Saltar => Idioma.T("Espacio", "Space"), Accion.Pausa => "Esc", Accion.Aceptar => Idioma.T("Intro", "Enter"), _ => "M"
         };
 
         /// <summary>Botón del mando por su posición (sur = el de abajo de los cuatro de la derecha...).</summary>

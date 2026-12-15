@@ -1,3 +1,4 @@
+using Anuario.Interfaz;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -79,7 +80,7 @@ namespace Anuario.Juego
         private void AbrirLosa()
         {
             abriendo = true;
-            Progreso.Avisar("Una losa se hunde en la pared del fondo: ¡la salida!");
+            Progreso.Avisar(Idioma.T("Una losa se hunde en la pared del fondo: ¡la salida!", "A slab sinks into the far wall: the exit!"));
             if (sonidoLosa != null && losa != null) AudioSource.PlayClipAtPoint(sonidoLosa, losa.position, 1f);
         }
 
@@ -187,20 +188,21 @@ namespace Anuario.Juego
             string tiempo = seg >= 3600 ? $"{seg / 3600}:{seg / 60 % 60:00}:{seg % 60:00}" : $"{seg / 60}:{seg % 60:00}";
             var panel = new Rect(w * 0.18f, h * 0.2f, w * 0.64f, h * 0.55f);
             Anuario.Interfaz.EstiloUI.Panel(panel);
-            GUI.Label(new Rect(panel.x, h * 0.25f, panel.width, h * 0.1f), "Has escapado de la cripta", titulo);
+            GUI.Label(new Rect(panel.x, h * 0.25f, panel.width, h * 0.1f), Idioma.T("Has escapado de la cripta", "You escaped the crypt"), titulo);
             Anuario.Interfaz.EstiloUI.Separador(panel.x + panel.width * 0.2f, h * 0.355f, panel.width * 0.6f);
             GUI.Label(new Rect(w * 0.22f, h * 0.38f, w * 0.56f, h * 0.14f),
-                $"Con el anuario completo bajo el brazo y Dobby libre, sales a la luz.\n{Progreso.NumPaginas} de {Progreso.TotalPaginas} páginas sueltas · {Anuario.Interaccion.FichaPersonaje.Descubiertos} de {Anuario.Interaccion.FichaPersonaje.Total} retratos\nTiempo: {tiempo}", texto);
+                Idioma.T($"Con el anuario completo bajo el brazo y Dobby libre, sales a la luz.\n{Progreso.NumPaginas} de {Progreso.TotalPaginas} páginas sueltas · {Anuario.Interaccion.FichaPersonaje.Descubiertos} de {Anuario.Interaccion.FichaPersonaje.Total} retratos\nTiempo: {tiempo}",
+                          $"With the complete yearbook under your arm and Dobby free, you step into the light.\n{Progreso.NumPaginas} of {Progreso.TotalPaginas} loose pages · {Anuario.Interaccion.FichaPersonaje.Descubiertos} of {Anuario.Interaccion.FichaPersonaje.Total} portraits\nTime: {tiempo}"), texto);
             float bw = w * 0.25f, bh = h * 0.07f;
             var rJugar = new Rect(w / 2 - bw - 10, h * 0.58f, bw, bh); var rSalir = new Rect(w / 2 + 10, h * 0.58f, bw, bh);
-            if (Anuario.Interfaz.EstiloUI.Boton(rJugar, "Jugar otra vez"))
+            if (Anuario.Interfaz.EstiloUI.Boton(rJugar, Idioma.T("Jugar otra vez", "Play again")))
             {
                 Progreso.Borrar();
                 Progreso.OlvidarLlaves();
                 MenuPrincipal.SaltarLaProximaVez = true;   // directamente a la caída, sin el menú
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             }
-            if (Anuario.Interfaz.EstiloUI.Boton(rSalir, "Salir"))
+            if (Anuario.Interfaz.EstiloUI.Boton(rSalir, Idioma.T("Salir", "Quit")))
             {
 #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying = false;

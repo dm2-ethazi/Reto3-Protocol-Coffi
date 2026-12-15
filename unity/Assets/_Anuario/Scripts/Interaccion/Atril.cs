@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Anuario.Interfaz;
 
 namespace Anuario.Interaccion
 {
@@ -82,11 +83,11 @@ namespace Anuario.Interaccion
         {
             get
             {
-                if (EmblemaEnMano) return "E - Colocar el emblema en el anuario";
-                if (PuedeCoger) return "E - Coger el anuario";
+                if (EmblemaEnMano) return Idioma.T("E - Colocar el emblema en el anuario", "E - Place the emblem in the yearbook");
+                if (PuedeCoger) return Idioma.T("E - Coger el anuario", "E - Take the yearbook");
                 if (libro != null && Anuario.Juego.Progreso.Completo && !Anuario.Juego.Progreso.AnuarioEncontrado)
-                    return $"E - Leer el anuario (le faltan {Anuario.Juego.Progreso.PaginasQueFaltan} páginas sueltas para cogerlo)";
-                return "E - Leer el anuario";
+                    return Idioma.T($"E - Leer el anuario (le faltan {Anuario.Juego.Progreso.PaginasQueFaltan} páginas sueltas para cogerlo)", $"E - Read the yearbook ({Anuario.Juego.Progreso.PaginasQueFaltan} loose pages still missing before you can take it)");
+                return Idioma.T("E - Leer el anuario", "E - Read the yearbook");
             }
         }
         protected override void AlAvanzar(float k) => aparicion = k;
@@ -143,18 +144,20 @@ namespace Anuario.Interaccion
             if (pagina == 0)
             {
                 // portada: título, presentación y el progreso de la partida; a la derecha, el índice
-                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.04f, ai.width, ai.height * 0.2f), indice.titulo, titulo);
+                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.04f, ai.width, ai.height * 0.2f), indice.Titulo, titulo);
                 var centro = new GUIStyle(cuerpo) { alignment = TextAnchor.UpperCenter };
-                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.2f, ai.width, ai.height * 0.08f), $"<i>{indice.subtitulo}</i>", centro);
+                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.2f, ai.width, ai.height * 0.08f), $"<i>{indice.Subtitulo}</i>", centro);
                 GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.32f, ai.width, ai.height * 0.68f),
-                    "Este libro guarda a los alumnos y maestros cuyos retratos cuelgan en la mazmorra. " +
-                    "Cada casa selló su página con un emblema: encuéntralo en su ala, tráelo al atril y la página volverá a escribirse.\n\n" +
-                    $"<b>Emblemas colocados:</b> {Anuario.Juego.Progreso.NumColocados} de {Anuario.Juego.Progreso.Orden.Length}\n" +
-                    $"<b>Retratos descubiertos:</b> {FichaPersonaje.Descubiertos} de {FichaPersonaje.Total}\n" +
-                    $"<b>Páginas sueltas:</b> {Anuario.Juego.Progreso.NumPaginas} de {Anuario.Juego.Progreso.TotalPaginas}", cuerpo);
-                string lista = "<b>Índice</b>\n\n2.  Crónica de la partida\n3.  Galería de retratos\n";
-                for (int i = 0; i < indice.casas.Count; i++) lista += $"{i + 2 + Extra}.  {indice.casas[i].nombre}  ·  {indice.casas[i].ala}\n";
-                if (Anuario.Juego.Progreso.TotalPaginas > 0) lista += $"{indice.casas.Count + 2 + Extra}.  Páginas sueltas\n";
+                    Idioma.T("Este libro guarda a los alumnos y maestros cuyos retratos cuelgan en la mazmorra. " +
+                             "Cada casa selló su página con un emblema: encuéntralo en su ala, tráelo al atril y la página volverá a escribirse.\n\n",
+                             "This book keeps the students and teachers whose portraits hang in the dungeon. " +
+                             "Each house sealed its page with an emblem: find it in its wing, bring it to the lectern and the page will be written again.\n\n") +
+                    Idioma.T($"<b>Emblemas colocados:</b> {Anuario.Juego.Progreso.NumColocados} de {Anuario.Juego.Progreso.Orden.Length}\n", $"<b>Emblems placed:</b> {Anuario.Juego.Progreso.NumColocados} of {Anuario.Juego.Progreso.Orden.Length}\n") +
+                    Idioma.T($"<b>Retratos descubiertos:</b> {FichaPersonaje.Descubiertos} de {FichaPersonaje.Total}\n", $"<b>Portraits discovered:</b> {FichaPersonaje.Descubiertos} of {FichaPersonaje.Total}\n") +
+                    Idioma.T($"<b>Páginas sueltas:</b> {Anuario.Juego.Progreso.NumPaginas} de {Anuario.Juego.Progreso.TotalPaginas}", $"<b>Loose pages:</b> {Anuario.Juego.Progreso.NumPaginas} of {Anuario.Juego.Progreso.TotalPaginas}"), cuerpo);
+                string lista = Idioma.T("<b>Índice</b>\n\n2.  Crónica de la partida\n3.  Galería de retratos\n", "<b>Contents</b>\n\n2.  Chronicle of the game\n3.  Portrait gallery\n");
+                for (int i = 0; i < indice.casas.Count; i++) lista += $"{i + 2 + Extra}.  {indice.casas[i].nombre}  ·  {indice.casas[i].Ala}\n";
+                if (Anuario.Juego.Progreso.TotalPaginas > 0) lista += Idioma.T($"{indice.casas.Count + 2 + Extra}.  Páginas sueltas\n", $"{indice.casas.Count + 2 + Extra}.  Loose pages\n");
                 GUI.Label(ad, lista, cuerpo);
             }
             else if (pagina == 1) Cronica(ai, ad);
@@ -169,11 +172,12 @@ namespace Anuario.Interaccion
                 if (Anuario.Juego.Progreso.TryCasa(c.nombre, out var casa) && !Anuario.Juego.Progreso.Colocado(casa))
                 {
                     GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.3f, ai.width, ai.height * 0.4f), c.nombre, titulo);
-                    GUI.Label(ad, $"<i>La página está en blanco.</i>\n\nFalta el emblema de {c.nombre}: búscalo en su ala y tráelo al atril.\n\n" +
+                    GUI.Label(ad, Idioma.T($"<i>La página está en blanco.</i>\n\nFalta el emblema de {c.nombre}: búscalo en su ala y tráelo al atril.\n\n",
+                                           $"<i>The page is blank.</i>\n\nThe {c.nombre} emblem is missing: find it in its wing and bring it to the lectern.\n\n") +
                                   $"<b>{Anuario.Juego.Progreso.NombrePrueba(casa)}</b>\n{Mayuscula(Anuario.Juego.Progreso.PistaPrueba(casa))}.", cuerpo);
                     GUI.color = new Color(1, 1, 1, aparicion);
                     GUI.Label(new Rect(izq.x, izq.yMax - h * 0.05f, pw * 2, h * 0.04f),
-                        $"Página {pagina + 1} de {TotalPaginasLibro}   ·   A / D pasar página   ·   E / Esc cerrar", pie);
+                        Idioma.T($"Página {pagina + 1} de {TotalPaginasLibro}   ·   A / D pasar página   ·   E / Esc cerrar", $"Page {pagina + 1} of {TotalPaginasLibro}   ·   A / D turn page   ·   E / Esc close"), pie);
                     GUI.color = col;
                     return;
                 }
@@ -181,15 +185,15 @@ namespace Anuario.Interaccion
                 titulo.normal.textColor = Color.Lerp(c.color, new Color(0.2f, 0.1f, 0.05f), 0.45f);
                 GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.25f), c.nombre, titulo);
                 titulo.normal.textColor = tc;
-                string prueba = Anuario.Juego.Progreso.TryCasa(c.nombre, out var cs) ? $"\n\n<b>{Anuario.Juego.Progreso.NombrePrueba(cs)}:</b> superada. El emblema vuelve a brillar en esta página." : "";
-                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.22f, ai.width, ai.height * 0.75f), $"<i>«{c.lema}»</i>\n\nSus retratos están en {c.ala}.{prueba}", cuerpo);
-                string lista = "<b>Retratos</b>\n\n";
+                string prueba = Anuario.Juego.Progreso.TryCasa(c.nombre, out var cs) ? Idioma.T($"\n\n<b>{Anuario.Juego.Progreso.NombrePrueba(cs)}:</b> superada. El emblema vuelve a brillar en esta página.", $"\n\n<b>{Anuario.Juego.Progreso.NombrePrueba(cs)}:</b> completed. The emblem shines again on this page.") : "";
+                GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.22f, ai.width, ai.height * 0.75f), Idioma.T($"<i>«{c.Lema}»</i>\n\nSus retratos están en {c.Ala}.{prueba}", $"<i>«{c.Lema}»</i>\n\nTheir portraits are in {c.Ala}.{prueba}"), cuerpo);
+                string lista = Idioma.T("<b>Retratos</b>\n\n", "<b>Portraits</b>\n\n");
                 foreach (var r in RetratosDe(c.nombre)) lista += "·  " + r + "\n";
                 GUI.Label(ad, lista, cuerpo);
             }
             GUI.color = new Color(1, 1, 1, aparicion);
             GUI.Label(new Rect(izq.x, izq.yMax - h * 0.05f, pw * 2, h * 0.04f),
-                $"Página {pagina + 1} de {TotalPaginasLibro}   ·   A / D pasar página   ·   E / Esc cerrar", pie);
+                Idioma.T($"Página {pagina + 1} de {TotalPaginasLibro}   ·   A / D pasar página   ·   E / Esc cerrar", $"Page {pagina + 1} of {TotalPaginasLibro}   ·   A / D turn page   ·   E / Esc close"), pie);
             GUI.color = col;
         }
 
@@ -209,7 +213,7 @@ namespace Anuario.Interaccion
                 string nombre = p != null && !string.IsNullOrWhiteSpace(p.nombre) ? Anuario.Api.TextoFicha.Limpiar(p.nombre) : LienzoRepuesto.NombreDeSlug(r.Slug);
                 if (!lista.Contains(nombre)) lista.Add(nombre);
             }
-            if (lista.Count == 0) lista.Add("<i>sin retratos en su ala</i>");
+            if (lista.Count == 0) lista.Add(Idioma.T("<i>sin retratos en su ala</i>", "<i>no portraits in its wing</i>"));
             return lista;
         }
 
@@ -221,41 +225,44 @@ namespace Anuario.Interaccion
             int total = Anuario.Juego.Progreso.TotalPaginas;
             if (!Anuario.Juego.Progreso.PaginaEncontrada(n))
             {
-                GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.2f), $"Página suelta {n + 1}", titulo);
+                GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.2f), Idioma.T($"Página suelta {n + 1}", $"Loose page {n + 1}"), titulo);
                 GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.25f, ai.width, ai.height * 0.6f),
-                    $"<i>Arrancada.</i>\n\nLas páginas sueltas están guardadas en los cofres de la mazmorra. Mira la bola de cristal: " +
-                    $"mientras dura la visión, los cofres que guardan una brillan en azul.\n\nEncontradas: {Anuario.Juego.Progreso.NumPaginas} de {total}.", cuerpo);
+                    Idioma.T($"<i>Arrancada.</i>\n\nLas páginas sueltas están guardadas en los cofres de la mazmorra. Mira la bola de cristal: " +
+                             $"mientras dura la visión, los cofres que guardan una brillan en azul.\n\nEncontradas: {Anuario.Juego.Progreso.NumPaginas} de {total}.",
+                             $"<i>Torn out.</i>\n\nThe loose pages are kept in the dungeon's chests. Look into the crystal ball: " +
+                             $"while the vision lasts, the chests that hold one glow blue.\n\nFound: {Anuario.Juego.Progreso.NumPaginas} of {total}."), cuerpo);
                 return;
             }
             var r = Anuario.Juego.Recuerdos.De(n);
             GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.22f), r.titulo, titulo);
             GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.24f, ai.width, ai.height * 0.76f), r.texto, cuerpo);
-            GUI.Label(ad, $"<i>Anotado al margen:</i>\n\n{r.pista}\n\n\n<i>Página {n + 1} · encontradas {Anuario.Juego.Progreso.NumPaginas} de {total}.</i>", cuerpo);
+            GUI.Label(ad, Idioma.T($"<i>Anotado al margen:</i>\n\n{r.pista}\n\n\n<i>Página {n + 1} · encontradas {Anuario.Juego.Progreso.NumPaginas} de {total}.</i>",
+                                   $"<i>Noted in the margin:</i>\n\n{r.pista}\n\n\n<i>Page {n + 1} · found {Anuario.Juego.Progreso.NumPaginas} of {total}.</i>"), cuerpo);
         }
 
         /// <summary>Crónica: cómo va la partida, casa por casa, y lo que se ha encontrado.</summary>
         private void Cronica(Rect ai, Rect ad)
         {
-            GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.2f), "Crónica", titulo);
+            GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.2f), Idioma.T("Crónica", "Chronicle"), titulo);
             string t = "";
             foreach (var c in Anuario.Juego.Progreso.Orden)
             {
-                string estado = Anuario.Juego.Progreso.Colocado(c) ? "emblema en el anuario" :
-                                Anuario.Juego.Progreso.EnMano(c) ? "emblema en tu bolsillo" :
-                                Anuario.Juego.Progreso.JaulaAbierta(c) ? "jaula abierta" :
-                                !Anuario.Juego.Progreso.RejaAbierta(c.ToString()) ? "ala cerrada" :
-                                Anuario.Juego.Progreso.LlavesTotal(c) > 0 ? $"llaves {Anuario.Juego.Progreso.LlavesCaidas(c)} de {Anuario.Juego.Progreso.LlavesTotal(c)}" : "por empezar";
-                t += $"<b>{c}</b> · {Anuario.Juego.Progreso.NombrePrueba(c).Replace("Prueba ", "")}\n    {estado}\n";
+                string estado = Anuario.Juego.Progreso.Colocado(c) ? Idioma.T("emblema en el anuario", "emblem in the yearbook") :
+                                Anuario.Juego.Progreso.EnMano(c) ? Idioma.T("emblema en tu bolsillo", "emblem in your pocket") :
+                                Anuario.Juego.Progreso.JaulaAbierta(c) ? Idioma.T("jaula abierta", "cage open") :
+                                !Anuario.Juego.Progreso.RejaAbierta(c.ToString()) ? Idioma.T("ala cerrada", "wing closed") :
+                                Anuario.Juego.Progreso.LlavesTotal(c) > 0 ? Idioma.T($"llaves {Anuario.Juego.Progreso.LlavesCaidas(c)} de {Anuario.Juego.Progreso.LlavesTotal(c)}", $"keys {Anuario.Juego.Progreso.LlavesCaidas(c)} of {Anuario.Juego.Progreso.LlavesTotal(c)}") : Idioma.T("por empezar", "not started");
+                t += $"<b>{c}</b> · {Anuario.Juego.Progreso.NombrePrueba(c).Replace("Prueba ", "").Replace("Trial of ", "")}\n    {estado}\n";
             }
             GUI.Label(new Rect(ai.x, ai.y + ai.height * 0.2f, ai.width, ai.height * 0.8f), t, cuerpo);
             int cad = Anuario.Juego.Progreso.CadenasElfo;
-            string d = $"<b>Retratos descubiertos:</b> {FichaPersonaje.Descubiertos} de {FichaPersonaje.Total}\n" +
-                       $"<b>Páginas sueltas:</b> {Anuario.Juego.Progreso.NumPaginas} de {Anuario.Juego.Progreso.TotalPaginas}\n\n" +
-                       $"<b>Dobby:</b> {(Anuario.Juego.Progreso.ElfoLiberado ? "libre" : cad == 0 ? "sin cadenas, te espera en la sala común" : $"atado con {cad} cadena{(cad == 1 ? "" : "s")}")}\n" +
-                       $"<b>El anuario:</b> {(Anuario.Juego.Progreso.AnuarioEncontrado ? "en tus manos" : cad > 0 ? "sobre el atril, a falta de emblemas" : !Anuario.Juego.Progreso.PaginasCompletas ? $"sobre el atril, a falta de {Anuario.Juego.Progreso.PaginasQueFaltan} páginas sueltas" : "listo para cogerlo del atril")}\n" +
-                       $"<b>La última página:</b> {(Anuario.Juego.Progreso.UltimaPagina ? "recuperada" : "en el cofre de las criptas")}\n\n" +
-                       (Anuario.Juego.Progreso.Vision ? $"<i>La visión de la bola dura aún {Mathf.CeilToInt(Anuario.Juego.Progreso.VisionQueda)} s.</i>\n\n" : "") +
-                       $"<b>Ahora:</b> {Anuario.Juego.Progreso.Objetivo()}";
+            string d = Idioma.T($"<b>Retratos descubiertos:</b> {FichaPersonaje.Descubiertos} de {FichaPersonaje.Total}\n", $"<b>Portraits discovered:</b> {FichaPersonaje.Descubiertos} of {FichaPersonaje.Total}\n") +
+                       Idioma.T($"<b>Páginas sueltas:</b> {Anuario.Juego.Progreso.NumPaginas} de {Anuario.Juego.Progreso.TotalPaginas}\n\n", $"<b>Loose pages:</b> {Anuario.Juego.Progreso.NumPaginas} of {Anuario.Juego.Progreso.TotalPaginas}\n\n") +
+                       $"<b>Dobby:</b> {(Anuario.Juego.Progreso.ElfoLiberado ? Idioma.T("libre", "free") : cad == 0 ? Idioma.T("sin cadenas, te espera en la sala común", "no chains, waiting for you in the common room") : Idioma.T($"atado con {cad} cadena{(cad == 1 ? "" : "s")}", $"bound by {cad} chain{(cad == 1 ? "" : "s")}"))}\n" +
+                       Idioma.T("<b>El anuario:</b> ", "<b>The yearbook:</b> ") + (Anuario.Juego.Progreso.AnuarioEncontrado ? Idioma.T("en tus manos", "in your hands") : cad > 0 ? Idioma.T("sobre el atril, a falta de emblemas", "on the lectern, still missing emblems") : !Anuario.Juego.Progreso.PaginasCompletas ? Idioma.T($"sobre el atril, a falta de {Anuario.Juego.Progreso.PaginasQueFaltan} páginas sueltas", $"on the lectern, still missing {Anuario.Juego.Progreso.PaginasQueFaltan} loose pages") : Idioma.T("listo para cogerlo del atril", "ready to take from the lectern")) + "\n" +
+                       Idioma.T("<b>La última página:</b> ", "<b>The last page:</b> ") + (Anuario.Juego.Progreso.UltimaPagina ? Idioma.T("recuperada", "recovered") : Idioma.T("en el cofre de las criptas", "in the chest in the crypts")) + "\n\n" +
+                       (Anuario.Juego.Progreso.Vision ? Idioma.T($"<i>La visión de la bola dura aún {Mathf.CeilToInt(Anuario.Juego.Progreso.VisionQueda)} s.</i>\n\n", $"<i>The ball's vision lasts another {Mathf.CeilToInt(Anuario.Juego.Progreso.VisionQueda)} s.</i>\n\n") : "") +
+                       Idioma.T("<b>Ahora:</b> ", "<b>Now:</b> ") + Anuario.Juego.Progreso.Objetivo();
             GUI.Label(ad, d, cuerpo);
         }
 
@@ -265,7 +272,7 @@ namespace Anuario.Interaccion
         {
             var todos = FindObjectsByType<Retrato>(FindObjectsSortMode.None);
             System.Array.Sort(todos, (x, y) => string.CompareOrdinal(x.name, y.name));
-            GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.12f), "Retratos", titulo);
+            GUI.Label(new Rect(ai.x, ai.y, ai.width, ai.height * 0.12f), Idioma.T("Retratos", "Portraits"), titulo);
             int mitad = (todos.Length + 1) / 2;
             float arriba = ai.height * 0.14f;
             var zi = new Rect(ai.x, ai.y + arriba, ai.width, ai.height - arriba);
@@ -313,7 +320,7 @@ namespace Anuario.Interaccion
                 else
                 {
                     GUI.color = new Color(0.35f, 0.06f, 0.07f, c.a); GUI.DrawTexture(foto, Texture2D.whiteTexture);   // terciopelo
-                    GUI.color = c; nombre = "<i>tras la cortina</i>";
+                    GUI.color = c; nombre = Idioma.T("<i>tras la cortina</i>", "<i>behind the curtain</i>");
                 }
                 GUI.color = c;
                 GUI.Label(new Rect(r.x - hueco / 2f, r.yMax + 2, r.width + hueco, rotulo), nombre, nombreRetrato);

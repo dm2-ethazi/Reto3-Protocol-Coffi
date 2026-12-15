@@ -1,4 +1,5 @@
 using Anuario.Interaccion;
+using Anuario.Interfaz;
 using Anuario.Jugador;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -19,7 +20,7 @@ namespace Anuario.Magia
     public class Hechizos : MonoBehaviour
     {
         private enum Tipo { Rayo, Lumos, Abrir }
-        private static readonly string[] Nombres = { "Rayo", "Lumos", "Abrir" };
+        private static string[] Nombres => new[] { Idioma.T("Rayo", "Bolt"), "Lumos", Idioma.T("Abrir", "Unlock") };
 
         [Header("Ajustes")]
         [Tooltip("Segundos de espera entre un hechizo y el siguiente")]
@@ -229,7 +230,7 @@ namespace Anuario.Magia
             {
                 // nada que abrir: se deshace en chispas a poca distancia
                 Estallido(brazo.Punta.position + camara.forward * 0.4f, ColorAbrir, false);
-                Avisar("Nada que abrir ahí");
+                Avisar(Idioma.T("Nada que abrir ahí", "Nothing to unlock there"));
                 return;
             }
             // rayo dorado continuo hasta la cerradura y círculo de runas; a mitad del efecto se abre
@@ -374,7 +375,7 @@ namespace Anuario.Magia
                 y += h * 0.03f;
             }
             if (Time.time < avisoHasta) Etiqueta(new Rect(x, h * 0.86f, h * 0.5f, h * 0.035f), aviso, new Color(0.95f, 0.75f, 0.6f));
-            else if (apuntado != null) Etiqueta(new Rect(x, h * 0.86f, h * 0.5f, h * 0.035f), apuntado is Cofre c && c.Aviso.Contains("Cerrar") || apuntado is Reja && apuntado.Aviso.Contains("Bajar") ? $"{TeclaAbrir} - Cerrar con magia" : $"{TeclaAbrir} - Abrir con magia", new Color(1f, 0.85f, 0.5f));
+            else if (apuntado != null) Etiqueta(new Rect(x, h * 0.86f, h * 0.5f, h * 0.035f), apuntado is Cofre c && c.Abierto || apuntado is Reja rj && rj.Abierta ? Idioma.T($"{TeclaAbrir} - Cerrar con magia", $"{TeclaAbrir} - Lock with magic") : Idioma.T($"{TeclaAbrir} - Abrir con magia", $"{TeclaAbrir} - Unlock with magic"), new Color(1f, 0.85f, 0.5f));
 
             // punto de mira
             float r = Mathf.Max(2f, h * 0.0025f);
@@ -384,7 +385,7 @@ namespace Anuario.Magia
             GUI.color = prev;
         }
 
-        private static string TeclaAbrir => Anuario.Jugador.Entrada.UsandoMando ? Anuario.Jugador.Entrada.Boton("lt") : "Clic";
+        private static string TeclaAbrir => Anuario.Jugador.Entrada.UsandoMando ? Anuario.Jugador.Entrada.Boton("lt") : Idioma.T("Clic", "Click");
 
         private void Etiqueta(Rect zona, string texto, Color color)
         {

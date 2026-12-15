@@ -1,6 +1,7 @@
 using Anuario.Jugador;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Anuario.Interfaz;
 
 namespace Anuario.Interaccion
 {
@@ -97,7 +98,7 @@ namespace Anuario.Interaccion
         private void OnGUI()
         {
             if (Anuario.Juego.MenuPrincipal.Activo) return;
-            string texto = enFoco != null ? (enFoco.Disponible ? "Volver" : null)
+            string texto = enFoco != null ? (enFoco.Disponible ? Idioma.T("Volver", "Back") : null)
                          : (mirado != null && mirado.Disponible ? mirado.Aviso : null);
             if (string.IsNullOrEmpty(texto)) return;
             Anuario.Interfaz.EstiloUI.Empezar();

@@ -2,6 +2,7 @@ using Anuario.Juego;
 using Anuario.Magia;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Anuario.Interfaz;
 
 namespace Anuario.Interaccion
 {
@@ -23,7 +24,7 @@ namespace Anuario.Interaccion
 
         public bool Roto => estado == 3;
         public override bool Disponible => estado == 1 || estado == 2;
-        public override string Aviso => estado == 1 ? "Una runa sella el sarcófago" : estado == 2 ? "El sello está agrietado" : "";
+        public override string Aviso => estado == 1 ? Idioma.T("Una runa sella el sarcófago", "A rune seals the sarcophagus") : estado == 2 ? Idioma.T("El sello está agrietado", "The seal is cracked") : "";
 
         private void Start()
         {
@@ -51,7 +52,7 @@ namespace Anuario.Interaccion
             if (runa == null || estado == 3) return;
             if (estado == 0 && Hechizos.LumosActivo && Vector3.Distance(Hechizos.PosicionVarita, transform.position) < distanciaLumos)
             {
-                estado = 1; Progreso.Avisar("Lumos revela una runa en la tapa del sarcófago");
+                estado = 1; Progreso.Avisar(Idioma.T("Lumos revela una runa en la tapa del sarcófago", "Lumos reveals a rune on the sarcophagus lid"));
             }
             float a = estado == 0 ? 0f : 0.75f + 0.25f * Mathf.Sin(Time.time * 3f);
             giro += Time.deltaTime * (estado == 2 ? 60f : 12f);
@@ -61,21 +62,21 @@ namespace Anuario.Interaccion
 
         public override void Interactuar(InteraccionJugador jugador)
         {
-            Progreso.Avisar(estado == 1 ? "La runa no cede con la mano: prueba con el hechizo Abrir" : "Las grietas del sello brillan: rómpelo con el Rayo");
+            Progreso.Avisar(estado == 1 ? Idioma.T("La runa no cede con la mano: prueba con el hechizo Abrir", "The rune won't yield to your hand: try the Unlock spell") : Idioma.T("Las grietas del sello brillan: rómpelo con el Rayo", "The cracks in the seal glow: break it with the Bolt"));
         }
 
         /// <summary>Hechizo Abrir.</summary>
         public void Abrir()
         {
             if (estado != 1) return;
-            estado = 2; Progreso.Avisar("La runa gira y se agrieta");
+            estado = 2; Progreso.Avisar(Idioma.T("La runa gira y se agrieta", "The rune turns and cracks"));
         }
 
         /// <summary>Impacto del Rayo.</summary>
         public void Rayo()
         {
-            if (estado != 2) { if (estado == 1) Progreso.Avisar("El rayo rebota en la runa: primero hay que abrirla"); return; }
-            estado = 3; Progreso.Avisar("¡El sello se rompe!");
+            if (estado != 2) { if (estado == 1) Progreso.Avisar(Idioma.T("El rayo rebota en la runa: primero hay que abrirla", "The bolt bounces off the rune: it must be unlocked first")); return; }
+            estado = 3; Progreso.Avisar(Idioma.T("¡El sello se rompe!", "The seal breaks!"));
             if (runa != null) Destroy(runa.gameObject);
         }
 

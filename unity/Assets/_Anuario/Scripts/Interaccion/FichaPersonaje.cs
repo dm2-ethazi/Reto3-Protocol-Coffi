@@ -171,7 +171,7 @@ namespace Anuario.Interaccion
             // se mira otro objeto de cerca (libro, nota) para no tapar la página
             if (Total > 0 && (estado != Estado.Cerrada || !InteraccionJugador.MirandoObjeto))
             {
-                string t = $"Retratos {Mathf.Min(Descubiertos, Total)}/{Total}";
+                string t = Idioma.T($"Retratos {Mathf.Min(Descubiertos, Total)}/{Total}", $"Portraits {Mathf.Min(Descubiertos, Total)}/{Total}");
                 float ancho = contador.CalcSize(new GUIContent(t)).x + 24, alto = tamBase * 1.6f;
                 var rc = new Rect(Screen.width - 16 - ancho, 16 + Screen.height * 0.045f + 12, ancho, alto);
                 EstiloUI.Panel(rc);
@@ -189,8 +189,8 @@ namespace Anuario.Interaccion
             var zona = new Rect(hoja.x + pad, hoja.y + pad * 0.85f, hoja.width - 2 * pad, hoja.height - 1.7f * pad);
             switch (estado)
             {
-                case Estado.Cargando: Aviso(zona, "Abriendo el anuario...", "Pidiendo la ficha al servidor. Puedes volver en cualquier momento."); break;
-                case Estado.Error: Aviso(zona, "Ficha no disponible", error); break;
+                case Estado.Cargando: Aviso(zona, Idioma.T("Abriendo el anuario...", "Opening the yearbook..."), Idioma.T("Pidiendo la ficha al servidor. Puedes volver en cualquier momento.", "Requesting the profile from the server. You can go back at any time.")); break;
+                case Estado.Error: Aviso(zona, Idioma.T("Ficha no disponible", "Profile unavailable"), error); break;
                 case Estado.Lista: Datos(hoja, zona); break;
             }
         }
@@ -247,18 +247,18 @@ namespace Anuario.Interaccion
                 dy += hv + b * 0.55f;
             }
             // la casa ya va debajo del nombre y en el sello
-            Dato("Rol", rol);
-            Dato("Especie", TextoFicha.Traducir(p.especie));
+            Dato(Idioma.T("Rol", "Role"), rol);
+            Dato(Idioma.T("Especie", "Species"), TextoFicha.Traducir(p.especie));
             Dato("Patronus", TextoFicha.Traducir(p.patronus));
-            if (dy == y) Dato("Casa", casa);
+            if (dy == y) Dato(Idioma.T("Casa", "House"), casa);
             y = dy + b * 0.2f;
 
             // alias (los tres primeros, sin las notas entre paréntesis)
             string alias = TextoFicha.Alias(p.alias, 3, out int resto);
             if (alias.Length > 0)
             {
-                if (resto > 0) alias += $" y {resto} más";
-                GUI.Label(new Rect(z.x, y, z.width, b), "También llamado", etiqueta);
+                if (resto > 0) alias += Idioma.T($" y {resto} más", $" and {resto} more");
+                GUI.Label(new Rect(z.x, y, z.width, b), Idioma.T("También llamado", "Also known as"), etiqueta);
                 y += b * 1.05f;
                 float ha = valor.CalcHeight(new GUIContent(alias), z.width);
                 GUI.Label(new Rect(z.x, y, z.width, ha), alias, valor);
@@ -269,8 +269,8 @@ namespace Anuario.Interaccion
 
             // descripción: el resto de la hoja; si no cabe, se desplaza con la rueda (sin barra, que afearía la hoja)
             string desc = TextoFicha.Limpiar(p.descripcion);
-            if (desc.Length == 0) desc = "El anuario no dice nada más de este alumno.";
-            if (!string.IsNullOrEmpty(error)) desc += "\n\n(Datos guardados de antes: " + error + ")";
+            if (desc.Length == 0) desc = Idioma.T("El anuario no dice nada más de este alumno.", "The yearbook says nothing more about this student.");
+            if (!string.IsNullOrEmpty(error)) desc += Idioma.T("\n\n(Datos guardados de antes: ", "\n\n(Previously saved data: ") + error + ")";
             float pieAlto = b * 1.4f;
             var vista = new Rect(z.x, y, z.width, z.yMax - y - pieAlto);
             float hd = texto.CalcHeight(new GUIContent(desc), z.width - 8);
@@ -285,7 +285,7 @@ namespace Anuario.Interaccion
             GUI.Label(new Rect(0, -desplazamiento.y, z.width - 8, hd), desc, texto);
             GUI.EndGroup();
             if (hd > vista.height)
-                GUI.Label(new Rect(z.x, vista.yMax, z.width, pieAlto), desplazamiento.y < hd - vista.height - 1 ? "Rueda del ratón: seguir leyendo" : "", pie);
+                GUI.Label(new Rect(z.x, vista.yMax, z.width, pieAlto), desplazamiento.y < hd - vista.height - 1 ? Idioma.T("Rueda del ratón: seguir leyendo", "Mouse wheel: keep reading") : "", pie);
 
             // sello de lacre de la casa, sobre la esquina de abajo a la derecha de la hoja
             if (sello != null)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Anuario.Interfaz;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -52,14 +53,15 @@ namespace Anuario.Juego
             public bool subtitulos = true;
             public bool fondoSubtitulos = true;
             public int tamTexto = 1;            // 0 pequeño, 1 normal, 2 grande, 3 muy grande
+            public int idioma;                  // 0 español, 1 inglés (Interfaz/Idioma)
 
             public Valores Copia() => (Valores)MemberwiseClone();
             public bool Igual(Valores o) => JsonUtility.ToJson(this) == JsonUtility.ToJson(o);
         }
 
-        public static readonly string[] NombresPreajuste = { "Baja", "Media", "Alta", "Ultra", "Personalizada" };
-        public static readonly (string nombre, float escala)[] Escalados =
-            { ("Nativa (100 %)", 1f), ("FSR Ultra calidad (85 %)", 0.85f), ("FSR Calidad (75 %)", 0.75f), ("FSR Equilibrado (67 %)", 0.67f), ("FSR Rendimiento (50 %)", 0.5f) };
+        public static string[] NombresPreajuste => new[] { Idioma.T("Baja", "Low"), Idioma.T("Media", "Medium"), Idioma.T("Alta", "High"), "Ultra", Idioma.T("Personalizada", "Custom") };
+        public static (string nombre, float escala)[] Escalados => new[]
+            { (Idioma.T("Nativa (100 %)", "Native (100 %)"), 1f), (Idioma.T("FSR Ultra calidad (85 %)", "FSR Ultra quality (85 %)"), 0.85f), (Idioma.T("FSR Calidad (75 %)", "FSR Quality (75 %)"), 0.75f), (Idioma.T("FSR Equilibrado (67 %)", "FSR Balanced (67 %)"), 0.67f), (Idioma.T("FSR Rendimiento (50 %)", "FSR Performance (50 %)"), 0.5f) };
         public static readonly int[] LimitesFps = { 30, 60, 90, 120, 144, 0 };
         // sombras: resolución de las luces de punto y cuántas proyectan sombra a la vez (-1 sin límite)
         private static readonly (int res, int luces, float distancia)[] Sombras = { (256, 0, 15f), (512, 1, 15f), (1024, 1, 25f), (2048, -1, 50f), (4096, -1, 60f) };   // Media = la antigua Clase

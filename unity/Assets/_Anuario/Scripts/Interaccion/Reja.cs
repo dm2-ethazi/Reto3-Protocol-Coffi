@@ -1,4 +1,5 @@
 using UnityEngine;
+using Anuario.Interfaz;
 
 namespace Anuario.Interaccion
 {
@@ -37,9 +38,11 @@ namespace Anuario.Interaccion
         private float avisoOcupada;
 
         public override string Aviso =>
-            Cerrada ? "Un candado mágico la mantiene cerrada" :
-            Time.time < avisoOcupada ? "Hay alguien debajo" : (k > 0.5f ? "E - Bajar reja" : "E - Abrir reja");
+            Cerrada ? Idioma.T("Un candado mágico la mantiene cerrada", "A magic padlock keeps it shut") :
+            Time.time < avisoOcupada ? Idioma.T("Hay alguien debajo", "Someone is underneath") : (k > 0.5f ? Idioma.T("E - Bajar reja", "E - Lower portcullis") : Idioma.T("E - Abrir reja", "E - Open portcullis"));
         public override bool Disponible => sentido == 0;
+        /// <summary>Subida (abierta): el hechizo Abrir la bajaría.</summary>
+        public bool Abierta => k > 0.5f;
 
         private void Awake()
         {
@@ -74,7 +77,7 @@ namespace Anuario.Interaccion
         public override void Interactuar(InteraccionJugador jugador)
         {
             if (sentido != 0) return;
-            if (Cerrada) { Anuario.Juego.Progreso.Avisar("Un candado mágico la mantiene cerrada"); return; }
+            if (Cerrada) { Anuario.Juego.Progreso.Avisar(Idioma.T("Un candado mágico la mantiene cerrada", "A magic padlock keeps it shut")); return; }
             if (k > 0.5f)
             {
                 if (HayAlguienDebajo()) { avisoOcupada = Time.time + 1.5f; return; }
