@@ -122,6 +122,10 @@
                   <mainClass>${main.class}</mainClass>
                 </transformer>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                <!-- Las extensiones de JasperReports se suman a las del propio Jasper: si no, el JAR gordo pierde su registro de fuentes y el informe falla. -->
+                <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+                  <resource>jasperreports_extension.properties</resource>
+                </transformer>
               </transformers>
               <filters>
                 <filter>

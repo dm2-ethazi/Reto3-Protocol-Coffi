@@ -413,8 +413,10 @@ public final class AnuarioController extends BaseController implements RoutedScr
             if (fichas.isEmpty()) {
                 return null;
             }
+            String cabecera = i18n.t(choice.byHouse() ? "report.house.cover" : "report.patronus.cover",
+                    choice.label());
             return InformePdf.grupo(fichas, i18n, choice.coverTitle(i18n), choice.label(),
-                    generated);
+                    generated, cabecera);
         }, bytes -> {
             busy = false;
             setBusy(false);
