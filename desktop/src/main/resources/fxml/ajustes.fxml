@@ -86,22 +86,13 @@
                                 <TextField fx:id="urlField" promptText="%ajustes.urlPrompt"
                                            HBox.hgrow="ALWAYS"/>
                             </HBox>
-                            <Label fx:id="tokenLabel" text="%ajustes.token" styleClass="field-label"
-                                   labelFor="$tokenField"/>
+                            <Label fx:id="tokenLabel" text="%ajustes.session" styleClass="field-label"
+                                   labelFor="$sessionLabel"/>
                             <HBox spacing="6" alignment="CENTER_LEFT" styleClass="field-with-icon"
                                   maxWidth="320">
                                 <Label fx:id="tokenIcon" styleClass="field-icon"/>
-                                <StackPane HBox.hgrow="ALWAYS" styleClass="token-box">
-                                    <PasswordField fx:id="tokenField" promptText="%ajustes.tokenPrompt"/>
-                                    <TextField fx:id="tokenShowField" promptText="%ajustes.tokenPrompt"
-                                               visible="false" managed="false"/>
-                                    <Button fx:id="showTokenButton" onAction="#toggleToken"
-                                            styleClass="search-clear" StackPane.alignment="CENTER_RIGHT">
-                                        <StackPane.margin>
-                                            <Insets right="4"/>
-                                        </StackPane.margin>
-                                    </Button>
-                                </StackPane>
+                                <Label fx:id="sessionLabel" styleClass="value" wrapText="true"
+                                       HBox.hgrow="ALWAYS"/>
                             </HBox>
                         </VBox>
                     </VBox>
