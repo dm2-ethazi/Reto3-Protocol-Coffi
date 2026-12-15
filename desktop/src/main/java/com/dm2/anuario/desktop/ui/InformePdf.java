@@ -19,6 +19,11 @@ import net.sf.jasperreports.export.SimpleExporterInput;
 import net.sf.jasperreports.export.SimpleOutputStreamExporterOutput;
 
 import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -61,6 +66,15 @@ final class InformePdf {
     /** Escudo ya dibujado en PNG: es igual en todos los informes. */
     private static byte[] escudo;
 
+    /** Fondos y adornos ya dibujados en PNG; no cambian entre descargas. */
+    private static byte[] fondo;
+    private static byte[] cabeceraFicha;
+    private static byte[] cabeceraGrupo;
+    private static byte[] portada;
+
+    /** Pastillas de casa ya dibujadas, por casa y tamaño. */
+    private static final Map<String, byte[]> PASTILLAS = new HashMap<>();
+
     /**
      * Una ficha del informe, con los textos ya traducidos y el retrato listo para pintar. Es una
      * clase con métodos {@code get…} porque la plantilla lee las propiedades por reflexión.
@@ -84,13 +98,17 @@ final class InformePdf {
         private final String puestos;
         private final String titulos;
         private final String resena;
+        private final byte[] pastilla;
+        private final byte[] pastillaGrupo;
+        private final boolean casaOscura;
         private final boolean hayRetrato;
         private final byte[] retrato;
 
         private Ficha(String nombre, String nombreOriginal, String casa, String especie, String genero,
                       String rol, String patronus, String estado, String alias, String varita,
                       String ubicacion, String nacimiento, String muerte, String familia,
-                      String puestos, String titulos, String resena, byte[] retrato) {
+                      String puestos, String titulos, String resena, byte[] pastilla,
+                      byte[] pastillaGrupo, boolean casaOscura, byte[] retrato) {
             this.nombre = nombre;
             this.nombreOriginal = nombreOriginal;
             this.casa = casa;
@@ -108,6 +126,9 @@ final class InformePdf {
             this.puestos = puestos;
             this.titulos = titulos;
             this.resena = resena;
+            this.pastilla = pastilla;
+            this.pastillaGrupo = pastillaGrupo;
+            this.casaOscura = casaOscura;
             this.hayRetrato = retrato != null;
             this.retrato = retrato;
         }
@@ -197,6 +218,21 @@ final class InformePdf {
             return resena;
         }
 
+        /** Fondo redondeado de la etiqueta de casa, del tamaño de la ficha suelta. */
+        public byte[] getPastilla() {
+            return pastilla;
+        }
+
+        /** Fondo redondeado de la etiqueta de casa, del tamaño de la página de grupo. */
+        public byte[] getPastillaGrupo() {
+            return pastillaGrupo;
+        }
+
+        /** ¿La casa lleva texto oscuro encima? Solo Hufflepuff, por su fondo claro. */
+        public boolean getCasaOscura() {
+            return casaOscura;
+        }
+
         /** ¿Hay retrato que pintar? */
         public boolean getHayRetrato() {
             return hayRetrato;
@@ -246,6 +282,9 @@ final class InformePdf {
                 dash(join(character.puestos)),
                 dash(join(character.titulos)),
                 dash(character.resena),
+                pastilla(character.casa, 112, 21),
+                pastilla(character.casa, 100, 19),
+                "hufflepuff".equalsIgnoreCase(character.casa == null ? "" : character.casa),
                 imagen(retrato));
     }
 
@@ -253,6 +292,7 @@ final class InformePdf {
     static Map<String, Object> labels(I18n i18n) {
         Map<String, Object> labels = new LinkedHashMap<>();
         labels.put("datos", i18n.t("ficha.data"));
+        labels.put("nombreOriginal", i18n.t("ficha.originalName"));
         labels.put("casa", i18n.t("anuario.col.house"));
         labels.put("especie", i18n.t("ficha.species"));
         labels.put("genero", i18n.t("ficha.gender"));
@@ -270,6 +310,10 @@ final class InformePdf {
         labels.put("resena", i18n.t("ficha.review"));
         labels.put("sinRetrato", i18n.t("ficha.noPortrait"));
         labels.put("sinResena", i18n.t("ficha.noReview"));
+        labels.put("campo", i18n.t("ficha.col.field"));
+        labels.put("valor", i18n.t("ficha.col.value"));
+        labels.put("app", i18n.t("app.title"));
+        labels.put("ficha", i18n.t("report.ficha"));
         return labels;
     }
 
@@ -287,12 +331,15 @@ final class InformePdf {
      * @param titulo nombre del tipo de informe («Casa», «Patrónus»)
      * @param valor lo elegido («Gryffindor», «Ciervo»)
      */
-    static byte[] grupo(List<Ficha> fichas, I18n i18n, String titulo, String valor, String generado) {
+    static byte[] grupo(List<Ficha> fichas, I18n i18n, String titulo, String valor, String generado,
+                        String cabecera) {
         Map<String, Object> parameters = parameters(i18n);
         parameters.put("PORTADA_TITULO", titulo);
         parameters.put("PORTADA_VALOR", valor);
-        parameters.put("PORTADA_CONTEO", i18n.t("report.total", fichas.size()));
+        parameters.put("PORTADA_CONTEO", fichas.size() == 1
+                ? i18n.t("report.totalOne") : i18n.t("report.total", fichas.size()));
         parameters.put("PORTADA_FECHA", i18n.t("report.subtitle", generado));
+        parameters.put("CABECERA_TEXTO", cabecera);
         return export(GRUPO, parameters, fichas);
     }
 
@@ -322,6 +369,10 @@ final class InformePdf {
         parameters.put("ETIQUETAS", labels(i18n));
         parameters.put("ESCUDO", escudoPng());
         parameters.put("PIE", i18n.t("report.footer"));
+        parameters.put("FONDO", fondoPng());
+        parameters.put("CABECERA", cabeceraPng(true));
+        parameters.put("CABECERA_GRUPO", cabeceraPng(false));
+        parameters.put("PORTADA", portadaPng());
         return parameters;
     }
 
@@ -393,17 +444,122 @@ final class InformePdf {
         WritablePixelFormat<IntBuffer> format = PixelFormat.getIntArgbInstance();
         int[] pixels = new int[width * height];
         reader.getPixels(0, 0, width, height, format, pixels, 0, width);
+        // El escudo se dibuja sobre blanco: ese blanco pasa a transparente para que se vea
+        // directamente sobre la cabecera verde y sobre el panel de la portada.
+        for (int index = 0; index < pixels.length; index++) {
+            int color = pixels[index];
+            int red = (color >> 16) & 0xFF;
+            int green = (color >> 8) & 0xFF;
+            int blue = color & 0xFF;
+            if (red >= 244 && green >= 244 && blue >= 244) {
+                pixels[index] = color & 0x00FFFFFF;
+            }
+        }
         buffered.setRGB(0, 0, width, height, pixels, 0, width);
+        return encode(buffered);
+    }
+
+    /** Escribe una imagen como PNG en memoria. */
+    private static byte[] encode(BufferedImage image) {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         try {
-            ImageIO.write(buffered, "png", output);
+            ImageIO.write(image, "png", output);
         } catch (IOException error) {
-            throw new IllegalStateException("No se puede preparar el escudo del informe", error);
+            throw new IllegalStateException("No se puede preparar una imagen del informe", error);
         }
         return output.toByteArray();
     }
 
-        /** Un retrato que no se puede leer se queda fuera; la plantilla pone el aviso. */
+    /** Fondo de página: pergamino claro arriba y más tostado abajo. */
+    private static synchronized byte[] fondoPng() {
+        if (fondo != null) {
+            return fondo;
+        }
+        BufferedImage image = new BufferedImage(595, 842, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setPaint(new GradientPaint(0, 0, new Color(0xF7F1E3), 0, 842, new Color(0xE4D6B8)));
+        g.fillRect(0, 0, 595, 842);
+        g.dispose();
+        fondo = encode(image);
+        return fondo;
+    }
+
+    /** Banda verde de la cabecera, con un filete dorado abajo. */
+    private static synchronized byte[] cabeceraPng(boolean ficha) {
+        byte[] cached = ficha ? cabeceraFicha : cabeceraGrupo;
+        if (cached != null) {
+            return cached;
+        }
+        int width = 595;
+        int height = ficha ? 124 : 92;
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setPaint(new GradientPaint(0, 0, new Color(0x264C3B), width, height, new Color(0x193227)));
+        g.fillRect(0, 0, width, height);
+        g.setColor(new Color(0xB08D57));
+        g.fillRect(0, height - 2, width, 2);
+        g.dispose();
+        cached = encode(image);
+        if (ficha) {
+            cabeceraFicha = cached;
+        } else {
+            cabeceraGrupo = cached;
+        }
+        return cached;
+    }
+
+    /** Panel verde redondeado de la portada, con filete dorado interior. */
+    private static synchronized byte[] portadaPng() {
+        if (portada != null) {
+            return portada;
+        }
+        int width = 499;
+        int height = 530;
+        int radius = 26;
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setPaint(new GradientPaint(0, 0, new Color(0x264C3B), width, height, new Color(0x193227)));
+        g.fill(new RoundRectangle2D.Float(0, 0, width, height, radius, radius));
+        g.setColor(new Color(0xB08D57));
+        g.setStroke(new java.awt.BasicStroke(1.2f));
+        g.draw(new RoundRectangle2D.Float(10, 10, width - 20, height - 20, radius - 8, radius - 8));
+        g.dispose();
+        portada = encode(image);
+        return portada;
+    }
+
+    /** Pastilla redondeada con el color de la casa; gris cálido si no hay casa. */
+    private static byte[] pastilla(String casa, int width, int height) {
+        String raw = casa == null ? "" : casa.toLowerCase(Locale.ROOT);
+        String key = raw + ":" + width + "x" + height;
+        synchronized (PASTILLAS) {
+            byte[] cached = PASTILLAS.get(key);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        Color color = switch (raw) {
+            case "gryffindor" -> new Color(0x7F0909);
+            case "slytherin" -> new Color(0x1A472A);
+            case "ravenclaw" -> new Color(0x0E1A40);
+            case "hufflepuff" -> new Color(0xECB939);
+            default -> new Color(0x6B6252);
+        };
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(color);
+        g.fill(new RoundRectangle2D.Float(0, 0, width, height, height, height));
+        g.dispose();
+        byte[] bytes = encode(image);
+        synchronized (PASTILLAS) {
+            PASTILLAS.put(key, bytes);
+        }
+        return bytes;
+    }
+
+    /** Un retrato que no se puede leer se queda fuera; la plantilla pone el aviso. */
     private static byte[] imagen(byte[] bytes) {
         if (bytes == null || bytes.length == 0) {
             return null;

@@ -1,19 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Informe de un personaje: retrato, datos de la ficha y reseña en una sola página. -->
+<!-- Informe de un personaje: cabecera verde, retrato, datos en tarjeta y reseña, en una página. -->
 <jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
               xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
               name="informe_personaje" language="java" pageWidth="595" pageHeight="842"
-              columnWidth="515" leftMargin="40" rightMargin="40" topMargin="34" bottomMargin="34"
+              columnWidth="595" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0"
               whenNoDataType="AllSectionsNoDetail">
 
-    <!-- Alegreya Sans, la letra de la aplicación, para toda la página. -->
+    <!-- Alegreya Sans, la letra de la aplicación, incrustada en el PDF. -->
     <style name="base" isDefault="true" fontName="Alegreya Sans" fontSize="9"
            forecolor="#1B1B1B" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
 
     <parameter name="ETIQUETAS" class="java.util.Map"/>
     <parameter name="ESCUDO" class="java.lang.Object"/>
     <parameter name="PIE" class="java.lang.String"/>
+    <parameter name="FONDO" class="java.lang.Object"/>
+    <parameter name="CABECERA" class="java.lang.Object"/>
+    <parameter name="CABECERA_GRUPO" class="java.lang.Object"/>
+    <parameter name="PORTADA" class="java.lang.Object"/>
 
     <field name="nombre" class="java.lang.String"/>
     <field name="nombreOriginal" class="java.lang.String"/>
@@ -32,130 +36,283 @@
     <field name="puestos" class="java.lang.String"/>
     <field name="titulos" class="java.lang.String"/>
     <field name="resena" class="java.lang.String"/>
+    <field name="pastilla" class="java.lang.Object"/>
+    <field name="pastillaGrupo" class="java.lang.Object"/>
+    <field name="casaOscura" class="java.lang.Boolean"/>
     <field name="hayRetrato" class="java.lang.Boolean"/>
     <field name="retrato" class="java.lang.Object"/>
 
-    <detail>
-        <band height="560" splitType="Prevent">
+    <!-- Fondo de toda la página: pergamino claro que se tuesta hacia abajo. -->
+    <background>
+        <band height="842" splitType="Prevent">
+            <image scaleImage="FillFrame" hAlign="Left" vAlign="Top">
+                <reportElement x="0" y="0" width="595" height="842"/>
+                <imageExpression><![CDATA[$P{FONDO}]]></imageExpression>
+            </image>
+        </band>
+    </background>
 
-            <!-- Cabecera: escudo, nombre y nombre original. -->
+    <detail>
+        <band height="800" splitType="Prevent">
+
+            <!-- Cabecera verde con degradado, escudo, marca y tipo de informe. -->
+            <image scaleImage="FillFrame" hAlign="Left" vAlign="Top">
+                <reportElement x="0" y="0" width="595" height="124"/>
+                <imageExpression><![CDATA[$P{CABECERA}]]></imageExpression>
+            </image>
             <image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" onErrorType="Blank">
-                <reportElement x="0" y="0" width="56" height="64"/>
+                <reportElement x="36" y="30" width="50" height="58"/>
                 <imageExpression><![CDATA[$P{ESCUDO}]]></imageExpression>
             </image>
             <textField isBlankWhenNull="true">
-                <reportElement x="70" y="2" width="445" height="30"/>
+                <reportElement x="100" y="32" width="440" height="24" forecolor="#FFFDF7"/>
                 <textElement verticalAlignment="Middle">
-                    <font size="21" isBold="true"/>
+                    <font size="17" isBold="true"/>
                 </textElement>
-                <textFieldExpression><![CDATA[$F{nombre}]]></textFieldExpression>
+                <textFieldExpression><![CDATA[$P{ETIQUETAS}.get("app")]]></textFieldExpression>
             </textField>
             <textField isBlankWhenNull="true">
-                <reportElement x="70" y="34" width="445" height="14" forecolor="#6B6252">
-                    <printWhenExpression><![CDATA[!$F{nombreOriginal}.isEmpty()]]></printWhenExpression>
-                </reportElement>
-                <textElement>
-                    <font size="10" isItalic="true"/>
+                <reportElement x="100" y="58" width="440" height="16" forecolor="#C6A36C"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="10.5" isBold="true"/>
                 </textElement>
-                <textFieldExpression><![CDATA[$F{nombreOriginal}]]></textFieldExpression>
+                <textFieldExpression><![CDATA[$P{ETIQUETAS}.get("ficha")]]></textFieldExpression>
             </textField>
-            <line>
-                <reportElement x="0" y="70" width="515" height="1" forecolor="#B08D57"/>
-            </line>
-
-            <!-- Retrato: marco con la foto o el aviso de que no hay. -->
             <rectangle>
-                <reportElement x="0" y="84" width="120" height="152" forecolor="#C6A36C" backcolor="#FFFDF7" mode="Opaque"/>
+                <reportElement x="36" y="102" width="523" height="1" backcolor="#B08D57" mode="Opaque"/>
+                <graphicElement><pen lineWidth="0"/></graphicElement>
+            </rectangle>
+
+            <!-- Retrato: marco con borde dorado, como en la ficha de la aplicación. -->
+            <rectangle radius="10">
+                <reportElement x="34" y="148" width="152" height="152" backcolor="#E8DFC9" mode="Opaque"/>
                 <graphicElement>
-                    <pen lineWidth="1"/>
+                    <pen lineWidth="1.5" lineColor="#B08D57"/>
+                </graphicElement>
+            </rectangle>
+            <rectangle radius="6">
+                <reportElement x="40" y="154" width="140" height="140" backcolor="#FFFDF7" mode="Opaque"/>
+                <graphicElement>
+                    <pen lineWidth="0"/>
                 </graphicElement>
             </rectangle>
             <image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" onErrorType="Blank">
-                <reportElement x="2" y="86" width="116" height="148">
+                <reportElement x="40" y="154" width="140" height="140">
                     <printWhenExpression><![CDATA[$F{hayRetrato}]]></printWhenExpression>
                 </reportElement>
                 <imageExpression><![CDATA[$F{retrato}]]></imageExpression>
             </image>
             <textField>
-                <reportElement x="4" y="145" width="112" height="16" forecolor="#8A7B5C">
+                <reportElement x="44" y="210" width="132" height="24" forecolor="#6B6252">
                     <printWhenExpression><![CDATA[!$F{hayRetrato}]]></printWhenExpression>
                 </reportElement>
-                <textElement textAlignment="Center">
-                    <font size="9"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font size="9.5"/>
                 </textElement>
                 <textFieldExpression><![CDATA[$P{ETIQUETAS}.get("sinRetrato")]]></textFieldExpression>
             </textField>
 
-            <!-- Datos: dos columnas de etiqueta y valor, y las listas a todo el ancho. -->
+            <!-- Nombre, casa, estado y rol, a la derecha del retrato. -->
+            <textField isBlankWhenNull="true">
+                <reportElement x="210" y="150" width="351" height="50"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="21" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{nombre}]]></textFieldExpression>
+            </textField>
+            <image scaleImage="FillFrame" hAlign="Center" vAlign="Middle">
+                <reportElement x="210" y="207" width="112" height="21"/>
+                <imageExpression><![CDATA[$F{pastilla}]]></imageExpression>
+            </image>
             <textField>
-                <reportElement x="136" y="84" width="379" height="16" forecolor="#8A7B5C"/>
-                <textElement>
-                    <font size="10" isBold="true"/>
+                <reportElement x="214" y="207" width="104" height="21" forecolor="#FFFFFF">
+                    <printWhenExpression><![CDATA[!$F{casaOscura}]]></printWhenExpression>
+                </reportElement>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font size="8.5" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{casa}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="214" y="207" width="104" height="21" forecolor="#1B1B1B">
+                    <printWhenExpression><![CDATA[$F{casaOscura}]]></printWhenExpression>
+                </reportElement>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font size="8.5" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{casa}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="332" y="208" width="229" height="19" forecolor="#6B6252"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="9.5"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{estado}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="210" y="238" width="351" height="18" forecolor="#5C5443"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="10.5"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{rol}]]></textFieldExpression>
+            </textField>
+
+            <!-- Sección de datos: título verde y filete dorado. -->
+            <textField>
+                <reportElement x="34" y="322" width="400" height="20" forecolor="#1E3B2F"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="12.5" isBold="true"/>
                 </textElement>
                 <textFieldExpression><![CDATA[$P{ETIQUETAS}.get("datos")]]></textFieldExpression>
             </textField>
-            <line>
-                <reportElement x="136" y="101" width="379" height="1" forecolor="#E4DAC4"/>
-            </line>
+            <rectangle>
+                <reportElement x="34" y="346" width="527" height="1" backcolor="#B08D57" mode="Opaque"/>
+                <graphicElement><pen lineWidth="0"/></graphicElement>
+            </rectangle>
 
-            <textField><reportElement x="136" y="105" width="76" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("casa")]]></textFieldExpression></textField>
-            <textField><reportElement x="214" y="105" width="106" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{casa}]]></textFieldExpression></textField>
-            <textField><reportElement x="328" y="105" width="76" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("especie")]]></textFieldExpression></textField>
-            <textField><reportElement x="406" y="105" width="109" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{especie}]]></textFieldExpression></textField>
-            <line><reportElement x="136" y="127" width="379" height="1" forecolor="#E4DAC4"/></line>
-
-            <textField><reportElement x="136" y="131" width="76" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("genero")]]></textFieldExpression></textField>
-            <textField><reportElement x="214" y="131" width="106" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{genero}]]></textFieldExpression></textField>
-            <textField><reportElement x="328" y="131" width="76" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("rol")]]></textFieldExpression></textField>
-            <textField><reportElement x="406" y="131" width="109" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{rol}]]></textFieldExpression></textField>
-            <line><reportElement x="136" y="153" width="379" height="1" forecolor="#E4DAC4"/></line>
-
-            <textField><reportElement x="136" y="157" width="76" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("patronus")]]></textFieldExpression></textField>
-            <textField><reportElement x="214" y="157" width="106" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{patronus}]]></textFieldExpression></textField>
-            <textField><reportElement x="328" y="157" width="76" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("estado")]]></textFieldExpression></textField>
-            <textField><reportElement x="406" y="157" width="109" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{estado}]]></textFieldExpression></textField>
-            <line><reportElement x="136" y="179" width="379" height="1" forecolor="#E4DAC4"/></line>
-
-            <textField><reportElement x="136" y="183" width="76" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("nacimiento")]]></textFieldExpression></textField>
-            <textField><reportElement x="214" y="183" width="106" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{nacimiento}]]></textFieldExpression></textField>
-            <textField><reportElement x="328" y="183" width="76" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("muerte")]]></textFieldExpression></textField>
-            <textField><reportElement x="406" y="183" width="109" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{muerte}]]></textFieldExpression></textField>
-
-            <!-- Listas y datos largos, cada uno en su línea y a todo el ancho. -->
-            <line><reportElement x="0" y="245" width="515" height="1" forecolor="#E4DAC4"/></line>
-            <textField><reportElement x="0" y="250" width="104" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("varita")]]></textFieldExpression></textField>
-            <textField isStretchWithOverflow="true"><reportElement x="106" y="250" width="409" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{varita}]]></textFieldExpression></textField>
-
-            <textField><reportElement x="0" y="272" width="104" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("alias")]]></textFieldExpression></textField>
-            <textField isStretchWithOverflow="true"><reportElement x="106" y="272" width="409" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{alias}]]></textFieldExpression></textField>
-
-            <textField><reportElement x="0" y="294" width="104" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("ubicacion")]]></textFieldExpression></textField>
-            <textField isStretchWithOverflow="true"><reportElement x="106" y="294" width="409" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{ubicacion}]]></textFieldExpression></textField>
-
-            <textField><reportElement x="0" y="316" width="104" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("familia")]]></textFieldExpression></textField>
-            <textField isStretchWithOverflow="true"><reportElement x="106" y="316" width="409" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{familia}]]></textFieldExpression></textField>
-
-            <textField><reportElement x="0" y="338" width="104" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("puestos")]]></textFieldExpression></textField>
-            <textField isStretchWithOverflow="true"><reportElement x="106" y="338" width="409" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{puestos}]]></textFieldExpression></textField>
-
-            <textField><reportElement x="0" y="360" width="104" height="14" forecolor="#8A7B5C"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("titulos")]]></textFieldExpression></textField>
-            <textField isStretchWithOverflow="true"><reportElement x="106" y="360" width="409" height="14"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{titulos}]]></textFieldExpression></textField>
-
-            <!-- Reseña, con su propio bloque para que se lea con aire. -->
-            <line>
-                <reportElement x="0" y="388" width="515" height="1" forecolor="#B08D57"/>
-            </line>
+            <!-- Tarjeta de datos: cabecera beige y filas alternas, como la tabla de la ficha. -->
+            <rectangle radius="10">
+                <reportElement x="34" y="354" width="527" height="334" backcolor="#FFFDF7" mode="Opaque"/>
+                <graphicElement>
+                    <pen lineWidth="1" lineColor="#D9CDB2"/>
+                </graphicElement>
+            </rectangle>
+            <rectangle radius="8">
+                <reportElement x="35" y="354" width="525" height="16" backcolor="#E8DFC9" mode="Opaque"/>
+                <graphicElement>
+                    <pen lineWidth="0"/>
+                </graphicElement>
+            </rectangle>
+            <rectangle>
+                <reportElement x="35" y="366" width="525" height="12" backcolor="#E8DFC9" mode="Opaque"/>
+                <graphicElement>
+                    <pen lineWidth="0"/>
+                </graphicElement>
+            </rectangle>
             <textField>
-                <reportElement x="0" y="396" width="515" height="16" forecolor="#8A7B5C"/>
-                <textElement>
-                    <font size="10" isBold="true"/>
+                <reportElement x="48" y="358" width="144" height="15" forecolor="#1E3B2F"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="8.5" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$P{ETIQUETAS}.get("campo")]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="200" y="358" width="345" height="15" forecolor="#1E3B2F"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="8.5" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$P{ETIQUETAS}.get("valor")]]></textFieldExpression>
+            </textField>
+
+            <!-- Filas pares con fondo tostado. -->
+            <rectangle>
+                <reportElement x="35" y="400" width="525" height="22" backcolor="#FAF5E9" mode="Opaque"/>
+                <graphicElement><pen lineWidth="0"/></graphicElement>
+            </rectangle>
+            <rectangle>
+                <reportElement x="35" y="444" width="525" height="22" backcolor="#FAF5E9" mode="Opaque"/>
+                <graphicElement><pen lineWidth="0"/></graphicElement>
+            </rectangle>
+            <rectangle>
+                <reportElement x="35" y="492" width="525" height="28" backcolor="#FAF5E9" mode="Opaque"/>
+                <graphicElement><pen lineWidth="0"/></graphicElement>
+            </rectangle>
+            <rectangle>
+                <reportElement x="35" y="548" width="525" height="22" backcolor="#FAF5E9" mode="Opaque"/>
+                <graphicElement><pen lineWidth="0"/></graphicElement>
+            </rectangle>
+            <rectangle>
+                <reportElement x="35" y="592" width="525" height="32" backcolor="#FAF5E9" mode="Opaque"/>
+                <graphicElement><pen lineWidth="0"/></graphicElement>
+            </rectangle>
+            <rectangle radius="9">
+                <reportElement x="36" y="656" width="523" height="31" backcolor="#FAF5E9" mode="Opaque"/>
+                <graphicElement><pen lineWidth="0"/></graphicElement>
+            </rectangle>
+
+            <!-- Separadores finos color arena entre filas. -->
+            <rectangle><reportElement x="35" y="400" width="525" height="1" backcolor="#E4DAC4" mode="Opaque"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+            <rectangle><reportElement x="35" y="422" width="525" height="1" backcolor="#E4DAC4" mode="Opaque"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+            <rectangle><reportElement x="35" y="444" width="525" height="1" backcolor="#E4DAC4" mode="Opaque"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+            <rectangle><reportElement x="35" y="466" width="525" height="1" backcolor="#E4DAC4" mode="Opaque"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+            <rectangle><reportElement x="35" y="492" width="525" height="1" backcolor="#E4DAC4" mode="Opaque"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+            <rectangle><reportElement x="35" y="520" width="525" height="1" backcolor="#E4DAC4" mode="Opaque"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+            <rectangle><reportElement x="35" y="548" width="525" height="1" backcolor="#E4DAC4" mode="Opaque"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+            <rectangle><reportElement x="35" y="570" width="525" height="1" backcolor="#E4DAC4" mode="Opaque"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+            <rectangle><reportElement x="35" y="592" width="525" height="1" backcolor="#E4DAC4" mode="Opaque"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+            <rectangle><reportElement x="35" y="624" width="525" height="1" backcolor="#E4DAC4" mode="Opaque"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+            <rectangle><reportElement x="35" y="656" width="525" height="1" backcolor="#E4DAC4" mode="Opaque"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+
+            <!-- Fila 1: nombre original. -->
+            <textField><reportElement x="48" y="379" width="144" height="20" forecolor="#5C5443"/><textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("nombreOriginal")]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="200" y="379" width="347" height="20"/><textElement verticalAlignment="Middle"><font size="8.5"/></textElement><textFieldExpression><![CDATA[$F{nombreOriginal}.isEmpty() ? "—" : $F{nombreOriginal}]]></textFieldExpression></textField>
+
+            <!-- Fila 2: especie. -->
+            <textField><reportElement x="48" y="401" width="144" height="20" forecolor="#5C5443"/><textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("especie")]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="200" y="401" width="347" height="20"/><textElement verticalAlignment="Middle"><font size="8.5"/></textElement><textFieldExpression><![CDATA[$F{especie}]]></textFieldExpression></textField>
+
+            <!-- Fila 3: género. -->
+            <textField><reportElement x="48" y="423" width="144" height="20" forecolor="#5C5443"/><textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("genero")]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="200" y="423" width="347" height="20"/><textElement verticalAlignment="Middle"><font size="8.5"/></textElement><textFieldExpression><![CDATA[$F{genero}]]></textFieldExpression></textField>
+
+            <!-- Fila 4: patrónus. -->
+            <textField><reportElement x="48" y="445" width="144" height="20" forecolor="#5C5443"/><textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("patronus")]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="200" y="445" width="347" height="20"/><textElement verticalAlignment="Middle"><font size="8.5"/></textElement><textFieldExpression><![CDATA[$F{patronus}]]></textFieldExpression></textField>
+
+            <!-- Fila 5: varita. -->
+            <textField><reportElement x="48" y="467" width="144" height="24" forecolor="#5C5443"/><textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("varita")]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="200" y="467" width="347" height="24"/><textElement verticalAlignment="Middle"><font size="8.5"/></textElement><textFieldExpression><![CDATA[$F{varita}]]></textFieldExpression></textField>
+
+            <!-- Fila 6: alias. -->
+            <textField><reportElement x="48" y="493" width="144" height="26" forecolor="#5C5443"/><textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("alias")]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="200" y="493" width="347" height="26"/><textElement verticalAlignment="Middle"><font size="8.5"/></textElement><textFieldExpression><![CDATA[$F{alias}]]></textFieldExpression></textField>
+
+            <!-- Fila 7: ubicación. -->
+            <textField><reportElement x="48" y="521" width="144" height="26" forecolor="#5C5443"/><textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("ubicacion")]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="200" y="521" width="347" height="26"/><textElement verticalAlignment="Middle"><font size="8.5"/></textElement><textFieldExpression><![CDATA[$F{ubicacion}]]></textFieldExpression></textField>
+
+            <!-- Fila 8: nacimiento. -->
+            <textField><reportElement x="48" y="549" width="144" height="20" forecolor="#5C5443"/><textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("nacimiento")]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="200" y="549" width="347" height="20"/><textElement verticalAlignment="Middle"><font size="8.5"/></textElement><textFieldExpression><![CDATA[$F{nacimiento}]]></textFieldExpression></textField>
+
+            <!-- Fila 9: muerte. -->
+            <textField><reportElement x="48" y="571" width="144" height="20" forecolor="#5C5443"/><textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("muerte")]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="200" y="571" width="347" height="20"/><textElement verticalAlignment="Middle"><font size="8.5"/></textElement><textFieldExpression><![CDATA[$F{muerte}]]></textFieldExpression></textField>
+
+            <!-- Fila 10: familia. -->
+            <textField><reportElement x="48" y="593" width="144" height="30" forecolor="#5C5443"/><textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("familia")]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="200" y="593" width="347" height="30"/><textElement verticalAlignment="Middle"><font size="8.5"/></textElement><textFieldExpression><![CDATA[$F{familia}]]></textFieldExpression></textField>
+
+            <!-- Fila 11: puestos. -->
+            <textField><reportElement x="48" y="625" width="144" height="30" forecolor="#5C5443"/><textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("puestos")]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="200" y="625" width="347" height="30"/><textElement verticalAlignment="Middle"><font size="8.5"/></textElement><textFieldExpression><![CDATA[$F{puestos}]]></textFieldExpression></textField>
+
+            <!-- Fila 12: títulos. -->
+            <textField><reportElement x="48" y="657" width="144" height="29" forecolor="#5C5443"/><textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{ETIQUETAS}.get("titulos")]]></textFieldExpression></textField>
+            <textField isBlankWhenNull="true"><reportElement x="200" y="657" width="347" height="29"/><textElement verticalAlignment="Middle"><font size="8.5"/></textElement><textFieldExpression><![CDATA[$F{titulos}]]></textFieldExpression></textField>
+
+            <!-- Sección de reseña, con su tarjeta. -->
+            <textField>
+                <reportElement x="34" y="704" width="400" height="20" forecolor="#1E3B2F"/>
+                <textElement verticalAlignment="Middle">
+                    <font size="12.5" isBold="true"/>
                 </textElement>
                 <textFieldExpression><![CDATA[$P{ETIQUETAS}.get("resena")]]></textFieldExpression>
             </textField>
-            <textField isStretchWithOverflow="true">
-                <reportElement x="0" y="416" width="515" height="120"/>
-                <textElement>
-                    <font size="10"/>
+            <rectangle>
+                <reportElement x="34" y="728" width="527" height="1" backcolor="#B08D57" mode="Opaque"/>
+                <graphicElement><pen lineWidth="0"/></graphicElement>
+            </rectangle>
+            <rectangle radius="10">
+                <reportElement x="34" y="736" width="527" height="58" backcolor="#FFFDF7" mode="Opaque"/>
+                <graphicElement>
+                    <pen lineWidth="1" lineColor="#D9CDB2"/>
+                </graphicElement>
+            </rectangle>
+            <textField isBlankWhenNull="true">
+                <reportElement x="48" y="742" width="499" height="46"/>
+                <textElement verticalAlignment="Top">
+                    <font size="8.5"/>
                 </textElement>
                 <textFieldExpression><![CDATA[$F{resena}]]></textFieldExpression>
             </textField>
@@ -163,20 +320,21 @@
     </detail>
 
     <pageFooter>
-        <band height="20">
-            <line>
-                <reportElement x="0" y="0" width="515" height="1" forecolor="#E4DAC4"/>
-            </line>
+        <band height="42">
+            <rectangle>
+                <reportElement x="34" y="4" width="527" height="1" backcolor="#C6A36C" mode="Opaque"/>
+                <graphicElement><pen lineWidth="0"/></graphicElement>
+            </rectangle>
             <textField>
-                <reportElement x="0" y="5" width="415" height="12" forecolor="#8A7B5C"/>
-                <textElement>
+                <reportElement x="34" y="14" width="400" height="14" forecolor="#6B6252"/>
+                <textElement verticalAlignment="Middle">
                     <font size="8"/>
                 </textElement>
                 <textFieldExpression><![CDATA[$P{PIE}]]></textFieldExpression>
             </textField>
             <textField>
-                <reportElement x="415" y="5" width="100" height="12" forecolor="#8A7B5C"/>
-                <textElement textAlignment="Right">
+                <reportElement x="461" y="14" width="100" height="14" forecolor="#6B6252"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
                     <font size="8"/>
                 </textElement>
                 <textFieldExpression><![CDATA["" + $V{PAGE_NUMBER}]]></textFieldExpression>
