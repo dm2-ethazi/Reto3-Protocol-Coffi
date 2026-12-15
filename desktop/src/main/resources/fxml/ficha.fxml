@@ -30,7 +30,7 @@
             <Button fx:id="editButton" text="%action.edit" onAction="#editCharacter" styleClass="primary"/>
         </HBox>
 
-        <!-- Cabecera: retrato, nombre, casa, estado y rol. -->
+        <!-- Cabecera: retrato, nombre, casa y rol. -->
         <HBox spacing="20" alignment="TOP_LEFT">
             <StackPane fx:id="portraitFrame" styleClass="portrait-frame"
                        prefWidth="176" prefHeight="176" maxWidth="176" maxHeight="176">
@@ -44,7 +44,6 @@
                 <Label fx:id="nameLabel" styleClass="ficha-name" wrapText="true"/>
                 <HBox spacing="10" alignment="CENTER_LEFT">
                     <Label fx:id="houseLabel" styleClass="house-tag"/>
-                    <Label fx:id="vitalLabel" styleClass="muted"/>
                 </HBox>
                 <Label fx:id="roleLabel" styleClass="ficha-role"/>
             </VBox>

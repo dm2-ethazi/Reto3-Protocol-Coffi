@@ -4,6 +4,7 @@ import com.dm2.anuario.desktop.api.ApiException;
 import com.dm2.anuario.desktop.i18n.I18n;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -17,11 +18,16 @@ import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 
 import java.io.File;
@@ -81,41 +87,81 @@ public final class Ui {
     /**
      * Pregunta de sí/no. Devuelve {@code true} solo si se pulsa confirmar: la X y Escape cuentan
      * como cancelar, que es lo seguro para un borrado.
+     *
+     * <p>Ventana propia con la misma decoración nativa que Ayuda y Acerca de: el contenido llena
+     * la ventana entera con esquinas cuadradas, sin huecos claros en las esquinas.</p>
      */
     public static boolean confirm(I18n i18n, Window owner, String header, String content) {
-        // Los dos botones van dentro del contenido: así el ancho sale del texto y no se recorta.
+        boolean[] accepted = {false};
+
+        Label title = new Label(header == null ? "" : header);
+        title.getStyleClass().add("confirm-title");
+        title.setWrapText(true);
+        title.setMaxWidth(DIALOG_TEXT_WIDTH);
+        HBox.setHgrow(title, Priority.ALWAYS);
+
+        HBox headerRow = new HBox(16, title, Svg.fit("/img/escudo.svg", 34, 40));
+        headerRow.setAlignment(Pos.CENTER_LEFT);
+        headerRow.setMaxWidth(Double.MAX_VALUE);
+        VBox headerPanel = new VBox(headerRow);
+        headerPanel.getStyleClass().add("confirm-header");
+
+        Label message = new Label(content == null ? "" : content);
+        message.setWrapText(true);
+        message.setMaxWidth(DIALOG_TEXT_WIDTH);
+        message.getStyleClass().add("value");
+
+        Button cancel = new Button(i18n.t("action.cancel"));
+        cancel.setOnAction(event -> closeWindow(cancel));
         Button accept = new Button(i18n.t("action.confirm"));
         accept.getStyleClass().add("primary");
-        Button cancel = new Button(i18n.t("action.cancel"));
-
-        Dialog<Boolean> dialog = new Dialog<>();
-        dialog.initOwner(owner);
-        dialog.setTitle(i18n.t("confirm.title"));
-        dialog.setHeaderText(header);
-        dialog.getDialogPane().setGraphic(Svg.fit("/img/escudo.svg", 34, 40));
+        accept.setOnAction(event -> {
+            accepted[0] = true;
+            closeWindow(accept);
+        });
 
         HBox buttons = new HBox(10, cancel, accept);
         buttons.setAlignment(Pos.CENTER_RIGHT);
-        dialog.getDialogPane().setContent(new VBox(16, body(content, null, null), buttons));
 
-        // Tipo oculto: mantiene Escape y la X cerrando como «cancelar».
-        ButtonType escape = new ButtonType(i18n.t("action.close"),
-                ButtonBar.ButtonData.CANCEL_CLOSE);
-        dialog.getDialogPane().getButtonTypes().setAll(escape);
-        accept.setOnAction(event -> dialog.setResult(true));
-        cancel.setOnAction(event -> dialog.setResult(false));
-        prepare(dialog);
-        if (dialog.getDialogPane().lookupButton(escape) instanceof ButtonBase hidden) {
-            hidden.setVisible(false);
-            hidden.setManaged(false);
+        VBox body = new VBox(18, message, buttons);
+        body.getStyleClass().add("confirm-body");
+
+        BorderPane root = new BorderPane();
+        root.getStyleClass().add("confirm-root");
+        root.setTop(headerPanel);
+        root.setCenter(body);
+        root.setMinWidth(480);
+        root.setPrefWidth(480);
+
+        Scene scene = new Scene(root);
+        Theme.apply(scene, Theme.isDark() ? "dark" : "light");
+        // Mismo color que el papel: cualquier borde de la escena queda limpio.
+        scene.setFill(Color.web(Theme.isDark() ? "#1B2130" : "#FBF7EC"));
+        scene.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                closeWindow(cancel);
+            }
+        });
+
+        Stage stage = new Stage();
+        if (owner != null) {
+            stage.initOwner(owner);
+            stage.initModality(Modality.WINDOW_MODAL);
         }
-        // Sin barra de botones: los dos botones ya están dentro del contenido.
-        if (dialog.getDialogPane().lookup(".button-bar") instanceof Node bar) {
-            bar.setVisible(false);
-            bar.setManaged(false);
+        stage.setTitle(i18n.t("confirm.title"));
+        stage.setScene(scene);
+        stage.setResizable(false);
+        stage.sizeToScene();
+        stage.setOnShown(event -> cancel.requestFocus());
+        stage.showAndWait();
+        return accepted[0];
+    }
+
+    /** Cierra la ventana que contiene el nodo. */
+    private static void closeWindow(Node node) {
+        if (node.getScene() != null && node.getScene().getWindow() != null) {
+            node.getScene().getWindow().hide();
         }
-        dialog.setResultConverter(button -> false);
-        return dialog.showAndWait().orElse(false);
     }
 
     /**

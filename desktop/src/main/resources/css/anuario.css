@@ -537,6 +537,12 @@
     -fx-text-fill: #1B1B1B;
 }
 
+.ficha-edited {
+    -fx-font-size: 11.5px;
+    -fx-font-style: italic;
+    -fx-text-fill: #6B6252;
+}
+
 /* Botón de volver: verde de la app, arriba a la izquierda y bien visible. */
 .back-button {
     -fx-background-color: #1E3B2F;
@@ -1017,6 +1023,34 @@
 
 .dialog-pane .button.primary:hover {
     -fx-background-color: #2A5141;
+}
+
+/* Confirmación: ventana nativa con el contenido a sangre y cuadrado, como Ayuda y Acerca de. */
+.confirm-root {
+    -fx-background-color: #FBF7EC;
+    -fx-font-family: "Alegreya Sans", "Segoe UI", "Noto Sans", "Microsoft YaHei UI",
+            "Yu Gothic UI", "Meiryo UI", "Malgun Gothic", "Arial Unicode MS", "System";
+}
+
+.confirm-header {
+    -fx-background-color: #1E3B2F;
+    -fx-padding: 16 22 16 22;
+}
+
+.confirm-title {
+    -fx-text-fill: #F5EFE1;
+    -fx-font-size: 15.5px;
+    -fx-font-weight: bold;
+}
+
+.confirm-body {
+    -fx-padding: 18 22 16 22;
+}
+
+.confirm-root .button {
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 8 20 8 20;
 }
 
 /* --- Índice de casas del anuario (1C) ----------------------------------------- */

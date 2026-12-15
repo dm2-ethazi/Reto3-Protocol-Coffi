@@ -26,10 +26,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.time.format.FormatStyle;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -45,7 +42,6 @@ public final class FichaController extends BaseController implements RoutedScree
     @FXML private Label nameLabel;
     @FXML private Label houseLabel;
     @FXML private Label roleLabel;
-    @FXML private Label vitalLabel;
     @FXML private Label videoEmptyLabel;
     @FXML private Label videoEmptyIcon;
     @FXML private ImageView portrait;
@@ -159,8 +155,6 @@ public final class FichaController extends BaseController implements RoutedScree
         houseLabel.setText(i18n.house(value.casa));
         styleHouse(value.casa);
         roleLabel.setText(i18n.role(value.rol));
-        vitalLabel.setText(value.vivo == null ? i18n.t("ficha.unknown")
-                : i18n.t(value.vivo ? "ficha.alive" : "ficha.dead"));
 
         paintData();
         paintReview();
@@ -197,16 +191,19 @@ public final class FichaController extends BaseController implements RoutedScree
         index = row(index, "ficha.species", marked(character.especie, character.editado("especie")));
         index = row(index, "ficha.gender", marked(genderText(character.genero), character.editado("genero")));
         index = row(index, "ficha.patronus", marked(patronusText(character.patronus), character.editado("patronus")));
-        index = row(index, "ficha.wand", marked(character.varitaTexto(), character.editado("varita")));
-        index = row(index, "ficha.alias", marked(join(character.alias), character.editado("alias")));
-        index = row(index, "ficha.location", location(character));
-        index = row(index, "ficha.birth", marked(character.nacimiento, character.editado("nacimiento")));
-        index = row(index, "ficha.death", marked(character.muerte, character.editado("muerte")));
-        index = row(index, "ficha.family", marked(join(character.familia), character.editado("familia")));
-        index = row(index, "ficha.jobs", marked(join(character.puestos), character.editado("puestos")));
-        index = row(index, "ficha.titles", marked(join(character.titulos), character.editado("titulos")));
+        List<String> wands = FichaFormat.wands(character, i18n);
+        index = listRow(index, "ficha.wand", wands, character.editado("varita"));
+        index = listRow(index, "ficha.alias", character.alias, character.editado("alias"));
+        index = row(index, "ficha.location", FichaFormat.location(character));
+        index = row(index, "ficha.birth",
+                marked(FichaFormat.birth(character), character.editado("nacimiento")));
+        index = row(index, "ficha.death",
+                marked(FichaFormat.death(character, i18n), character.editado("muerte")));
+        index = listRow(index, "ficha.family", character.familia, character.editado("familia"));
+        index = listRow(index, "ficha.jobs", character.puestos, character.editado("puestos"));
+        index = listRow(index, "ficha.titles", character.titulos, character.editado("titulos"));
         index = row(index, "ficha.description", character.descripcion);
-        row(index, "ficha.updated", updated(character.actualizadoEn));
+        row(index, "ficha.updated", FichaFormat.updated(character.actualizadoEn));
     }
 
     /** Cabecera de la tabla: dos columnas, «campo» y «valor». */
@@ -240,6 +237,53 @@ public final class FichaController extends BaseController implements RoutedScree
         field.setLabelFor(text);
 
         HBox row = new HBox(field, text);
+        row.getStyleClass().add("ficha-row");
+        if (index % 2 == 1) {
+            row.getStyleClass().add("ficha-row-alt");
+        }
+        dataTable.getChildren().add(row);
+        return index + 1;
+    }
+
+    /** Fila con una lista: cada valor en su línea con viñeta y la marca de editado debajo. */
+    private int listRow(int index, String labelKey, List<String> values, boolean edited) {
+        List<String> items = new ArrayList<>();
+        if (values != null) {
+            for (String value : values) {
+                if (value != null && !value.isBlank()) {
+                    items.add(value.trim());
+                }
+            }
+        }
+        if (items.isEmpty()) {
+            return index;
+        }
+        Label field = new Label(i18n.t(labelKey));
+        field.getStyleClass().add("ficha-cell-label");
+        field.setMinWidth(LABEL_WIDTH);
+        field.setPrefWidth(LABEL_WIDTH);
+
+        StringBuilder text = new StringBuilder("• ").append(items.get(0));
+        for (int position = 1; position < items.size(); position++) {
+            text.append('\n').append("• ").append(items.get(position));
+        }
+        Label list = new Label(text.toString());
+        list.getStyleClass().add("ficha-cell-value");
+        list.setWrapText(true);
+        list.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(list, Priority.ALWAYS);
+        field.setLabelFor(list);
+
+        VBox valueBox = new VBox(2, list);
+        valueBox.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(valueBox, Priority.ALWAYS);
+        if (edited) {
+            Label mark = new Label(i18n.t("ficha.edited"));
+            mark.getStyleClass().add("ficha-edited");
+            valueBox.getChildren().add(mark);
+        }
+
+        HBox row = new HBox(field, valueBox);
         row.getStyleClass().add("ficha-row");
         if (index % 2 == 1) {
             row.getStyleClass().add("ficha-row-alt");
@@ -471,44 +515,12 @@ public final class FichaController extends BaseController implements RoutedScree
         return label.equals("patronus." + key) ? raw : label;
     }
 
-    /** Lugar del personaje con sus coordenadas, que también vienen en la ficha. */
-    private String location(Character value) {
-        String place = value.nombreLugar;
-        if (place == null || place.isBlank()) {
-            place = value.tieneUbicacion() ? i18n.t("ficha.noPlace") : "";
-        }
-        if (place.isBlank() || !value.tieneUbicacion()) {
-            return place;
-        }
-        return place + " (" + String.format(Locale.ROOT, "%.4f, %.4f", value.latitud, value.longitud) + ")";
-    }
-
-    /** Fecha de actualización en formato corto del idioma activo; sin fecha legible, no hay fila. */
-    private String updated(String value) {
-        if (value == null || value.isBlank()) {
-            return "";
-        }
-        DateTimeFormatter format = DateTimeFormatter
-                .ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-                .withLocale(Locale.of(i18n.language()));
-        try {
-            return format.format(OffsetDateTime.parse(value));
-        } catch (DateTimeParseException ignored) {
-            return "";
-        }
-    }
-
     /** Añade la marca de «editado a mano»; un valor vacío no crea fila. */
     private String marked(String value, boolean edited) {
         if (value == null || value.isBlank()) {
             return "";
         }
         return edited ? value + " · " + i18n.t("ficha.edited") : value;
-    }
-
-    /** Lista para la tabla; vacía si no hay valores. */
-    private static String join(List<String> values) {
-        return values == null || values.isEmpty() ? "" : String.join(", ", values);
     }
 
     /** Colorea la etiqueta de casa con la clase CSS de esa casa. */

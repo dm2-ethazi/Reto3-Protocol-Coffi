@@ -55,7 +55,12 @@
                         <VBox spacing="6">
                             <Label fx:id="languageLabel" text="%ajustes.language" styleClass="field-label"
                                    labelFor="$languageBox"/>
-                            <ComboBox fx:id="languageBox" maxWidth="Infinity" onAction="#languageChanged"/>
+                            <HBox spacing="6" alignment="CENTER_LEFT" styleClass="field-with-icon"
+                                  maxWidth="Infinity">
+                                <Label fx:id="languageIcon" styleClass="field-icon"/>
+                                <ComboBox fx:id="languageBox" maxWidth="Infinity"
+                                          HBox.hgrow="ALWAYS" onAction="#languageChanged"/>
+                            </HBox>
                         </VBox>
 
                         <VBox spacing="6">

@@ -29,6 +29,7 @@ public final class AjustesController extends BaseController implements RoutedScr
 
     @FXML private Label titleLabel;
     @FXML private Label languageLabel;
+    @FXML private Label languageIcon;
     @FXML private Label themeLabel;
     @FXML private Label hintLabel;
     @FXML private Label serverLabel;
@@ -74,6 +75,7 @@ public final class AjustesController extends BaseController implements RoutedScr
         filling = true;
         Ui.icon(logoutButton, "logout");
         Ui.icon(backButton, "home");
+        languageIcon.setGraphic(Icons.of("language", 14));
         urlIcon.setGraphic(Icons.of("link", 14));
         tokenIcon.setGraphic(Icons.of("key", 14));
         Ui.tooltip(urlField, i18n, "tip.url");
