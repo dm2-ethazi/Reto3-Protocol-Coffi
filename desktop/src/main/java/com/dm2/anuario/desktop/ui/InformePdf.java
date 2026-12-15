@@ -82,13 +82,11 @@ final class InformePdf {
     public static final class Ficha {
 
         private final String nombre;
-        private final String nombreOriginal;
         private final String casa;
         private final String especie;
         private final String genero;
         private final String rol;
         private final String patronus;
-        private final String estado;
         private final String alias;
         private final String varita;
         private final String ubicacion;
@@ -104,19 +102,17 @@ final class InformePdf {
         private final boolean hayRetrato;
         private final byte[] retrato;
 
-        private Ficha(String nombre, String nombreOriginal, String casa, String especie, String genero,
-                      String rol, String patronus, String estado, String alias, String varita,
+        private Ficha(String nombre, String casa, String especie, String genero,
+                      String rol, String patronus, String alias, String varita,
                       String ubicacion, String nacimiento, String muerte, String familia,
                       String puestos, String titulos, String resena, byte[] pastilla,
                       byte[] pastillaGrupo, boolean casaOscura, byte[] retrato) {
             this.nombre = nombre;
-            this.nombreOriginal = nombreOriginal;
             this.casa = casa;
             this.especie = especie;
             this.genero = genero;
             this.rol = rol;
             this.patronus = patronus;
-            this.estado = estado;
             this.alias = alias;
             this.varita = varita;
             this.ubicacion = ubicacion;
@@ -136,11 +132,6 @@ final class InformePdf {
         /** Nombre que encabeza la ficha. */
         public String getNombre() {
             return nombre;
-        }
-
-        /** Nombre original; vacío si es el mismo o no hay, y entonces la línea no se pinta. */
-        public String getNombreOriginal() {
-            return nombreOriginal;
         }
 
         /** Casa traducida, o «sin casa». */
@@ -166,11 +157,6 @@ final class InformePdf {
         /** Patrónus en el idioma activo. */
         public String getPatronus() {
             return patronus;
-        }
-
-        /** «Vivo», «Fallecido» o «Desconocido». */
-        public String getEstado() {
-            return estado;
         }
 
         /** Alias separados por comas. */
@@ -260,28 +246,24 @@ final class InformePdf {
      * @param retrato bytes del retrato, o {@code null} si no tiene
      */
     static Ficha of(Character character, I18n i18n, byte[] retrato) {
-        String original = character.nombreOriginal == null ? "" : character.nombreOriginal.trim();
-        if (original.equalsIgnoreCase(character.nombre == null ? "" : character.nombre.trim())) {
-            original = "";
-        }
+        String resena = character.resena == null || character.resena.isBlank()
+                ? i18n.t("ficha.noReview") : character.resena.trim();
         return new Ficha(
                 dash(character.nombre),
-                original,
                 i18n.house(character.casa),
                 dash(character.especie),
                 dash(genero(character.genero, i18n)),
                 i18n.role(character.rol),
                 dash(patronus(character.patronus, i18n)),
-                estado(character.vivo, i18n),
-                dash(join(character.alias)),
-                dash(character.varitaTexto()),
-                dash(character.nombreLugar),
-                dash(character.nacimiento),
-                dash(character.muerte),
-                dash(join(character.familia)),
-                dash(join(character.puestos)),
-                dash(join(character.titulos)),
-                dash(character.resena),
+                dash(bullets(character.alias)),
+                dash(bullets(FichaFormat.wands(character, i18n))),
+                dash(FichaFormat.location(character)),
+                dash(FichaFormat.birth(character)),
+                dash(FichaFormat.death(character, i18n)),
+                dash(bullets(character.familia)),
+                dash(bullets(character.puestos)),
+                dash(bullets(character.titulos)),
+                resena,
                 pastilla(character.casa, 112, 21),
                 pastilla(character.casa, 100, 19),
                 "hufflepuff".equalsIgnoreCase(character.casa == null ? "" : character.casa),
@@ -292,13 +274,11 @@ final class InformePdf {
     static Map<String, Object> labels(I18n i18n) {
         Map<String, Object> labels = new LinkedHashMap<>();
         labels.put("datos", i18n.t("ficha.data"));
-        labels.put("nombreOriginal", i18n.t("ficha.originalName"));
         labels.put("casa", i18n.t("anuario.col.house"));
         labels.put("especie", i18n.t("ficha.species"));
         labels.put("genero", i18n.t("ficha.gender"));
         labels.put("rol", i18n.t("anuario.col.role"));
         labels.put("patronus", i18n.t("ficha.patronus"));
-        labels.put("estado", i18n.t("anuario.col.vital"));
         labels.put("alias", i18n.t("ficha.alias"));
         labels.put("varita", i18n.t("ficha.wand"));
         labels.put("ubicacion", i18n.t("ficha.location"));
@@ -310,8 +290,6 @@ final class InformePdf {
         labels.put("resena", i18n.t("ficha.review"));
         labels.put("sinRetrato", i18n.t("ficha.noPortrait"));
         labels.put("sinResena", i18n.t("ficha.noReview"));
-        labels.put("campo", i18n.t("ficha.col.field"));
-        labels.put("valor", i18n.t("ficha.col.value"));
         labels.put("app", i18n.t("app.title"));
         labels.put("ficha", i18n.t("report.ficha"));
         return labels;
@@ -602,14 +580,25 @@ final class InformePdf {
         return label.equals("patronus." + key) ? raw : label;
     }
 
-    /** Estado vital en el idioma activo. */
-    private static String estado(Boolean vivo, I18n i18n) {
-        return vivo == null ? i18n.t("ficha.unknown") : i18n.t(vivo ? "ficha.alive" : "ficha.dead");
-    }
-
-    /** Lista para la ficha, separada por comas; vacía si no hay valores. */
-    private static String join(List<String> values) {
-        return values == null || values.isEmpty() ? "" : String.join(", ", values);
+    /** Lista con una viñeta por valor y una línea por valor, como en la ficha. */
+    private static String bullets(List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return "";
+        }
+        List<String> items = new ArrayList<>();
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                items.add(value.trim());
+            }
+        }
+        if (items.isEmpty()) {
+            return "";
+        }
+        StringBuilder text = new StringBuilder("• ").append(items.get(0));
+        for (int position = 1; position < items.size(); position++) {
+            text.append("\n• ").append(items.get(position));
+        }
+        return text.toString();
     }
 
     /** Un dato que falta se ve como una raya, nunca como un hueco. */

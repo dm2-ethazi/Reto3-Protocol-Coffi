@@ -123,36 +123,36 @@
                         <Label text="%app.brandSub" styleClass="preview-brand-sub" wrapText="true"/>
                     </VBox>
 
-                    <VBox styleClass="preview-body" spacing="0">
+                    <VBox styleClass="preview-body" spacing="0" maxWidth="Infinity">
                         <padding>
                             <Insets top="12" right="16" bottom="12" left="16"/>
                         </padding>
-                        <HBox styleClass="preview-head-row" spacing="10">
-                            <Label fx:id="previewColName" styleClass="preview-col"
-                                   HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                            <Label fx:id="previewColHouse" styleClass="preview-col" minWidth="84"/>
-                            <Label fx:id="previewColRole" styleClass="preview-col" minWidth="72"/>
+                        <HBox styleClass="preview-head-row" spacing="10" maxWidth="Infinity" alignment="CENTER_LEFT">
+                            <Label fx:id="previewColName" styleClass="preview-col" alignment="CENTER_LEFT"
+                                   minWidth="0" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label fx:id="previewColHouse" styleClass="preview-col" minWidth="96" prefWidth="96" maxWidth="96"/>
+                            <Label fx:id="previewColRole" styleClass="preview-col" minWidth="84" prefWidth="84" maxWidth="84"/>
                         </HBox>
-                        <HBox styleClass="preview-row" spacing="10">
-                            <Label fx:id="previewName1" text="Harry Potter" styleClass="preview-cell"
-                                   HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                            <Label fx:id="previewHouse1" text="Gryffindor" styleClass="preview-cell"
-                                   minWidth="84"/>
-                            <Label fx:id="previewRole1" styleClass="preview-cell" minWidth="72"/>
+                        <HBox styleClass="preview-row" spacing="10" maxWidth="Infinity" alignment="CENTER_LEFT">
+                            <Label fx:id="previewName1" text="Harry Potter" styleClass="preview-cell" alignment="CENTER_LEFT"
+                                   minWidth="0" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label fx:id="previewHouse1" text="Gryffindor" styleClass="preview-cell" alignment="CENTER_LEFT"
+                                   minWidth="96" prefWidth="96" maxWidth="96"/>
+                            <Label fx:id="previewRole1" styleClass="preview-cell" alignment="CENTER_LEFT" minWidth="84" prefWidth="84" maxWidth="84"/>
                         </HBox>
-                        <HBox styleClass="preview-row preview-row-alt" spacing="10">
-                            <Label fx:id="previewName2" text="Hermione Granger" styleClass="preview-cell"
-                                   HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                            <Label fx:id="previewHouse2" text="Gryffindor" styleClass="preview-cell"
-                                   minWidth="84"/>
-                            <Label fx:id="previewRole2" styleClass="preview-cell" minWidth="72"/>
+                        <HBox styleClass="preview-row preview-row-alt" spacing="10" maxWidth="Infinity" alignment="CENTER_LEFT">
+                            <Label fx:id="previewName2" text="Hermione Granger" styleClass="preview-cell" alignment="CENTER_LEFT"
+                                   minWidth="0" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label fx:id="previewHouse2" text="Gryffindor" styleClass="preview-cell" alignment="CENTER_LEFT"
+                                   minWidth="96" prefWidth="96" maxWidth="96"/>
+                            <Label fx:id="previewRole2" styleClass="preview-cell" alignment="CENTER_LEFT" minWidth="84" prefWidth="84" maxWidth="84"/>
                         </HBox>
-                        <HBox styleClass="preview-row" spacing="10">
-                            <Label fx:id="previewName3" text="Draco Malfoy" styleClass="preview-cell"
-                                   HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                            <Label fx:id="previewHouse3" text="Slytherin" styleClass="preview-cell"
-                                   minWidth="84"/>
-                            <Label fx:id="previewRole3" styleClass="preview-cell" minWidth="72"/>
+                        <HBox styleClass="preview-row" spacing="10" maxWidth="Infinity" alignment="CENTER_LEFT">
+                            <Label fx:id="previewName3" text="Draco Malfoy" styleClass="preview-cell" alignment="CENTER_LEFT"
+                                   minWidth="0" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label fx:id="previewHouse3" text="Slytherin" styleClass="preview-cell" alignment="CENTER_LEFT"
+                                   minWidth="96" prefWidth="96" maxWidth="96"/>
+                            <Label fx:id="previewRole3" styleClass="preview-cell" alignment="CENTER_LEFT" minWidth="84" prefWidth="84" maxWidth="84"/>
                         </HBox>
                     </VBox>
                 </VBox>

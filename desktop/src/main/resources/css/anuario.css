@@ -168,6 +168,17 @@
     -fx-font-size: 12.5px;
 }
 
+/* Aviso debajo de un campo: alineado con el campo, detrás del icono. */
+.editor-form .field-label {
+    -fx-padding: 5 0 0 0;
+}
+
+.field-error {
+    -fx-text-fill: #7F0909;
+    -fx-font-size: 12.5px;
+    -fx-padding: 0 0 0 20;
+}
+
 /* --- Controles ----------------------------------------------------------------- */
 
 .button {
@@ -1181,6 +1192,7 @@
 .preview-head-row {
     -fx-background-color: #1E3B2F;
     -fx-padding: 7 10 7 10;
+    -fx-alignment: CENTER_LEFT;
 }
 
 .preview-col {
@@ -1191,6 +1203,7 @@
 
 .preview-row {
     -fx-padding: 7 10 7 10;
+    -fx-alignment: CENTER_LEFT;
     -fx-border-color: transparent transparent #EEE4CD transparent;
 }
 

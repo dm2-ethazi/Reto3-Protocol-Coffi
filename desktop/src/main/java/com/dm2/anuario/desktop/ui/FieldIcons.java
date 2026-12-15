@@ -7,6 +7,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 
 /**
  * Pone un icono pequeño delante de un campo de formulario y limita su anchura.
@@ -29,9 +30,12 @@ final class FieldIcons {
      * @param width ancho máximo del campo, para que no se estire por toda la ventana
      */
     static void decorate(Control field, String icon, double width) {
-        if (!(field.getParent() instanceof GridPane grid)) {
+        VBox stack = field.getParent() instanceof VBox parent
+                && parent.getParent() instanceof GridPane ? parent : null;
+        if (!(field.getParent() instanceof GridPane) && stack == null) {
             return;
         }
+        GridPane grid = field.getParent() instanceof GridPane pane ? pane : null;
         Integer column = GridPane.getColumnIndex(field);
         Integer row = GridPane.getRowIndex(field);
         Integer columnSpan = GridPane.getColumnSpan(field);
@@ -50,6 +54,13 @@ final class FieldIcons {
         box.setAlignment(valignment == javafx.geometry.VPos.TOP ? Pos.TOP_LEFT : Pos.CENTER_LEFT);
         box.getStyleClass().add("field-with-icon");
 
+        if (stack != null) {
+            // El campo va dentro de una pila con su aviso debajo; la pila ya ocupa la celda.
+            stack.getChildren().remove(field);
+            stack.getChildren().add(0, box);
+            box.setMaxWidth(Double.MAX_VALUE);
+            return;
+        }
         grid.getChildren().remove(field);
         grid.add(box, column == null ? 0 : column, row == null ? 0 : row,
                 columnSpan == null ? 1 : columnSpan, rowSpan == null ? 1 : rowSpan);
