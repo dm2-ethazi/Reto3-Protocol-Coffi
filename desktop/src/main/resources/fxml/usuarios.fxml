@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.dm2.anuario.desktop.ui.UsuariosController"
+      spacing="14">
+    <padding>
+        <Insets top="20" right="20" bottom="24" left="20"/>
+    </padding>
+
+    <Label fx:id="titleLabel" text="%usuarios.title" styleClass="section-title"/>
+    <Label fx:id="hintLabel" text="%usuarios.hint" wrapText="true"/>
+
+    <HBox spacing="10">
+        <Button fx:id="newButton" text="%usuarios.new" onAction="#nuevo" styleClass="primary"
+                mnemonicParsing="false"/>
+        <Button fx:id="passwordButton" text="%usuarios.password" onAction="#cambiarPassword"
+                mnemonicParsing="false"/>
+        <Button fx:id="roleButton" text="%usuarios.role" onAction="#cambiarRol"
+                mnemonicParsing="false"/>
+        <Button fx:id="stateButton" text="%usuarios.state" onAction="#cambiarEstado"
+                mnemonicParsing="false"/>
+        <Button fx:id="tokenButton" text="%usuarios.token" onAction="#rotarToken"
+                mnemonicParsing="false"/>
+        <Button fx:id="deleteButton" text="%action.delete" onAction="#borrar"
+                mnemonicParsing="false"/>
+        <Button text="%action.refresh" onAction="#refresh" mnemonicParsing="false"/>
+    </HBox>
+
+    <ListView fx:id="usersList" VBox.vgrow="ALWAYS"/>
+
+    <Label fx:id="statusLabel" wrapText="true"/>
+</VBox>

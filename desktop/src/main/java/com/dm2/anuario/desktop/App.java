@@ -85,12 +85,23 @@ public final class App extends Application {
         Platform.runLater(inicio::focusInitial);
     }
 
+    /** Cierra la sesión local, la guarda y vuelve al login. */
+    private void logout() {
+        config.cerrarSesion();
+        try {
+            config.save();
+        } catch (java.io.IOException ignored) {
+            // La sesión en memoria ya está cerrada; el login se muestra igualmente.
+        }
+        showLogin();
+    }
+
     /** Sustituye el login por el shell y abre la pantalla pedida. */
     private void showShell(Destination destination) {
         loggedIn = true;
         ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("shell.fxml");
         ShellController shell = (ShellController) loaded.controller();
-        shell.setLogoutAction(this::showLogin);
+        shell.setLogoutAction(this::logout);
         scene.setRoot(loaded.root());
         shell.show(destination);
         Platform.runLater(shell::focusInitial);

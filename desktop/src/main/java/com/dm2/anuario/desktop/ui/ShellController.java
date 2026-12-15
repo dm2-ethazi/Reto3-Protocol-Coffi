@@ -31,6 +31,7 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML private Button settingsButton;
     @FXML private Button helpButton;
     @FXML private Button aboutButton;
+    @FXML private Button usersButton;
 
     /** Pila de rutas visitadas para el botón Atrás. */
     private final Deque<Route> history = new ArrayDeque<>();
@@ -60,6 +61,7 @@ public final class ShellController extends BaseController implements Navigator {
         Ui.icon(settingsButton, "settings");
         Ui.icon(helpButton, "help");
         Ui.icon(aboutButton, "info");
+        Ui.icon(usersButton, "person");
         applyTexts();
         checkConnection();
         root.sceneProperty().addListener((observable, oldScene, scene) -> {
@@ -105,12 +107,23 @@ public final class ShellController extends BaseController implements Navigator {
         render(Route.ajustes());
     }
 
+    @FXML
+    /** Usuarios: solo para rol admin; al venir del menú se descarta el historial. */
+    private void openUsuarios() {
+        if (!"admin".equalsIgnoreCase(config.rol())) {
+            return;
+        }
+        history.clear();
+        render(Route.usuarios());
+    }
+
     @Override
     /** Navegación por destino; las pantallas con dato se abren con sus propios métodos. */
     public void show(Destination destination) {
         switch (destination) {
             case ANUARIO -> openAnuario();
             case AJUSTES -> openAjustes();
+            case USUARIOS -> openUsuarios();
             default -> render(current);
         }
     }
@@ -192,6 +205,10 @@ public final class ShellController extends BaseController implements Navigator {
         boolean enAjustes = route.destination() == Destination.AJUSTES;
         settingsButton.setVisible(!enAjustes);
         settingsButton.setManaged(!enAjustes);
+        boolean esAdmin = "admin".equalsIgnoreCase(config.rol());
+        boolean enUsuarios = route.destination() == Destination.USUARIOS;
+        usersButton.setVisible(esAdmin && !enUsuarios);
+        usersButton.setManaged(esAdmin && !enUsuarios);
         paintStatus();
     }
 
@@ -270,11 +287,13 @@ public final class ShellController extends BaseController implements Navigator {
         brandLabel.setText(i18n.t("app.brand"));
         brandSubLabel.setText(i18n.t("app.brandSub"));
         settingsButton.setText(i18n.t("home.settings"));
+        usersButton.setText(i18n.t("home.users"));
         aboutButton.setText(i18n.t("action.about"));
         paintStatus();
 
         Ui.tooltip(settingsButton, i18n, "tip.navAjustes");
         Ui.accessible(settingsButton, i18n.t("home.settings"));
+        Ui.accessible(usersButton, i18n.t("home.users"));
         Ui.accessible(helpButton, i18n.t("a11y.help"));
         Ui.tooltip(helpButton, i18n, "tip.help");
         Ui.accessible(aboutButton, i18n.t("about.header"));

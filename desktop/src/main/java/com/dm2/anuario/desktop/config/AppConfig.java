@@ -33,8 +33,14 @@ public final class AppConfig {
 
     /** Ajustes en memoria; se escriben en disco solo cuando el usuario pulsa Guardar. */
     private String baseUrl = DEFAULT_BASE_URL;
-    /** Token Bearer de las peticiones; vacío si no hay autenticación configurada. */
+    /** Token Bearer de las peticiones; vacío si no hay sesión abierta. */
     private String token = "";
+
+    /** Nombre de la cuenta con la que se inició sesión; vacío si no hay sesión. */
+    private String usuario = "";
+
+    /** Rol de la cuenta: {@code admin} o {@code basico}; vacío si no hay sesión. */
+    private String rol = "";
 
     /** Idioma activo: uno de los códigos de {@link com.dm2.anuario.desktop.i18n.I18n#LANGUAGES}. */
     private String language = DEFAULT_LANGUAGE;
@@ -104,13 +110,36 @@ public final class AppConfig {
         this.theme = "dark".equalsIgnoreCase(value) ? "dark" : DEFAULT_THEME;
     }
 
-    /**
-     * Comprueba el login. La API todavía no ofrece autenticación de usuarios: por ahora solo se
-     * exige que los dos campos tengan texto, así que sirve cualquier usuario y cualquier
-     * contraseña. Cuando exista autenticación real, este es el punto que hay que cambiar.
-     */
-    public boolean validCredentials(String user, String password) {
-        return user != null && !user.isBlank() && password != null && !password.isBlank();
+    /** Cuenta con la que se inició sesión; vacío si no hay sesión. */
+    public String usuario() {
+        return usuario;
+    }
+
+    /** Guarda el nombre de la cuenta sin espacios accidentales. */
+    public void usuario(String value) {
+        this.usuario = value == null ? "" : value.trim();
+    }
+
+    /** Rol de la cuenta: {@code admin} o {@code basico}. */
+    public String rol() {
+        return rol;
+    }
+
+    /** Guarda el rol; {@code null} se trata como cadena vacía. */
+    public void rol(String value) {
+        this.rol = value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** Hay sesión cuando el token tiene texto. */
+    public boolean haySesion() {
+        return !token.isBlank();
+    }
+
+    /** Cierra la sesión en memoria: borra token, usuario y rol. */
+    public void cerrarSesion() {
+        token = "";
+        usuario = "";
+        rol = "";
     }
 
     /** URL base sin barra final, con el prefijo /api/v1 si el usuario escribió solo el host. */
@@ -138,6 +167,8 @@ public final class AppConfig {
         }
         baseUrl(properties.getProperty("baseUrl"));
         token(properties.getProperty("token"));
+        usuario(properties.getProperty("usuario"));
+        rol(properties.getProperty("rol"));
         language(properties.getProperty("language"));
         theme(properties.getProperty("theme"));
     }
@@ -154,6 +185,8 @@ public final class AppConfig {
         Properties properties = new Properties();
         properties.setProperty("baseUrl", normalizedBaseUrl());
         properties.setProperty("token", token);
+        properties.setProperty("usuario", usuario);
+        properties.setProperty("rol", rol);
         properties.setProperty("language", language);
         properties.setProperty("theme", theme);
 

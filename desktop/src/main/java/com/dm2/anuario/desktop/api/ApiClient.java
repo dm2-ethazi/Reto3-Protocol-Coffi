@@ -191,6 +191,55 @@ public final class ApiClient {
                 .build());
     }
 
+    // --- Autenticación y usuarios -------------------------------------------------------
+
+    /** POST /auth/token: canjea usuario y contraseña por el token fijo, el rol y los scopes. */
+    public JsonNode login(String usuario, String password) {
+        ObjectNode body = Json.mapper().createObjectNode();
+        body.put("usuario", usuario);
+        body.put("password", password);
+        return post("/auth/token", body);
+    }
+
+    /** GET /auth/users: todas las cuentas sin contraseña ni token (solo admin). */
+    public JsonNode usuarios() {
+        return get("/auth/users", Map.of());
+    }
+
+    /** POST /auth/users: crea una cuenta con contraseña y rol y devuelve su token fijo una vez. */
+    public JsonNode crearUsuario(String usuario, String password, String rol) {
+        ObjectNode body = Json.mapper().createObjectNode();
+        body.put("usuario", usuario);
+        body.put("password", password);
+        body.put("rol", rol);
+        return post("/auth/users", body);
+    }
+
+    /** PATCH /auth/users/{usuario}: cambia contraseña, rol o estado; los nulos no se envían. */
+    public JsonNode cambiarUsuario(String usuario, String password, String rol, Boolean activo) {
+        ObjectNode body = Json.mapper().createObjectNode();
+        if (password != null) {
+            body.put("password", password);
+        }
+        if (rol != null) {
+            body.put("rol", rol);
+        }
+        if (activo != null) {
+            body.put("activo", activo);
+        }
+        return patch("/auth/users/" + segment(usuario), body);
+    }
+
+    /** POST /auth/users/{usuario}/token: rota el token fijo y lo devuelve en claro una vez. */
+    public JsonNode rotarToken(String usuario) {
+        return post("/auth/users/" + segment(usuario) + "/token", Map.of());
+    }
+
+    /** DELETE /auth/users/{usuario}: borra la cuenta y deja su token sin valor. */
+    public void borrarUsuario(String usuario) {
+        sendJson(request("/auth/users/" + segment(usuario), Map.of()).DELETE().build());
+    }
+
     // --- Transporte ---------------------------------------------------------------------
 
     /** GET genérico; la query vacía no añade «?» a la URL. */

@@ -15,6 +15,11 @@ public record Route(Destination destination, String slug, Character character) {
         return new Route(Destination.AJUSTES, null, null);
     }
 
+    /** Usuarios: lista y gestión de cuentas (solo rol admin). */
+    public static Route usuarios() {
+        return new Route(Destination.USUARIOS, null, null);
+    }
+
     /** Ficha de lectura de un personaje. */
     public static Route ficha(String slug) {
         return new Route(Destination.FICHA, slug, null);

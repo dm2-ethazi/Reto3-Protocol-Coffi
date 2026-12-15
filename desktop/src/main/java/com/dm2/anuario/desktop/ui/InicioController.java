@@ -1,5 +1,7 @@
 package com.dm2.anuario.desktop.ui;
 
+import com.dm2.anuario.desktop.api.ApiException;
+import com.fasterxml.jackson.databind.JsonNode;
 import javafx.fxml.FXML;
 import javafx.scene.Group;
 import javafx.scene.control.Button;
@@ -151,24 +153,63 @@ public final class InicioController extends BaseController {
     }
 
     @FXML
-    /** Exige usuario y contraseña; con los dos campos escritos entra al anuario. */
+    /** Pide el token a POST /auth/token con el usuario y la contraseña escritos. */
     private void attemptLogin() {
         hideError();
-        if (config.validCredentials(userField.getText(), passwordInUse().getText())) {
-            clearPassword();
-            onLogin.run();
+        String usuario = userField.getText() == null ? "" : userField.getText().trim();
+        String password = passwordInUse().getText() == null ? "" : passwordInUse().getText();
+        if (usuario.isBlank() || password.isBlank()) {
+            showError(i18n.t("login.error"));
+            if (usuario.isBlank()) {
+                userField.requestFocus();
+            } else {
+                clearPassword();
+                passwordInUse().requestFocus();
+            }
             return;
         }
-        errorLabel.setText(i18n.t("login.error"));
+        loginButton.setDisable(true);
+        Async.run(() -> api.login(usuario, password), this::onLoginSuccess, this::onLoginFailure);
+    }
+
+    /** Guarda token, usuario y rol en el perfil y entra al anuario. */
+    private void onLoginSuccess(JsonNode respuesta) {
+        loginButton.setDisable(false);
+        String token = respuesta.path("token").asText("");
+        if (token.isBlank()) {
+            showError(i18n.t("login.error"));
+            return;
+        }
+        String nombre = userField.getText() == null ? "" : userField.getText().trim();
+        config.token(token);
+        config.usuario(respuesta.path("cliente").asText(nombre));
+        config.rol(respuesta.path("rol").asText("basico"));
+        try {
+            config.save();
+        } catch (java.io.IOException exception) {
+            Ui.error(i18n, errorLabel.getScene() == null ? null : errorLabel.getScene().getWindow(), exception);
+        }
+        clearPassword();
+        onLogin.run();
+    }
+
+    /** Muestra el error del login: catálogo del contrato o aviso genérico. */
+    private void onLoginFailure(Throwable throwable) {
+        loginButton.setDisable(false);
+        if (throwable instanceof ApiException apiException) {
+            showError(i18n.error(apiException.code()));
+        } else {
+            showError(i18n.t("login.error"));
+        }
+        clearPassword();
+        passwordInUse().requestFocus();
+    }
+
+    /** Pinta el aviso de error en el formulario. */
+    private void showError(String texto) {
+        errorLabel.setText(texto);
         errorLabel.setVisible(true);
         errorLabel.setManaged(true);
-        // El foco va al primer campo vacío, que es el que falta rellenar.
-        if (userField.getText() == null || userField.getText().isBlank()) {
-            userField.requestFocus();
-        } else {
-            clearPassword();
-            passwordInUse().requestFocus();
-        }
     }
 
     /** Quita el aviso anterior al escribir de nuevo. */
