@@ -86,13 +86,14 @@ def test_mover_manda_a_sin_casa_y_no_inventa_documentos(
 def test_ficha_desde_potterdb_limpia_y_descarta() -> None:
     fichas = _fichas()
     harry, dumbledore, luna, ollivander, sin_nombre = fichas
-    assert harry is not None and luna is not None and ollivander is not None
+    assert harry is not None and luna is not None
     assert dumbledore is not None
     assert harry.alias == ["The Boy Who Lived", "The Chosen One"]
     assert harry.potterdb_id == "9e3f7ce4-b9a7-4244-b709-dae5c1f1d4a8"
     assert harry.muerte is None
     assert luna.muerte is None  # "" → NULL, nunca «null»
-    assert ollivander.casa is None and ollivander.familia == []
+    # Ollivander no es alumno ni profesor: se descarta como «resto».
+    assert ollivander is None
     assert sin_nombre is None
     assert ficha_desde_potterdb({"attributes": {"name": "X"}}) is None
     assert ficha_desde_potterdb({}) is None
@@ -114,7 +115,8 @@ def test_alta_en_la_coleccion_de_su_casa(servicio: ServicioXml, falso: BaseXFals
 
 
 def test_sin_casa_y_muerte_derivan_coleccion_y_vivo(servicio: ServicioXml) -> None:
-    assert servicio.cargar_narrativa(_ficha("garrick-ollivander")).coleccion == "sin-casa"
+    sin_casa = _ficha("albus-dumbledore").model_copy(update={"casa": None})
+    assert servicio.cargar_narrativa(sin_casa).coleccion == "sin-casa"
     assert servicio.cargar_narrativa(_ficha("albus-dumbledore")).vivo is False
 
 
@@ -210,14 +212,13 @@ def test_documento_y_traza(servicio: ServicioXml) -> None:
 
 
 def test_claves_documentos_y_borrado(servicio: ServicioXml, repo: RepositorioBaseX) -> None:
-    for slug in ("harry-potter", "luna-lovegood", "garrick-ollivander"):
+    for slug in ("harry-potter", "luna-lovegood"):
         servicio.cargar_narrativa(_ficha(slug), AHORA)
 
     claves = repo.claves()
     assert [(c.coleccion, c.slug) for c in claves] == [
         ("gryffindor", "harry-potter"),
         ("ravenclaw", "luna-lovegood"),
-        ("sin-casa", "garrick-ollivander"),
     ]
     assert claves[0].potterdb_id == "9e3f7ce4-b9a7-4244-b709-dae5c1f1d4a8"
 
@@ -225,7 +226,6 @@ def test_claves_documentos_y_borrado(servicio: ServicioXml, repo: RepositorioBas
     assert [e.ruta for e in entradas] == [
         "xml/gryffindor/harry-potter.xml",
         "xml/ravenclaw/luna-lovegood.xml",
-        "xml/sin-casa/garrick-ollivander.xml",
     ]
     assert b"Luna Lovegood" in b"".join(entradas[1].bloques())
 

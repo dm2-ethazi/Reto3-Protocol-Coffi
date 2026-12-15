@@ -46,11 +46,11 @@ def test_cli_carga_desde_directorio_y_fichero(
     informe = json.loads(capsys.readouterr().out)
     assert codigo == 1  # una casa desconocida
     assert informe["paginas"] == 3
-    assert informe["alta"] == 5 and informe["descartes"] == 1
+    assert informe["alta"] == 3 and informe["descartes"] == 3
     assert informe["errores"] == [{"slug": "x", "code": "HOUSE_NOT_FOUND"}]
 
     assert narrativa.main([str(carpeta)]) == 0
-    assert json.loads(capsys.readouterr().out)["sin_cambios"] == 4
+    assert json.loads(capsys.readouterr().out)["sin_cambios"] == 3
 
 
 def test_cli_sin_configuracion_o_sin_basex(

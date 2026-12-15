@@ -145,9 +145,9 @@ def medio(settings: Settings, nombre: str, contenido: bytes) -> str:
 
 def test_verify_coherente_solo_ve_el_huerfano_sin_fila(servicio: ServicioPersistencia) -> None:
     informe = servicio.verificar()
-    # Garrick está en BaseX pero no en PostgreSQL.
-    assert tipos(informe) == [("documento_huerfano", "garrick-ollivander")]
-    assert informe.revisados.personajes_vivos == 3 and informe.revisados.documentos == 4
+    # Solo quedan alumnado y profesorado: no hay documentos huérfanos.
+    assert tipos(informe) == []
+    assert informe.revisados.personajes_vivos == 3 and informe.revisados.documentos == 3
 
 
 def test_verify_t14_documento_borrado_por_fuera(
@@ -169,14 +169,11 @@ def test_verify_coleccion_potterdb_marcas_y_vivo(
     informe = servicio.verificar()
     assert tipos(informe) == [
         ("coleccion_incorrecta", "harry-potter"),
-        ("documento_huerfano", "garrick-ollivander"),
         ("marca_en_dos_almacenes", "harry-potter"),
         ("potterdb_distinto", "harry-potter"),
         ("vivo_desfasado", "albus-dumbledore"),
         ("vivo_desfasado", "luna-lovegood"),
     ]
-    huerfano = next(i for i in informe.incidencias if i.tipo == "documento_huerfano")
-    assert "borrado" in huerfano.detalle
     assert informe.revisados.personajes_borrados == 1
 
 
@@ -298,13 +295,12 @@ def test_reconcile_crea_lo_ausente_sin_tocar_lo_demas(
     assert luna.nacimiento is None  # sin datos locales: la narrativa la trae la importación
     assert falso.docs["gryffindor/harry-potter.xml"] == harry  # lo existente no se toca
     assert not any(r.endswith("neville-longbottom.xml") for r in falso.docs)  # lápida
-    assert "sin-casa/garrick-ollivander.xml" in falso.docs  # no borra a ciegas
     assert pg.vivos == [("albus-dumbledore", False)]
     assert pg.completados == [
         ("luna-lovegood", "video", hashlib.sha256(contenido).hexdigest(), len(contenido))
     ]
     assert pg.commits == 1
-    assert tipos(informe) == [("documento_huerfano", "garrick-ollivander")]
+    assert tipos(informe) == []
 
 
 def test_reconcile_no_crea_si_la_casa_no_existe(
@@ -326,7 +322,7 @@ def test_rebuild_regenera_y_verifica_el_snapshot(
     medio(settings, "harry-potter/retrato.jpg", b"jpeg")
     informe = servicio.reconstruir()
     assert informe.snapshot_id is not None
-    assert informe.revisados.documentos == 4 and informe.revisados.medios == 1
+    assert informe.revisados.documentos == 3 and informe.revisados.medios == 1
     assert falso.docs == antes  # nunca reescribe documentos
 
 
@@ -387,14 +383,8 @@ def test_lanzar_registra_ok_y_error(servicio: ServicioPersistencia, pg: FilasFal
 
 
 def test_cli(servicio: ServicioPersistencia, pg: FilasFalsas, capsys: Any) -> None:
-    assert cli.main(["--verify"], servicio) == 1  # queda el huérfano de Garrick
+    assert cli.main(["--verify"], servicio) == 0
     assert '"modo": "verify"' in capsys.readouterr().out
-    garrick = next(
-        r["id"]
-        for r in json.loads(FIXTURE.read_text(encoding="utf-8"))["data"]
-        if r["attributes"].get("slug") == "garrick-ollivander"
-    )
-    pg.filas.append(fila("garrick-ollivander", casa=None, potterdb_id=garrick))
     assert cli.main(["--reconcile"], servicio) == 0
     pg.filas = []
     assert cli.main(["--rebuild"], servicio) == 2
