@@ -1,7 +1,6 @@
 package com.dm2.anuario.desktop.ui;
 
 import javafx.fxml.FXML;
-import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
@@ -19,7 +18,6 @@ public final class AyudaController extends BaseController {
     @FXML private Label subtitleLabel;
     @FXML private Label introLabel;
     @FXML private VBox sections;
-    @FXML private Button closeButton;
 
     @FXML
     /** Pinta el escudo y monta las tarjetas de atajos del idioma activo. */
@@ -29,15 +27,6 @@ public final class AyudaController extends BaseController {
         subtitleLabel.setText(i18n.t("shortcuts.header"));
         introLabel.setText(i18n.t("shortcuts.intro"));
         sections.getChildren().setAll(Shortcuts.sections(i18n));
-        Ui.icon(closeButton, "close");
     }
 
-    @FXML
-    /** Cierra la ventana de ayuda; la X y Escape hacen lo mismo. */
-    private void closeWindow() {
-        if (closeButton.getScene() != null
-                && closeButton.getScene().getWindow() instanceof javafx.stage.Stage stage) {
-            stage.close();
-        }
-    }
 }

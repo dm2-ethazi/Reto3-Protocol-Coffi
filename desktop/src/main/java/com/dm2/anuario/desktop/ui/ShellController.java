@@ -264,7 +264,7 @@ public final class ShellController extends BaseController implements Navigator {
         }
     }
 
-    /** Ayuda de atajos: ventana propia con la misma cabecera y botones que Acerca de. */
+    /** Ayuda de atajos: ventana propia con la misma cabecera que Acerca de; se cierra con la X o Escape. */
     @FXML
     private void showShortcuts() {
         ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("ayuda.fxml");
@@ -303,7 +303,7 @@ public final class ShellController extends BaseController implements Navigator {
         content.setAccessibleText(i18n.t("a11y.content"));
     }
 
-    /** Acerca de: ventana propia con cabecera verde, autores, tecnología y versión. */
+    /** Acerca de: ventana propia con cabecera verde, autores, tecnología y versión; se cierra con la X o Escape. */
     @FXML
     private void showAbout() {
         ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("acerca.fxml");

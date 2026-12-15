@@ -1,7 +1,6 @@
 package com.dm2.anuario.desktop.ui;
 
 import javafx.fxml.FXML;
-import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 
@@ -17,7 +16,6 @@ public final class AcercaController extends BaseController {
     @FXML private Label techTitle;
     @FXML private Label techLabel;
     @FXML private Label versionLabel;
-    @FXML private Button closeButton;
 
     @FXML
     /** Pinta el escudo y todos los textos del idioma activo. */
@@ -31,15 +29,6 @@ public final class AcercaController extends BaseController {
         techTitle.setText(i18n.t("about.techTitle"));
         techLabel.setText(i18n.t("about.tech"));
         versionLabel.setText(i18n.t("app.version"));
-        Ui.icon(closeButton, "close");
     }
 
-    @FXML
-    /** Cierra la ventana; la X y Escape hacen lo mismo. */
-    private void closeWindow() {
-        if (closeButton.getScene() != null
-                && closeButton.getScene().getWindow() instanceof javafx.stage.Stage stage) {
-            stage.close();
-        }
-    }
 }

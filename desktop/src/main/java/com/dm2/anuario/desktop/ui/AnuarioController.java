@@ -4,9 +4,7 @@ import com.dm2.anuario.desktop.i18n.I18n;
 import com.dm2.anuario.desktop.model.Character;
 import com.dm2.anuario.desktop.model.CharacterPage;
 import com.dm2.anuario.desktop.model.House;
-import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
-import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
@@ -37,7 +35,6 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -154,16 +151,6 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** Día activo del filtro de actualización; {@code null} si no se filtra por fecha. */
     private LocalDate activeDate;
 
-    /** Lista completa sin filtros, solo para calcular las opciones de la ventana. */
-    private List<Character> optionRows;
-
-    /** Opciones ya calculadas: abrir la ventana no pide ni calcula nada. */
-    private final ObjectProperty<Map<FilterType, List<FiltrosDialog.Option>>> filterOptions =
-            new SimpleObjectProperty<>(Map.of());
-
-    /** Hay una carga de opciones en segundo plano: no se lanza otra. */
-    private boolean prefetching;
-
     /** Todas las filas de la búsqueda actual, para los filtros que la API no admite. */
     private List<Character> fullRows;
 
@@ -248,9 +235,6 @@ public final class AnuarioController extends BaseController implements RoutedScr
         loadHouses();
         ready = true;
         load();
-        // Las opciones quedan calculadas antes de que nadie abra la ventana de filtros.
-        publishOptions();
-        prefetchOptions();
     }
 
     /** Iconos, tooltips y textos accesibles de los controles de la pantalla. */
@@ -354,7 +338,6 @@ public final class AnuarioController extends BaseController implements RoutedScr
         // La recarga manual descarta la lista guardada: puede haber cambiado en el servidor.
         fullKey = null;
         load();
-        prefetchOptions();
     }
 
     /**
@@ -473,46 +456,29 @@ public final class AnuarioController extends BaseController implements RoutedScr
     public void onShown(Route route) {
         // La pantalla se construye de nuevo al volver del editor o de la ficha.
         paintFilter();
-        publishOptions();
     }
 
     /** Abre la ventana al instante: las opciones ya están calculadas y no se pide nada. */
     @FXML
     private void openFilters() {
-        FiltrosDialog.show(i18n, window(), filterOptions, activeValues, activeDate)
+        FiltrosDialog.show(i18n, window(), filtersOptions(), activeValues, activeDate)
                 .ifPresent(this::applyFilter);
     }
 
-    /** Recalcula las opciones de la ventana, en el orden fijo de los grupos. */
-    private void publishOptions() {
+    /** Opciones de la ventana en el orden fijo de los grupos; no hace falta red para calcularlas. */
+    private Map<FilterType, List<FiltrosDialog.Option>> filtersOptions() {
         Map<FilterType, List<FiltrosDialog.Option>> options = new EnumMap<>(FilterType.class);
         options.put(FilterType.ROLE, roleOptions());
         options.put(FilterType.GENDER, genderOptions());
         options.put(FilterType.PATRONUS, patronusOptions());
         options.put(FilterType.UPDATED, List.of());
-        filterOptions.set(Collections.unmodifiableMap(options));
+        return options;
     }
 
-    /**
-     * Trae la lista completa sin filtros en segundo plano, solo para calcular las opciones. No
-     * toca el indicador ni bloquea la pantalla, y no se repite si ya está en marcha.
-     */
-    private void prefetchOptions() {
-        if (prefetching) {
-            return;
-        }
-        prefetching = true;
-        Async.run(() -> fetchAll("", null, null, null), rows -> {
-            prefetching = false;
-            optionRows = rows;
-            publishOptions();
-        }, error -> prefetching = false);
-    }
-
-    /** Roles del contrato con su nombre traducido, en el orden del contrato. */
+    /** Roles del anuario con su nombre traducido: solo profesorado y alumnado. */
     private List<FiltrosDialog.Option> roleOptions() {
         List<FiltrosDialog.Option> roles = new ArrayList<>();
-        for (String role : Character.ROLES) {
+        for (String role : List.of("profesorado", "alumnado")) {
             roles.add(new FiltrosDialog.Option(role, i18n.role(role)));
         }
         return roles;
@@ -526,14 +492,11 @@ public final class AnuarioController extends BaseController implements RoutedScr
                 new FiltrosDialog.Option(NO_GENDER, i18n.t("filter.gender.none")));
     }
 
-    /** Patrónus reales que aparecen en el anuario, sin duplicados y en orden alfabético. */
+    /** Patrónus conocidos, sin duplicados, traducidos y en orden alfabético. */
     private List<FiltrosDialog.Option> patronusOptions() {
-        if (optionRows == null) {
-            return List.of();
-        }
         Map<String, FiltrosDialog.Option> byKey = new LinkedHashMap<>();
-        for (Character character : optionRows) {
-            String key = patronusKey(character.patronus);
+        for (String form : EditorController.PATRONUS) {
+            String key = patronusKey(form);
             if (key != null) {
                 byKey.putIfAbsent(key, new FiltrosDialog.Option(key, patronusLabel(key)));
             }

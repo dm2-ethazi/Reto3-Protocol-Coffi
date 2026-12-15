@@ -1,25 +1,24 @@
 package com.dm2.anuario.desktop.ui;
 
 import com.dm2.anuario.desktop.i18n.I18n;
-import javafx.beans.value.ObservableValue;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.DatePicker;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 
 import java.time.LocalDate;
@@ -32,13 +31,16 @@ import java.util.Optional;
  * Ventana de filtros del anuario: un grupo por filtro (rol, género, patrónus y fecha), con una
  * opción activa como mucho en cada grupo. Los grupos se combinan entre sí.
  *
- * <p>Las opciones llegan ya calculadas desde la pantalla. Si aún no están todas, la ventana se
- * abre igual y sus grupos se rellenan cuando llegan: no se espera a la red para mostrar nada.</p>
+ * <p>Es una ventana propia con decoración nativa y contenido cuadrado a sangre, como Ayuda y
+ * Acerca de. Las opciones llegan ya calculadas, así que la ventana se monta entera de una vez.</p>
  */
 final class FiltrosDialog {
 
-    /** Ancho de la ventana: tres opciones por fila, sin apretarse. */
-    private static final double WIDTH = 640;
+    /** Ancho del contenido interior, sin el relleno lateral. */
+    private static final double CONTENT_WIDTH = 640;
+
+    /** Relleno lateral del cuerpo; el ancho total de la ventana lo suma. */
+    private static final double SIDE_PADDING = 22;
 
     /** Alto máximo de la lista de grupos; por encima, se desplaza en vez de salir de pantalla. */
     private static final double MAX_LIST_HEIGHT = 430;
@@ -60,10 +62,10 @@ final class FiltrosDialog {
 
     private final I18n i18n;
 
-    /** Opciones por grupo; pueden llegar después de abrir la ventana. */
-    private final ObservableValue<Map<AnuarioController.FilterType, List<Option>>> options;
+    /** Opciones por grupo, ya calculadas al abrir la ventana. */
+    private final Map<AnuarioController.FilterType, List<Option>> options;
 
-    /** Selección viva de la ventana: se conserva al volver a pintar los grupos. */
+    /** Selección viva de la ventana. */
     private final Map<AnuarioController.FilterType, String> selection =
             new EnumMap<>(AnuarioController.FilterType.class);
 
@@ -71,7 +73,7 @@ final class FiltrosDialog {
     private final Map<AnuarioController.FilterType, ToggleGroup> groups =
             new EnumMap<>(AnuarioController.FilterType.class);
 
-    /** Lista de grupos, que se vuelve a pintar si llegan opciones nuevas. */
+    /** Lista de grupos. */
     private final VBox sections = new VBox(22);
 
     private final DatePicker date = new DatePicker();
@@ -79,16 +81,19 @@ final class FiltrosDialog {
     /** Ventana de la pantalla a la que pertenece el diálogo. */
     private final Window owner;
 
-    /** Diálogo abierto; se cierra al aplicar o cancelar. */
-    private Dialog<Choice> dialog;
+    /** Ventana abierta; se cierra al aplicar o cancelar. */
+    private Stage stage;
+
+    /** Lo elegido, o {@code null} si se cancela. */
+    private Choice result;
 
     FiltrosDialog(I18n i18n, Window owner,
-                          ObservableValue<Map<AnuarioController.FilterType, List<Option>>> options,
-                          Map<AnuarioController.FilterType, String> current,
-                          LocalDate currentDate) {
+                  Map<AnuarioController.FilterType, List<Option>> options,
+                  Map<AnuarioController.FilterType, String> current,
+                  LocalDate currentDate) {
         this.i18n = i18n;
         this.owner = owner;
-        this.options = options;
+        this.options = options == null ? Map.of() : options;
         if (current != null) {
             for (Map.Entry<AnuarioController.FilterType, String> entry : current.entrySet()) {
                 if (entry.getValue() != null && !entry.getValue().isEmpty()) {
@@ -102,12 +107,12 @@ final class FiltrosDialog {
     /**
      * Abre la ventana y devuelve lo elegido, o vacío si se cancela.
      *
-     * @param options opciones por grupo, ya calculadas; se pueden completar después
+     * @param options opciones por grupo, ya calculadas
      * @param current selección activa al abrir, para dejarla marcada
      * @param currentDate día activo del filtro de actualización, si lo hay
      */
     static Optional<Choice> show(I18n i18n, Window owner,
-                                 ObservableValue<Map<AnuarioController.FilterType, List<Option>>> options,
+                                 Map<AnuarioController.FilterType, List<Option>> options,
                                  Map<AnuarioController.FilterType, String> current,
                                  LocalDate currentDate) {
         return new FiltrosDialog(i18n, owner, options, current, currentDate).open();
@@ -116,31 +121,41 @@ final class FiltrosDialog {
     /** Monta la ventana, la muestra y devuelve el resultado. */
     private Optional<Choice> open() {
         build();
-        return dialog.showAndWait();
+        stage.showAndWait();
+        return Optional.ofNullable(result);
     }
 
     /** Construye la ventana sin abrirla; la comprobación visual la usa tal cual. */
-    Dialog<Choice> build() {
-        dialog = new Dialog<>();
-        dialog.initOwner(owner);
-        dialog.setTitle(i18n.t("filters.title"));
-        dialog.setHeaderText(i18n.t("filters.title"));
-        dialog.getDialogPane().setGraphic(Svg.fit("/img/escudo.svg", 34, 40));
+    void build() {
+        stage = new Stage();
+        if (owner != null) {
+            stage.initOwner(owner);
+            stage.initModality(Modality.WINDOW_MODAL);
+        }
+        stage.setTitle(i18n.t("filters.title"));
+
+        Label title = new Label(i18n.t("filters.title"));
+        title.getStyleClass().add("confirm-title");
+        title.setWrapText(true);
+        title.setMaxWidth(CONTENT_WIDTH);
+        HBox.setHgrow(title, Priority.ALWAYS);
+
+        HBox header = new HBox(16, title, Svg.fit("/img/escudo.svg", 34, 40));
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.getStyleClass().add("confirm-header");
 
         date.setPrefWidth(250);
         date.setMaxWidth(Region.USE_PREF_SIZE);
         Ui.accessible(date, i18n.t("filter.type.updated"));
 
-        sections.setPadding(new Insets(2, 4, 4, 0));
+        sections.setPadding(new javafx.geometry.Insets(2, 4, 4, 0));
         render();
-        // Si las opciones llegan con la ventana ya abierta, se rellenan sin cerrarla.
-        options.addListener((observable, old, current) -> render());
 
         ScrollPane list = new ScrollPane(sections);
         list.setFitToWidth(true);
         list.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         list.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        list.setPrefViewportWidth(WIDTH - 60);
+        list.setPrefViewportWidth(CONTENT_WIDTH - 10);
         list.setMaxHeight(MAX_LIST_HEIGHT);
         list.getStyleClass().add("filters-scroll");
 
@@ -162,35 +177,35 @@ final class FiltrosDialog {
         footer.getStyleClass().add("filters-footer");
 
         VBox content = new VBox(14, list, footer);
-        content.setPrefWidth(WIDTH);
-        dialog.getDialogPane().setContent(content);
+        content.getStyleClass().add("confirm-body");
+        content.setPrefWidth(CONTENT_WIDTH + SIDE_PADDING * 2);
 
-        // Tipo oculto: Escape y la X siguen cerrando como «cancelar».
-        ButtonType escape = new ButtonType(i18n.t("action.close"),
-                ButtonBar.ButtonData.CANCEL_CLOSE);
-        dialog.getDialogPane().getButtonTypes().setAll(escape);
-        Ui.prepare(dialog);
-        hideButtonBar(escape);
-        dialog.setResultConverter(button -> null);
-        return dialog;
-    }
+        BorderPane root = new BorderPane();
+        root.getStyleClass().add("confirm-root");
+        root.setTop(header);
+        root.setCenter(content);
+        root.setMinWidth(CONTENT_WIDTH + SIDE_PADDING * 2);
+        root.setPrefWidth(CONTENT_WIDTH + SIDE_PADDING * 2);
 
-    /** Sin barra de botones: los dos botones viven en el pie del contenido. */
-    private void hideButtonBar(ButtonType escape) {
-        if (dialog.getDialogPane().lookupButton(escape) instanceof Node hidden) {
-            hidden.setVisible(false);
-            hidden.setManaged(false);
-        }
-        if (dialog.getDialogPane().lookup(".button-bar") instanceof Node bar) {
-            bar.setVisible(false);
-            bar.setManaged(false);
-        }
+        Scene scene = new Scene(root);
+        Theme.apply(scene, Theme.isDark() ? "dark" : "light");
+        scene.setFill(Color.web(Theme.isDark() ? "#1B2130" : "#FBF7EC"));
+        scene.setOnKeyPressed(event -> {
+            if (event.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+                close(null);
+            }
+        });
+
+        stage.setScene(scene);
+        stage.setResizable(false);
+        stage.sizeToScene();
+        stage.setOnShown(event -> cancel.requestFocus());
     }
 
     /** Cierra la ventana con un resultado, o con vacío si se cancela. */
     private void close(Choice choice) {
-        dialog.setResult(choice);
-        dialog.close();
+        result = choice;
+        stage.close();
     }
 
     /** Lo elegido: el valor marcado de cada grupo y, si hay, el día. */
@@ -219,12 +234,8 @@ final class FiltrosDialog {
     private void render() {
         sections.getChildren().clear();
         groups.clear();
-        Map<AnuarioController.FilterType, List<Option>> current = options.getValue();
-        if (current == null) {
-            current = Map.of();
-        }
         for (AnuarioController.FilterType type : AnuarioController.FilterType.values()) {
-            List<Option> list = current.getOrDefault(type, List.of());
+            List<Option> list = options.getOrDefault(type, List.of());
             if (type == AnuarioController.FilterType.UPDATED) {
                 sections.getChildren().add(dateSection(type));
             } else if (!list.isEmpty()) {
@@ -285,6 +296,7 @@ final class FiltrosDialog {
         chip.setUserData(new Picked(type, option.value()));
         chip.getStyleClass().add("chip");
         chip.setAlignment(Pos.CENTER);
+        chip.setWrapText(true);
         chip.setMaxWidth(Double.MAX_VALUE);
         chip.setMinHeight(34);
         chip.setOnAction(event -> {

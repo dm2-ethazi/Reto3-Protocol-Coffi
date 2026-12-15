@@ -283,6 +283,10 @@
     -fx-text-fill: #F0B4B4;
 }
 
+.field-error {
+    -fx-text-fill: #F0B4B4;
+}
+
 /* Iconos y ayudas en el tema oscuro. */
 .icon {
     -fx-fill: #F2EDE3;
