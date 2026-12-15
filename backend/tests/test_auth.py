@@ -82,7 +82,12 @@ def test_login_devuelve_el_token_y_los_scopes(client: TestClient) -> None:
     respuesta = client.post("/api/v1/auth/token", json=CREDENCIALES)
 
     assert respuesta.status_code == 200
-    assert respuesta.json() == {"token": "test-jairo", "cliente": "jairo", "scopes": ["read"]}
+    assert respuesta.json() == {
+        "token": "test-jairo",
+        "cliente": "jairo",
+        "scopes": ["read"],
+        "rol": "basico",
+    }
     assert "secreto" not in respuesta.text
 
 
@@ -146,6 +151,8 @@ def test_hash_y_verificacion_de_password() -> None:
 
 def test_scope_requerido_por_metodo_y_ruta() -> None:
     assert scope_requerido("GET", "/api/v1/characters") is Scope.READ
+    assert scope_requerido("GET", "/api/v1/auth/users") is Scope.ADMIN
+    assert scope_requerido("POST", "/api/v1/auth/users") is Scope.ADMIN
     assert scope_requerido("DELETE", "/api/v1/sources/binary/characters/x") is Scope.WRITE
     assert scope_requerido("POST", "/api/v1/uploads") is Scope.WRITE
     assert scope_requerido("POST", "/api/v1/imports") is Scope.ADMIN

@@ -45,13 +45,16 @@ RUTAS_ADMIN = ("/imports", "/snapshots", "/persistence/run")
 def scope_requerido(metodo: str, ruta: str) -> Scope:
     """Permiso mínimo que exige la petición, según su método y su ruta.
 
-    `read` para toda consulta, `admin` para importar, snapshotear y las ejecuciones de
-    persistencia, y `write` para el resto de altas, cambios y borrados.
+    `read` para toda consulta, `admin` para importar, snapshotear, las ejecuciones de
+    persistencia y toda la gestión de usuarios, y `write` para el resto de altas,
+    cambios y borrados.
     """
 
+    camino = ruta.removeprefix("/api/v1") or "/"
+    if camino == "/auth/users" or camino.startswith("/auth/users/"):
+        return Scope.ADMIN
     if metodo in ("GET", "HEAD", "OPTIONS"):
         return Scope.READ
-    camino = ruta.removeprefix("/api/v1") or "/"
     if camino == "/persistence/run" or camino.startswith(RUTAS_ADMIN):
         return Scope.ADMIN
     return Scope.WRITE
@@ -102,6 +105,7 @@ class ClientIdentity:
 
     name: str
     scopes: frozenset[Scope] = TODOS_LOS_SCOPES
+    rol: str = ""
 
     def puede(self, scope: Scope) -> bool:
         return scope in self.scopes
@@ -142,18 +146,51 @@ def get_current_client(
     settings = get_app_settings(request)
     for name, expected in settings.api_tokens.items():
         if hmac.compare_digest(token, expected):
+            scopes = scopes_de(settings, name)
             return _autorizar(
                 request,
-                ClientIdentity(name=name, scopes=scopes_de(settings, name)),
+                ClientIdentity(
+                    name=name,
+                    scopes=scopes,
+                    rol="admin" if Scope.ADMIN in scopes else "basico",
+                ),
+            )
+
+    # Usuarios con contraseña de la tabla `usuario` (app Java de escritorio).
+    if settings.database_url:
+        from app.services.usuarios import (  # evita import circular
+            SCOPES_POR_ROL,
+            usuario_por_token,
+        )
+
+        try:
+            guardado = usuario_por_token(settings, token)
+        except Exception:
+            logger.exception("token_sin_consulta_de_usuarios")
+            guardado = None
+        if (
+            guardado is not None
+            and guardado.activo
+            and hmac.compare_digest(token, guardado.token)
+        ):
+            return _autorizar(
+                request,
+                ClientIdentity(
+                    name=guardado.usuario,
+                    scopes=frozenset(Scope(scope) for scope in SCOPES_POR_ROL[guardado.rol]),
+                    rol=guardado.rol,
+                ),
             )
 
     for nombre, usuario in settings.api_users.items():
         if hmac.compare_digest(token, usuario.token.get_secret_value()):
+            scopes = frozenset(Scope(scope) for scope in usuario.scopes)
             return _autorizar(
                 request,
                 ClientIdentity(
                     name=nombre,
-                    scopes=frozenset(Scope(scope) for scope in usuario.scopes),
+                    scopes=scopes,
+                    rol="admin" if Scope.ADMIN in scopes else "basico",
                 ),
             )
 
