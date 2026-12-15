@@ -650,3 +650,19 @@ DATABASE_URL=postgresql://anuario:clave@127.0.0.1:5432/anuario bash sql/apply.sh
 # Pruebas de integración contra PostgreSQL real; sin la variable se saltan.
 POSTGRES_TEST_URL=postgresql://anuario:clave@127.0.0.1:5432/anuario uv run pytest
 ```
+
+## Usuarios y contraseñas (app Java de escritorio)
+
+La tabla `usuario` (migración 013) guarda cuentas con contraseña PBKDF2, token fijo y rol
+`admin` o `basico`. El primer arranque sin usuarios crea `admin` / `admln` (cámbiala en
+cuanto puedas). `POST /api/v1/auth/token` devuelve token, rol y scopes; `/api/v1/auth/users`
+(permiso admin) lista, crea, cambia contraseña o rol, activa/desactiva, rota el token y
+borra cuentas. `basico` lee y edita personajes y medios, sin gestión de usuarios ni
+importaciones, snapshots o persistencia. `API_TOKENS` y `API_USERS` siguen funcionando para
+Android, Unity y configuraciones antiguas.
+
+El anuario solo importa alumnado y profesorado: el importador asigna el rol con
+`clasificar_rol` y descarta el resto. Las varitas se guardan como texto en `varitas`
+(`Acebo, pluma de fénix, 27,9 cm; …`) y `varita` conserva la principal. Las fechas de
+`nacimiento` y `muerte` se guardan en ISO con lugar y edad. `python -m app.cli.purga`
+aplica esa limpieza a los datos existentes y crea cuentas `python -m app.cli.usuarios`.

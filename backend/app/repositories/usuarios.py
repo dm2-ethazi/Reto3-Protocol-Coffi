@@ -1,0 +1,176 @@
+"""Acceso a la tabla `usuario` (migración 013): cuentas de la app de escritorio.
+
+El repositorio no cifra ni valida reglas de negocio: guarda y devuelve filas. El servicio
+`app.services.usuarios` calcula el hash PBKDF2, genera el token y decide los permisos.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import datetime
+from typing import Any, Final
+
+import psycopg
+
+from app.core.errors import DBIntegrityError, UserAlreadyExistsError
+from app.models.auth import UsuarioGuardado
+from app.repositories.conexion import Conexion, Parametros
+
+_COLUMNAS: Final[str] = "usuario, rol, activo, token, creado_en, actualizado_en"
+
+_POR_NOMBRE: Final[str] = (
+    f"SELECT {_COLUMNAS} FROM usuario WHERE usuario_normalizado = lower(%s::text)"
+)
+_POR_TOKEN: Final[str] = f"SELECT {_COLUMNAS} FROM usuario WHERE token = %s"
+_LISTAR: Final[str] = f"SELECT {_COLUMNAS} FROM usuario ORDER BY usuario_normalizado"
+_INSERTAR: Final[str] = (
+        " INSERT INTO usuario (usuario, usuario_normalizado, password_hash, token, rol)"
+    " VALUES (%(usuario)s::varchar, lower(%(usuario)s::text), %(password_hash)s,"
+    " %(token)s, %(rol)s)"
+    f" RETURNING {_COLUMNAS}"
+)
+_CONTAR: Final[str] = "SELECT count(*) AS total FROM usuario"
+_CONTAR_ADMINS: Final[str] = (
+    "SELECT count(*) AS total FROM usuario WHERE rol = 'admin' AND activo"
+)
+_BORRAR: Final[str] = (
+    "DELETE FROM usuario WHERE usuario_normalizado = lower(%s::text) RETURNING usuario"
+)
+
+
+def _usuario(fila: Mapping[str, Any]) -> UsuarioGuardado:
+    """Fila de `usuario` → modelo; nunca expone el hash de la contraseña."""
+
+    return UsuarioGuardado(
+        usuario=str(fila["usuario"]),
+        rol=str(fila["rol"]),
+        activo=bool(fila["activo"]),
+        token=str(fila["token"]),
+        creado_en=fila["creado_en"],
+        actualizado_en=fila["actualizado_en"],
+    )
+
+
+class RepositorioUsuarios:
+    """SQL explícito sobre `usuario`; la conexión la comparte con la ruta."""
+
+    def __init__(self, conexion: Conexion) -> None:
+        """Recibe la conexión de la petición o del comando de consola."""
+
+        self._conexion = conexion
+
+    def _fila(self, consulta: str, parametros: Parametros = None) -> Mapping[str, Any] | None:
+        cursor = self._conexion.cursor()
+        try:
+            cursor.execute(consulta, parametros)
+            resultado = cursor.fetchone()
+        except psycopg.errors.IntegrityError as exc:
+            raise DBIntegrityError() from exc
+        finally:
+            cursor.close()
+        return resultado if isinstance(resultado, Mapping) else None
+
+    def _filas(self, consulta: str, parametros: Parametros = None) -> list[Mapping[str, Any]]:
+        cursor = self._conexion.cursor()
+        try:
+            cursor.execute(consulta, parametros)
+            resultado = cursor.fetchall()
+        except psycopg.errors.IntegrityError as exc:
+            raise DBIntegrityError() from exc
+        finally:
+            cursor.close()
+        return [fila for fila in resultado if isinstance(fila, Mapping)] if isinstance(
+            resultado, list
+        ) else []
+
+    def por_nombre(self, usuario: str) -> UsuarioGuardado | None:
+        """Usuario (y su hash en otra consulta) por nombre, sin distinguir mayúsculas."""
+
+        fila = self._fila(_POR_NOMBRE, [usuario])
+        return None if fila is None else _usuario(fila)
+
+    def hash_de(self, usuario: str) -> str | None:
+        """Hash PBKDF2 guardado del usuario, o None si no existe."""
+
+        fila = self._fila(
+            "SELECT password_hash FROM usuario WHERE usuario_normalizado = lower(%s::text)",
+            [usuario],
+        )
+        return None if fila is None else str(fila["password_hash"])
+
+    def por_token(self, token: str) -> UsuarioGuardado | None:
+        """Cuenta dueña de un token fijo, o None si no existe."""
+
+        fila = self._fila(_POR_TOKEN, [token])
+        return None if fila is None else _usuario(fila)
+
+    def listar(self) -> list[UsuarioGuardado]:
+        """Todas las cuentas, ordenadas por nombre."""
+
+        return [_usuario(fila) for fila in self._filas(_LISTAR)]
+
+    def contar(self) -> int:
+        """Cuántas cuentas hay en la tabla."""
+
+        fila = self._fila(_CONTAR)
+        return 0 if fila is None else int(fila["total"])
+
+    def contar_admins_activos(self) -> int:
+        """Cuántos administradores activos quedan."""
+
+        fila = self._fila(_CONTAR_ADMINS)
+        return 0 if fila is None else int(fila["total"])
+
+    def crear(
+        self,
+        *,
+        usuario: str,
+        password_hash: str,
+        token: str,
+        rol: str,
+        creado_en: datetime | None = None,
+    ) -> UsuarioGuardado:
+        """Inserta la cuenta o 409 USER_ALREADY_EXISTS si el nombre está repetido."""
+
+        cursor = self._conexion.cursor()
+        try:
+            cursor.execute(
+                _INSERTAR,
+                {
+                    "usuario": usuario,
+                    "password_hash": password_hash,
+                    "token": token,
+                    "rol": rol,
+                },
+            )
+            fila = cursor.fetchone()
+        except psycopg.errors.UniqueViolation as exc:
+            raise UserAlreadyExistsError(f"El usuario «{usuario}» ya existe") from exc
+        except psycopg.errors.IntegrityError as exc:
+            raise DBIntegrityError() from exc
+        finally:
+            cursor.close()
+        if not isinstance(fila, Mapping):
+            raise DBIntegrityError()
+        return _usuario(fila)
+
+    def actualizar(self, usuario: str, cambios: dict[str, Any]) -> UsuarioGuardado | None:
+        """Actualiza columnas permitidas y devuelve la fila nueva (o None si no existe)."""
+
+        if not cambios:
+            return self.por_nombre(usuario)
+        asignaciones = ", ".join(f"{columna} = %({columna})s" for columna in cambios)
+        parametros = {**cambios, "usuario": usuario}
+        consulta = (
+            f"UPDATE usuario SET {asignaciones}, actualizado_en = now()"
+            " WHERE usuario_normalizado = lower(%(usuario)s::text)"
+            f" RETURNING {_COLUMNAS}"
+        )
+        fila = self._fila(consulta, parametros)  # type: ignore[arg-type]
+        return None if fila is None else _usuario(fila)
+
+    def borrar(self, usuario: str) -> str | None:
+        """Borra la cuenta y devuelve su nombre, o None si no existía."""
+
+        fila = self._fila(_BORRAR, [usuario])
+        return None if fila is None else str(fila["usuario"])

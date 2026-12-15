@@ -78,6 +78,13 @@ def _cerrar_colgadas(app: FastAPI) -> None:
         logger.exception("importaciones_limpieza_fallida")
     finally:
         conexion.close()
+    try:
+        from app.services.usuarios import ADMIN_INICIAL, asegurar_admin_inicial
+
+        if asegurar_admin_inicial(settings):
+            logger.warning("usuario_admin_inicial_creado", extra={"usuario": ADMIN_INICIAL})
+    except Exception:
+        logger.exception("usuario_admin_inicial_fallido")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

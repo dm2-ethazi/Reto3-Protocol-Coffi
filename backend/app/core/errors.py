@@ -52,6 +52,8 @@ class ErrorCode(StrEnum):
     SNAPSHOT_IN_PROGRESS = "SNAPSHOT_IN_PROGRESS"
     SOURCE_NOT_IMPORTED = "SOURCE_NOT_IMPORTED"
     NOT_FOUND = "NOT_FOUND"
+    USER_ALREADY_EXISTS = "USER_ALREADY_EXISTS"
+    USER_NOT_FOUND = "USER_NOT_FOUND"
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
     HTTP_ERROR = "HTTP_ERROR"
     INTERNAL_ERROR = "INTERNAL_ERROR"
@@ -87,6 +89,8 @@ ERROR_STATUS: dict[ErrorCode, int] = {
     ErrorCode.SNAPSHOT_IN_PROGRESS: 409,
     ErrorCode.SOURCE_NOT_IMPORTED: 409,
     ErrorCode.NOT_FOUND: 404,
+    ErrorCode.USER_ALREADY_EXISTS: 409,
+    ErrorCode.USER_NOT_FOUND: 404,
     ErrorCode.METHOD_NOT_ALLOWED: 405,
     ErrorCode.HTTP_ERROR: 400,
     ErrorCode.INTERNAL_ERROR: 500,
@@ -115,6 +119,8 @@ DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.QUERY_NOT_ALLOWED: "Consulta XML fuera del catálogo Q1–Q6 o sin parámetros",
     ErrorCode.XML_FIELD_READ_ONLY: "Ese campo no se escribe desde la capa XML",
     ErrorCode.NOT_FOUND: "El recurso no existe",
+    ErrorCode.USER_ALREADY_EXISTS: "Ya existe un usuario con ese nombre",
+    ErrorCode.USER_NOT_FOUND: "El usuario no existe",
     ErrorCode.INTERNAL_ERROR: "Error interno",
 }
 
@@ -279,6 +285,20 @@ class XmlFieldReadOnlyError(AnuarioError):
 
     code = ErrorCode.XML_FIELD_READ_ONLY
     status_code = 409
+
+
+class UserAlreadyExistsError(AnuarioError):
+    """409 USER_ALREADY_EXISTS: el nombre de usuario ya está registrado."""
+
+    code = ErrorCode.USER_ALREADY_EXISTS
+    status_code = 409
+
+
+class UserNotFoundError(AnuarioError):
+    """404 USER_NOT_FOUND: el usuario indicado no existe."""
+
+    code = ErrorCode.USER_NOT_FOUND
+    status_code = 404
 
 
 class PersistenceRunNotFoundError(AnuarioError):
