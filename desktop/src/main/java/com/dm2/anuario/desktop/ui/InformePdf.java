@@ -57,9 +57,6 @@ final class InformePdf {
     /** Plantilla de una casa o un patrónus: portada y una página por personaje. */
     private static final String GRUPO = "/reports/informe-grupo.jrxml";
 
-    /** Clave del texto que se pone cuando un dato falta. */
-    private static final String VACIO = "—";
-
     /** Plantillas compiladas: compilar cuesta y no cambian entre descargas. */
     private static final Map<String, JasperReport> TEMPLATES = new HashMap<>();
 
@@ -139,7 +136,7 @@ final class InformePdf {
             return casa;
         }
 
-        /** Especie, o una raya si falta. */
+        /** Especie, o el aviso de que se desconoce. */
         public String getEspecie() {
             return especie;
         }
@@ -238,8 +235,8 @@ final class InformePdf {
     }
 
     /**
-     * Convierte una ficha de la aplicación en una ficha del informe: traduce los textos, cambia los
-     * vacíos por una raya y comprueba que el retrato se puede leer.
+     * Convierte una ficha de la aplicación en una ficha del informe: traduce los textos, escribe el
+     * aviso de dato desconocido en los vacíos y comprueba que el retrato se puede leer.
      *
      * @param character ficha con los datos del servidor
      * @param i18n idioma activo
@@ -248,21 +245,22 @@ final class InformePdf {
     static Ficha of(Character character, I18n i18n, byte[] retrato) {
         String resena = character.resena == null || character.resena.isBlank()
                 ? i18n.t("ficha.noReview") : character.resena.trim();
+        String ubicacion = FichaFormat.location(character);
         return new Ficha(
-                dash(character.nombre),
+                missing(character.nombre, i18n),
                 i18n.house(character.casa),
-                dash(character.especie),
-                dash(genero(character.genero, i18n)),
+                missing(character.especie, i18n),
+                missing(genero(character.genero, i18n), i18n),
                 i18n.role(character.rol),
-                dash(patronus(character.patronus, i18n)),
-                dash(bullets(character.alias)),
-                dash(bullets(FichaFormat.wands(character, i18n))),
-                dash(FichaFormat.location(character)),
-                dash(FichaFormat.birth(character)),
-                dash(FichaFormat.death(character, i18n)),
-                dash(bullets(character.familia)),
-                dash(bullets(character.puestos)),
-                dash(bullets(character.titulos)),
+                missing(patronus(character.patronus, i18n), i18n),
+                missing(bullets(character.alias), i18n),
+                missing(bullets(FichaFormat.wands(character, i18n)), i18n),
+                ubicacion.isBlank() ? i18n.t("ficha.noPlace") : ubicacion.trim(),
+                missing(FichaFormat.birth(character), i18n),
+                missing(FichaFormat.death(character, i18n), i18n),
+                missing(bullets(character.familia), i18n),
+                missing(bullets(character.puestos), i18n),
+                missing(bullets(character.titulos), i18n),
                 resena,
                 pastilla(character.casa, 112, 21),
                 pastilla(character.casa, 100, 19),
@@ -601,8 +599,8 @@ final class InformePdf {
         return text.toString();
     }
 
-    /** Un dato que falta se ve como una raya, nunca como un hueco. */
-    private static String dash(String value) {
-        return value == null || value.isBlank() ? VACIO : value.trim();
+    /** Un dato que falta se dice con palabras, nunca con una raya suelta. */
+    private static String missing(String value, I18n i18n) {
+        return value == null || value.isBlank() ? i18n.t("ficha.unknown") : value.trim();
     }
 }

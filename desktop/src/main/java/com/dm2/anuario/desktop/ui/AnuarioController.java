@@ -170,7 +170,8 @@ public final class AnuarioController extends BaseController implements RoutedScr
         bindColumn(colCasa, c -> i18n.house(c.casa));
         // Sin rol asignado se dice «sin rol», igual que en la ficha: la raya ocultaba el dato.
         bindColumn(colRol, c -> i18n.role(c.rol));
-        bindColumn(colEspecie, c -> Ui.orDash(c.especie));
+        bindColumn(colEspecie, c -> c.especie == null || c.especie.isBlank()
+                ? i18n.t("ficha.unknown") : c.especie);
         bindColumn(colActualizado, c -> updated(c.actualizadoEn));
 
         // Todas las columnas ofrecen orden: casa, rol y especie lo resuelve el escritorio.
@@ -634,10 +635,10 @@ public final class AnuarioController extends BaseController implements RoutedScr
         }
     }
 
-    /** Fecha y hora de la tabla en formato dd/MM/yyyy HH:mm; sin fecha legible, una raya. */
+    /** Fecha y hora de la tabla en formato dd/MM/yyyy HH:mm; sin fecha legible, «desconocido». */
     private String updated(String value) {
         String text = FichaFormat.updated(value);
-        return text.isEmpty() ? "—" : text;
+        return text.isEmpty() ? i18n.t("ficha.unknown") : text;
     }
 
     /**
