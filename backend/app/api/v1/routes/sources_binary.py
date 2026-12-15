@@ -51,6 +51,8 @@ _COMUNES: dict[int | str, dict[str, object]] = {
     responses=_COMUNES,
 )
 def listar_medios(medios: Medios) -> list[Medio]:
+    """Lista los metadatos de todos los medios publicados; los bytes no viajan."""
+
     return medios.todos()
 
 
@@ -62,6 +64,8 @@ def listar_medios(medios: Medios) -> list[Medio]:
     responses=_COMUNES,
 )
 def medios_de_personaje(slug: SlugPath, medios: Medios) -> list[Medio]:
+    """Metadatos de los medios del personaje; 404 si no existe."""
+
     return medios.medios(slug)
 
 
@@ -86,6 +90,8 @@ def publicar_subida(
     medios: Medios,
     conexion: ConexionDep,
 ) -> ResultadoRetrato | ResultadoVideo:
+    """Cierra la sesión, confirma el medio y devuelve retrato o vídeo según el contenido."""
+
     resultado = medios.cerrar_sesion(cierre.subida_id, slug)
     conexion.commit()
     if isinstance(resultado, ResultadoRetrato):
@@ -108,6 +114,8 @@ def borrar_medio(
     medios: Medios,
     conexion: ConexionDep,
 ) -> Response:
+    """Borra la fila y los ficheros del medio; 404 MEDIA_NOT_FOUND si no existe."""
+
     medios.borrar(slug, tipo)
     conexion.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
