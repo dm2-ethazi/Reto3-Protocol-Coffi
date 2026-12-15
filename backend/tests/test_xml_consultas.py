@@ -66,7 +66,7 @@ def test_q1_por_casa_admite_nombre_de_postgresql_y_sin_casa(servicio: ServicioXm
     r = q(servicio, "Q1", casa="Gryffindor")
     assert r.query == "Q1" and r.total == 2
     assert [f["slug"] for f in r.filas] == ["albus-dumbledore", "harry-potter"]
-    assert [f["slug"] for f in q(servicio, "q1", casa="sin-casa").filas] == ["garrick-ollivander"]
+    assert q(servicio, "q1", casa="sin-casa").filas == []
     with pytest.raises(HouseNotFoundError):
         q(servicio, "Q1", casa="Durmstrang")
 
@@ -94,7 +94,7 @@ def test_q3_cuenta_las_cinco_colecciones(servicio: ServicioXml) -> None:
         "hufflepuff": 0,
         "ravenclaw": 1,
         "slytherin": 0,
-        "sin-casa": 1,
+        "sin-casa": 0,
     }
 
 

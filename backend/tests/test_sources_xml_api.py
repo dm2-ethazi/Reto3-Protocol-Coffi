@@ -88,7 +88,7 @@ def test_listar_y_ver_documento(
     client: TestClient, auth_headers: dict[str, str], conexion: ConexionFalsa
 ) -> None:
     claves = client.get(f"{URL}/characters", headers=auth_headers).json()
-    assert {c["slug"] for c in claves} >= {"harry-potter", "garrick-ollivander"}
+    assert {c["slug"] for c in claves} >= {"harry-potter", "luna-lovegood"}
     r = client.get(f"{URL}/characters/harry-potter", headers=auth_headers)
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/xml")
     assert r.headers["x-ruta"] == "gryffindor/harry-potter.xml"

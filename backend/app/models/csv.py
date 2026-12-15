@@ -114,6 +114,7 @@ class FichaCsv(BaseModel):
     vivo: bool | None = None
     alias: Annotated[list[str], BeforeValidator(limpiar_lista)] = Field(default_factory=list)
     varita: Varita | None = None
+    varitas: str | None = None
     ubicacion: Ubicacion | None = None
     retrato_ref: str | None = None
     video_ref: str | None = None
