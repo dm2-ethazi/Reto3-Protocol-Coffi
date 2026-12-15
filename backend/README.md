@@ -32,6 +32,30 @@ escribe en el log. Si `API_USERS` está vacío, la ruta responde 401 y todo sigu
 funcionando con `API_TOKENS`. El hash lleva `$`: si el `.env` lo lee Docker Compose,
 pon el JSON entre comillas simples (`API_USERS='{…}'`) para que no se interpole.
 
+## Defensas contra el abuso (`§6.1`)
+
+Dos middlewares en `app/core/defensas.py` cortan el abuso antes de llegar a la lógica:
+
+| Defensa | Por defecto | Respuesta | Variable |
+|---|---|---|---|
+| Peticiones por cliente autenticado | 600 por minuto | `429 RATE_LIMITED` con `Retry-After` | `API_RATE_LIMIT_REQUESTS` |
+| Peticiones por IP sin token | 120 por minuto | `429 RATE_LIMITED` con `Retry-After` | `API_RATE_LIMIT_ANONYMOUS` |
+| Canjes de `/auth/token` por IP | 10 por minuto | `429 RATE_LIMITED` | `API_RATE_LIMIT_AUTH_REQUESTS` |
+| Ventana del contador | 60 s | — | `API_RATE_LIMIT_WINDOW_S` |
+| Cuerpo en rutas JSON | 1 MB | `413 PAYLOAD_TOO_LARGE` | `API_MAX_BODY_BYTES` |
+| Cuerpo en rutas de medios | 16 MB | `413 PAYLOAD_TOO_LARGE` | `API_MAX_BODY_MEDIA_BYTES` |
+
+El contador va por cliente autenticado (hash del token) o por IP si no hay token, así que
+un cliente no gasta la cuota de otro. El cliente con token tiene más cuota porque el móvil
+pide un retrato por personaje: 25 por página y varias páginas por minuto. `/health` no gasta cuota, para que el sondeo del
+contenedor no bloquee la API. El cuerpo se comprueba por `Content-Length` y también
+al contar los bytes recibidos, así que un cliente con `chunked` tampoco cuela un cuerpo
+grande. El mapa de contadores está acotado: las ventanas caducadas se purgan y, por
+encima de 20 000 clientes distintos, se vacía.
+
+La cuota es por proceso. El despliegue actual arranca un solo uvicorn, así que la cuota
+es la del servicio; con varios workers habría una cuota por worker.
+
 ## Rutas
 
 | Método | Ruta | Token | Respuesta |
@@ -134,6 +158,9 @@ feather») se aplana a `varita`; la longitud se convierte de pulgadas a cm. Se a
 el `attributes.wand` anidado antiguo. Nulos y cadenas vacías son NULL, alias sin vacíos
 ni duplicados, NFC con trim y `vivo` derivado de `died` (vacío = desconocido). Se
 descarta el personaje sin `id`, sin nombre o con una casa fuera del catálogo.
+- Las listas tienen tope: **3 alias**, **5 familiares** y **3 puestos**. Se conservan los
+primeros y el resto no se guarda. El límite se aplica al importar, al editar (POST, PATCH,
+PUT y Q4) y en el XSD; la migración `012` recorta los alias ya guardados.
 - `descripcion` no se lee de la fuente: es editorial (contrato §4.2.1) y el UPSERT no
 la toca. La columna, la API y el CSV la conservan.
 - `INSERT … ON CONFLICT (potterdb_id) DO UPDATE` con `CASE WHEN 'campo' = ANY(campos_editados)`
@@ -196,8 +223,9 @@ Un documento por personaje en la base `anuario`, en la colección de su casa:
 ### XSD
 
 `schemas/anuario.xsd` exige: slug en minúsculas y guiones; `potterdb-id` e `import-id`
-como UUID; textos de una línea sin espacios en los extremos; reseña de 1 a 4000 caracteres; alias
-sin duplicados (`xs:unique`); `control` obligatorio con como mucho una marca por campo, y la marca
+como UUID; textos de una línea sin espacios en los extremos; reseña de 1 a 4000 caracteres; como
+mucho 3 alias, 5 familiares y 3 puestos; alias sin duplicados (`xs:unique`); `control` obligatorio
+con como mucho una marca por campo, y la marca
 solo sobre `nacimiento`, `muerte`, `familia`, `puestos` o `titulos`. Un elemento `casa` dentro del
 documento no valida. La colección se comprueba en el repositorio contra la lista cerrada.
 

@@ -20,7 +20,7 @@ from app.core.errors import (
     ValidationFailedError,
     XmlFieldReadOnlyError,
 )
-from app.core.limpieza import vivo_de
+from app.core.limpieza import MAX_FAMILIA, MAX_PUESTOS, vivo_de
 from app.models.documento import (
     CAMPOS_DOCUMENTALES,
     CAMPOS_FUENTE_XML,
@@ -68,6 +68,9 @@ CATALOGO: Final[dict[str, tuple[str, tuple[str, ...]]]] = {
 
 _LISTAS: Final[frozenset[str]] = frozenset({"familia", "puestos", "titulos"})
 
+#: Tope de elementos de cada lista: la ficha no publica más y el XML no crece sin fin.
+_LIMITES_LISTA: Final[dict[str, int]] = {"familia": MAX_FAMILIA, "puestos": MAX_PUESTOS}
+
 
 class ProyeccionVivo(Protocol):
     """Quien guarda `vivo` (PostgreSQL): la escritura XML solo recalcula esa columna."""
@@ -90,7 +93,9 @@ def _valor_campo(campo: str, valor: Any) -> str | list[str] | None:
     """Limpia un campo documental como la importación (§4.2): NFC, trim, sin vacíos."""
 
     if campo in _LISTAS:
-        return limpiar_lista(valor)
+        limpia = limpiar_lista(valor)
+        tope = _LIMITES_LISTA.get(campo)
+        return limpia[:tope] if tope is not None else limpia
     if campo == "resena":
         if valor is None:
             return None

@@ -79,6 +79,13 @@ class Settings(BaseSettings):
     media_max_lado_px: int = 2048
     video_max_s: int = 60
     upload_chunk_bytes: int = 5 * 1024 * 1024
+    #: Defensas (§6.1): cuota por cliente e IP, y tope de cuerpo por ruta.
+    api_rate_limit_requests: int = 600
+    api_rate_limit_anonymous: int = 120
+    api_rate_limit_auth_requests: int = 10
+    api_rate_limit_window_s: float = 60.0
+    api_max_body_bytes: int = 1024 * 1024
+    api_max_body_media_bytes: int = 16 * 1024 * 1024
 
     @field_validator("api_users", mode="before")
     @classmethod

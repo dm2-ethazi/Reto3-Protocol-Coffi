@@ -171,6 +171,17 @@ def test_alias_limpia_vacios_duplicados_y_espacios() -> None:
     assert normalizada.alias == ["The Boy"]
 
 
+def test_alias_como_mucho_tres() -> None:
+    recurso = {
+        "id": "abc",
+        "attributes": {"name": "X", "alias_names": ["Uno", "Dos", "Tres", "Cuatro", "Cinco"]},
+    }
+    normalizada = Normalizador().ficha(recurso)
+
+    assert normalizada is not None
+    assert normalizada.alias == ["Uno", "Dos", "Tres"]
+
+
 def test_rol_y_descripcion_nunca_vienen_de_la_fuente() -> None:
     recurso = {
         "id": "abc",

@@ -8,7 +8,7 @@ import pytest
 from lxml import etree
 
 from app.core.errors import HouseNotFoundError, XmlValidationFailedError
-from app.models.documento import CampoControl, DocumentoPersonaje
+from app.models.documento import CampoControl, DocumentoPersonaje, EdicionDocumental
 from app.repositories.xml_documento import (
     a_xml,
     coleccion_de,
@@ -53,6 +53,30 @@ def test_ida_y_vuelta_y_valido_contra_el_xsd() -> None:
     assert desde_xml(xml) == documento
     assert 'actualizado-en="2026-11-27T08:00:00Z"' in xml
     assert '<campo nombre="familia" editado="true" actualizado_en="2026-11-27T08:00:00Z" />' in xml
+
+
+def test_listas_se_recortan_a_su_tope() -> None:
+    documento = _doc(
+        alias=["Uno", "Dos", "Tres", "Cuatro"],
+        familia=[f"Familiar {n}" for n in range(8)],
+        puestos=[f"Puesto {n}" for n in range(6)],
+    )
+
+    assert documento.alias == ["Uno", "Dos", "Tres"]
+    assert documento.familia == [f"Familiar {n}" for n in range(5)]
+    assert documento.puestos == [f"Puesto {n}" for n in range(3)]
+    assert _valida(a_xml(documento)), XSD.error_log
+
+
+def test_edicion_documental_recorta_familia_y_puestos() -> None:
+    edicion = EdicionDocumental(
+        familia=[f"Familiar {n}" for n in range(7)],
+        puestos=[f"Puesto {n}" for n in range(5)],
+    )
+
+    assert edicion.familia == [f"Familiar {n}" for n in range(5)]
+    assert edicion.puestos == [f"Puesto {n}" for n in range(3)]
+    assert EdicionDocumental(familia=None).familia is None
 
 
 def test_documento_minimo_valido() -> None:

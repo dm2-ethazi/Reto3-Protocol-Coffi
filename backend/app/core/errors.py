@@ -37,6 +37,8 @@ class ErrorCode(StrEnum):
     PERSISTENCE_INCOMPLETE = "PERSISTENCE_INCOMPLETE"
     DB_INTEGRITY_ERROR = "DB_INTEGRITY_ERROR"
     MEDIA_TOO_LARGE = "MEDIA_TOO_LARGE"
+    PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE"
+    RATE_LIMITED = "RATE_LIMITED"
     MEDIA_TYPE_UNSUPPORTED = "MEDIA_TYPE_UNSUPPORTED"
     XML_VALIDATION_FAILED = "XML_VALIDATION_FAILED"
     VIDEO_TOO_LONG = "VIDEO_TOO_LONG"
@@ -70,6 +72,8 @@ ERROR_STATUS: dict[ErrorCode, int] = {
     ErrorCode.PERSISTENCE_INCOMPLETE: 409,
     ErrorCode.DB_INTEGRITY_ERROR: 409,
     ErrorCode.MEDIA_TOO_LARGE: 413,
+    ErrorCode.PAYLOAD_TOO_LARGE: 413,
+    ErrorCode.RATE_LIMITED: 429,
     ErrorCode.MEDIA_TYPE_UNSUPPORTED: 415,
     ErrorCode.XML_VALIDATION_FAILED: 422,
     ErrorCode.VIDEO_TOO_LONG: 422,
@@ -95,6 +99,10 @@ DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.CHARACTER_NOT_FOUND: "El personaje no existe",
     ErrorCode.DB_INTEGRITY_ERROR: "La operación rompe una restricción de la base de datos",
     ErrorCode.SOURCE_NOT_IMPORTED: "No hay una importación previa",
+    ErrorCode.PAYLOAD_TOO_LARGE: "El cuerpo de la petición es demasiado grande para esta ruta",
+    ErrorCode.RATE_LIMITED: (
+        "Demasiadas peticiones seguidas; espera unos segundos y vuelve a intentarlo"
+    ),
     ErrorCode.IMPORT_IN_PROGRESS: "Ya hay una importación en curso",
     ErrorCode.POTTERDB_UNAVAILABLE: ("PotterDB no responde o devuelve un JSON inesperado"),
     ErrorCode.SLUG_ALREADY_EXISTS: "Ya existe un personaje con ese slug",

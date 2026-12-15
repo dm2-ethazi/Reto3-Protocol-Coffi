@@ -18,6 +18,7 @@ e índices viven en SQL explícito y se aplican con migraciones numeradas.
 | `009_busqueda_alias.sql` | `f_busqueda_alias()`: alias sin notas ni nombres prestados |
 | `010_busqueda_nombre_propio.sql` | `f_nombre_propio()` y `f_busqueda_nombre()` |
 | `011_listado_personajes.sql` | el listado y `/houses` usan `f_nombre_propio()`; admite «the» en nombres cortos |
+| `012_topes_listas.sql` | recorta `alias` a tres; familia (5) y puestos (3) se ajustan en BaseX |
 
 El issue pide «`001_tipos` … `004_casas`», pero `personaje.import_id` tiene FK a `importacion` y
 `medio.slug` a `personaje.slug`: el orden lo manda la dependencia, no la numeración del enunciado.
@@ -34,6 +35,27 @@ Con un cliente `psql` en el equipo:
 
 ```bash
 DATABASE_URL=postgresql://anuario:clave@127.0.0.1:5432/anuario bash sql/apply.sh
+```
+
+### Mantenimiento de las listas del XML
+
+`familia` admite cinco miembros, `puestos` tres y `alias` tres. El importador y los
+modelos ya cortan al escribir. Para recortar los documentos que ya existen, esta XQuery
+borra los nodos que sobran y los contenedores que quedan vacíos:
+
+```xquery
+for $p in collection('anuario')/personaje[
+  count(alias) > 3 or count(familia/miembro) > 5 or count(puestos/puesto) > 3
+]
+return copy $c := $p
+modify (
+  delete node $c/alias[position() > 3],
+  delete node $c/familia/miembro[position() > 5],
+  delete node $c/puestos/puesto[position() > 3],
+  delete node $c/familia[empty(miembro)],
+  delete node $c/puestos[empty(puesto)]
+)
+return db:put('anuario', $c, db:path($p))
 ```
 
 Cada fichero se ejecuta con `--single-transaction`: la migración y su fila en `migracion` entran

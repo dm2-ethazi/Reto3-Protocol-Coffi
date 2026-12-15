@@ -17,8 +17,10 @@ from typing import Any, Final
 
 from app.core.limpieza import (
     CASAS,
+    MAX_ALIASES,
     MAX_MADERA,
     MAX_NOMBRE,
+    limitar,
     url_imagen,
     vivo_de,
 )
@@ -382,7 +384,7 @@ class Normalizador:
             casa=casa,
             patronus=limpiar_texto(attributes.get("patronus")),
             vivo=vivo_de(attributes.get("died")),
-            alias=limpiar_lista(attributes.get("alias_names")),
+            alias=limitar(limpiar_lista(attributes.get("alias_names")), MAX_ALIASES),
             varita=_varita(attributes),
             retrato_url=url_imagen(attributes.get("image")),
         )
