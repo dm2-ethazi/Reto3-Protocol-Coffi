@@ -62,6 +62,9 @@ public final class Character {
     /** Longitud de la varita en centímetros. */
     public Double varitaCm;
 
+    /** Varitas ya formateadas para la ficha; una línea por varita. */
+    public List<String> varitas = new ArrayList<>();
+
     /** Latitud del lugar asociado. */
     public Double latitud;
 
@@ -107,6 +110,12 @@ public final class Character {
     /** Fecha de muerte del documento. */
     public String muerte;
 
+    /** Lugar de nacimiento, si la API lo manda aparte. */
+    public String lugarNacimiento;
+
+    /** {@code true} si el personaje es inmortal; {@code null} si no se sabe. */
+    public Boolean inmortal;
+
     /** Familiares del documento. */
     public List<String> familia = new ArrayList<>();
 
@@ -141,7 +150,11 @@ public final class Character {
         if (varitaCm != null) {
             partes.add(varitaCm + " cm");
         }
-        return String.join(" · ", partes);
+        String texto = String.join(" · ", partes);
+        if (!texto.isBlank()) {
+            return texto;
+        }
+        return varitas == null || varitas.isEmpty() ? "" : varitas.get(0);
     }
 
     /**
@@ -175,18 +188,8 @@ public final class Character {
         c.borradoEn = text(node, "borrado_en", "borradoEn");
         c.camposEditados = editados(node.get("campos_editados"));
 
-        // Varita y ubicación: el servidor las manda anidadas, pero algunas respuestas las aplanan.
-        JsonNode varita = node.get("varita");
-        if (varita != null && varita.isObject()) {
-            c.varitaMadera = text(varita, "madera", "wood");
-            c.varitaNucleo = text(varita, "nucleo", "core");
-            // El servidor manda longitud_cm; «cm» y «length» son los nombres de la fuente.
-            c.varitaCm = decimal(varita, "longitud_cm", "cm", "length");
-        } else {
-            c.varitaMadera = text(node, "varita_madera");
-            c.varitaNucleo = text(node, "varita_nucleo");
-            c.varitaCm = decimal(node, "varita_longitud_cm", "varita_cm");
-        }
+        // Varita (una o varias) y ubicación: el servidor las manda anidadas o aplanadas.
+        readWands(node, c);
 
         JsonNode ubicacion = node.get("ubicacion");
         if (ubicacion != null && ubicacion.isObject()) {
@@ -206,6 +209,16 @@ public final class Character {
         JsonNode origenDocumental = documental != null ? documental : node;
         c.nacimiento = text(origenDocumental, "nacimiento", "born");
         c.muerte = text(origenDocumental, "muerte", "died");
+        c.lugarNacimiento = text(origenDocumental, "lugar_nacimiento", "lugarNacimiento",
+                "birthplace", "birth_place", "place_of_birth");
+        if (c.lugarNacimiento == null) {
+            c.lugarNacimiento = text(node, "lugar_nacimiento", "lugarNacimiento",
+                    "birthplace", "birth_place", "place_of_birth");
+        }
+        c.inmortal = bool(origenDocumental, "inmortal", "immortal");
+        if (c.inmortal == null) {
+            c.inmortal = bool(node, "inmortal", "immortal");
+        }
         c.familia = strings(origenDocumental.get("familia"));
         c.puestos = strings(origenDocumental.get("puestos"));
         c.titulos = strings(origenDocumental.get("titulos"));
@@ -394,12 +407,108 @@ public final class Character {
         if (text == null || text.isBlank()) {
             return values;
         }
-        for (String part : text.split("\\s*\\|\\s*|\\s*;\\s*")) {
+        for (String part : text.split("\\s*\\|\\s*|\\s*;\\s*|\\r?\\n")) {
             if (!part.isBlank()) {
                 values.add(part.trim());
             }
         }
         return values;
+    }
+
+    /** Lee una varita suelta o una lista de varitas (objetos o textos). */
+    private static void readWands(JsonNode node, Character c) {
+        List<String> lines = new ArrayList<>();
+        JsonNode source = wandSource(node);
+        if (source != null) {
+            if (source.isArray()) {
+                boolean legacy = false;
+                for (JsonNode item : source) {
+                    if (item == null || item.isNull()) {
+                        continue;
+                    }
+                    if (item.isObject()) {
+                        String line = wandLine(item);
+                        if (!line.isBlank()) {
+                            lines.add(line);
+                            if (!legacy) {
+                                applyWand(item, c);
+                                legacy = true;
+                            }
+                        }
+                    } else if (item.isValueNode()) {
+                        String line = item.asText();
+                        if (line != null && !line.isBlank()) {
+                            lines.add(line.trim());
+                        }
+                    }
+                }
+            } else if (source.isObject()) {
+                String line = wandLine(source);
+                if (!line.isBlank()) {
+                    lines.add(line);
+                    applyWand(source, c);
+                }
+            } else if (source.isValueNode()) {
+                String line = source.asText();
+                if (line != null && !line.isBlank()) {
+                    lines.add(line.trim());
+                }
+            }
+        }
+        if (lines.isEmpty()) {
+            c.varitaMadera = text(node, "varita_madera");
+            c.varitaNucleo = text(node, "varita_nucleo");
+            c.varitaCm = decimal(node, "varita_longitud_cm", "varita_cm");
+            String legacy = c.varitaTexto();
+            if (!legacy.isBlank()) {
+                lines.add(legacy);
+            }
+        }
+        c.varitas = lines;
+    }
+
+    /** Primer campo con varitas: la lista nueva, la de la fuente o la varita antigua. */
+    private static JsonNode wandSource(JsonNode node) {
+        for (String name : new String[] {"varitas", "wands", "varita"}) {
+            JsonNode value = node.get(name);
+            if (hasWandData(value)) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasWandData(JsonNode value) {
+        if (value == null || value.isNull()) {
+            return false;
+        }
+        if (value.isArray() || value.isObject()) {
+            return value.size() > 0;
+        }
+        return value.isValueNode() && !value.asText().isBlank();
+    }
+
+    private static void applyWand(JsonNode node, Character c) {
+        c.varitaMadera = text(node, "madera", "wood");
+        c.varitaNucleo = text(node, "nucleo", "core");
+        c.varitaCm = decimal(node, "longitud_cm", "cm", "length");
+    }
+
+    private static String wandLine(JsonNode node) {
+        List<String> parts = new ArrayList<>();
+        String madera = text(node, "madera", "wood");
+        String nucleo = text(node, "nucleo", "core");
+        Double cm = decimal(node, "longitud_cm", "cm", "length");
+        if (notBlank(madera)) {
+            parts.add(madera);
+        }
+        if (notBlank(nucleo)) {
+            parts.add(nucleo);
+        }
+        if (cm != null) {
+            parts.add(cm + " cm");
+        }
+        return String.join(" · ", parts);
     }
 
     /** Copia para el editor: evita que Cancelar deje el modelo de la tabla a medias. */
@@ -419,6 +528,7 @@ public final class Character {
         c.varitaMadera = varitaMadera;
         c.varitaNucleo = varitaNucleo;
         c.varitaCm = varitaCm;
+        c.varitas = new ArrayList<>(varitas);
         c.latitud = latitud;
         c.longitud = longitud;
         c.nombreLugar = nombreLugar;
@@ -434,6 +544,8 @@ public final class Character {
         c.camposEditados = new ArrayList<>(camposEditados);
         c.nacimiento = nacimiento;
         c.muerte = muerte;
+        c.lugarNacimiento = lugarNacimiento;
+        c.inmortal = inmortal;
         c.familia = new ArrayList<>(familia);
         c.puestos = new ArrayList<>(puestos);
         c.titulos = new ArrayList<>(titulos);

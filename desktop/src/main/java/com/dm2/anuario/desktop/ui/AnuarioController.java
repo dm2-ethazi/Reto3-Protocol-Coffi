@@ -63,6 +63,9 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** Tope de páginas al traer la lista completa para los filtros que la API no admite. */
     private static final int MAX_FULL_PAGES = 100;
 
+    /** Columnas que la API no ordena: se ordenan en el escritorio con la lista completa. */
+    private static final Set<String> LOCAL_SORTS = Set.of("casa", "rol", "especie");
+
     /**
      * Patrónus reales de la saga, por nombre normalizado. Un valor de la base de datos solo cuenta
      * si coincide entero con uno de estos; si mezcla dos animales o no es un animal, se descarta.
@@ -183,10 +186,10 @@ public final class AnuarioController extends BaseController implements RoutedScr
         bindColumn(colEspecie, c -> Ui.orDash(c.especie));
         bindColumn(colActualizado, c -> updated(c.actualizadoEn));
 
-        // La API solo ordena por nombre, slug y fecha: esas tres columnas no ofrecen orden.
-        colCasa.setSortable(false);
-        colRol.setSortable(false);
-        colEspecie.setSortable(false);
+        // Todas las columnas ofrecen orden: casa, rol y especie lo resuelve el escritorio.
+        colCasa.setSortable(true);
+        colRol.setSortable(true);
+        colEspecie.setSortable(true);
         colNombre.setCellFactory(column -> new javafx.scene.control.TableCell<>() {
             /** Muestra el nombre completo al pasar el ratón por encima. */
             @Override
@@ -668,20 +671,10 @@ public final class AnuarioController extends BaseController implements RoutedScr
         }
     }
 
-    /** Fecha de la tabla en formato corto del idioma activo; sin fecha legible, una raya. */
+    /** Fecha y hora de la tabla en formato dd/MM/yyyy HH:mm; sin fecha legible, una raya. */
     private String updated(String value) {
-        if (value == null || value.isBlank()) {
-            return "—";
-        }
-        try {
-            java.time.OffsetDateTime moment = java.time.OffsetDateTime.parse(value);
-            return java.time.format.DateTimeFormatter
-                    .ofLocalizedDate(java.time.format.FormatStyle.SHORT)
-                    .withLocale(java.util.Locale.of(i18n.language()))
-                    .format(moment);
-        } catch (java.time.format.DateTimeParseException ignored) {
-            return "—";
-        }
+        String text = FichaFormat.updated(value);
+        return text.isEmpty() ? "—" : text;
     }
 
     /**
@@ -703,12 +696,22 @@ public final class AnuarioController extends BaseController implements RoutedScr
         }
     }
 
+    /** Orden pedido sobre una columna que la API no sabe ordenar. */
+    private boolean localSort() {
+        String sort = sortParameter();
+        if (sort == null) {
+            return false;
+        }
+        String id = sort.startsWith("-") ? sort.substring(1) : sort;
+        return LOCAL_SORTS.contains(id);
+    }
+
     /**
      * El servidor solo filtra por texto, casa y rol. Los demás grupos, «Otros» y «Sin casa» se
      * resuelven en el escritorio con la lista completa.
      */
     private boolean localMode() {
-        if (NO_HOUSE.equals(selectedHouse) || activeDate != null) {
+        if (NO_HOUSE.equals(selectedHouse) || activeDate != null || localSort()) {
             return true;
         }
         if (!activeValue(FilterType.GENDER).isEmpty()
@@ -760,7 +763,8 @@ public final class AnuarioController extends BaseController implements RoutedScr
             loadPending();
             return;
         }
-        Async.run(() -> fetchAll(searchText(), houseParameter(), serverRole(), sort), rows -> {
+        String serverSort = localSort() ? null : sort;
+        Async.run(() -> fetchAll(searchText(), houseParameter(), serverRole(), serverSort), rows -> {
             busy = false;
             setBusy(false);
             fullRows = rows;
@@ -841,7 +845,23 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** Aplica los filtros locales sobre la lista completa y pagina el resultado. */
     private void applyLocal() {
         placeholder(i18n.t("anuario.empty"));
-        List<Character> rows = fullRows.stream().filter(this::matches).toList();
+        List<Character> rows = new ArrayList<>(fullRows.stream().filter(this::matches).toList());
+        String sort = sortParameter();
+        if (sort != null) {
+            String id = sort.startsWith("-") ? sort.substring(1) : sort;
+            if (LOCAL_SORTS.contains(id)) {
+                boolean descending = sort.startsWith("-");
+                Collator collator = Collator.getInstance(Locale.of(i18n.language()));
+                collator.setStrength(Collator.PRIMARY);
+                rows.sort((first, second) -> {
+                    int result = collator.compare(sortValue(id, first), sortValue(id, second));
+                    if (result == 0) {
+                        result = collator.compare(nameValue(first), nameValue(second));
+                    }
+                    return descending ? -result : result;
+                });
+            }
+        }
         total = rows.size();
         pages = Math.max(1, (int) Math.ceil((double) total / size));
         page = Math.min(Math.max(1, page), pages);
@@ -853,6 +873,21 @@ public final class AnuarioController extends BaseController implements RoutedScr
             pageLabel.setText(i18n.t("anuario.noHouseOnly", total));
         }
         table.getSelectionModel().clearSelection();
+    }
+
+    /** Valor visible de una columna para ordenar en el escritorio. */
+    private String sortValue(String column, Character character) {
+        return switch (column) {
+            case "casa" -> i18n.house(character.casa);
+            case "rol" -> i18n.role(character.rol);
+            case "especie" -> character.especie == null ? "" : character.especie.trim();
+            default -> nameValue(character);
+        };
+    }
+
+    /** Nombre para desempatar; vacío si no hay nombre. */
+    private String nameValue(Character character) {
+        return character.nombre == null ? "" : character.nombre;
     }
 
     /** Contadores y botones de paginación con la página que se está viendo. */

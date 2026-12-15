@@ -131,6 +131,10 @@
     -fx-text-fill: #F2EDE3;
 }
 
+.ficha-edited {
+    -fx-text-fill: #C9BFA8;
+}
+
 .back-button {
     -fx-background-color: #264C3B;
     -fx-border-color: #B08D57;
@@ -544,6 +548,14 @@
 
 .dialog-pane .button.primary:hover {
     -fx-background-color: #C6A36C;
+}
+
+.confirm-root {
+    -fx-background-color: #1B2130;
+}
+
+.confirm-header {
+    -fx-background-color: #2C3550;
 }
 
 /* --- Índice de casas (1C) ----------------------------------------------------- */
