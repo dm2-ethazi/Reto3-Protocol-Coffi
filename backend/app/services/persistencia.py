@@ -353,6 +353,13 @@ class ServicioPersistencia:
         for medio in medios:
             slug, tipo, ruta = medio["slug"], medio["tipo"], medio.get("ruta")
             nombre = f"{tipo} de {slug}"
+            # El póster del vídeo también es un fichero propio: si no se cuenta aquí,
+            # verify lo denuncia como huérfano aunque su fila lo referencie.
+            poster = medio.get("poster")
+            if poster:
+                fichero_poster = self._ruta_medio(str(poster))
+                if fichero_poster is not None:
+                    referenciados.add(fichero_poster)
             if not ruta:
                 incidencias.append(
                     Incidencia(tipo="medio_sin_fichero", slug=slug, detalle=f"{nombre}: sin ruta")
@@ -458,11 +465,14 @@ class ServicioPersistencia:
                     detalle=f"{snapshot_id}: entradas dañadas {', '.join(erroneas[:5])}",
                 )
             ]
-        conocidos = {
-            fichero.relative_to(self._media.resolve()).as_posix()
-            for m in medios
-            if m.get("ruta") and (fichero := self._ruta_medio(str(m["ruta"]))) is not None
-        }
+        conocidos: set[str] = set()
+        for medio in medios:
+            # El snapshot guarda también el póster del vídeo, así que su fila cuenta igual.
+            for clave in ("ruta", "poster"):
+                valor = medio.get(clave)
+                fichero = self._ruta_medio(str(valor)) if valor else None
+                if fichero is not None:
+                    conocidos.add(fichero.relative_to(self._media.resolve()).as_posix())
         incidencias = [
             Incidencia(
                 tipo="snapshot_medio_sin_registro",

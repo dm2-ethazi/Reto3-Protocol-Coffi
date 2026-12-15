@@ -20,6 +20,7 @@ from pydantic import (
 
 from app.core.limpieza import (
     CASAS,
+    MAX_ALIASES,
     MAX_CASA,
     MAX_DESCRIPCION,
     MAX_LUGAR,
@@ -27,6 +28,7 @@ from app.core.limpieza import (
     MAX_NOMBRE,
     MAX_ROL,
     MAX_SLUG,
+    limitar,
 )
 from app.core.limpieza import (
     lista as limpiar_lista,
@@ -55,7 +57,9 @@ def _nombre_antes(valor: object) -> object:
 
 
 def _lista_antes(valor: object) -> object:
-    return limpiar_lista(valor) if isinstance(valor, list) else valor
+    """Alias limpios y como mucho tres: la ficha no publica más."""
+
+    return limitar(limpiar_lista(valor), MAX_ALIASES) if isinstance(valor, list) else valor
 
 
 def _rol_antes(valor: object) -> object:
@@ -216,6 +220,14 @@ class PersonajePatch(BaseModel):
         if valor is None:
             return None
         return CASAS.get(valor.casefold(), valor)
+
+    @model_validator(mode="after")
+    def _al_menos_un_campo(self) -> Self:
+        """Un PATCH sin campos no es una modificación: se rechaza con 400."""
+
+        if not self.model_fields_set:
+            raise ValueError("el PATCH no trae ningún campo que cambiar")
+        return self
 
 
 SLUG_PATTERN = _SLUG_PATTERN

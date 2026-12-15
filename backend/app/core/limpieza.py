@@ -60,6 +60,11 @@ MAX_LUGAR: Final[int] = 100
 MAX_ROL: Final[int] = 30
 MAX_CASA: Final[int] = 20
 
+#: Tope de elementos por lista de la ficha: alias, familia y puestos.
+MAX_ALIASES: Final[int] = 3
+MAX_FAMILIA: Final[int] = 5
+MAX_PUESTOS: Final[int] = 3
+
 _ESPACIOS: Final[re.Pattern[str]] = re.compile(r"[ \t\r\f\v]+")
 _SLUG: Final[re.Pattern[str]] = re.compile(r"[^a-z0-9]+")
 _URL: Final[re.Pattern[str]] = re.compile(r"^https?://", re.IGNORECASE)
@@ -114,6 +119,16 @@ def lista(valor: Any) -> list[str]:
             continue
         vistos.setdefault(limpio.casefold(), limpio[:MAX_ALIAS].strip())
     return list(vistos.values())
+
+
+def limitar(valores: list[str], maximo: int) -> list[str]:
+    """Se queda con los primeros `maximo` elementos: el orden de la fuente manda.
+
+    La lista ya viene limpia y sin duplicados; lo que no cabe no se publica en la
+    ficha ni se guarda en el documento XML.
+    """
+
+    return valores[:maximo]
 
 
 def rol(valor: Any) -> str | None:

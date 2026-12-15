@@ -61,20 +61,20 @@
     <xs:complexType>
       <xs:sequence>
         <xs:element name="nombre" type="Linea"/>
-        <xs:element name="alias" type="Linea" minOccurs="0" maxOccurs="50"/>
+        <xs:element name="alias" type="Linea" minOccurs="0" maxOccurs="3"/>
         <xs:element name="nacimiento" type="Linea" minOccurs="0"/>
         <xs:element name="muerte" type="Linea" minOccurs="0"/>
         <xs:element name="familia" minOccurs="0">
           <xs:complexType>
             <xs:sequence>
-              <xs:element name="miembro" type="Linea" maxOccurs="200"/>
+              <xs:element name="miembro" type="Linea" maxOccurs="5"/>
             </xs:sequence>
           </xs:complexType>
         </xs:element>
         <xs:element name="puestos" minOccurs="0">
           <xs:complexType>
             <xs:sequence>
-              <xs:element name="puesto" type="Linea" maxOccurs="200"/>
+              <xs:element name="puesto" type="Linea" maxOccurs="3"/>
             </xs:sequence>
           </xs:complexType>
         </xs:element>

@@ -4,7 +4,9 @@ from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.core.limpieza import MAX_ALIASES, MAX_FAMILIA, MAX_PUESTOS, limitar
 
 # Campos documentales que vienen de PotterDB y pueden llevar marca en control.
 CAMPOS_FUENTE_XML: Final[tuple[str, ...]] = (
@@ -46,6 +48,27 @@ class DocumentoPersonaje(BaseModel):
     resena: str | None = None
     control: list[CampoControl] = Field(default_factory=list)
 
+    @field_validator("alias", mode="before")
+    @classmethod
+    def _alias_cortos(cls, valor: object) -> object:
+        """Como mucho tres alias, como en la ficha de PostgreSQL."""
+
+        return limitar(valor, MAX_ALIASES) if isinstance(valor, list) else valor
+
+    @field_validator("familia", mode="before")
+    @classmethod
+    def _familia_corta(cls, valor: object) -> object:
+        """Como mucho cinco familiares: el documento no crece sin tope."""
+
+        return limitar(valor, MAX_FAMILIA) if isinstance(valor, list) else valor
+
+    @field_validator("puestos", mode="before")
+    @classmethod
+    def _puestos_cortos(cls, valor: object) -> object:
+        """Como mucho tres puestos por personaje."""
+
+        return limitar(valor, MAX_PUESTOS) if isinstance(valor, list) else valor
+
     def editados(self) -> set[str]:
         """Campos documentales que llevan marca de edición manual en `control`."""
 
@@ -70,6 +93,21 @@ class FichaNarrativa(BaseModel):
     familia: list[str] = Field(default_factory=list)
     puestos: list[str] = Field(default_factory=list)
     titulos: list[str] = Field(default_factory=list)
+
+    @field_validator("alias", mode="before")
+    @classmethod
+    def _alias_cortos(cls, valor: object) -> object:
+        return limitar(valor, MAX_ALIASES) if isinstance(valor, list) else valor
+
+    @field_validator("familia", mode="before")
+    @classmethod
+    def _familia_corta(cls, valor: object) -> object:
+        return limitar(valor, MAX_FAMILIA) if isinstance(valor, list) else valor
+
+    @field_validator("puestos", mode="before")
+    @classmethod
+    def _puestos_cortos(cls, valor: object) -> object:
+        return limitar(valor, MAX_PUESTOS) if isinstance(valor, list) else valor
 
 
 class ResultadoNarrativa(BaseModel):
@@ -143,6 +181,20 @@ class EdicionDocumental(BaseModel):
     familia: list[str] | None = Field(default=None, max_length=200)
     puestos: list[str] | None = Field(default=None, max_length=200)
     titulos: list[str] | None = Field(default=None, max_length=200)
+
+    @field_validator("familia", mode="before")
+    @classmethod
+    def _familia_corta(cls, valor: object) -> object:
+        """Un PUT o una Q4 con más familiares conserva solo los cinco primeros."""
+
+        return limitar(valor, MAX_FAMILIA) if isinstance(valor, list) else valor
+
+    @field_validator("puestos", mode="before")
+    @classmethod
+    def _puestos_cortos(cls, valor: object) -> object:
+        """Un PUT o una Q4 con más puestos conserva solo los tres primeros."""
+
+        return limitar(valor, MAX_PUESTOS) if isinstance(valor, list) else valor
 
 
 class AltaDocumental(EdicionDocumental):

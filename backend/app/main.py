@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.health import router as health_router
 from app.api.v1.router import router as v1_router
 from app.core.config import Settings, get_settings
+from app.core.defensas import BodyLimitMiddleware, RateLimitMiddleware
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
@@ -110,6 +111,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         anr1=app.state.snapshot_service, basex=xml_service, postgres=sonda_postgres
     )
 
+    # El orden importa: el contexto se añade el último, así que envuelve a los demás y
+    # registra también las respuestas 429 y 413.
+    app.add_middleware(
+        RateLimitMiddleware,
+        limite=resolved.api_rate_limit_requests,
+        limite_anonimo=resolved.api_rate_limit_anonymous,
+        limite_auth=resolved.api_rate_limit_auth_requests,
+        ventana_s=resolved.api_rate_limit_window_s,
+    )
+    app.add_middleware(
+        BodyLimitMiddleware,
+        limite=resolved.api_max_body_bytes,
+        limite_media=resolved.api_max_body_media_bytes,
+    )
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)
     app.include_router(health_router)

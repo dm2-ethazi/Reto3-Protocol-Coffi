@@ -518,7 +518,10 @@ def test_parchear_varita_nula() -> None:
 def test_parchear_sin_campos_no_escribe() -> None:
     conexion = ConexionFalsa(([fila()], None))
 
-    personaje = RepositorioPostgres(conexion).parchear("harry-potter", PersonajePatch())
+    # La API rechaza un PATCH vacío; el repositorio, si llegara, tampoco debe escribir.
+    personaje = RepositorioPostgres(conexion).parchear(
+        "harry-potter", PersonajePatch.model_construct()
+    )
 
     assert personaje.nombre == "Harry Potter"
     assert len(conexion.cursores) == 1
