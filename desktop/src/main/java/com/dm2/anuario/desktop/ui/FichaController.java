@@ -151,7 +151,8 @@ public final class FichaController extends BaseController implements RoutedScree
     /** Vuelca la ficha en la cabecera, la tabla y la reseña, y pide retrato y vídeo. */
     private void bind(Character value) {
         character = value;
-        nameLabel.setText(Ui.orDash(value.nombre));
+        nameLabel.setText(value.nombre == null || value.nombre.isBlank()
+                ? i18n.t("ficha.unknown") : value.nombre);
         houseLabel.setText(i18n.house(value.casa));
         styleHouse(value.casa);
         roleLabel.setText(i18n.role(value.rol));
