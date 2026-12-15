@@ -31,7 +31,7 @@ def test_clasificar_alumnado_por_su_casa() -> None:
 
 
 def test_clasificar_resto_sin_casa_ni_plantilla() -> None:
-    assert clasificar({"house": None, "jobs": ["Author"]}) == "resto"
+    assert clasificar({"house": None, "jobs": ["Author"]}) is None
 
 
 def test_roles_de_evidencia_recorre_carpetas_y_gana_la_ultima(
@@ -60,7 +60,7 @@ def test_roles_de_evidencia_recorre_carpetas_y_gana_la_ultima(
 
     roles = roles_de_evidencia(tmp_path)
 
-    assert roles == {"abc": "alumnado", "def": "resto"}
+    assert roles == {"abc": "alumnado"}
 
 
 @pytest.fixture(scope="session")
@@ -93,5 +93,5 @@ def test_aplicar_solo_rellena_los_nulos(dsn: str) -> None:
                 "SELECT potterdb_id, rol FROM personaje WHERE potterdb_id LIKE 'test-%'"
             ).fetchall()
         )
-    assert cambios == {"alumnado": 1, "profesorado": 0, "resto": 0}
+    assert cambios == {"alumnado": 1, "profesorado": 0}
     assert filas == {"test-nulo": "alumnado", "test-editor": "profesorado"}

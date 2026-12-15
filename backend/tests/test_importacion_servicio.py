@@ -122,14 +122,13 @@ def test_descargar_normaliza_y_cuenta_los_descartes() -> None:
 
     assert lote.paginas == 2
     assert lote.paginas_sin_cambios == 1
-    assert lote.descartes == 1  # el personaje sin nombre
+    assert lote.descartes == 2  # el personaje sin nombre y el que no es docente
     # La página sin cambios también se procesa: `upsert` la deja igual y así una
     # reimportación rellena los retratos que falten.
     assert [ficha.slug for ficha in lote.fichas] == [
         "harry-potter",
         "albus-dumbledore",
         "luna-lovegood",
-        "garrick-ollivander",
         "harry-potter",
         "albus-dumbledore",
     ]

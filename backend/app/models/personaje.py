@@ -28,16 +28,15 @@ from app.core.limpieza import (
     MAX_NOMBRE,
     MAX_ROL,
     MAX_SLUG,
+    MAX_VARITAS,
     limitar,
+    rol_estricto,
 )
 from app.core.limpieza import (
     lista as limpiar_lista,
 )
 from app.core.limpieza import (
     nombre as limpiar_nombre,
-)
-from app.core.limpieza import (
-    rol as normalizar_rol,
 )
 from app.core.limpieza import (
     texto as limpiar_texto,
@@ -63,7 +62,9 @@ def _lista_antes(valor: object) -> object:
 
 
 def _rol_antes(valor: object) -> object:
-    return normalizar_rol(valor) if isinstance(valor, str) else valor
+    """Rol del anuario: solo alumnado o profesorado; cualquier otro valor es 400."""
+
+    return rol_estricto(valor) if isinstance(valor, str) else valor
 
 
 Texto = Annotated[str, BeforeValidator(_texto_antes)]
@@ -129,6 +130,7 @@ class Personaje(BaseModel):
     vivo: bool | None
     alias: list[str]
     varita: Varita | None
+    varitas: str | None = None
     ubicacion: Ubicacion | None
     retrato_ref: str | None
     video_ref: str | None
@@ -183,6 +185,7 @@ class FichaFuente(BaseModel):
     vivo: bool | None = None
     alias: list[str] = Field(default_factory=list)
     varita: Varita | None = None
+    varitas: str | None = None
     ubicacion: Ubicacion | None = None
     retrato_ref: str | None = None
     retrato_url: str | None = None
@@ -209,6 +212,7 @@ class PersonajePatch(BaseModel):
     patronus: Texto | None = None
     alias: Alias | None = None
     varita: Varita | None = None
+    varitas: Texto | None = Field(default=None, max_length=MAX_VARITAS)
     ubicacion: Ubicacion | None = Field(
         default=None,
         validation_alias=AliasChoices("ubicacion", "muggle"),
@@ -265,6 +269,7 @@ class PersonajeNuevo(BaseModel):
     patronus: Texto | None = None
     alias: Alias = Field(default_factory=list)
     varita: Varita | None = None
+    varitas: Texto | None = Field(default=None, max_length=MAX_VARITAS)
     ubicacion: Ubicacion | None = Field(
         default=None,
         validation_alias=AliasChoices("ubicacion", "muggle"),
