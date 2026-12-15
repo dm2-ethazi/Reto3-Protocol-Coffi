@@ -3,15 +3,9 @@
     uv run python -m app.cli.roles --fuente data/raw/potterdb            # simulación
     uv run python -m app.cli.roles --fuente data/raw/potterdb --aplicar  # escribe
 
-El rol es un campo propio de la aplicación: la importación nunca lo escribe (§4.2.2).
-Por eso estaba vacío en 5 502 de 5 503 filas y el anuario solo mostraba la única fila
-que alguien había editado a mano. Este comando lo rellena solo donde es NULL, con una
-regla explícita y repetible:
-
-* `profesorado`: alguna de sus ocupaciones o títulos es de la plantilla de Hogwarts
-  (professor, headmaster, headmistress, teacher, matron, librarian, instructor).
-* `alumnado`: tiene casa, es decir, consta como alumno o exalumno de Hogwarts.
-* `resto`: ni una cosa ni la otra.
+La regla es la misma que usa el importador (`limpieza.clasificar_rol`): profesorado si
+alguna ocupación o título menciona la plantilla de Hogwarts y alumnado si tiene casa.
+Lo que no es ninguna de las dos cosas no pertenece al anuario y no se clasifica.
 
 No toca las filas que ya tienen rol (una edición a mano manda) ni las borradas.
 """
@@ -26,20 +20,8 @@ from pathlib import Path
 from typing import Any, Final
 
 from app.core.config import get_settings
+from app.core.limpieza import ROLES, clasificar_rol
 from app.repositories.conexion import conectar
-
-#: Señales de plantilla de Hogwarts en `jobs` y `titles` (texto ya en minúsculas).
-SENALES_PROFESORADO: Final[tuple[str, ...]] = (
-    "professor",
-    "headmaster",
-    "headmistress",
-    "teacher",
-    "matron",
-    "librarian",
-    "instructor",
-    "head of hogwarts",
-    "hogwarts staff",
-)
 
 _ACTUALIZAR: Final[str] = (
     "UPDATE personaje SET rol = %s, actualizado_en = now()"
@@ -47,17 +29,10 @@ _ACTUALIZAR: Final[str] = (
 )
 
 
-def clasificar(attributes: dict[str, Any]) -> str:
-    """Rol deducido de una ficha de PotterDB, con la regla documentada arriba."""
+def clasificar(attributes: dict[str, Any]) -> str | None:
+    """Rol deducido de una ficha de PotterDB: alumnado, profesorado o None."""
 
-    puestos = [str(valor) for valor in attributes.get("jobs") or []]
-    puestos += [str(valor) for valor in attributes.get("titles") or []]
-    texto = " ".join(puestos).casefold()
-    if any(senal in texto for senal in SENALES_PROFESORADO):
-        return "profesorado"
-    if attributes.get("house"):
-        return "alumnado"
-    return "resto"
+    return clasificar_rol(attributes)
 
 
 def _paginas(fuente: Path) -> Iterable[dict[str, Any]]:
@@ -86,19 +61,23 @@ def roles_de_evidencia(fuente: Path) -> dict[str, str]:
         identificador = recurso.get("id")
         if not isinstance(attributes, dict) or not isinstance(identificador, str):
             continue
-        roles[identificador] = clasificar(attributes)
+        rol = clasificar_rol(attributes)
+        if rol is not None:
+            roles[identificador] = rol
     return roles
 
 
 def aplicar(roles: dict[str, str], dsn: str) -> dict[str, int]:
     """Escribe los roles que faltan; devuelve cuántas filas cambió cada clase."""
 
-    cambios = {"alumnado": 0, "profesorado": 0, "resto": 0}
+    cambios = {rol: 0 for rol in ROLES}
     conexion = conectar(dsn)
     try:
         cursor = conexion.cursor()
         try:
             for potterdb_id, valor in roles.items():
+                if valor not in cambios:
+                    continue
                 cursor.execute(_ACTUALIZAR, (valor, potterdb_id))
                 cambios[valor] += int(cursor.rowcount or 0)
         finally:

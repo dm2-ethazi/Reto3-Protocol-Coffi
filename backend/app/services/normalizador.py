@@ -20,6 +20,7 @@ from app.core.limpieza import (
     MAX_ALIASES,
     MAX_MADERA,
     MAX_NOMBRE,
+    clasificar_rol,
     limitar,
     url_imagen,
     vivo_de,
@@ -146,6 +147,78 @@ _NUCLEOS: Final[tuple[str, ...]] = (
     "shell",
     "bone",
 )
+
+#: Nombre en español de cada madera y cada núcleo para el campo de texto `varitas`.
+_MADERAS_ES: Final[dict[str, str]] = {
+    "english oak": "roble inglés",
+    "black walnut": "nogal negro",
+    "sugar maple": "arce azucarero",
+    "silver lime": "tilo plateado",
+    "blackthorn": "endrino",
+    "hawthorn": "espino",
+    "hornbeam": "carpe",
+    "rosewood": "palosanto",
+    "redwood": "secuoya roja",
+    "driftwood": "madera a la deriva",
+    "sycamore": "sicomoro",
+    "chestnut": "castaño",
+    "dogwood": "cornejo",
+    "juniper": "enebro",
+    "sequoia": "secuoya",
+    "snakewood": "madera de serpiente",
+    "acacia": "acacia",
+    "walnut": "nogal",
+    "willow": "sauce",
+    "cherry": "cerezo",
+    "cedar": "cedro",
+    "cypress": "ciprés",
+    "poplar": "álamo",
+    "rowan": "serbal",
+    "alder": "aliso",
+    "maple": "arce",
+    "holly": "acebo",
+    "elder": "saúco",
+    "yew": "tejo",
+    "ash": "fresno",
+    "oak": "roble",
+    "birch": "abedul",
+    "elm": "olmo",
+    "fir": "abeto",
+    "pine": "pino",
+    "spruce": "pícea",
+    "beech": "haya",
+    "aspen": "álamo temblón",
+    "bamboo": "bambú",
+    "hazel": "avellano",
+    "olive": "olivo",
+    "pear": "peral",
+    "apple": "manzano",
+    "vine": "vid",
+}
+
+_NUCLEOS_ES: Final[dict[str, str]] = {
+    "white river monster spine": "espina de monstruo del río Blanco",
+    "snallygaster heartstring": "cuerda de corazón de snallygaster",
+    "horned serpent horn": "cuerno de serpiente cornuda",
+    "thunderbird tail feather": "pluma de cola de pájaro trueno",
+    "thestral tail hair": "pelo de cola de testral",
+    "unicorn tail hair": "pelo de cola de unicornio",
+    "dragon heartstring": "cuerda de corazón de dragón",
+    "phoenix feather": "pluma de fénix",
+    "wampus cat hair": "pelo de gato wampus",
+    "jackalope antler": "asta de jackalope",
+    "dittany stalk": "tallo de dictamo",
+    "kneazle whisker": "bigote de kneazle",
+    "troll whisker": "bigote de trol",
+    "mermaid hair": "pelo de sirena",
+    "kelpie hair": "pelo de kelpie",
+    "unicorn hair": "pelo de unicornio",
+    "thestral hair": "pelo de testral",
+    "veela hair": "pelo de veela",
+    "coral": "coral",
+    "shell": "concha",
+    "bone": "hueso",
+}
 
 #: Palabras que identifican un núcleo cuando la fuente no usa una frase conocida.
 _MATERIALES_NUCLEO: Final[re.Pattern[str]] = re.compile(
@@ -312,6 +385,67 @@ def _varita(attributes: Mapping[str, Any]) -> Varita | None:
     return max(candidatos, key=_puntos)[0]
 
 
+def _traducir(valor: str | None, mapa: dict[str, str]) -> str | None:
+    """Madera o núcleo en español; lo desconocido se conserva tal cual."""
+
+    if valor is None:
+        return None
+    return mapa.get(valor.casefold(), valor)
+
+
+def _varitas_de(attributes: Mapping[str, Any]) -> list[Varita]:
+    """Todas las varitas utilizables de `attributes.wands` (y del `wand` antiguo)."""
+
+    varitas: list[Varita] = []
+    vistos: set[tuple[str | None, str | None, float | None]] = set()
+
+    def _anadir(varita: Varita | None) -> None:
+        if varita is None or varita == Varita():
+            return
+        clave = (varita.madera, varita.nucleo, varita.longitud_cm)
+        if clave in vistos:
+            return
+        vistos.add(clave)
+        varitas.append(varita)
+
+    wands = attributes.get("wands")
+    if isinstance(wands, str):
+        wands = [wands]
+    if isinstance(wands, list):
+        for elemento in wands:
+            if isinstance(elemento, Mapping):
+                _anadir(_varita_desde_mapa(elemento))
+            elif isinstance(elemento, str):
+                _anadir(_varita_desde_texto(elemento))
+    antigua = attributes.get("wand")
+    if isinstance(antigua, Mapping):
+        _anadir(_varita_desde_mapa(antigua))
+    return varitas
+
+
+def _formato_varita(varita: Varita) -> str | None:
+    """Una varita legible en español: «Acebo, pluma de fénix, 27,9 cm»."""
+
+    partes: list[str] = []
+    madera = _traducir(varita.madera, _MADERAS_ES)
+    nucleo = _traducir(varita.nucleo, _NUCLEOS_ES)
+    if madera:
+        partes.append(madera[:1].upper() + madera[1:])
+    if nucleo:
+        partes.append(nucleo)
+    if varita.longitud_cm is not None:
+        medida = f"{varita.longitud_cm:.1f}".rstrip("0").rstrip(".").replace(".", ",")
+        partes.append(f"{medida} cm")
+    return ", ".join(partes) or None
+
+
+def _texto_varitas(varitas: list[Varita]) -> str | None:
+    """Campo de texto `varitas`: todas las varitas, separadas por «; «."""
+
+    textos = [texto for varita in varitas if (texto := _formato_varita(varita))]
+    return "; ".join(textos) or None
+
+
 def _huella(ficha: FichaFuente) -> str:
     """row_hash de §4.2.1: solo los campos de fuente, para que repetir dé 0 altas."""
 
@@ -359,6 +493,11 @@ class Normalizador:
             logger.debug("ficha_descartada", extra={"potterdb_id": potterdb_id, "motivo": "nombre"})
             return None
 
+        rol = clasificar_rol(attributes)
+        if rol is None:
+            logger.debug("ficha_descartada", extra={"potterdb_id": potterdb_id, "motivo": "rol"})
+            return None
+
         casa = None
         casa_fuente = limpiar_texto(attributes.get("house"))
         if casa_fuente is not None:
@@ -384,8 +523,10 @@ class Normalizador:
             casa=casa,
             patronus=limpiar_texto(attributes.get("patronus")),
             vivo=vivo_de(attributes.get("died")),
+            rol=rol,
             alias=limitar(limpiar_lista(attributes.get("alias_names")), MAX_ALIASES),
             varita=_varita(attributes),
+            varitas=_texto_varitas(_varitas_de(attributes)),
             retrato_url=url_imagen(attributes.get("image")),
         )
         return ficha.model_copy(update={"row_hash": _huella(ficha)})

@@ -20,7 +20,9 @@ from app.core.errors import (
     ValidationFailedError,
     XmlFieldReadOnlyError,
 )
-from app.core.limpieza import MAX_FAMILIA, MAX_PUESTOS, vivo_de
+from app.core.fechas import formatear_fecha
+from app.core.limpieza import MAX_FAMILIA, MAX_PUESTOS, clasificar_rol, vivo_de
+from app.core.limpieza import nombre as limpiar_nombre
 from app.models.documento import (
     CAMPOS_DOCUMENTALES,
     CAMPOS_FUENTE_XML,
@@ -543,9 +545,9 @@ def ficha_desde_potterdb(
     """
 
     atributos = personaje.get("attributes") or {}
-    nombre = limpiar_texto(atributos.get("name"))
+    nombre = limpiar_nombre(atributos.get("name"))
     slug = limpiar_texto(atributos.get("slug"))
-    if nombre is None or slug is None:
+    if nombre is None or slug is None or clasificar_rol(atributos) is None:
         return None
     return FichaNarrativa(
         slug=slug,
@@ -554,8 +556,8 @@ def ficha_desde_potterdb(
         import_id=import_id,
         nombre=nombre,
         alias=limpiar_lista(atributos.get("alias_names")),
-        nacimiento=limpiar_texto(atributos.get("born")),
-        muerte=limpiar_texto(atributos.get("died")),
+        nacimiento=formatear_fecha(atributos.get("born")),
+        muerte=formatear_fecha(atributos.get("died")),
         familia=limpiar_lista(atributos.get("family_members")),
         puestos=limpiar_lista(atributos.get("jobs")),
         titulos=limpiar_lista(atributos.get("titles")),

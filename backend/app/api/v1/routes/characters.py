@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 
 from app.api.deps import get_app_settings, get_conexion, get_repositorio, get_xml_service
 from app.core.config import Settings
+from app.core.errors import ValidationFailedError
 from app.core.limpieza import rol as normalizar_rol
 from app.core.security import ClientIdentity, get_current_client
 from app.models.documento import FichaNarrativa
@@ -91,8 +92,13 @@ def listar_personajes(
 ) -> PaginaPersonajes:
     """Listado desde PostgreSQL con el total que necesita el paginador del cliente."""
 
-    # El filtro acepta el dominio del anuario y sus sinónimos (estudiante, profesor…).
-    rol = normalizar_rol(role)
+    # El filtro acepta el dominio del anuario y sus sinónimos (estudiante, profesor…);
+    # un rol fuera del anuario es un valor inválido, no un filtro vacío.
+    rol = None
+    if role is not None:
+        rol = normalizar_rol(role)
+        if rol is None:
+            raise ValidationFailedError("role debe ser alumnado o profesorado")
     items = repositorio.listar(
         casa=house,
         rol=rol,

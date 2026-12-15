@@ -985,14 +985,15 @@ def test_cerrar_importacion_guarda_paginas_descartes_y_lapidas() -> None:
     assert parametros["lapidas"] == 4
 
 
-def test_filtro_resto_encuentra_los_valores_heredados() -> None:
+def test_filtro_rol_acepta_sinonimos_canonicos() -> None:
     conexion = ConexionFalsa(([{"total": 2}], None))
 
-    total = RepositorioPostgres(conexion).contar(rol="resto")
+    total = RepositorioPostgres(conexion).contar(rol="Estudiante")
 
     consulta, parametros = conexion.cursores[0].consultas[0]
-    assert "(p.rol IS NOT NULL AND NOT (lower(p.rol) = ANY(%(rol)s)))" in consulta
+    assert "lower(p.rol) = ANY(%(rol)s)" in consulta
     assert "estudiante" in parametros["rol"]
+    assert "alumnado" in parametros["rol"]
     assert total == 2
 
 

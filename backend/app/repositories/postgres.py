@@ -51,6 +51,7 @@ CAMPOS_FUENTE: Final[tuple[str, ...]] = (
     "casa",
     "patronus",
     "varita",
+    "varitas",
     "alias",
 )
 
@@ -60,6 +61,7 @@ _COLUMNAS: Final[str] = (
     " (p.varita).madera AS varita_madera,"
     " (p.varita).nucleo AS varita_nucleo,"
     " (p.varita).longitud_cm AS varita_longitud_cm,"
+    " p.varitas,"
     " (p.ubicacion).latitud AS latitud,"
     " (p.ubicacion).longitud AS longitud,"
     " (p.ubicacion).nombre_lugar AS nombre_lugar,"
@@ -97,8 +99,8 @@ _ADOPTAR = (
 _UPSERT = (
     "INSERT INTO personaje AS p ("
     " potterdb_id, slug, nombre, nombre_original, especie, genero, casa, rol,"
-    " patronus, vivo, alias, varita, ubicacion, retrato_ref, video_ref, video_duracion_s,"
-    " import_id, row_hash)"
+    " patronus, vivo, alias, varita, varitas, ubicacion, retrato_ref, video_ref,"
+    " video_duracion_s, import_id, row_hash)"
     " VALUES ("
     " %(potterdb_id)s, %(slug)s, %(nombre)s, %(nombre_original)s, %(especie)s,"
     " %(genero)s, %(casa)s, %(rol)s, %(patronus)s, %(vivo)s,"
@@ -110,6 +112,7 @@ _UPSERT = (
     "      ELSE ROW(%(varita_madera)s::varchar, %(varita_nucleo)s::varchar,"
     "               %(varita_longitud)s::numeric)::tipo_varita"
     " END,"
+    " %(varitas)s,"
     " CASE WHEN %(latitud)s::numeric IS NULL THEN NULL"
     "      ELSE ROW(%(latitud)s::numeric, %(longitud)s::numeric,"
     "               %(nombre_lugar)s::varchar)::tipo_ubicacion"
@@ -130,6 +133,8 @@ _UPSERT = (
     "                 THEN p.patronus ELSE EXCLUDED.patronus END,"
     " varita = CASE WHEN 'varita' = ANY(%(editados)s::text[])"
     "               THEN p.varita ELSE EXCLUDED.varita END,"
+    " varitas = CASE WHEN 'varitas' = ANY(%(editados)s::text[])"
+    "                THEN p.varitas ELSE EXCLUDED.varitas END,"
     " alias = CASE WHEN 'alias' = ANY(%(editados)s::text[])"
     "              THEN p.alias ELSE EXCLUDED.alias END,"
     " vivo = COALESCE(EXCLUDED.vivo, p.vivo),"
@@ -212,7 +217,7 @@ _MEDIOS: Final[str] = f"SELECT {_COLUMNAS_MEDIO} FROM medio m WHERE m.slug = %s 
 _INSERTAR: Final[str] = (
     "INSERT INTO personaje AS p ("
     " slug, potterdb_id, nombre, nombre_original, especie, genero, casa, rol, descripcion,"
-    " patronus, alias, varita, ubicacion, row_hash, campos_editados)"
+    " patronus, alias, varita, varitas, ubicacion, row_hash, campos_editados)"
     " VALUES ("
     " %(slug)s, %(potterdb_id)s, %(nombre)s, %(nombre_original)s, %(especie)s,"
     " %(genero)s, %(casa)s, %(rol)s, %(descripcion)s, %(patronus)s, %(alias)s::text[],"
@@ -223,6 +228,7 @@ _INSERTAR: Final[str] = (
     "      ELSE ROW(%(varita_madera)s::varchar, %(varita_nucleo)s::varchar,"
     "               %(varita_longitud)s::numeric)::tipo_varita"
     " END,"
+    " %(varitas)s,"
     " CASE WHEN %(latitud)s::numeric IS NULL THEN NULL"
     "      ELSE ROW(%(latitud)s::numeric, %(longitud)s::numeric,"
     "               %(nombre_lugar)s::varchar)::tipo_ubicacion"
@@ -491,6 +497,7 @@ def a_personaje(fila: Mapping[str, Any]) -> Personaje:
         vivo=fila.get("vivo"),
         alias=list(fila.get("alias") or []),
         varita=_varita(fila),
+        varitas=fila.get("varitas"),
         ubicacion=_ubicacion(fila),
         retrato_ref=fila.get("retrato_ref"),
         video_ref=fila.get("video_ref"),
@@ -544,6 +551,7 @@ def _parametros_csv(fila: FichaCsv, import_id: UUID) -> dict[str, Any]:
         "descripcion": fila.descripcion,
         "vivo": fila.vivo,
         "alias": fila.alias,
+        "varitas": fila.varitas,
         "varita_madera": varita.madera if varita else None,
         "varita_nucleo": varita.nucleo if varita else None,
         "varita_longitud": varita.longitud_cm if varita else None,
@@ -644,13 +652,8 @@ def _filtros(
     if rol is not None:
         # La columna es texto libre: las filas antiguas guardan «Estudiante» o
         # «Profesora». Se comparan todas las variantes conocidas sin tocar los datos.
-        if rol.casefold() == "resto":
-            conocidos = variantes_rol("alumnado") + variantes_rol("profesorado")
-            condiciones.append("(p.rol IS NOT NULL AND NOT (lower(p.rol) = ANY(%(rol)s)))")
-            parametros["rol"] = conocidos
-        else:
-            condiciones.append("lower(p.rol) = ANY(%(rol)s)")
-            parametros["rol"] = variantes_rol(rol)
+        condiciones.append("lower(p.rol) = ANY(%(rol)s)")
+        parametros["rol"] = variantes_rol(rol)
     if terminos is not None:
         # Nombre y alias, por palabra o prefijo de palabra; el slug queda fuera
         # porque se deriva del nombre y solo añadía ruido.
@@ -710,6 +713,7 @@ def _parametros_alta(
         "descripcion": datos.descripcion,
         "patronus": datos.patronus,
         "alias": datos.alias,
+        "varitas": datos.varitas,
         "varita_madera": varita.madera if varita else None,
         "varita_nucleo": varita.nucleo if varita else None,
         "varita_longitud": varita.longitud_cm if varita else None,
@@ -1314,6 +1318,7 @@ class RepositorioPostgres:
             "varita_madera": varita.madera if varita else None,
             "varita_nucleo": varita.nucleo if varita else None,
             "varita_longitud": varita.longitud_cm if varita else None,
+            "varitas": ficha.varitas,
             "latitud": ubicacion.latitud if ubicacion else None,
             "longitud": ubicacion.longitud if ubicacion else None,
             "nombre_lugar": ubicacion.nombre_lugar if ubicacion else None,
