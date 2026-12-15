@@ -111,6 +111,12 @@ async def subir_retrato(
         Query(description="Autorretrato desde cámara o galería (§6.1)"),
     ] = None,
 ) -> ResultadoRetrato:
+    """Lee el cuerpo, valida y publica el retrato y confirma la fila en la misma petición.
+
+    El trabajo pesado (decodificar, reescalar y escribir) corre fuera del bucle de eventos
+    para no bloquear al resto de peticiones.
+    """
+
     datos = await _leer_fichero(request)
     resultado = await run_in_threadpool(medios.guardar_retrato, slug, datos, origen=origen)
     conexion.commit()
@@ -143,6 +149,12 @@ async def subir_video(
     medios: Medios,
     conexion: ConexionDep,
 ) -> ResultadoVideo:
+    """Cierra una sesión de `/uploads` o valida el fichero entero y lo publica.
+
+    El fichero completo se escribe en un temporal y se borra siempre al terminar, para no
+    dejar restos en disco si ffprobe o la transcodificación fallan.
+    """
+
     tipo = request.headers.get("content-type", "")
     if tipo.startswith("application/json"):
         datos = await request.json()
@@ -184,6 +196,8 @@ def actualizar_ubicacion(
     medios: Medios,
     conexion: ConexionDep,
 ) -> ResultadoUbicacion:
+    """Sustituye la ubicación completa y confirma; fuera de rango el servicio da 400."""
+
     resultado = ResultadoUbicacion(ubicacion=medios.actualizar_ubicacion(slug, ubicacion))
     conexion.commit()
     return resultado
@@ -211,6 +225,8 @@ def servir_medio(
     request: Request,
     medios: Medios,
 ) -> Response:
+    """Resuelve el fichero publicado y delega en `_respuesta_rango` el ETag y el Range."""
+
     ruta, mime, sha256 = medios.fichero(slug, tipo)
     return _respuesta_rango(ruta, mime, sha256, request)
 
@@ -231,6 +247,8 @@ def borrar_medio(
     medios: Medios,
     conexion: ConexionDep,
 ) -> Response:
+    """Borra la fila y los ficheros del medio; 404 MEDIA_NOT_FOUND si no existe."""
+
     medios.borrar(slug, tipo)
     conexion.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -249,6 +267,8 @@ def borrar_medio(
     responses={**_COMUNES, 201: {"description": "Sesión creada"}},
 )
 def abrir_subida(datos: NuevaSubida, medios: Medios) -> SesionSubida:
+    """Abre la sesión reanudable y devuelve su id y el tamaño de trozo acordado."""
+
     return medios.abrir_sesion(datos)
 
 
@@ -260,6 +280,8 @@ def abrir_subida(datos: NuevaSubida, medios: Medios) -> SesionSubida:
     responses=_COMUNES,
 )
 def estado_subida(subida_id: str, medios: Medios) -> EstadoSubida:
+    """Devuelve los bytes recibidos y el total declarado para reanudar la subida."""
+
     return medios.estado_sesion(subida_id)
 
 
@@ -283,6 +305,8 @@ async def subir_trozo(
     medios: Medios,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> TrozoSubido:
+    """Añade el trozo en `offset`; si no continúa lo ya recibido, el servicio da 400."""
+
     datos = await request.body()
     return await run_in_threadpool(medios.recibir_trozo, subida_id, offset, datos)
 
@@ -294,6 +318,8 @@ async def subir_trozo(
     responses=_COMUNES,
 )
 def descartar_subida(subida_id: str, medios: Medios) -> Response:
+    """Descarta la sesión y sus trozos temporales; 404 si la sesión no existe."""
+
     medios.descartar_sesion(subida_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -352,9 +378,13 @@ def _respuesta_rango(
 
 
 def _fuera_de_rango(tamano: int) -> Response:
+    """416 con `Content-Range: bytes */total`, como pide HTTP para un rango inválido."""
+
     return Response(status_code=416, headers={"Content-Range": f"bytes */{tamano}"})
 
 
 async def _trozos(ruta: Path, inicio: int, fin: int) -> AsyncIterator[bytes]:
+    """Itera el tramo por bloques para no cargar el vídeo entero en memoria."""
+
     for bloque in leer_trozo(ruta, inicio, fin):
         yield bloque
