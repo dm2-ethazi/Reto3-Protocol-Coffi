@@ -8,6 +8,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 
 /**
  * Línea de estado de una sección: indicador de carga, resultado o error. Siempre lleva icono y
@@ -27,6 +28,7 @@ public final class Aviso extends HBox {
         setAlignment(Pos.CENTER_LEFT);
         getStyleClass().add("aviso");
         text.setWrapText(true);
+        text.setMinHeight(Region.USE_PREF_SIZE);
         text.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(text, Priority.ALWAYS);
         mark.setAlignment(Pos.CENTER);

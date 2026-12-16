@@ -20,7 +20,7 @@
                 mnemonicParsing="false"/>
     </HBox>
     <Label minWidth="-Infinity" fx:id="titleLabel" text="%usuarios.title" styleClass="section-title"/>
-    <Label fx:id="hintLabel" text="%usuarios.hint" wrapText="true" minHeight="-Infinity"/>
+    <Label fx:id="hintLabel" styleClass="muted" text="%usuarios.hint" wrapText="true" minHeight="-Infinity"/>
 
     <FlowPane hgap="10" vgap="8">
         <Button fx:id="newButton" text="%usuarios.new" onAction="#nuevo" styleClass="primary"
@@ -38,7 +38,7 @@
         <Button text="%action.refresh" onAction="#refresh" mnemonicParsing="false"/>
     </FlowPane>
 
-    <ListView fx:id="usersList" VBox.vgrow="ALWAYS"/>
+    <ListView fx:id="usersList" styleClass="usuarios-list" VBox.vgrow="ALWAYS"/>
 
-    <Label fx:id="statusLabel" wrapText="true" minHeight="-Infinity"/>
+    <Label fx:id="statusLabel" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
 </VBox>

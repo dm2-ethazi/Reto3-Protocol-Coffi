@@ -49,11 +49,9 @@ final class VistaPreviaInforme {
         this.filename = filename;
         stage.initOwner(owner);
         stage.initModality(Modality.WINDOW_MODAL);
-        if (owner instanceof Stage parent) stage.getIcons().setAll(parent.getIcons());
         stage.setTitle(t(i, "pdf.preview") + " · " + print.getName());
-        stage.setMinWidth(650);
-        stage.setMinHeight(440);
         image.setPreserveRatio(true);
+        scroll.getStyleClass().add("report-preview");
         scroll.setFitToWidth(true);
         scroll.setPannable(true);
         scroll.setAccessibleText(t(i, "pdf.preview"));
@@ -70,6 +68,7 @@ final class VistaPreviaInforme {
                     fit = true;
                     image.setFitWidth(scroll.getViewportBounds().getWidth() - 28);
                 }), button("print", null, this::printReport), save);
+        tools.getStyleClass().add("report-toolbar");
         tools.setPadding(new Insets(10));
         tools.setAlignment(Pos.CENTER);
         var bounds = Screen.getPrimary().getVisualBounds();
@@ -78,6 +77,8 @@ final class VistaPreviaInforme {
         scene.getStylesheets().addAll(Theme.sheets());
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::key);
         stage.setScene(scene);
+        Ui.protectText(scene.getRoot());
+        Ui.prepareStage(stage, 650, 440);
     }
 
     /** Asigna una etiqueta accesible también a los botones simbólicos. */

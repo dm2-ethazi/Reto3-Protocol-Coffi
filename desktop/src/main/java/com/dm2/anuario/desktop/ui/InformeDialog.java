@@ -9,7 +9,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.transformation.FilteredList;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.CheckBoxListCell;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 import javafx.util.StringConverter;
@@ -74,7 +74,8 @@ final class InformeDialog {
         var visible = new FilteredList<>(FXCollections.observableArrayList(rows));
         var list = new ListView<>(visible);
         list.setAccessibleText(t(i, "pdf.list"));
-        list.setPrefHeight(300);
+        list.setPrefSize(530, 300);
+        list.getStyleClass().add("report-list");
         list.setCellFactory(view -> new CheckBoxListCell<>(checks::get, new StringConverter<Character>() {
             /** Distingue homónimos mediante la casa. */
             public String toString(Character c) { return c == null ? "" : c.nombre + " · " + i.house(c.casa); }
@@ -94,7 +95,7 @@ final class InformeDialog {
         none.setOnAction(e -> checks.values().forEach(flag -> flag.set(false)));
         var house = shortcut(i.t("anuario.house"), checks, c -> i.house(c.casa));
         var patronus = shortcut(i.t("ficha.patronus"), checks, c -> InformePdf.patronus(c.patronus, i));
-        pane.setContent(new VBox(10, search, new HBox(10, house, patronus), list, new HBox(10, all, none), count));
+        pane.setContent(new VBox(10, search, new FlowPane(10, 6, house, patronus), list, new FlowPane(10, 6, all, none), count));
         Ui.prepare(dialog);
         if (dialog.showAndWait().orElse(null) == ok) preview(i, owner, api, List.copyOf(marked), false);
     }

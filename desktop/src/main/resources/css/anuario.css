@@ -1411,3 +1411,16 @@
     -fx-background-color: #FBF7EC;
     -fx-padding: 0;
 }
+
+.report-list .check-box-list-cell {
+    -fx-wrap-text: true;
+}
+
+.report-preview,
+.report-preview > .viewport {
+    -fx-background-color: #F5EFE1;
+}
+
+.report-toolbar {
+    -fx-background-color: #F5EFE1;
+}
