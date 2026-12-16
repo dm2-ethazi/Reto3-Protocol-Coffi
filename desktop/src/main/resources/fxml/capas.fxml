@@ -24,7 +24,7 @@
     <HBox spacing="14" alignment="CENTER_LEFT">
         <Button fx:id="backButton" text="%action.back" onAction="#goBack" styleClass="back-button"
                 mnemonicParsing="false"/>
-        <Label text="%nav.capas" styleClass="screen-title"/>
+        <Label minWidth="-Infinity" text="%nav.capas" styleClass="screen-title"/>
     </HBox>
 
     <TabPane tabClosingPolicy="UNAVAILABLE" styleClass="capas-tabs" VBox.vgrow="ALWAYS">
@@ -36,11 +36,11 @@
                 </padding>
                 <FlowPane hgap="10" vgap="8" rowValignment="BOTTOM">
                     <VBox spacing="4">
-                        <Label text="%capas.layer" styleClass="field-label" labelFor="$layerBox"/>
-                        <ComboBox fx:id="layerBox" prefWidth="200" accessibleText="%capas.layer"/>
+                        <Label minWidth="-Infinity" text="%capas.layer" styleClass="field-label" labelFor="$layerBox"/>
+                        <ComboBox fx:id="layerBox" accessibleText="%capas.layer"/>
                     </VBox>
                     <VBox spacing="4">
-                        <Label text="%capas.search" styleClass="field-label" labelFor="$searchField"/>
+                        <Label minWidth="-Infinity" text="%capas.search" styleClass="field-label" labelFor="$searchField"/>
                         <HBox spacing="6">
                             <TextField fx:id="searchField" promptText="%capas.searchPrompt" prefWidth="190"
                                        accessibleText="%capas.search"/>
@@ -49,27 +49,27 @@
                         </HBox>
                     </VBox>
                     <VBox spacing="4">
-                        <Label text="%capas.character" styleClass="field-label" labelFor="$characterBox"/>
-                        <ComboBox fx:id="characterBox" prefWidth="260" accessibleText="%capas.character"/>
+                        <Label minWidth="-Infinity" text="%capas.character" styleClass="field-label" labelFor="$characterBox"/>
+                        <ComboBox fx:id="characterBox" accessibleText="%capas.character"/>
                     </VBox>
                     <Button fx:id="viewButton" text="%capas.view" onAction="#reload" styleClass="primary"
                             mnemonicParsing="false"/>
                 </FlowPane>
-                <Label fx:id="noticeLabel" styleClass="capas-notice" wrapText="true" graphicTextGap="8"/>
+                <Label fx:id="noticeLabel" styleClass="capas-notice" wrapText="true" minHeight="-Infinity" graphicTextGap="8"/>
                 <VBox fx:id="documentStatus"/>
                 <HBox spacing="14" VBox.vgrow="ALWAYS">
                     <VBox spacing="8" HBox.hgrow="ALWAYS" minWidth="0">
                         <TextArea fx:id="documentArea" editable="false" wrapText="true" minHeight="120"
                                   styleClass="capas-code" VBox.vgrow="ALWAYS"
                                   accessibleText="%capas.document"/>
-                        <HBox spacing="8">
+                        <FlowPane hgap="8" vgap="6">
                             <Button fx:id="copyButton" text="%capas.copy" onAction="#copyDocument"
                                     disable="true" mnemonicParsing="false"/>
                             <Button fx:id="downloadButton" text="%capas.download" onAction="#downloadDocument"
                                     disable="true" mnemonicParsing="false"/>
-                        </HBox>
+                        </FlowPane>
                     </VBox>
-                    <VBox fx:id="formPane" spacing="8" prefWidth="360" minWidth="320" visible="false"
+                    <VBox fx:id="formPane" spacing="8" prefWidth="360" minWidth="300" maxWidth="540" HBox.hgrow="SOMETIMES" visible="false"
                           managed="false">
                         <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="screen-scroll"
                                     minHeight="0" VBox.vgrow="ALWAYS">
@@ -77,19 +77,19 @@
                             <padding>
                                 <Insets right="10"/>
                             </padding>
-                            <Label text="%capas.form" styleClass="section-title"/>
-                            <Label text="%ficha.review" styleClass="field-label" labelFor="$reviewField"/>
+                            <Label minWidth="-Infinity" text="%capas.form" styleClass="section-title"/>
+                            <Label minWidth="-Infinity" text="%ficha.review" styleClass="field-label" labelFor="$reviewField"/>
                             <TextArea fx:id="reviewField" wrapText="true" prefRowCount="4" minHeight="90"/>
-                            <Label text="%ficha.birth" styleClass="field-label" labelFor="$birthField"/>
+                            <Label minWidth="-Infinity" text="%ficha.birth" styleClass="field-label" labelFor="$birthField"/>
                             <TextField fx:id="birthField"/>
-                            <Label text="%ficha.death" styleClass="field-label" labelFor="$deathField"/>
+                            <Label minWidth="-Infinity" text="%ficha.death" styleClass="field-label" labelFor="$deathField"/>
                             <TextField fx:id="deathField"/>
-                            <Label text="%capas.form.listHint" styleClass="muted" wrapText="true"/>
-                            <Label text="%ficha.family" styleClass="field-label" labelFor="$familyField"/>
+                            <Label text="%capas.form.listHint" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+                            <Label minWidth="-Infinity" text="%ficha.family" styleClass="field-label" labelFor="$familyField"/>
                             <TextArea fx:id="familyField" wrapText="true" prefRowCount="3" minHeight="70"/>
-                            <Label text="%ficha.jobs" styleClass="field-label" labelFor="$jobsField"/>
+                            <Label minWidth="-Infinity" text="%ficha.jobs" styleClass="field-label" labelFor="$jobsField"/>
                             <TextArea fx:id="jobsField" wrapText="true" prefRowCount="3" minHeight="70"/>
-                            <Label text="%ficha.titles" styleClass="field-label" labelFor="$titlesField"/>
+                            <Label minWidth="-Infinity" text="%ficha.titles" styleClass="field-label" labelFor="$titlesField"/>
                             <TextArea fx:id="titlesField" wrapText="true" prefRowCount="3" minHeight="70"/>
                         </VBox>
                         </ScrollPane>
@@ -108,10 +108,10 @@
                 <padding>
                     <Insets top="12"/>
                 </padding>
-                <VBox spacing="10" prefWidth="330" minWidth="300">
-                    <Label text="%capas.query" styleClass="field-label" labelFor="$queryBox"/>
+                <VBox spacing="10" prefWidth="330">
+                    <Label minWidth="-Infinity" text="%capas.query" styleClass="field-label" labelFor="$queryBox"/>
                     <ComboBox fx:id="queryBox" maxWidth="Infinity" accessibleText="%capas.query"/>
-                    <Label fx:id="queryDescription" styleClass="muted" wrapText="true"/>
+                    <Label fx:id="queryDescription" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
                     <VBox fx:id="paramsBox" spacing="8"/>
                     <Button fx:id="runButton" text="%capas.run" onAction="#runQuery" styleClass="primary"
                             mnemonicParsing="false"/>
@@ -123,7 +123,7 @@
                     <TextArea fx:id="resultArea" editable="false" wrapText="true" visible="false"
                               managed="false" styleClass="capas-code" VBox.vgrow="ALWAYS"
                               accessibleText="%capas.result"/>
-                    <Label fx:id="compareLabel" styleClass="value" wrapText="true" visible="false"
+                    <Label fx:id="compareLabel" styleClass="value" wrapText="true" minHeight="-Infinity" visible="false"
                            managed="false"/>
                 </VBox>
             </HBox>

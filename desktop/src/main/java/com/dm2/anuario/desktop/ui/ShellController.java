@@ -3,7 +3,6 @@ package com.dm2.anuario.desktop.ui;
 import com.dm2.anuario.desktop.model.Character;
 import javafx.fxml.FXML;
 import javafx.scene.AccessibleRole;
-import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -13,7 +12,6 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Modality;
-import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import java.util.ArrayDeque;
@@ -52,6 +50,9 @@ public final class ShellController extends BaseController implements Navigator {
     /** Cierre de sesión; la conecta la aplicación al montar el shell. */
     private Runnable logoutAction;
 
+    /** Avisa a la ventana cuando cambian los tamaños de la vista. */
+    private Runnable onLayoutChanged = () -> {};
+
     /** Estado de la conexión: {@code null} mientras no se ha comprobado. */
     private Boolean online;
 
@@ -76,6 +77,11 @@ public final class ShellController extends BaseController implements Navigator {
     /** La aplicación conecta aquí el cierre de sesión. */
     public void setLogoutAction(Runnable logoutAction) {
         this.logoutAction = logoutAction;
+    }
+
+    /** Conecta el recálculo de los mínimos al cambiar la vista o el tema. */
+    public void setOnLayoutChanged(Runnable action) {
+        onLayoutChanged = action;
     }
 
     @Override
@@ -197,6 +203,7 @@ public final class ShellController extends BaseController implements Navigator {
     /** Cambio de tema: solo se sustituyen las hojas de estilo de la escena. */
     public void themeChanged() {
         Theme.apply(root.getScene(), config.theme());
+        onLayoutChanged.run();
     }
 
     /**
@@ -223,6 +230,7 @@ public final class ShellController extends BaseController implements Navigator {
         layersButton.setVisible(!enCapas);
         layersButton.setManaged(!enCapas);
         paintStatus();
+        onLayoutChanged.run();
     }
 
     /** Atajos de teclado del contrato §6.2; se instalan una sola vez por escena. */
@@ -285,7 +293,6 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML
     private void showShortcuts() {
         ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("ayuda.fxml");
-        AyudaController help = (AyudaController) loaded.controller();
         Scene helpScene = new Scene(loaded.root(), 640, 520);
         Theme.apply(helpScene, config.theme());
 
@@ -295,7 +302,7 @@ public final class ShellController extends BaseController implements Navigator {
         stage.setTitle(i18n.t("shortcuts.title"));
         stage.setScene(helpScene);
         stage.setResizable(true);
-        prepareModal(stage, loaded.root(), helpScene, 640);
+        prepareModal(stage, helpScene);
         stage.show();
     }
 
@@ -327,7 +334,6 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML
     private void showAbout() {
         ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("acerca.fxml");
-        AcercaController about = (AcercaController) loaded.controller();
         Scene aboutScene = new Scene(loaded.root(), 640, 520);
         Theme.apply(aboutScene, config.theme());
 
@@ -337,7 +343,7 @@ public final class ShellController extends BaseController implements Navigator {
         stage.setTitle(i18n.t("about.header"));
         stage.setScene(aboutScene);
         stage.setResizable(true);
-        prepareModal(stage, loaded.root(), aboutScene, 640);
+        prepareModal(stage, aboutScene);
         stage.show();
     }
 
@@ -363,25 +369,14 @@ public final class ShellController extends BaseController implements Navigator {
         statusLabel.setText(i18n.t(online ? "status.connected" : "status.offline"));
     }
 
-    /**
-     * Ventana modal sin botón de cerrar: Escape la cierra y el mínimo se calcula con el contenido
-     * ya maquetado, para que no aparezca la barra de desplazamiento.
-     */
-    private void prepareModal(Stage stage, Parent root, Scene scene, double width) {
+    /** Configura los tamaños y el cierre con Escape de la ventana modal. */
+    private void prepareModal(Stage stage, Scene scene) {
         scene.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
                 stage.close();
             }
         });
-        stage.setOnShown(event -> {
-            double available = Screen.getPrimary().getVisualBounds().getHeight() * 0.92;
-            double needed = Math.min(available, root.prefHeight(width) + 2);
-            stage.setMinWidth(width);
-            stage.setMinHeight(needed);
-            if (stage.getHeight() < needed) {
-                stage.setHeight(needed);
-            }
-        });
+        Ui.prepareStage(stage, 540, 360);
     }
 
     /** Ventana de la escena, o {@code null} si la vista aún no está montada. */

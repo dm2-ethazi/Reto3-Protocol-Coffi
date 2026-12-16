@@ -15,7 +15,7 @@
 
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.dm2.anuario.desktop.ui.InicioController"
-            styleClass="home-root" prefWidth="1280" prefHeight="820">
+            styleClass="home-root">
     <center>
         <StackPane alignment="CENTER">
             <padding>
@@ -28,17 +28,17 @@
             <!-- Portada partida: escudo verde a la izquierda, formulario en crema a la derecha. -->
             <!-- maxHeight -Infinity: la tarjeta se ajusta a su contenido y no se estira en alto. -->
             <HBox fx:id="loginCard" styleClass="login-sheet" alignment="CENTER"
-                  prefWidth="580" maxWidth="580" maxHeight="-Infinity">
+                  prefWidth="680" maxWidth="680" maxHeight="-Infinity">
 
                 <StackPane styleClass="login-crest-panel"
                            prefWidth="216" minWidth="216" maxWidth="216">
                     <VBox alignment="CENTER" spacing="14" maxWidth="Infinity">
                         <Pane fx:id="crestSlot"
                               minWidth="146" prefWidth="146" maxWidth="146"
-                              minHeight="170" prefHeight="170" maxHeight="170"/>
+                              minHeight="146" prefHeight="146" maxHeight="146"/>
                         <VBox alignment="CENTER" spacing="0" maxWidth="Infinity">
-                            <Label fx:id="brandLabel" styleClass="login-brand" wrapText="true"/>
-                            <Label fx:id="brandSubLabel" styleClass="login-brand-sub" wrapText="true"/>
+                            <Label fx:id="brandLabel" styleClass="login-brand" wrapText="true" minHeight="-Infinity"/>
+                            <Label fx:id="brandSubLabel" styleClass="login-brand-sub" wrapText="true" minHeight="-Infinity"/>
                         </VBox>
                         <Region styleClass="login-crest-rule"
                                 minWidth="64" prefWidth="64" maxWidth="64"
@@ -48,15 +48,15 @@
 
                 <VBox styleClass="login-form-panel" alignment="CENTER_LEFT" spacing="6"
                       HBox.hgrow="ALWAYS" maxWidth="Infinity">
-                    <Label text="%login.title" styleClass="login-title" wrapText="true"/>
-                    <Label text="%login.subtitle" styleClass="login-sub" wrapText="true"/>
-                    <Label text="%login.user" styleClass="field-label" labelFor="$userField">
+                    <Label text="%login.title" styleClass="login-title" wrapText="true" minHeight="-Infinity"/>
+                    <Label text="%login.subtitle" styleClass="login-sub" wrapText="true" minHeight="-Infinity"/>
+                    <Label minWidth="-Infinity" text="%login.user" styleClass="field-label" labelFor="$userField">
                         <VBox.margin>
                             <Insets top="18"/>
                         </VBox.margin>
                     </Label>
                     <TextField fx:id="userField" promptText="%login.userPrompt"/>
-                    <Label text="%login.password" styleClass="field-label" labelFor="$passwordField">
+                    <Label minWidth="-Infinity" text="%login.password" styleClass="field-label" labelFor="$passwordField">
                         <VBox.margin>
                             <Insets top="10"/>
                         </VBox.margin>
@@ -76,12 +76,12 @@
                         </Button>
                     </StackPane>
                     <!-- Aviso sin enlace: la recuperación de contraseña no está conectada. -->
-                    <Label text="%login.forgot" styleClass="login-forgot" wrapText="true">
+                    <Label text="%login.forgot" styleClass="login-forgot" wrapText="true" minHeight="-Infinity">
                         <VBox.margin>
                             <Insets top="8"/>
                         </VBox.margin>
                     </Label>
-                    <Label fx:id="errorLabel" styleClass="login-error" wrapText="true"
+                    <Label fx:id="errorLabel" styleClass="login-error" wrapText="true" minHeight="-Infinity"
                            visible="false" managed="false"/>
                     <Button fx:id="loginButton" text="%login.enter" onAction="#attemptLogin"
                             maxWidth="Infinity" defaultButton="true">

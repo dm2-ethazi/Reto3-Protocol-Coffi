@@ -21,6 +21,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.Window;
@@ -477,6 +478,7 @@ public final class CapasController extends BaseController implements RoutedScree
             }
             Label label = new Label(i18n.t("capas.param." + name));
             label.getStyleClass().add("field-label");
+            label.setMinWidth(Region.USE_PREF_SIZE);
             label.setLabelFor(control);
             control.setAccessibleText(label.getText());
             paramsBox.getChildren().add(new VBox(4, label, control));
@@ -487,6 +489,7 @@ public final class CapasController extends BaseController implements RoutedScree
         ComboBox<String> box = new ComboBox<>(FXCollections.observableArrayList(values));
         box.getSelectionModel().selectFirst();
         box.setMaxWidth(Double.MAX_VALUE);
+        box.setMinWidth(Region.USE_PREF_SIZE);
         params.put(name, box::getValue);
         return box;
     }
@@ -581,12 +584,14 @@ public final class CapasController extends BaseController implements RoutedScree
             column.setCellValueFactory(cell ->
                     new ReadOnlyStringWrapper(cellText(cell.getValue().path(key))));
             column.setCellFactory(CapasController::wrappingCell);
-            column.setMinWidth(100);
             // La columna del texto largo es ancha; si no caben todas, la tabla se desplaza.
             column.setPrefWidth("valor".equals(key) || "errores".equals(key) ? 420 : 170);
             resultTable.getColumns().add(column);
         }
         body.path("filas").forEach(resultTable.getItems()::add);
+        resultTable.applyCss();
+        resultTable.layout();
+        Ui.fitTableHeaders(resultTable);
     }
 
     /** ¿Son todas las filas objetos con valores simples o listas de valores simples? */

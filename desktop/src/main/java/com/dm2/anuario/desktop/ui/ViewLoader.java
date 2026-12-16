@@ -38,7 +38,7 @@ public final class ViewLoader {
 
     /**
      * Carga el FXML con el bundle del idioma activo, crea su controlador por reflexión, le inyecta
-     * las dependencias y deja los botones protegidos contra doble pulsación.
+     * las dependencias y protege los tamaños naturales de las etiquetas y controles.
      */
     public Loaded load(String fxmlName) {
         URL resource = ViewLoader.class.getResource("/fxml/" + fxmlName);
@@ -59,7 +59,7 @@ public final class ViewLoader {
         });
         try {
             Parent root = loader.load();
-            Ui.protectButtons(root);
+            Ui.protectText(root);
             return new Loaded(root, loader.getController());
         } catch (IOException exception) {
             throw new IllegalStateException("No se puede cargar /fxml/" + fxmlName, exception);

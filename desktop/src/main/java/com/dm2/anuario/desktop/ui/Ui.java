@@ -12,10 +12,16 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.skin.TableColumnHeader;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.control.Control;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
@@ -29,6 +35,7 @@ import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -40,6 +47,67 @@ public final class Ui {
 
     /** Ancho máximo del texto de un diálogo: más allá, la línea se vuelve incómoda de leer. */
     private static final double DIALOG_TEXT_WIDTH = 548;
+
+    /** Imágenes de marca compartidas por todas las ventanas. */
+    private static final List<Image> ICONS = List.of(16, 24, 32, 48, 64, 128, 256).stream()
+            .map(size -> new Image(Ui.class.getResource("/img/icon/icon-" + size + ".png").toExternalForm()))
+            .toList();
+
+    /** Aplica la colección de iconos al Stage. */
+    public static void applyIcon(Stage stage) {
+        stage.getIcons().setAll(ICONS);
+    }
+
+    /** Crea una representación de la marca para una vista. */
+    public static ImageView logo(double size) {
+        ImageView logo = new ImageView(ICONS.getLast());
+        logo.setPreserveRatio(true);
+        logo.setFitWidth(size);
+        logo.setFitHeight(size);
+        return logo;
+    }
+
+    /** Aplica los iconos y calcula el mínimo cuando ya se conoce el marco de la ventana. */
+    public static void prepareStage(Stage stage, double width, double height) {
+        applyIcon(stage);
+        stage.addEventHandler(WindowEvent.WINDOW_SHOWN, event -> fitStage(stage, width, height));
+    }
+
+    /** Recalcula el mínimo a partir del contenido maquetado y de la decoración nativa. */
+    public static void fitStage(Stage stage, double width, double height) {
+        if (!stage.isShowing()) {
+            return;
+        }
+        Scene scene = stage.getScene();
+        Parent root = scene.getRoot();
+        root.applyCss();
+        root.layout();
+        fitTableHeaders(root);
+        double frameWidth = Math.max(0, stage.getWidth() - scene.getWidth());
+        double frameHeight = Math.max(0, stage.getHeight() - scene.getHeight());
+        double minWidth = Math.max(width, Math.ceil(root.minWidth(-1) + frameWidth));
+        double layoutWidth = minWidth - frameWidth;
+        double minHeight = Math.max(height, Math.ceil(root.minHeight(layoutWidth) + frameHeight));
+        stage.setMinWidth(minWidth);
+        stage.setMinHeight(minHeight);
+        if (stage.getWidth() < minWidth) {
+            stage.setWidth(minWidth);
+        }
+        if (stage.getHeight() < minHeight) {
+            stage.setHeight(minHeight);
+        }
+    }
+
+    /** Ajusta las cabeceras después de maquetar la tabla y aplicar el CSS. */
+    static void fitTableHeaders(Parent root) {
+        for (Node node : root.lookupAll(".column-header")) {
+            if (node instanceof TableColumnHeader header && header.getTableColumn() != null
+                    && header.lookup(".label") instanceof Label label) {
+                // Reserva espacio para la flecha y el ordinal de ordenación.
+                header.getTableColumn().setMinWidth(Math.ceil(label.prefWidth(-1)) + 36);
+            }
+        }
+    }
 
     /** Utilidad estática: no se instancia. */
     private Ui() {
@@ -130,7 +198,6 @@ public final class Ui {
         root.getStyleClass().add("confirm-root");
         root.setTop(headerPanel);
         root.setCenter(body);
-        root.setMinWidth(480);
         root.setPrefWidth(480);
 
         Scene scene = new Scene(root);
@@ -151,6 +218,8 @@ public final class Ui {
         stage.setTitle(i18n.t("confirm.title"));
         stage.setScene(scene);
         stage.setResizable(false);
+        protectText(root);
+        prepareStage(stage, 480, 0);
         stage.sizeToScene();
         stage.setOnShown(event -> cancel.requestFocus());
         stage.showAndWait();
@@ -211,8 +280,7 @@ public final class Ui {
         DialogPane pane = dialog.getDialogPane();
         pane.getStylesheets().addAll(Theme.sheets());
         pane.getStyleClass().add("app-dialog");
-        // El ancho sale del contenido: así el botón de cierre nunca queda fuera del marco.
-        pane.setMinWidth(480);
+        // Conserva también el alto preferido del contenido, incluido el pie de botones.
         pane.setMinHeight(Region.USE_PREF_SIZE);
         dialog.setResizable(false);
         // La cabecera también se envuelve: en ruso o alemán puede ocupar dos líneas.
@@ -220,16 +288,14 @@ public final class Ui {
             header.setWrapText(true);
             header.setMaxWidth(DIALOG_TEXT_WIDTH);
         }
-        protectButtons(pane);
+        protectText(pane);
         protectDialogButtons(pane);
-        // El botón y la escena solo existen al abrir: se ajustan y se redondean entonces.
-        dialog.setOnShown(event -> {
-            protectDialogButtons(pane);
-            if (pane.getScene() != null) {
-                // Mismo color que el papel del diálogo: las esquinas redondeadas no dejan costura.
-                pane.getScene().setFill(Color.web(Theme.isDark() ? "#1B2130" : "#FBF7EC"));
-            }
-        });
+        Scene scene = pane.getScene();
+        if (scene != null && scene.getWindow() instanceof Stage stage) {
+            scene.setFill(Color.web(Theme.isDark() ? "#1B2130" : "#FBF7EC"));
+            prepareStage(stage, 480, 0);
+        }
+        dialog.setOnShowing(event -> protectDialogButtons(pane));
     }
 
     /** Rellena un {@link Alert} de un solo botón y lo deja preparado sin recortes. */
@@ -252,7 +318,13 @@ public final class Ui {
     private static VBox body(String message, String meta, String hint) {
         VBox box = new VBox(10);
         box.getChildren().addAll(line(message, "value"), line(meta, "muted"), line(hint, "muted"));
-        return box;
+        ScrollPane scroll = new ScrollPane(box);
+        scroll.getStyleClass().add("dialog-text-scroll");
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setPrefViewportWidth(DIALOG_TEXT_WIDTH);
+        scroll.setMaxHeight(360);
+        return new VBox(scroll);
     }
 
     /** Etiqueta de diálogo: se envuelve, no se recorta y no ocupa sitio si no hay texto. */
@@ -271,7 +343,9 @@ public final class Ui {
     private static void protectDialogButtons(DialogPane pane) {
         for (ButtonType type : pane.getButtonTypes()) {
             if (pane.lookupButton(type) instanceof ButtonBase button) {
-                // Ancho mínimo = ancho que pide el texto: nunca se recorta, en ningún idioma.
+                // ButtonBar puede fijar un ancho uniforme antes de que se aplique el CSS.
+                ButtonBar.setButtonUniformSize(button, false);
+                button.setPrefWidth(Region.USE_COMPUTED_SIZE);
                 button.setMinWidth(Region.USE_PREF_SIZE);
                 button.setWrapText(false);
                 if (type.getButtonData() == ButtonBar.ButtonData.OK_DONE
@@ -320,21 +394,38 @@ public final class Ui {
         }
     }
 
-    /**
-     * Evita que el texto de los botones se recorte: cada botón conserva su ancho preferido y las
-     * filas de filtros se reparten con {@code FlowPane}. Se aplica al cargar cada FXML.
-     */
-    public static void protectButtons(Parent root) {
-        if (root == null) {
+    /** Conserva el ancho natural de los textos fijos y el alto de los textos que envuelven. */
+    public static void protectText(Parent root) {
+        if (root instanceof ScrollPane scroll && scroll.getContent() instanceof Parent content) {
+            protectText(content);
+            return;
+        }
+        if (root instanceof TabPane tabs) {
+            tabs.getTabs().forEach(tab -> {
+                if (tab.getContent() instanceof Parent content) {
+                    protectText(content);
+                }
+            });
             return;
         }
         for (Node node : root.getChildrenUnmodifiable()) {
-            if (node instanceof ButtonBase button) {
-                button.setMinWidth(Region.USE_PREF_SIZE);
-                button.setWrapText(false);
+            if (node instanceof Label label) {
+                if (label.isWrapText()) {
+                    label.setMinHeight(Region.USE_PREF_SIZE);
+                } else if (label.getMinWidth() == Region.USE_COMPUTED_SIZE) {
+                    label.setMinWidth(Region.USE_PREF_SIZE);
+                }
+            } else if (node instanceof ButtonBase button && button.getMinWidth() == Region.USE_COMPUTED_SIZE) {
+                if (button.isWrapText()) {
+                    button.setMinHeight(Region.USE_PREF_SIZE);
+                } else {
+                    button.setMinWidth(Region.USE_PREF_SIZE);
+                }
+            } else if (node instanceof ComboBox<?> combo && combo.getMinWidth() == Region.USE_COMPUTED_SIZE) {
+                combo.setMinWidth(Region.USE_PREF_SIZE);
             }
             if (node instanceof Parent parent) {
-                protectButtons(parent);
+                protectText(parent);
             }
         }
     }

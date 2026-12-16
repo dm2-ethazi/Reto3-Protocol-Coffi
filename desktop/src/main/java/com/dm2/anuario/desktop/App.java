@@ -9,8 +9,8 @@ import com.dm2.anuario.desktop.ui.Fonts;
 import com.dm2.anuario.desktop.ui.InicioController;
 import com.dm2.anuario.desktop.ui.ShellController;
 import com.dm2.anuario.desktop.ui.ShortcutsOverlay;
-import com.dm2.anuario.desktop.ui.Svg;
 import com.dm2.anuario.desktop.ui.Theme;
+import com.dm2.anuario.desktop.ui.Ui;
 import com.dm2.anuario.desktop.ui.ViewLoader;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -18,6 +18,7 @@ import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 
 /** Arranque del cliente de escritorio: configuración local, idioma, API, portada y shell. */
 public final class App extends Application {
@@ -70,6 +71,7 @@ public final class App extends Application {
         stage.setResizable(true);
         stage.setTitle(i18n.t("app.title"));
         applyIcon(stage);
+        stage.addEventHandler(WindowEvent.WINDOW_SHOWN, event -> updateMinimum());
         showLogin();
         stage.show();
     }
@@ -82,6 +84,7 @@ public final class App extends Application {
         inicio.setOnLogin(() -> showShell(Destination.ANUARIO));
         inicio.setOnSettings(this::showLoginSettings);
         scene.setRoot(loaded.root());
+        updateMinimum();
         Platform.runLater(inicio::focusInitial);
     }
 
@@ -102,6 +105,7 @@ public final class App extends Application {
         ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("shell.fxml");
         ShellController shell = (ShellController) loaded.controller();
         shell.setLogoutAction(this::logout);
+        shell.setOnLayoutChanged(this::updateMinimum);
         scene.setRoot(loaded.root());
         shell.show(destination);
         Platform.runLater(shell::focusInitial);
@@ -129,8 +133,7 @@ public final class App extends Application {
         stage.initModality(Modality.WINDOW_MODAL);
         stage.setTitle(i18n.t("ajustes.title"));
         stage.setScene(settingsScene);
-        stage.setMinWidth(700);
-        stage.setMinHeight(500);
+        Ui.prepareStage(stage, 700, 500);
         stage.setResizable(true);
 
         stage.setOnCloseRequest(event -> ajustes.saveServerOnClose());
@@ -145,14 +148,16 @@ public final class App extends Application {
         stage.show();
     }
 
-    /** Icono de la ventana: el mismo escudo de la portada, dibujado en mapa de bits. */
-    private static void applyIcon(Stage stage) {
-        try {
-            Svg.Drawing escudo = Svg.load("/img/escudo.svg");
-            stage.getIcons().addAll(Svg.raster(escudo, 32), Svg.raster(escudo, 64));
-        } catch (RuntimeException sinIcono) {
-            // Si el escudo no se puede dibujar, la ventana usa el icono por defecto.
+    /** Recalcula el mínimo de la ventana principal cuando cambia su contenido. */
+    private void updateMinimum() {
+        if (primaryStage.isShowing()) {
+            Ui.fitStage(primaryStage, MIN_WIDTH, MIN_HEIGHT);
         }
+    }
+
+    /** Aplica las imágenes de marca de todos los tamaños a la ventana principal. */
+    private static void applyIcon(Stage stage) {
+        Ui.applyIcon(stage);
     }
 
     /** Punto de entrada del ciclo de vida de JavaFX. */

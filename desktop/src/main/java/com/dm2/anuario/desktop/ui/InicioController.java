@@ -43,7 +43,7 @@ public final class InicioController extends BaseController {
     private boolean passwordShown;
 
     @FXML
-    /** Pinta la marca, el escudo, el mapa y los textos accesibles del formulario. */
+    /** Pinta la marca, el mapa y los textos accesibles del formulario. */
     private void initialize() {
         Ui.tooltip(loginButton, i18n, "tip.login");
         Ui.icon(settingsButton, "settings");
@@ -90,9 +90,9 @@ public final class InicioController extends BaseController {
         revealButton.setAccessibleHelp(i18n.t(key));
     }
 
-    /** Dibuja el escudo del panel verde con el SVG del anuario. */
+    /** Coloca el icono de la aplicación en el panel verde. */
     private void paintCrest() {
-        crestSlot.getChildren().setAll(Svg.fit("/img/escudo.svg", 146, 170));
+        crestSlot.getChildren().setAll(Ui.logo(146));
     }
 
     /** Pinta el mapa antiguo tenue y lo reescala cuando cambia el tamaño de la ventana. */

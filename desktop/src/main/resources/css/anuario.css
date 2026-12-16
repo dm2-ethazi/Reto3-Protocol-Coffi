@@ -1396,3 +1396,31 @@
 .ficha-edited .icon { -fx-fill: #856538; }
 .button.restore-button { -fx-font-size: 12px; -fx-padding: 2 10 2 10; }
 .import-grid { -fx-padding: 14 16 14 16; }
+
+/* --- Línea B --- */
+.anuario-table .table-cell {
+    -fx-wrap-text: true;
+}
+
+.ajustes-root .preview-panel {
+    -fx-min-width: 290;
+}
+
+.dialog-text-scroll,
+.dialog-text-scroll > .viewport {
+    -fx-background-color: #FBF7EC;
+    -fx-padding: 0;
+}
+
+.report-list .check-box-list-cell {
+    -fx-wrap-text: true;
+}
+
+.report-preview,
+.report-preview > .viewport {
+    -fx-background-color: #F5EFE1;
+}
+
+.report-toolbar {
+    -fx-background-color: #F5EFE1;
+}

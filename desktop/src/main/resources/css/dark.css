@@ -765,3 +765,48 @@
 .aviso-error .label { -fx-text-fill: #F0A0A0; }
 .aviso-error .icon { -fx-fill: #F0A0A0; }
 .ficha-edited .icon { -fx-fill: #C9B98F; }
+
+/* --- Línea B --- */
+.dialog-text-scroll,
+.dialog-text-scroll > .viewport {
+    -fx-background-color: #1B2130;
+}
+
+.report-preview,
+.report-preview > .viewport,
+.report-list,
+.usuarios-list {
+    -fx-background-color: #161A24;
+}
+
+.report-list .list-cell,
+.usuarios-list .list-cell {
+    -fx-background-color: #1B2130;
+    -fx-text-fill: #F1EBDD;
+}
+
+.report-list .list-cell:odd,
+.usuarios-list .list-cell:odd {
+    -fx-background-color: #222A3C;
+}
+
+.report-list .list-cell:selected,
+.usuarios-list .list-cell:selected {
+    -fx-background-color: #3A4864;
+}
+
+.app-dialog .menu-button {
+    -fx-background-color: #222A3C;
+}
+
+.app-dialog .menu-button .label {
+    -fx-text-fill: #F1EBDD;
+}
+
+.report-toolbar {
+    -fx-background-color: #1B2130;
+}
+
+.report-toolbar .label {
+    -fx-text-fill: #F1EBDD;
+}
