@@ -35,8 +35,8 @@ import java.util.Set;
  */
 public final class ShortcutsOverlay {
 
-    /** Espera antes de abrir: Alt+otra tecla no llega a mostrarla. */
-    private static final Duration HOLD = Duration.millis(110);
+    /** Espera antes de abrir: da tiempo a teclear un mnemónico (Alt+letra) sin que aparezca. */
+    private static final Duration HOLD = Duration.millis(600);
 
     /** Ventanas ya escuchadas: cada escena recibe sus filtros una sola vez. */
     private static final Set<Scene> ATTACHED =

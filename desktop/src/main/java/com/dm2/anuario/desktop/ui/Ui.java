@@ -137,7 +137,11 @@ public final class Ui {
 
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle(i18n.t("error.title"));
-        return finish(alert, i18n, owner, header, body(message, null, hint));
+        Dialog<ButtonType> dialog = finish(alert, i18n, owner, header, body(message, null, hint));
+        // El error se reconoce por el icono y el texto, no solo por el color.
+        alert.setGraphic(Icons.of("error", 26));
+        alert.getDialogPane().setAccessibleText(i18n.t("error.title") + ": " + header);
+        return dialog;
     }
 
     /** Versión bloqueante de {@link #errorDialog}: construye el diálogo y lo muestra. */
@@ -168,7 +172,9 @@ public final class Ui {
         title.setMaxWidth(DIALOG_TEXT_WIDTH);
         HBox.setHgrow(title, Priority.ALWAYS);
 
-        HBox headerRow = new HBox(16, title, Svg.fit("/img/escudo.svg", 34, 40));
+        javafx.scene.layout.Pane crest = Svg.fit("/img/escudo.svg", 34, 40);
+        A11y.image(crest, i18n.t("a11y.crest"));
+        HBox headerRow = new HBox(16, title, crest);
         headerRow.setAlignment(Pos.CENTER_LEFT);
         headerRow.setMaxWidth(Double.MAX_VALUE);
         VBox headerPanel = new VBox(headerRow);
@@ -181,6 +187,9 @@ public final class Ui {
 
         Button cancel = new Button(i18n.t("action.cancel"));
         cancel.setOnAction(event -> closeWindow(cancel));
+        // La acción por defecto de una confirmación es la segura: Enter y Esc cancelan.
+        cancel.setDefaultButton(true);
+        cancel.setCancelButton(true);
         Button accept = new Button(i18n.t("action.confirm"));
         accept.getStyleClass().add("primary");
         accept.setOnAction(event -> {
@@ -207,6 +216,9 @@ public final class Ui {
         scene.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
                 closeWindow(cancel);
+            } else if (event.getCode() == KeyCode.ENTER && scene.getFocusOwner() instanceof Button focused) {
+                focused.fire();
+                event.consume();
             }
         });
 
@@ -219,6 +231,9 @@ public final class Ui {
         stage.setScene(scene);
         stage.setResizable(false);
         protectText(root);
+        A11y.apply(root);
+        scene.getRoot().setAccessibleText(title.getText() + " " + message.getText());
+        cancel.setAccessibleHelp(title.getText() + " " + message.getText());
         prepareStage(stage, 480, 0);
         stage.sizeToScene();
         stage.setOnShown(event -> cancel.requestFocus());
@@ -246,13 +261,16 @@ public final class Ui {
         TextArea area = new TextArea(current == null ? "" : current);
         area.setPrefRowCount(8);
         area.setWrapText(true);
-        area.setAccessibleText(header);
-        dialog.getDialogPane().setContent(new VBox(8, line(i18n.t("resena.hint"), "muted"), area));
+        Label hint = line(i18n.t("resena.hint"), "muted");
+        hint.setLabelFor(area);
+        area.setAccessibleHelp(header);
+        dialog.getDialogPane().setContent(new VBox(8, hint, area));
 
         ButtonType accept = new ButtonType(i18n.t("action.save"), ButtonBar.ButtonData.OK_DONE);
         ButtonType cancel = new ButtonType(i18n.t("action.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
         dialog.getDialogPane().getButtonTypes().setAll(accept, cancel);
         prepare(dialog);
+        dialog.setOnShown(event -> javafx.application.Platform.runLater(area::requestFocus));
         dialog.setResultConverter(button -> button == accept ? area.getText() : null);
         return dialog.showAndWait();
     }
@@ -290,7 +308,9 @@ public final class Ui {
         }
         protectText(pane);
         protectDialogButtons(pane);
+        A11y.apply(pane);
         Scene scene = pane.getScene();
+        A11y.install(scene);
         if (scene != null && scene.getWindow() instanceof Stage stage) {
             scene.setFill(Color.web(Theme.isDark() ? "#1B2130" : "#FBF7EC"));
             prepareStage(stage, 480, 0);

@@ -48,6 +48,12 @@ public final class AppConfig {
     /** Tema activo: {@code light} o {@code dark}. */
     private String theme = DEFAULT_THEME;
 
+    /** Tamaño de letra en tanto por ciento: 100, 115 o 130. */
+    private int textScale = 100;
+
+    /** Sin transiciones ni indicadores animados. */
+    private boolean reduceMotion;
+
     /** Configuración del perfil del usuario ({@code ~/.anuario-desktop/config.properties}). */
     public AppConfig() {
         this(defaultFile());
@@ -108,6 +114,26 @@ public final class AppConfig {
     /** Cualquier valor que no sea oscuro cae al tema claro. */
     public void theme(String value) {
         this.theme = "dark".equalsIgnoreCase(value) ? "dark" : DEFAULT_THEME;
+    }
+
+    /** Tamaño de letra en tanto por ciento. */
+    public int textScale() {
+        return textScale;
+    }
+
+    /** Solo se admiten 115 y 130; cualquier otro valor vuelve a 100. */
+    public void textScale(int value) {
+        this.textScale = value == 115 || value == 130 ? value : 100;
+    }
+
+    /** ¿Se ha pedido reducir el movimiento? */
+    public boolean reduceMotion() {
+        return reduceMotion;
+    }
+
+    /** Guarda la preferencia de movimiento reducido. */
+    public void reduceMotion(boolean value) {
+        this.reduceMotion = value;
     }
 
     /** Cuenta con la que se inició sesión; vacío si no hay sesión. */
@@ -171,6 +197,9 @@ public final class AppConfig {
         rol(properties.getProperty("rol"));
         language(properties.getProperty("language"));
         theme(properties.getProperty("theme"));
+        String scale = properties.getProperty("textScale", "100").trim();
+        textScale(scale.matches("\\d{1,3}") ? Integer.parseInt(scale) : 100);
+        reduceMotion(Boolean.parseBoolean(properties.getProperty("reduceMotion")));
     }
 
     /**
@@ -189,6 +218,8 @@ public final class AppConfig {
         properties.setProperty("rol", rol);
         properties.setProperty("language", language);
         properties.setProperty("theme", theme);
+        properties.setProperty("textScale", Integer.toString(textScale));
+        properties.setProperty("reduceMotion", Boolean.toString(reduceMotion));
 
         Path temporary = file.resolveSibling(FILE_NAME + ".tmp");
         try (OutputStream out = Files.newOutputStream(temporary)) {

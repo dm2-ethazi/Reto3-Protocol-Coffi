@@ -59,6 +59,8 @@ public final class Icons {
             Map.entry("download", "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"),
             Map.entry("play", "M8 5v14l11-7z"),
             Map.entry("pause", "M6 19h4V5H6v14zm8-14v14h4V5h-4z"),
+            Map.entry("error", "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"
+                    + "M11 7h2v7h-2zM11 15.5h2v2h-2z"),
             Map.entry("check", "M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"),
             Map.entry("comment",
                     "M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18z"),
@@ -143,6 +145,9 @@ public final class Icons {
     public static Node of(String name, double size) {
         SVGPath path = new SVGPath();
         path.setContent(PATHS.getOrDefault(name, ""));
+        if ("error".equals(name)) {
+            path.setFillRule(javafx.scene.shape.FillRule.EVEN_ODD);
+        }
         path.getStyleClass().add("icon");
         path.setMouseTransparent(true);
         path.setFocusTraversable(false);

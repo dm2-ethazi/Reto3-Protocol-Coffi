@@ -15,6 +15,8 @@ import com.dm2.anuario.desktop.ui.ViewLoader;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -61,6 +63,7 @@ public final class App extends Application {
         api = new ApiClient(config);
         // Alt sola muestra los atajos en cualquier ventana, también en las que se abran después.
         ShortcutsOverlay.install(i18n);
+        Theme.configure(config.textScale(), config.reduceMotion());
 
         scene = new Scene(new StackPane(), 1280, 820);
         Theme.apply(scene, config.theme());
@@ -137,6 +140,12 @@ public final class App extends Application {
         stage.setResizable(true);
 
         stage.setOnCloseRequest(event -> ajustes.saveServerOnClose());
+        settingsScene.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                ajustes.saveServerOnClose();
+                stage.close();
+            }
+        });
         ajustes.setOnThemeChanged(() -> Theme.apply(scene, config.theme()));
         stage.setOnHidden(event -> {
             settingsStage = null;

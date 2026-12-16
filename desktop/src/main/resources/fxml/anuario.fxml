@@ -49,7 +49,7 @@
                 <FlowPane hgap="10" vgap="8" alignment="CENTER_LEFT" styleClass="filter-flow">
                     <HBox spacing="6" alignment="CENTER_LEFT">
                         <Label fx:id="searchLabel" text="%anuario.search" styleClass="field-label"
-                               minWidth="-Infinity" labelFor="$searchField"/>
+                               minWidth="-Infinity" userData="searchField"/>
                         <StackPane styleClass="search-box" prefWidth="240" minWidth="170" maxWidth="560">
                             <TextField fx:id="searchField" promptText="%anuario.searchPrompt"
                                        maxWidth="Infinity"/>
@@ -101,7 +101,7 @@
                         </styleClass>
                     </Button>
                     <Label fx:id="pageSizeLabel" text="%anuario.pageSize" styleClass="field-label"
-                           minWidth="-Infinity" labelFor="$sizeBox"/>
+                           minWidth="-Infinity" userData="sizeBox"/>
                     <ComboBox fx:id="sizeBox" prefWidth="86"/>
                 </HBox>
             </VBox>

@@ -22,7 +22,9 @@ public final class AyudaController extends BaseController {
     @FXML
     /** Pinta el escudo y monta las tarjetas de atajos del idioma activo. */
     private void initialize() {
-        crestSlot.getChildren().setAll(Svg.fit("/img/escudo.svg", 62, 72));
+        javafx.scene.layout.Pane crest = Svg.fit("/img/escudo.svg", 62, 72);
+        A11y.image(crest, i18n.t("a11y.crest"));
+        crestSlot.getChildren().setAll(crest);
         titleLabel.setText(i18n.t("shortcuts.title"));
         subtitleLabel.setText(i18n.t("shortcuts.header"));
         introLabel.setText(i18n.t("shortcuts.intro"));

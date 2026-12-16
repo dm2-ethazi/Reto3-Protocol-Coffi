@@ -28,7 +28,7 @@
         </VBox>
     </top>
     <center>
-        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="about-scroll">
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="about-scroll" focusTraversable="true">
             <VBox spacing="12" styleClass="about-body">
                 <padding>
                     <Insets top="22" right="32" bottom="18" left="32"/>

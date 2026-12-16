@@ -50,6 +50,12 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML private ToggleButton lightButton;
     @FXML private ToggleButton darkButton;
     @FXML private ToggleGroup themeGroup;
+    @FXML private Label scaleLabel;
+    @FXML private ToggleGroup scaleGroup;
+    @FXML private ToggleButton scale100;
+    @FXML private ToggleButton scale115;
+    @FXML private ToggleButton scale130;
+    @FXML private javafx.scene.control.CheckBox motionBox;
     @FXML private Button logoutButton;
     @FXML private Button backButton;
     @FXML private javafx.scene.layout.HBox footerBar;
@@ -86,7 +92,10 @@ public final class AjustesController extends BaseController implements RoutedScr
         });
         fillLanguages();
         fillTheme();
+        fillScale();
+        motionBox.setSelected(config.reduceMotion());
         applyTexts();
+        A11y.combo(languageBox, i18n.t("ajustes.language"));
         applyMode();
         filling = false;
     }
@@ -109,7 +118,8 @@ public final class AjustesController extends BaseController implements RoutedScr
      * pone directamente para que toda la ventana quede en el tema elegido.
      */
     public void paintWindow() {
-        Scene scene = languageBox.getScene();
+        // El desplegable está dentro de una zona con barra y aún no tiene escena; el título sí.
+        Scene scene = titleLabel.getScene();
         if (scene == null) {
             return;
         }
@@ -118,6 +128,50 @@ public final class AjustesController extends BaseController implements RoutedScr
         if (scene.getRoot() instanceof javafx.scene.layout.Region root) {
             root.setStyle("-fx-background-color: " + color + ";");
         }
+    }
+
+    /** Marca el botón del tamaño de letra activo. */
+    private void fillScale() {
+        ToggleButton selected = config.textScale() == 130 ? scale130
+                : config.textScale() == 115 ? scale115 : scale100;
+        selected.setSelected(true);
+    }
+
+    @FXML
+    /** Cambia el tamaño de letra en el acto. */
+    private void scaleChanged() {
+        if (filling) {
+            return;
+        }
+        Toggle selected = scaleGroup.getSelectedToggle();
+        if (selected == null) {
+            fillScale();
+            return;
+        }
+        config.textScale(Integer.parseInt(selected.getUserData().toString()));
+        applyAccessibility();
+    }
+
+    @FXML
+    /** Activa o quita el movimiento reducido. */
+    private void motionChanged() {
+        config.reduceMotion(motionBox.isSelected());
+        applyAccessibility();
+    }
+
+    /** Guarda el tamaño y el movimiento y vuelve a aplicar las hojas de estilo. */
+    private void applyAccessibility() {
+        saveQuietly();
+        Theme.configure(config.textScale(), config.reduceMotion());
+        if (nav != null) {
+            nav.themeChanged();
+            return;
+        }
+        Theme.apply(languageBox.getScene(), config.theme());
+        if (window() instanceof Stage stage) {
+            Ui.fitStage(stage, 700, 500);
+        }
+        onThemeChanged.run();
     }
 
     /** Conecta el aviso de cambio de tema para la ventana principal. */
@@ -273,13 +327,20 @@ public final class AjustesController extends BaseController implements RoutedScr
         previewRole2.setText(i18n.role("alumnado"));
         previewRole3.setText(i18n.role("alumnado"));
 
-        Ui.accessible(languageBox, i18n.t("ajustes.language"));
-        Ui.accessible(lightButton, i18n.t("theme.light"));
-        Ui.accessible(darkButton, i18n.t("theme.dark"));
-        Ui.accessible(urlField, i18n.t("ajustes.url"));
+        scaleLabel.setText(i18n.t("ajustes.textScale"));
+        motionBox.setText(i18n.t("ajustes.reduceMotion"));
+        motionBox.setAccessibleText(motionBox.getText());
+        motionBox.setAccessibleHelp(i18n.t("ajustes.reduceMotionHelp"));
+        lightButton.setAccessibleText(i18n.t("ajustes.theme") + ": " + i18n.t("theme.light"));
+        darkButton.setAccessibleText(i18n.t("ajustes.theme") + ": " + i18n.t("theme.dark"));
+        for (ToggleButton button : java.util.List.of(scale100, scale115, scale130)) {
+            button.setAccessibleText(i18n.t("ajustes.textScale") + ": " + button.getText());
+        }
         Ui.tooltip(logoutButton, i18n, "tip.logout");
         Ui.tooltip(backButton, i18n, "tip.backAnuario");
         fillLanguages();
+        A11y.apply(languageBox.getScene() == null ? titleLabel.getParent().getParent()
+                : languageBox.getScene().getRoot());
     }
 
     /** El desplegable guarda el código y muestra el nombre del idioma en su propia lengua. */
