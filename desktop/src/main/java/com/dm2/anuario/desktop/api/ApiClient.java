@@ -15,6 +15,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.DoubleConsumer;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -121,6 +124,79 @@ public final class ApiClient {
     /** {@code GET /characters/{slug}/media/{tipo}}: bytes del retrato o del vídeo. */
     public byte[] media(String slug, String tipo) {
         return bytes("/characters/" + segment(slug) + "/media/" + segment(tipo), "*/*");
+    }
+
+    /** Publica los bytes originales; el servidor valida y convierte la imagen. */
+    public void uploadPortrait(String slug, Path file) throws IOException {
+        checkSize(file, 8);
+        send(binary("/characters/" + segment(slug) + "/portrait", Map.of())
+                .PUT(HttpRequest.BodyPublishers.ofFile(file)).build());
+    }
+
+    /** Abre la sesión, envía cada trozo confirmado y pide la transcodificación. */
+    public void uploadVideo(String slug, Path file, DoubleConsumer progress) throws IOException {
+        long size = checkSize(file, 200);
+        JsonNode session = post("/uploads", Map.of("slug", slug, "tipo", "video", "bytes_total", size));
+        String id = session.path("subida_id").asText("");
+        if (id.isBlank()) {
+            throw new ApiException("VALIDATION_ERROR", "", 0, null);
+        }
+        String path = "/uploads/" + segment(id);
+        try (var input = Files.newInputStream(file)) {
+            int chunk = Math.min(5 * 1024 * 1024, session.path("chunk_size").asInt());
+            if (chunk <= 0 || size == 0) {
+                throw new ApiException("VIDEO_UNREADABLE", "", 0, null);
+            }
+            long offset = 0;
+            while (offset < size) {
+                byte[] data = input.readNBytes((int) Math.min(chunk, size - offset));
+                if (data.length == 0) {
+                    throw new ApiException("VIDEO_UNREADABLE", "", 0, null);
+                }
+                JsonNode result = sendJson(binary(path, Map.of("offset", Long.toString(offset)))
+                        .PUT(HttpRequest.BodyPublishers.ofByteArray(data)).build());
+                offset += data.length;
+                if (result.path("recibido").asLong(-1) != offset) {
+                    throw new ApiException("VALIDATION_ERROR", "", 0, null);
+                }
+                progress.accept((double) offset / size);
+            }
+            send(request("/characters/" + segment(slug) + "/video", Map.of())
+                    .timeout(Duration.ofMinutes(5)).header("Content-Type", JSON)
+                    .PUT(jsonBody(Map.of("subida_id", id))).build());
+        } catch (IOException | RuntimeException failure) {
+            boolean interrupted = Thread.interrupted();
+            try {
+                deleteJson(path);
+            } catch (ApiException cleanup) {
+                failure.addSuppressed(cleanup);
+            } finally {
+                if (interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            throw failure;
+        }
+    }
+
+    /** Evita enviar ficheros que ya exceden el límite de origen. */
+    private static long checkSize(Path file, int limit) throws IOException {
+        long size = Files.size(file);
+        if (size > limit * 1024L * 1024) {
+            throw new ApiException("MEDIA_TOO_LARGE", "", 0, null);
+        }
+        return size;
+    }
+
+    /** Petición autenticada con cuerpo binario. */
+    private HttpRequest.Builder binary(String path, Map<String, String> query) {
+        return request(path, query).timeout(Duration.ofMinutes(2))
+                .header("Content-Type", "application/octet-stream");
+    }
+
+    /** Retira el retrato o el vídeo publicado. */
+    public void deleteMedia(String slug, String type) {
+        deleteJson("/characters/" + segment(slug) + "/media/" + segment(type));
     }
 
     /** {@code GET /sources/csv/characters}: el CSV de 23 columnas sin pasar por JSON. */

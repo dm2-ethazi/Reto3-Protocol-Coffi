@@ -255,6 +255,40 @@ final class ApiClientTest {
         assertEquals(0, net.status());
     }
 
+    /** Comprueba bytes, desplazamientos, cierre, borrado y limpieza tras un error. */
+    @Test
+    void mediaCrud(@TempDir Path dir) throws IOException {
+        var requests = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        server.createContext("/api/v1/", exchange -> {
+            recordRequest(exchange);
+            requests.add(lastMethod.get() + " " + exchange.getRequestURI() + " " + lastBody.get());
+            String result = switch (exchange.getRequestURI().toString()) {
+                case "/api/v1/uploads" -> "{\"subida_id\":\"abc\",\"chunk_size\":3}";
+                case "/api/v1/uploads/abc?offset=0" -> "{\"recibido\":3}";
+                case "/api/v1/uploads/abc?offset=3" -> "{\"recibido\":5}";
+                default -> "{}";
+            };
+            respond(exchange, "DELETE".equals(lastMethod.get()) ? 204 : 200, "application/json", result);
+        });
+        server.start();
+        Path file = java.nio.file.Files.writeString(dir.resolve("media"), "abcde");
+        client.uploadPortrait("ana", file);
+        var progress = new java.util.ArrayList<Double>();
+        client.uploadVideo("ana", file, progress::add);
+        client.deleteMedia("ana", "video");
+        assertEquals(List.of(0.6, 1.0), progress);
+        assertEquals("PUT /api/v1/characters/ana/portrait abcde", requests.get(0));
+        assertEquals(5, Json.mapper().readTree(requests.get(1).split(" ", 3)[2]).get("bytes_total").asInt());
+        assertEquals("PUT /api/v1/uploads/abc?offset=0 abc", requests.get(2));
+        assertEquals("PUT /api/v1/uploads/abc?offset=3 de", requests.get(3));
+        assertTrue(requests.get(4).startsWith("PUT /api/v1/characters/ana/video "));
+        assertEquals("abc", Json.mapper().readTree(requests.get(4).split(" ", 3)[2]).get("subida_id").asText());
+        assertEquals("DELETE /api/v1/characters/ana/media/video ", requests.get(5));
+        assertThrows(java.util.concurrent.CancellationException.class, () ->
+                client.uploadVideo("ana", file, value -> { throw new java.util.concurrent.CancellationException(); }));
+        assertEquals("DELETE /api/v1/uploads/abc ", requests.getLast());
+    }
+
     private void recordRequest(HttpExchange exchange) throws IOException {
         lastMethod.set(exchange.getRequestMethod());
         lastPath.set(exchange.getRequestURI().getRawPath());
