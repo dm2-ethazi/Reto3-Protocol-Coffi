@@ -60,6 +60,7 @@ public final class App extends Application {
         Fonts.load();
         config = new AppConfig();
         i18n = new I18n(config.language());
+        Theme.configureLanguage(i18n.language());
         api = new ApiClient(config);
         // Alt sola muestra los atajos en cualquier ventana, también en las que se abran después.
         ShortcutsOverlay.install(i18n);

@@ -1,10 +1,15 @@
 /* Anuario Digital · identidad pergamino (#F5EFE1), tinta (#1B1B1B) y dorado (#B08D57). */
 
-/* Inter incrustada. JavaFX usa las fuentes del sistema para los glifos CJK. */
+/* Tipografía base. Theme selecciona la familia CJK para japonés y chino. */
 .root {
     -fx-font-family: "Inter";
     -fx-font-size: 14px;
     -fx-text-fill: #1B1B1B;
+}
+
+Text,
+.text {
+    -fx-font-smoothing-type: gray;
 }
 
 .app-root {
