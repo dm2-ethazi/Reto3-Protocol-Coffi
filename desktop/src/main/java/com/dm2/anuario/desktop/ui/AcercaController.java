@@ -4,7 +4,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 
-/** Acerca de: cabecera verde con el escudo, autores, tecnología y versión. */
+/** Acerca de: cabecera verde con el icono, autores, tecnología y versión. */
 public final class AcercaController extends BaseController {
 
     @FXML private Pane crestSlot;
@@ -18,9 +18,9 @@ public final class AcercaController extends BaseController {
     @FXML private Label versionLabel;
 
     @FXML
-    /** Pinta el escudo y todos los textos del idioma activo. */
+    /** Pinta el icono y todos los textos del idioma activo. */
     private void initialize() {
-        crestSlot.getChildren().setAll(Svg.fit("/img/escudo.svg", 62, 72));
+        crestSlot.getChildren().setAll(Ui.logo(62));
         titleLabel.setText(i18n.t("action.about"));
         subtitleLabel.setText(i18n.t("app.brand"));
         taglineLabel.setText(i18n.t("about.tagline"));

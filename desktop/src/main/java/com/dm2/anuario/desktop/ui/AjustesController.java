@@ -156,6 +156,7 @@ public final class AjustesController extends BaseController implements RoutedScr
         applyTexts();
         if (window() instanceof Stage stage) {
             stage.setTitle(i18n.t("ajustes.title"));
+            Ui.fitStage(stage, 700, 500);
         }
     }
 
@@ -183,6 +184,9 @@ public final class AjustesController extends BaseController implements RoutedScr
         }
         Theme.apply(languageBox.getScene(), value);
         paintWindow();
+        if (nav == null && window() instanceof Stage stage) {
+            Ui.fitStage(stage, 700, 500);
+        }
         onThemeChanged.run();
     }
 

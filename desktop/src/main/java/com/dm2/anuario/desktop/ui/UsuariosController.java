@@ -22,6 +22,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.Modality;
@@ -89,6 +90,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
                 if (empty || item == null) {
                     setText(null);
                 } else {
+                    setWrapText(true);
                     setText(item.etiqueta(
                             i18n.t("usuarios.rolAdmin"),
                             i18n.t("usuarios.rolBasico"),
@@ -296,6 +298,11 @@ public final class UsuariosController extends BaseController implements RoutedSc
         GridPane grid = new GridPane();
         grid.setHgap(10);
         grid.setVgap(10);
+        javafx.scene.layout.ColumnConstraints labels = new javafx.scene.layout.ColumnConstraints();
+        labels.setMinWidth(Region.USE_PREF_SIZE);
+        javafx.scene.layout.ColumnConstraints values = new javafx.scene.layout.ColumnConstraints();
+        values.setHgrow(Priority.ALWAYS);
+        grid.getColumnConstraints().setAll(labels, values);
         grid.add(new Label(i18n.t("login.user")), 0, 0);
         grid.add(usuario, 1, 0);
         grid.add(new Label(i18n.t("login.password")), 0, 1);
@@ -377,7 +384,6 @@ public final class UsuariosController extends BaseController implements RoutedSc
         root.getStyleClass().add("confirm-root");
         root.setTop(headerPanel);
         root.setCenter(body);
-        root.setMinWidth(480);
         root.setPrefWidth(480);
 
         Scene scene = new Scene(root);
@@ -398,6 +404,8 @@ public final class UsuariosController extends BaseController implements RoutedSc
         stage.setTitle(i18n.t("usuarios.password"));
         stage.setScene(scene);
         stage.setResizable(false);
+        Ui.protectText(root);
+        Ui.prepareStage(stage, 480, 0);
         stage.sizeToScene();
         stage.setOnShown(event -> campo.requestFocus());
         stage.showAndWait();

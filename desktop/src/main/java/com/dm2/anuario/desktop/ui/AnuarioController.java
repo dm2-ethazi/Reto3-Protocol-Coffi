@@ -189,7 +189,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
 
         table.setItems(items);
         table.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         table.setPlaceholder(new Label(i18n.t("anuario.empty")));
         table.setRowFactory(view -> {
             TableRow<Character> row = new TableRow<>();
@@ -525,6 +525,8 @@ public final class AnuarioController extends BaseController implements RoutedScr
         item.setUserData(value);
         item.getStyleClass().add("index-item");
         item.setMaxWidth(Double.MAX_VALUE);
+        item.setWrapText(true);
+        item.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         item.setAlignment(Pos.CENTER_LEFT);
         Ui.tooltip(item, i18n, "tip.house");
         if (count >= 0) {

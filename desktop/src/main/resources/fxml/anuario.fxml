@@ -26,7 +26,7 @@
     <top>
         <VBox spacing="2">
             <!-- «Anuario» ya está en la cabecera de arriba: aquí solo queda la descripción. -->
-            <Label text="%anuario.subtitle" styleClass="muted" wrapText="true"/>
+            <Label text="%anuario.subtitle" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
             <Region minHeight="14"/>
         </VBox>
     </top>
@@ -38,47 +38,39 @@
                 <padding>
                     <Insets top="14" right="12" bottom="14" left="12"/>
                 </padding>
-                <Label text="%anuario.houses" styleClass="index-title"/>
+                <Label minWidth="-Infinity" text="%anuario.houses" styleClass="index-title"/>
                 <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="index-scroll"
                             VBox.vgrow="ALWAYS">
                     <VBox fx:id="houseIndex" spacing="2"/>
                 </ScrollPane>
             </VBox>
 
-            <VBox spacing="10" HBox.hgrow="ALWAYS" minWidth="0">
-                <!-- Buscador, filtro y alta en una fila; el alta queda a la derecha del todo. -->
-                <HBox spacing="10" alignment="CENTER_LEFT">
-                    <FlowPane hgap="10" vgap="8" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS"
-                              styleClass="filter-flow">
-                        <HBox spacing="6" alignment="CENTER_LEFT">
-                            <Label fx:id="searchLabel" text="%anuario.search" styleClass="field-label"
-                                   minWidth="70" prefWidth="70" labelFor="$searchField"/>
-                            <StackPane styleClass="search-box" prefWidth="240" minWidth="170" maxWidth="560">
-                                <TextField fx:id="searchField" promptText="%anuario.searchPrompt"
-                                           maxWidth="Infinity"/>
-                                <Button fx:id="clearSearchButton" onAction="#clearSearch"
-                                        styleClass="search-clear" StackPane.alignment="CENTER_RIGHT">
-                                    <StackPane.margin>
-                                        <Insets right="4"/>
-                                    </StackPane.margin>
-                                </Button>
-                            </StackPane>
-                            <Button fx:id="searchButton" onAction="#search">
-                                <styleClass>
-                                    <String fx:value="icon-button"/>
-                                    <String fx:value="action-button"/>
-                                </styleClass>
+            <VBox spacing="10" HBox.hgrow="ALWAYS">
+                <FlowPane hgap="10" vgap="8" alignment="CENTER_LEFT" styleClass="filter-flow">
+                    <HBox spacing="6" alignment="CENTER_LEFT">
+                        <Label fx:id="searchLabel" text="%anuario.search" styleClass="field-label"
+                               minWidth="-Infinity" labelFor="$searchField"/>
+                        <StackPane styleClass="search-box" prefWidth="240" minWidth="170" maxWidth="560">
+                            <TextField fx:id="searchField" promptText="%anuario.searchPrompt"
+                                       maxWidth="Infinity"/>
+                            <Button fx:id="clearSearchButton" onAction="#clearSearch"
+                                    styleClass="search-clear" StackPane.alignment="CENTER_RIGHT">
+                                <StackPane.margin>
+                                    <Insets right="4"/>
+                                </StackPane.margin>
                             </Button>
-                        </HBox>
-                        <!-- Un solo botón: abre la ventana con todos los filtros. -->
-                        <HBox spacing="6" alignment="CENTER_LEFT">
-                            <Button fx:id="filterButton" text="%anuario.filter"
-                                    onAction="#openFilters"/>
-                        </HBox>
-                    </FlowPane>
+                        </StackPane>
+                        <Button fx:id="searchButton" onAction="#search">
+                            <styleClass>
+                                <String fx:value="icon-button"/>
+                                <String fx:value="action-button"/>
+                            </styleClass>
+                        </Button>
+                    </HBox>
+                    <Button fx:id="filterButton" text="%anuario.filter" onAction="#openFilters"/>
                     <Button fx:id="reportButton" text="%anuario.report" onAction="#openReport"/>
                     <Button fx:id="newButton" text="%action.new" onAction="#newCharacter" styleClass="primary"/>
-                </HBox>
+                </FlowPane>
                 <TableView fx:id="table" styleClass="anuario-table" VBox.vgrow="ALWAYS">
                     <columns>
                         <TableColumn fx:id="colNombre" id="nombre" text="%anuario.col.name" prefWidth="240"/>
@@ -93,13 +85,13 @@
                         <Insets top="2" right="0" bottom="0" left="0"/>
                     </padding>
                     <Button fx:id="prevButton" onAction="#previousPage" styleClass="pager"/>
-                    <Label fx:id="pageLabel" styleClass="pager-label">
+                    <Label minWidth="-Infinity" fx:id="pageLabel" styleClass="pager-label">
                         <styleClass>
                             <String fx:value="value"/>
                         </styleClass>
                     </Label>
                     <Button fx:id="nextButton" onAction="#nextPage" styleClass="pager"/>
-                    <Label fx:id="totalLabel" styleClass="muted"/>
+                    <Label minWidth="-Infinity" fx:id="totalLabel" styleClass="muted"/>
                     <Region HBox.hgrow="ALWAYS"/>
                     <ProgressIndicator fx:id="spinner" prefWidth="20" prefHeight="20"/>
                     <Button fx:id="refreshButton" onAction="#refresh">

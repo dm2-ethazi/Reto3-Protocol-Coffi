@@ -10,6 +10,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -45,6 +46,7 @@ final class ImportacionView extends VBox {
         Label idLabel = new Label(i18n.t("import.id"));
         idLabel.getStyleClass().add("field-label");
         idLabel.setLabelFor(idField);
+        idLabel.setMinWidth(USE_PREF_SIZE);
         idField.setPromptText(i18n.t("import.idPrompt"));
         idField.setAccessibleText(i18n.t("import.id"));
         idField.setPrefColumnCount(30);
@@ -56,16 +58,24 @@ final class ImportacionView extends VBox {
         refreshButton.setOnAction(event -> refresh());
         HBox bar = new HBox(8, idLabel, idField, refreshButton);
         bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setMaxWidth(640);
         HBox.setHgrow(idField, Priority.SOMETIMES);
 
         Label note = new Label(i18n.t("import.manual"));
         note.getStyleClass().add("muted");
         note.setWrapText(true);
+        note.setMinHeight(USE_PREF_SIZE);
+        note.setMaxWidth(800);
 
         grid.getStyleClass().addAll("ficha-table", "import-grid");
         grid.setHgap(24);
         grid.setVgap(8);
-        grid.setMaxWidth(640);
+        grid.setMaxWidth(800);
+        ColumnConstraints labels = new ColumnConstraints();
+        labels.setMinWidth(USE_PREF_SIZE);
+        ColumnConstraints values = new ColumnConstraints();
+        values.setHgrow(Priority.ALWAYS);
+        grid.getColumnConstraints().setAll(labels, values);
         grid.setVisible(false);
         grid.setManaged(false);
         getChildren().addAll(bar, note, status, grid);
@@ -171,6 +181,7 @@ final class ImportacionView extends VBox {
         Label data = new Label(Ui.orDash(value));
         data.getStyleClass().add("ficha-cell-value");
         data.setWrapText(true);
+        data.setMinHeight(USE_PREF_SIZE);
         name.setLabelFor(data);
         grid.addRow(row, name, data);
         return row + 1;

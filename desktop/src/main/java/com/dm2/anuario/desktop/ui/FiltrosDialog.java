@@ -184,7 +184,6 @@ final class FiltrosDialog {
         root.getStyleClass().add("confirm-root");
         root.setTop(header);
         root.setCenter(content);
-        root.setMinWidth(CONTENT_WIDTH + SIDE_PADDING * 2);
         root.setPrefWidth(CONTENT_WIDTH + SIDE_PADDING * 2);
 
         Scene scene = new Scene(root);
@@ -197,7 +196,9 @@ final class FiltrosDialog {
         });
 
         stage.setScene(scene);
-        stage.setResizable(false);
+        stage.setResizable(true);
+        Ui.protectText(root);
+        Ui.prepareStage(stage, CONTENT_WIDTH + SIDE_PADDING * 2, 400);
         stage.sizeToScene();
         stage.setOnShown(event -> cancel.requestFocus());
     }
@@ -276,6 +277,7 @@ final class FiltrosDialog {
         title.getStyleClass().add("section-title");
         Label hint = new Label(i18n.t("filter.datePrompt"));
         hint.getStyleClass().add("muted");
+        hint.setWrapText(true);
         section.getChildren().addAll(title, date, hint);
         return section;
     }
@@ -298,7 +300,7 @@ final class FiltrosDialog {
         chip.setAlignment(Pos.CENTER);
         chip.setWrapText(true);
         chip.setMaxWidth(Double.MAX_VALUE);
-        chip.setMinHeight(34);
+        chip.setMinHeight(Region.USE_PREF_SIZE);
         chip.setOnAction(event -> {
             if (!chip.isSelected()) {
                 chip.setSelected(true);
