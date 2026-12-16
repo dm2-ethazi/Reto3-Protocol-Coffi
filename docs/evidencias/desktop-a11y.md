@@ -10,6 +10,8 @@
 
 Capturas en [`desktop/a11y/`](desktop/a11y/): `foco-*` (foco visible) y `light-130-*` / `dark-130-*` (letra al 130 %).
 
+La auditoría se hizo antes de incorporar Inter, Open Sans y el mapa esquemático. Las capturas posteriores muestran la tipografía actual y la aceptación en Windows incluye una ficha con mapa. Las mediciones de foco y contraste de esta página corresponden a la auditoría original. [Maquetación y fuentes](desktop/maquetacion/README.md) · [Ficha de aceptación](desktop/T-11/ficha.png)
+
 ## Tabla §7.2 (escritorio)
 
 | Criterio | Cómo se cumple |
