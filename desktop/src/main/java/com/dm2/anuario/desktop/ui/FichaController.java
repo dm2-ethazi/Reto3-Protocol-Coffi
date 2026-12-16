@@ -56,6 +56,7 @@ public final class FichaController extends BaseController implements RoutedScree
     @FXML private FlowPane headerMarks;
     @FXML private Button restoreAllButton;
     @FXML private TextArea reviewArea;
+    @FXML private Label reviewLabel;
     @FXML private Button editButton;
     @FXML private Button reportButton;
     @FXML private Button reviewButton;
@@ -116,6 +117,8 @@ public final class FichaController extends BaseController implements RoutedScree
         reportButton.setDisable(true);
         Ui.accessible(deleteButton, i18n.t("action.delete"));
         Ui.accessible(reviewButton, i18n.t("ficha.editReview"));
+        // El área va después de su título en el FXML: el enlace se hace aquí, ya con los dos creados.
+        reviewLabel.setLabelFor(reviewArea);
         A11y.readOnly(reviewArea, i18n.t("ficha.review"));
         A11y.image(portrait, i18n.t("ficha.portraitA11y"));
         videoView.setAccessibleText(i18n.t("ficha.video"));

@@ -73,6 +73,8 @@ public final class MapaEsquematico extends VBox {
         setVgrow(tarjeta, Priority.ALWAYS);
         getChildren().setAll(titulo, tarjeta);
         String lugar = ubicacion(c, i);
+        // Sin rol, un Pane no aparece en el árbol de accesibilidad y el lector se salta el mapa.
+        setAccessibleRole(javafx.scene.AccessibleRole.IMAGE_VIEW);
         if (c.tieneUbicacion()) {
             tarjeta.getChildren().add(lienzo(c));
             setAccessibleText(alternativa(c, i));
