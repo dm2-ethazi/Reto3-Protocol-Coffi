@@ -24,10 +24,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Configurar JDK 21 (Temurin)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -39,13 +39,13 @@ jobs:
 
       - name: Subir informe JaCoCo
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: jacoco-report-${{ matrix.os }}
           path: desktop/target/site/jacoco
 
       - name: Subir JAR sombreado
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: anuario-desktop-jar-${{ matrix.os }}
           path: desktop/target/anuario-desktop.jar
