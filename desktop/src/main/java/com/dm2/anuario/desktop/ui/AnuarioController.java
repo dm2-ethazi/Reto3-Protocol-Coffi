@@ -683,8 +683,14 @@ public final class AnuarioController extends BaseController implements RoutedScr
 
     /** Página pedida al servidor con los filtros que la API entiende. */
     private void loadServer() {
+        // Todo se lee aquí, en el hilo FX: si la petición espera en cola, no cambia.
+        String q = searchText();
+        String house = houseParameter();
+        String role = serverRole();
+        int requestedPage = page;
+        int requestedSize = size;
         String sort = sortParameter();
-        Async.run(() -> api.characters(searchText(), houseParameter(), serverRole(), page, size, sort),
+        Async.run(() -> api.characters(q, house, role, requestedPage, requestedSize, sort),
                 result -> {
                     busy = false;
                     setBusy(false);
@@ -695,8 +701,11 @@ public final class AnuarioController extends BaseController implements RoutedScr
 
     /** Lista completa en memoria y filtrado local; se guarda para no repetir las peticiones. */
     private void loadLocal() {
+        String q = searchText();
+        String house = houseParameter();
+        String role = serverRole();
         String sort = sortParameter();
-        String key = cacheKey(searchText(), selectedHouse, serverRole(), sort);
+        String key = cacheKey(q, selectedHouse, role, sort);
         if (fullRows != null && key.equals(fullKey)) {
             busy = false;
             setBusy(false);
@@ -705,7 +714,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
             return;
         }
         String serverSort = localSort() ? null : sort;
-        Async.run(() -> fetchAll(searchText(), houseParameter(), serverRole(), serverSort), rows -> {
+        Async.run(() -> fetchAll(q, house, role, serverSort), rows -> {
             busy = false;
             setBusy(false);
             fullRows = rows;

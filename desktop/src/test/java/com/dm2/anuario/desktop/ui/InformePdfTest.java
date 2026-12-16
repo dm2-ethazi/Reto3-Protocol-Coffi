@@ -19,9 +19,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -177,6 +181,46 @@ final class InformePdfTest {
             assertNull(InformePdf.retrato(api, fail));
         } finally {
             server.stop(0);
+        }
+    }
+
+    @Test
+    void fileNameIsAlwaysValidOnWindows(@TempDir Path dir) throws Exception {
+        I18n i18n = new I18n("es");
+        assertEquals("_CON.pdf", InformePdf.fileName("CON", i18n));
+        assertEquals("_lpt1.txt.pdf", InformePdf.fileName("lpt1.txt", i18n));
+        assertEquals("Connor.pdf", InformePdf.fileName("Connor", i18n));
+        assertEquals("a b c.pdf", InformePdf.fileName("a\u0001b\tc. ", i18n));
+        assertEquals(64, InformePdf.fileName("a".repeat(64), i18n).length() - 4);
+        assertEquals(180, InformePdf.fileName("a".repeat(400), i18n).length() - 4);
+        assertEquals(60, InformePdf.fileName("\u5b57".repeat(400), i18n).length() - 4);
+
+        assertEquals(dir.resolve("ficha.PDF"), InformePdf.pdfPath(dir.resolve("ficha.PDF")));
+        assertEquals(dir.resolve("ficha.pdf"), InformePdf.pdfPath(dir.resolve("ficha")));
+        Files.writeString(dir.resolve("ficha.pdf"), "previo");
+        assertEquals(dir.resolve("ficha (2).pdf"), InformePdf.pdfPath(dir.resolve("ficha")));
+    }
+
+    @Test
+    void headerCarriesTheLocalizedSelectionCriterion() throws Exception {
+        I18n i18n = new I18n("es");
+        List<Character> rows = new ArrayList<>();
+        for (int n = 0; n < 8; n++) rows.add(sampleCharacter(n, false));
+        Map<String, Predicate<Character>> applied = new LinkedHashMap<>();
+        applied.put("Casa: Gryffindor", c -> "Gryffindor".equals(c.casa));
+        List<Character> house = rows.stream().filter(c -> "Gryffindor".equals(c.casa)).toList();
+
+        assertEquals("Casa: Gryffindor", InformePdf.criterion(house, rows, applied, i18n));
+        assertEquals("Selección manual (1)", InformePdf.criterion(house.subList(0, 1), rows, applied, i18n));
+        List<Character> extra = new ArrayList<>(house);
+        extra.add(rows.get(1));
+        assertEquals("Selección manual (3)", InformePdf.criterion(extra, rows, applied, i18n));
+        assertEquals("Selección manual (2)", InformePdf.criterion(house, rows, Map.of(), i18n));
+
+        var entries = house.stream().map(c -> new InformePdf.Entry(c, null)).toList();
+        try (PDDocument doc = Loader.loadPDF(InformePdf.export(
+                InformePdf.fill(entries, i18n, "Casa: Gryffindor")))) {
+            assertTrue(normalize(new PDFTextStripper().getText(doc)).contains("Casa: Gryffindor"));
         }
     }
 

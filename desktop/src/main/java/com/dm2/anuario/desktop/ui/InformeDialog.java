@@ -13,11 +13,13 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 import javafx.util.StringConverter;
+import net.sf.jasperreports.engine.JasperPrint;
 
 import java.util.*;
 import java.util.concurrent.FutureTask;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import static com.dm2.anuario.desktop.ui.InformePdf.t;
 
@@ -117,24 +119,33 @@ final class InformeDialog {
         all.setOnAction(e -> visible.forEach(c -> checks.get(c).set(true)));
         var none = new Button(t(i, "pdf.none"));
         none.setOnAction(e -> checks.values().forEach(flag -> flag.set(false)));
-        var house = shortcut(i.t("anuario.house"), checks, c -> i.house(c.casa));
-        var patronus = shortcut(i.t("ficha.patronus"), checks, c -> InformePdf.patronus(c.patronus, i));
+        var applied = new LinkedHashMap<String, Predicate<Character>>();
+        var house = shortcut(i.t("anuario.house"), checks, c -> i.house(c.casa),
+                value -> i.t("report.criteria.house", value), applied);
+        var patronus = shortcut(i.t("ficha.patronus"), checks, c -> InformePdf.patronus(c.patronus, i),
+                value -> i.t("report.criteria.patronus", value), applied);
         pane.setContent(new VBox(10, search, new FlowPane(10, 6, house, patronus), list, new FlowPane(10, 6, all, none), count));
         Ui.prepare(dialog);
         dialog.setOnShown(e -> Platform.runLater(search::requestFocus));
-        if (dialog.showAndWait().orElse(null) == ok) preview(i, owner, api, List.copyOf(marked), false);
+        if (dialog.showAndWait().orElse(null) == ok) {
+            preview(i, owner, api, List.copyOf(marked), false, InformePdf.criterion(marked, rows, applied, i));
+        }
     }
 
     /** Un menú permite repetir el mismo atajo tras desmarcar filas. */
     private static MenuButton shortcut(String title, Map<Character, SimpleBooleanProperty> checks,
-                                       Function<Character, String> key) {
+                                       Function<Character, String> key, Function<String, String> describe,
+                                       Map<String, Predicate<Character>> applied) {
         var menu = new MenuButton(title);
         menu.setAccessibleText(title);
         checks.keySet().stream().map(key).filter(s -> !s.isBlank()).distinct().sorted().forEach(value -> {
             var item = new MenuItem(value);
-            item.setOnAction(e -> checks.forEach((c, flag) -> {
-                if (key.apply(c).equals(value)) flag.set(true);
-            }));
+            item.setOnAction(e -> {
+                applied.put(describe.apply(value), c -> key.apply(c).equals(value));
+                checks.forEach((c, flag) -> {
+                    if (key.apply(c).equals(value)) flag.set(true);
+                });
+            });
             menu.getItems().add(item);
         });
         menu.setDisable(menu.getItems().isEmpty());
@@ -143,6 +154,12 @@ final class InformeDialog {
 
     /** Solo una selección individual del índice necesita consultar la ficha completa. */
     static void preview(I18n i, Window owner, ApiClient api, List<Character> rows, boolean loaded) {
+        preview(i, owner, api, rows, loaded, null);
+    }
+
+    /** Carga fichas y retratos, rellena el informe con su criterio y abre la vista previa. */
+    private static void preview(I18n i, Window owner, ApiClient api, List<Character> rows, boolean loaded,
+                                String criterion) {
         if (rows.isEmpty()) {
             Ui.info(i, owner, i.t("report.title"), i.t("report.empty"));
             return;
@@ -159,10 +176,14 @@ final class InformeDialog {
                 progress.accept((double) data.size() / (rows.size() + 1));
             }
             check();
-            return InformePdf.fill(data, i);
-        }, print -> VistaPreviaInforme.show(i, owner, print,
-                InformePdf.fileName(single ? rows.getFirst().nombre : i.t("report.title"), i)));
+            // El nombre propuesto sale de la misma ficha que rellena el documento.
+            String name = single ? data.getFirst().person().nombre : i.t("report.title");
+            return new Filled(InformePdf.fill(data, i, criterion), InformePdf.fileName(name, i));
+        }, filled -> VistaPreviaInforme.show(i, owner, filled.print(), filled.fileName()));
     }
+
+    /** Documento listo y el nombre de archivo que se propone. */
+    private record Filled(JasperPrint print, String fileName) {}
 
     /** Trabajo con notificación de progreso. */
     private interface Job<T> {

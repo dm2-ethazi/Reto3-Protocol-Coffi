@@ -5,6 +5,7 @@ import com.dm2.anuario.desktop.config.AppConfig;
 import com.dm2.anuario.desktop.i18n.I18n;
 import com.dm2.anuario.desktop.model.Character;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TabPane;
@@ -153,6 +154,37 @@ final class CapasControllerTest {
     }
 
     @Test
+    void failedRereadKeepsTheDraftAndOffersToReadAgain(FxRobot robot) throws Exception {
+        TextArea reviewField = robot.lookup("#reviewField").queryAs(TextArea.class);
+        TextField searchField = robot.lookup("#searchField").queryAs(TextField.class);
+        robot.interact(() -> searchField.setText("harry-potter"));
+        robot.clickOn("#searchButton");
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> "Reseña inicial".equals(reviewField.getText()));
+
+        var release = new java.util.concurrent.CountDownLatch(1);
+        server.on("PUT /api/v1/sources/xml/characters/harry-potter", exchange -> {
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            server.on("GET /api/v1/sources/xml/characters/harry-potter", failing ->
+                    FakeApiServer.json(failing, 500, "{\"code\":\"UNKNOWN\"}"));
+            FakeApiServer.json(exchange, 200, "{\"ok\":true}");
+        });
+        robot.interact(() -> reviewField.setText("Borrador"));
+        robot.clickOn("#saveButton");
+        assertFalse(reviewField.isEditable(), "El formulario se congela durante el PUT");
+        release.countDown();
+
+        Button reread = robot.lookup("#rereadButton").queryAs(Button.class);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, reread::isVisible);
+        assertEquals("Borrador", reviewField.getText());
+        assertTrue(reviewField.isEditable());
+        assertFalse(robot.lookup("#saveButton").queryAs(Button.class).isDisabled());
+    }
+
+    @Test
     void loadsLayersEditsXmlRunsQueriesAndLoadsImportReport(FxRobot robot) throws Exception {
         TextArea documentArea = robot.lookup("#documentArea").queryAs(TextArea.class);
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> documentArea.getText().contains("<anuario>"));
@@ -206,6 +238,9 @@ final class CapasControllerTest {
 
         // Cambiar a pestaña Última importación y verificar carga
         robot.interact(() -> tabs.getSelectionModel().select(2));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(robot.lookup("imp-2026").tryQuery().isEmpty(), "Al abrir no se pide el listado");
+        robot.interact(() -> controller.refresh());
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
                 () -> robot.lookup("imp-2026").tryQuery().isPresent());
 

@@ -5,6 +5,7 @@ import com.dm2.anuario.desktop.config.AppConfig;
 import com.dm2.anuario.desktop.i18n.I18n;
 import com.dm2.anuario.desktop.model.Character;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.image.ImageView;
@@ -22,7 +23,9 @@ import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -125,6 +128,58 @@ final class FichaControllerTest {
     void tearDown() {
         if (server != null) {
             server.close();
+        }
+    }
+
+    @Test
+    void failedRefreshKeepsDataAndActions(FxRobot robot) throws Exception {
+        robot.interact(() -> controller.onShown(Route.ficha("harry-potter")));
+        Label nameLabel = robot.lookup("#nameLabel").queryAs(Label.class);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> "Harry Potter".equals(nameLabel.getText()));
+
+        server.on("GET /api/v1/characters/harry-potter", exchange ->
+                FakeApiServer.json(exchange, 500, "{\"code\":\"UNKNOWN\"}"));
+        robot.interact(() -> controller.refresh());
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+                () -> robot.lookup(i18n.t("action.close")).tryQuery().isPresent());
+        robot.clickOn(i18n.t("action.close"));
+
+        assertEquals("Harry Potter", nameLabel.getText());
+        for (String id : List.of("#editButton", "#deleteButton", "#reviewButton", "#reportButton")) {
+            assertFalse(robot.lookup(id).queryAs(Button.class).isDisabled(), id);
+        }
+    }
+
+    @Test
+    void videoArrivingAfterLeavingIsDiscardedWithItsTemporaryFile(FxRobot robot) throws Exception {
+        var requested = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        server.on("GET /api/v1/characters/harry-potter", exchange -> FakeApiServer.json(exchange, 200,
+                "{\"slug\":\"harry-potter\",\"nombre\":\"Harry Potter\",\"video_ref\":\"media/h.mp4\"}"));
+        server.on("GET /api/v1/characters/harry-potter/media/video", exchange -> {
+            requested.countDown();
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            FakeApiServer.respond(exchange, 200, "video/mp4", new byte[]{1, 2, 3});
+        });
+        long before = temporaryVideos();
+        robot.interact(() -> controller.onShown(Route.ficha("harry-potter")));
+        assertTrue(requested.await(5, TimeUnit.SECONDS));
+        Scene scene = robot.lookup("#nameLabel").query().getScene();
+        robot.interact(() -> scene.setRoot(new javafx.scene.layout.StackPane()));
+        release.countDown();
+
+        Thread.sleep(1000);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(before, temporaryVideos());
+    }
+
+    private static long temporaryVideos() throws java.io.IOException {
+        try (var files = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
+            return files.filter(file -> file.getFileName().toString().startsWith("anuario-video-")).count();
         }
     }
 

@@ -68,6 +68,9 @@ final class VistaPreviaInformeTest {
         Label pos = robot.from(preview.getScene().getRoot()).lookup("Página 1 de " + totalPages).queryAs(Label.class);
         assertNotNull(pos);
 
+        // El lector de pantalla recibe el texto de la página, no solo su número
+        assertTrue(imageView.getAccessibleText().contains("Personaje 1"), imageView.getAccessibleText());
+
         // Siguiente página con botón y luego con teclado
         Button next = robot.from(preview.getScene().getRoot()).lookup("›").queryAs(Button.class);
         Button prev = robot.from(preview.getScene().getRoot()).lookup("‹").queryAs(Button.class);
@@ -79,6 +82,8 @@ final class VistaPreviaInformeTest {
         robot.clickOn(prev);
         WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS,
                 () -> ("Página 1 de " + totalPages).equals(pos.getText()));
+        // Anterior queda desactivado y el foco pasa a Siguiente
+        assertTrue(next.isFocused());
 
         // Zoom y ajuste al ancho
         robot.clickOn("+");
