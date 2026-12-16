@@ -28,6 +28,26 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Pruebas de generación y verificación PDF con JasperReports y PDFBox en {@link InformePdf}. */
 final class InformePdfTest {
 
+    /** Comprueba el texto exportado, incluido el título que puede desbordar la cabecera. */
+    @Test
+    void localizedHeadingsSurvivePdfExport() throws Exception {
+        for (String lang : List.of("ja", "zh", "ru", "es", "en")) {
+            I18n i = new I18n(lang);
+            var rows = new ArrayList<InformePdf.Entry>();
+            for (int n = 0; n < 2; n++) {
+                rows.add(new InformePdf.Entry(sampleCharacter(n, false), null));
+                var print = InformePdf.fill(rows, i);
+                try (PDDocument doc = Loader.loadPDF(InformePdf.export(print))) {
+                    String text = normalize(new PDFTextStripper().getText(doc));
+                    for (String key : List.of(n == 0 ? "report.ficha" : "report.title",
+                            n == 0 ? "ficha.review" : "anuario.col.name", "report.footer")) {
+                        assertTrue(text.contains(normalize(i.t(key))), lang + " / " + key + " / " + text);
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     void zeroPeopleThrowsDefinedExceptionWithoutGeneratingPdf() {
         I18n i18n = new I18n("es");
