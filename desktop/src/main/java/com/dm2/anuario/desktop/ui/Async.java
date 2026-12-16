@@ -1,5 +1,7 @@
 package com.dm2.anuario.desktop.ui;
 
+import com.dm2.anuario.desktop.api.ApiException;
+import com.dm2.anuario.desktop.log.RegistroCliente;
 import javafx.concurrent.Task;
 
 import java.util.concurrent.Callable;
@@ -41,7 +43,13 @@ public final class Async {
             }
         };
         task.setOnSucceeded(event -> onSuccess.accept(task.getValue()));
-        task.setOnFailed(event -> onFailure.accept(task.getException()));
+        task.setOnFailed(event -> {
+            Throwable error = task.getException();
+            if (!(error instanceof ApiException api && api.registrada())) {
+                RegistroCliente.errorAsync(error);
+            }
+            onFailure.accept(error);
+        });
         POOL.execute(task);
         return task;
     }

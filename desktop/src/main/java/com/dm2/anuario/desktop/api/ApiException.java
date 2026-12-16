@@ -17,6 +17,9 @@ public final class ApiException extends RuntimeException {
     /** {@code request_id} del servidor para cruzar con sus logs; puede ser nulo. */
     private final String requestId;
 
+    /** Indica si este fallo ya se escribió en el registro local para evitar duplicados. */
+    private boolean registrada;
+
     /**
      * @param code código del catálogo (§3.1) o {@code NETWORK_ERROR}/{@code HTTP_nnn}
      * @param message detalle para el usuario; nunca lleva tokens ni rutas internas
@@ -24,7 +27,18 @@ public final class ApiException extends RuntimeException {
      * @param requestId identificador de la petición para poder rastrearla en los logs
      */
     public ApiException(String code, String message, int status, String requestId) {
-        super(message);
+        this(code, message, status, requestId, null);
+    }
+
+    /**
+     * @param code código del catálogo (§3.1) o {@code NETWORK_ERROR}/{@code HTTP_nnn}
+     * @param message detalle para el usuario; nunca lleva tokens ni rutas internas
+     * @param status código HTTP, 0 si la petición no llegó a responder
+     * @param requestId identificador de la petición para poder rastrearla en los logs
+     * @param cause excepción original en fallos de transporte o lectura
+     */
+    public ApiException(String code, String message, int status, String requestId, Throwable cause) {
+        super(message, cause);
         this.code = code;
         this.status = status;
         this.requestId = requestId;
@@ -43,5 +57,15 @@ public final class ApiException extends RuntimeException {
     /** {@code request_id} del servidor, útil para cruzar con sus logs; puede ser nulo. */
     public String requestId() {
         return requestId;
+    }
+
+    /** Marca la excepción como registrada en el log para que {@code Async} no la duplique. */
+    public void marcarRegistrada() {
+        this.registrada = true;
+    }
+
+    /** Indica si esta excepción ya quedó anotada en el log. */
+    public boolean registrada() {
+        return registrada;
     }
 }
