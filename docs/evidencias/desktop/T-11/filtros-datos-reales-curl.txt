@@ -1,0 +1,12 @@
+$ GET /characters?house=Gryffindor&size=10
+total 274
+Aamir Loonat | Gryffindor | alumnado
+Aberforth Dumbledore | Gryffindor | alumnado
+Abigail Grey | Gryffindor | alumnado
+Abigail Nicola | Gryffindor | alumnado
+Aceptacion Demo Cofii Editado | Gryffindor | alumnado
+Adam Pickering | Gryffindor | alumnado
+Aiden O'Connor | Gryffindor | alumnado
+Albus Percival Wulfric Brian Dumbledore | Gryffindor | profesorado
+Alex Wednesbury | Gryffindor | alumnado
+Alexander William | Gryffindor | alumnado

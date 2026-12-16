@@ -1,0 +1,10 @@
+$ POST /characters con slug ya existente
+HTTP/1.1 409 Conflict
+
+{"code":"SLUG_ALREADY_EXISTS","message":"Ya existe un personaje con slug «aceptacion-demo-cofii»","request_id":"87f51f6cdbb54de9973f6ba2bbde98ae"}
+
+
+$ log de la API durante el alta repetida desde el escritorio
+INFO:     172.21.0.1:41734 - "POST /api/v1/characters HTTP/1.1" 409 Conflict
+INFO:     172.21.0.1:41740 - "POST /api/v1/characters HTTP/1.1" 201 Created
+INFO:     172.21.0.1:58344 - "POST /api/v1/characters HTTP/1.1" 409 Conflict

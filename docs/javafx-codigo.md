@@ -127,12 +127,18 @@ La pestaña Consultas envía el identificador del catálogo y sus variables a `P
 | Q5 · slug | Valida el documento guardado con el XSD del servidor. |
 | Q6 · slug | Pide confirmación, borra el documento de BaseX y comprueba su ausencia. |
 
-La pestaña Importación muestra el listado o el informe de una ejecución identificada por su ID. Si la API no publica el listado, se puede consultar el detalle por ID. [Capturas de Capas](evidencias/desktop/capas/)
+La pestaña Importación muestra el listado o el informe de una ejecución identificada por su ID y desglosa los campos conservados por almacén (hoy el recuento de PostgreSQL sale vacío, ver la [aceptación](evidencias/desktop/README.md)). Si la API no publica el listado, se puede consultar el detalle por ID. [Capturas de Capas](evidencias/desktop/capas/)
+
+En la ficha, `MapaEsquematico` dibuja la ubicación a partir de las coordenadas del personaje. El bloque Medios carga el retrato y prepara la reproducción mediante JavaFX Media. Las operaciones de carga y borrado están en Documentos, en la capa binaria.
+
+## Registro del cliente
+
+`RegistroCliente` usa `java.util.logging` para escribir líneas JSON en `~/.anuario-desktop/logs/anuario-desktop.0.log`, con rotación de cinco ficheros de hasta 1 MB. El registro recoge rutas, estados HTTP y tiempos de respuesta. `FiltroSecretos` aplica el filtrado antes de formatear el evento.
 
 ## Idiomas, maquetación y accesibilidad
 
 - **Doce idiomas.** Español, inglés, euskera, catalán, gallego, francés, alemán, italiano, portugués, chino, japonés y ruso (`es`, `en`, `eu`, `ca`, `gl`, `fr`, `de`, `it`, `pt`, `zh`, `ja`, `ru`). `ViewLoader` pasa el bundle al `FXMLLoader` y el código usa `I18n.t`. Ajustes aplica el cambio durante la sesión. Un idioma desconocido cae a español y una clave ausente en un idioma admitido se busca en inglés.
-- **Tema y tamaño.** `Theme` aplica `anuario.css`, agrega `dark.css` en modo oscuro y después añade `a11y.css` y los ajustes de escala. El mínimo base de la ventana principal es 1024 × 700. `Ui.fitStage` calcula el mínimo efectivo con el contenido maquetado y el marco nativo. La vista previa parte de un mínimo de 650 × 440 y Ajustes desde la portada parte de 700 × 500. Las zonas centrales crecen con el espacio disponible, los formularios se desplazan y los grupos de controles en `FlowPane` pueden cambiar de línea. La evidencia incluye temas claro y oscuro, ventanas pequeñas y grandes, y documenta rótulos que faltaban en la vista previa japonesa. [Evidencia de maquetación](evidencias/desktop/maquetacion/README.md)
+- **Tema, fuentes y tamaño.** `Theme` aplica `anuario.css`, agrega `dark.css` en modo oscuro y después añade `a11y.css` y los ajustes de escala. El JAR empaqueta Inter para la interfaz y Open Sans para los informes, con Noto Sans SC para japonés y chino. El mínimo base de la ventana principal es 1024 × 700. `Ui.fitStage` calcula el mínimo efectivo con el contenido maquetado y el marco nativo. La vista previa parte de un mínimo de 650 × 440 y Ajustes desde la portada parte de 700 × 500. Las zonas centrales crecen con el espacio disponible, los formularios se desplazan y los grupos de controles en `FlowPane` pueden cambiar de línea. [Evidencia de maquetación](evidencias/desktop/maquetacion/README.md)
 - **Accesibilidad.** `A11y`, `Ui` y los controladores enlazan etiquetas con campos, exponen nombres y ayudas a JavaFX y señalan cambios de estado. Los controles interactivos auditados tienen un objetivo de al menos 32 × 32 px y el foco usa un anillo dorado de 2 px. La casa se escribe y los errores se muestran con icono y texto. Tab recorre los controles y Ctrl+B, Ctrl+N, F5 y Esc actúan según la pantalla. Ajustes guarda la escala de letra (100, 115 o 130 %) y la preferencia de movimiento reducido. La auditoría midió contraste y revisó foco y atributos de accesibilidad. Queda pendiente la pasada manual con lector de pantalla. [Evidencia de accesibilidad](evidencias/desktop-a11y.md)
 
 ## Compilar, ejecutar y probar
@@ -148,7 +154,7 @@ mvn -B verify
 
 Maven Shade construye `target/anuario-desktop.jar` con las dependencias, las plantillas compiladas y los componentes JavaFX para Windows y Linux. La portada arranca sin servidor. Para iniciar sesión y recorrer los datos, usa una API activa y configura su URL si corresponde. El valor inicial es `http://localhost:8000/api/v1`.
 
-`verify` ejecuta JUnit y TestFX con Monocle en modo headless. Hay pruebas con servidor HTTP simulado y comprobaciones de PDF con PDFBox. JaCoCo genera `target/site/jacoco/index.html` y exige un 80 % de cobertura de líneas del módulo. En esta revisión, la comprobación estricta de i18n falla por 31 claves ausentes en diez idiomas. Para ejecutar la suite y evaluar la cobertura mientras se completan esas traducciones, se puede usar `mvn -B verify -Di18n.strict=false`. [Configuración Maven](../desktop/pom.xml)
+`verify` ejecuta JUnit y TestFX con Monocle en modo headless. Hay pruebas con servidor HTTP simulado y comprobaciones de PDF con PDFBox. JaCoCo genera `target/site/jacoco/index.html` y exige un 80 % de cobertura de líneas del módulo. En la revisión `2aa7862` pasaron las 56 pruebas con i18n estricta y el umbral de JaCoCo. [Configuración Maven](../desktop/pom.xml)
 
 Para generar muestras con datos ficticios desde `desktop/`:
 
