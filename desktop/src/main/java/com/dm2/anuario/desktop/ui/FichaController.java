@@ -555,26 +555,10 @@ public final class FichaController extends BaseController implements RoutedScree
                 }, error -> Ui.error(i18n, window(), error)));
     }
 
-    /**
-     * Genera el PDF de esta ficha, solo con sus datos, y lo guarda donde elija la persona. El
-     * retrato se pide al servidor en el mismo momento, para que salga si lo tiene.
-     */
+    /** Abre directamente la vista previa de la ficha cargada. */
     @FXML
     private void downloadReport() {
-        Character value = character;
-        if (value == null) {
-            return;
-        }
-        reportButton.setDisable(true);
-        Async.run(() -> InformePdf.personaje(
-                        InformePdf.of(value, i18n, InformePdf.retrato(api, value)), i18n),
-                bytes -> {
-                    reportButton.setDisable(false);
-                    Ui.saveFile(i18n, window(), InformePdf.fileName(value.nombre, i18n), bytes);
-                }, error -> {
-                    reportButton.setDisable(false);
-                    Ui.error(i18n, window(), error);
-                });
+        if (character != null) InformeDialog.preview(i18n, window(), api, List.of(character), true);
     }
 
     @FXML
