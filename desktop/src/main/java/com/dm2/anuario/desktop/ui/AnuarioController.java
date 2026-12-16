@@ -275,12 +275,14 @@ public final class AnuarioController extends BaseController implements RoutedScr
     }
 
     /**
-     * Una columna = un campo. Se anula el comparador local para que ordenar no reordene solo la
-     * página visible: el orden lo resuelve el servidor con {@link #serverSort()}.
+     * Una columna = un campo. El comparador local es neutro (todo empata y la ordenación estable
+     * conserva el orden recibido) para que ordenar no reordene solo la página visible: el orden lo
+     * resuelve el servidor con {@link #serverSort()}. Un comparador nulo rompe la política de
+     * ordenación de JavaFX con más de una fila.
      */
     private void bindColumn(TableColumn<Character, String> column, Function<Character, String> value) {
         column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        column.setComparator(null);
+        column.setComparator((left, right) -> 0);
         column.sortTypeProperty().addListener((observable, old, current) -> {
             if (ready && table.getSortOrder().contains(column)) {
                 serverSort();

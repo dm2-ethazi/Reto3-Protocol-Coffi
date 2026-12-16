@@ -20,7 +20,7 @@
     <monocle.version>21.0.2</monocle.version>
     <pdfbox.version>3.0.3</pdfbox.version>
     <argLine></argLine>
-    <i18n.strict>false</i18n.strict>
+    <i18n.strict>true</i18n.strict>
     <main.class>com.dm2.anuario.desktop.Launcher</main.class>
   </properties>
 
