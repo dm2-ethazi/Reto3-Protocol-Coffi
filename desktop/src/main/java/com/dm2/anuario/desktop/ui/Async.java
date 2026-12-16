@@ -45,7 +45,12 @@ public final class Async {
         task.setOnSucceeded(event -> onSuccess.accept(task.getValue()));
         task.setOnFailed(event -> {
             Throwable error = task.getException();
-            if (!(error instanceof ApiException api && api.registrada())) {
+            if (error instanceof ApiException api) {
+                // Las de la API ya se registraron al recibirse; las del propio cliente son avisos.
+                if (!api.registrada()) {
+                    RegistroCliente.avisoCliente(api);
+                }
+            } else {
                 RegistroCliente.errorAsync(error);
             }
             onFailure.accept(error);

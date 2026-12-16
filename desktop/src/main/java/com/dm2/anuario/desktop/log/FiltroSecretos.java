@@ -22,9 +22,9 @@ public final class FiltroSecretos {
     public static final String REDACTED = "[REDACTED]";
 
     private static final Pattern AUTH_HEADER = Pattern.compile(
-            "(?i)(authorization\\s*[:=]\\s*)(?:\"[^\"]*\"|'[^']*'|bearer\\s+[^\\s\"',;}\\]]+|[^\\s,;}\\]]+)");
+            "(?i)(authorization\\s*[:=]\\s*)(?:\"[^\"]*\"|'[^']*'|[A-Za-z][\\w-]*\\s+(?:\\[REDACTED\\]|[^\\s\"',;}\\]]+)|\\[REDACTED\\]|[^\\s,;}\\]]+)");
 
-    private static final Pattern BEARER_VALUE = Pattern.compile("(?i)\\bBearer\\s+[^\\s\"',;}\\]]*");
+    private static final Pattern BEARER_VALUE = Pattern.compile("(?i)\\bBearer\\s+(?:\\[REDACTED\\]|[^\\s\"',;}\\]]*)");
 
     private static final Pattern BEARER_WORD = Pattern.compile("(?i)\\bBearer\\b\\s*");
 
@@ -35,7 +35,7 @@ public final class FiltroSecretos {
             "(?i)(\"(?:password|passwd|pwd|contrasena|contraseña|token|access_token|refresh_token|secret|authorization|api_key|apikey|postgres_password|basex_password)\"\\s*:\\s*)\"(?:[^\"\\\\]|\\\\.)*\"");
 
     private static final Pattern KEY_VALUE_SECRET = Pattern.compile(
-            "(?i)\\b(password|passwd|pwd|contrasena|contraseña|token|access_token|refresh_token|secret|authorization|api_key|apikey|postgres_password|basex_password)(\\s*[:=]\\s*)(?:\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*'|[^\\s&,;}\\]]+)");
+            "(?i)\\b(password|passwd|pwd|contrasena|contraseña|token|access_token|refresh_token|secret|authorization|api_key|apikey|postgres_password|basex_password)(\\s*[:=]\\s*)(?!\\[REDACTED\\])(?:\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*'|[^\\s&,;}\\]]+)");
 
     private static final Pattern COORD_PAIR = Pattern.compile(
             "(?i)\\b(coord(?:enadas?)?\\s*[:=]\\s*)(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)");

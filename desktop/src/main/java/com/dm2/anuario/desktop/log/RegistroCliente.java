@@ -136,6 +136,17 @@ public final class RegistroCliente implements AutoCloseable {
         }
     }
 
+    /**
+     * Registra un rechazo que el propio cliente detecta antes de llamar a la API (fichero demasiado
+     * grande, tipo no admitido…): es un aviso de uso, no un fallo, así que va sin traza.
+     */
+    public static void avisoCliente(com.dm2.anuario.desktop.api.ApiException error) {
+        RegistroCliente instancia = activo;
+        if (instancia != null && error != null) {
+            instancia.registrar(Level.INFO, "Rechazo en el cliente: " + error.code(), null, null);
+        }
+    }
+
     /** Registra un fallo ocurrido dentro de una tarea ejecutada con {@code Async}. */
     public static void errorAsync(Throwable throwable) {
         RegistroCliente instancia = activo;

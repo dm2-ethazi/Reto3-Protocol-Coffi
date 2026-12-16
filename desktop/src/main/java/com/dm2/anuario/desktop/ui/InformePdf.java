@@ -161,8 +161,12 @@ final class InformePdf {
             g.scale(2, 2);
             g.translate(8, 8);
             for (var nodo : MapaEsquematico.dibujo(c).group().getChildren()) {
-                var figura = (javafx.scene.shape.Shape) nodo;
-                var color = (javafx.scene.paint.Color) figura.getFill();
+                // Solo se pintan figuras rellenas de color liso; lo demás (grupos, trazos sin
+                // relleno, degradados) se salta en vez de romper el informe.
+                if (!(nodo instanceof javafx.scene.shape.Shape figura)
+                        || !(figura.getFill() instanceof javafx.scene.paint.Color color)) {
+                    continue;
+                }
                 g.setColor(new java.awt.Color((float) color.getRed(), (float) color.getGreen(), (float) color.getBlue()));
                 if (figura instanceof javafx.scene.shape.Polygon poligono) {
                     var puntos = poligono.getPoints();

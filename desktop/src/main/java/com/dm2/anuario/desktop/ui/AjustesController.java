@@ -218,6 +218,14 @@ public final class AjustesController extends BaseController implements RoutedScr
         config.language(code);
         saveQuietly();
         i18n.setLanguage(code);
+        // La familia de letra depende del idioma (Inter o Noto Sans SC): se reaplica en todas
+        // las ventanas abiertas antes de repintar los textos.
+        Theme.configureLanguage(code);
+        for (javafx.stage.Window open : javafx.stage.Window.getWindows()) {
+            if (open.getScene() != null) {
+                Theme.apply(open.getScene(), config.theme());
+            }
+        }
         if (nav != null) {
             nav.reloadI18n();
             return;
