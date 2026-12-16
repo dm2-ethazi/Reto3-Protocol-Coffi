@@ -220,6 +220,8 @@ check_eq "alias sin la nota de quién lo usa" " harry " "$(sql_uno "SELECT f_bus
 check_eq "un alias prestado no cuenta" "" "$(sql_uno "SELECT f_busqueda_alias(ARRAY['Harry Potter (under disguise of Polyjuice)'])")"
 check_eq "se encuentra por nombre" "harry-potter" "$(sql_uno "SELECT slug FROM personaje WHERE f_busqueda_nombre(nombre) LIKE '% harry%'")"
 check_eq "se encuentra por alias" "harry-potter" "$(sql_uno "SELECT slug FROM personaje WHERE f_busqueda_alias(alias) LIKE '% boy%'")"
+check_eq "ni el nombre falso que dio a otro" "" "$(sql_uno "SELECT f_busqueda_alias(ARRAY['Neville Longbottom (the name he told Stan)', 'Penelope Clearwater (false name)'])")"
+check_eq "un nombre elegido sí cuenta" " lord voldemort " "$(sql_uno "SELECT f_busqueda_alias(ARRAY['Lord Voldemort (chosen name)'])")"
 for indice in nombre alias; do
     check_eq "existe el índice de búsqueda por $indice" "1" \
         "$(sql_uno "SELECT count(*) FROM pg_indexes WHERE indexname = 'personaje_busqueda_${indice}_idx' AND indexdef LIKE '%f_busqueda_${indice}(%'")"

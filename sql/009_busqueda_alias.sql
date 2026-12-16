@@ -23,7 +23,7 @@ AS $$
     )
     FROM unnest(nombres) WITH ORDINALITY AS a(alias, orden)
     WHERE lower(a.alias) ~ '\(by '
-       OR lower(a.alias) !~ '\([^)]*(disguis|polyjuice|impersonat|mistaken|while placed)'
+       OR lower(a.alias) !~ '\([^)]*(disguis|polyjuice|impersonat|mistaken|while placed|false name|name (he|she) told)'
 $$;
 
 CREATE INDEX IF NOT EXISTS personaje_busqueda_alias_idx
