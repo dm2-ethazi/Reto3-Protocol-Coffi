@@ -24,6 +24,8 @@
   <parameter name="name" class="java.lang.String"/>
   <field name="label" class="java.lang.String"/>
   <field name="value" class="java.lang.String"/>
+  <field name="mapa" class="java.awt.Image"/>
+  <field name="mapaAlt" class="java.lang.String"/>
   <group name="Ficha">
     <groupExpression>$P{name}</groupExpression>
     <groupHeader><band height="116">
@@ -76,6 +78,7 @@
   </pageHeader>
   <detail>
     <band height="24" splitType="Stretch">
+      <printWhenExpression>$F{mapa} == null</printWhenExpression>
       <textField textAdjust="StretchHeight">
         <reportElement x="0" y="3" width="121" height="19" forecolor="#1E3B2F"><property name="net.sf.jasperreports.export.pdf.tag.h2" value="full"/></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Top"><font size="11" isBold="true"/></textElement>
@@ -83,6 +86,24 @@
       </textField>
       <textField textAdjust="StretchHeight">
         <reportElement x="129" y="3" width="394" height="19" forecolor="#1B1B1B"></reportElement>
+        <textElement textAlignment="Left" verticalAlignment="Top"><font size="12" isBold="false"/></textElement>
+        <textFieldExpression><![CDATA[$F{value}]]></textFieldExpression>
+      </textField>
+    </band>
+    <band height="92" splitType="Stretch">
+      <printWhenExpression>$F{mapa} != null</printWhenExpression>
+      <image>
+        <reportElement x="348" y="0" width="175" height="91"/>
+        <imageExpression>$F{mapa}</imageExpression>
+        <hyperlinkTooltipExpression>$F{mapaAlt}</hyperlinkTooltipExpression>
+      </image>
+      <textField textAdjust="StretchHeight">
+        <reportElement x="0" y="3" width="121" height="19" forecolor="#1E3B2F"><property name="net.sf.jasperreports.export.pdf.tag.h2" value="full"/></reportElement>
+        <textElement textAlignment="Left" verticalAlignment="Top"><font size="11" isBold="true"/></textElement>
+        <textFieldExpression><![CDATA[$F{label}]]></textFieldExpression>
+      </textField>
+      <textField textAdjust="StretchHeight">
+        <reportElement x="129" y="3" width="211" height="19" forecolor="#1B1B1B"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Top"><font size="12" isBold="false"/></textElement>
         <textFieldExpression><![CDATA[$F{value}]]></textFieldExpression>
       </textField>

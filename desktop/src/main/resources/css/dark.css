@@ -827,3 +827,6 @@
 .root .login-error .icon {
     -fx-fill: #FFC2C2;
 }
+
+/* --- Mapa esquemático --- */
+.media-title { -fx-font-weight: bold; -fx-text-fill: #F5EFE1; }

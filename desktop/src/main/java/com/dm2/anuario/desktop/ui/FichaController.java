@@ -47,6 +47,7 @@ public final class FichaController extends BaseController implements RoutedScree
     /** Alto del hueco de vídeo: no cambia entre «con vídeo» y «sin vídeo». */
     private static final double VIDEO_HEIGHT = 200;
 
+    @FXML private MapaEsquematico mapa;
     @FXML private Label nameLabel;
     @FXML private Label houseLabel;
     @FXML private Label roleLabel;
@@ -126,6 +127,7 @@ public final class FichaController extends BaseController implements RoutedScree
         videoEmptyIcon.setGraphic(Icons.of("play", 30));
         playButton.setGraphic(Icons.of("play"));
         playButton.setAccessibleText(i18n.t("ficha.videoPlay"));
+        videoView.fitWidthProperty().bind(videoSlot.widthProperty().subtract(4));
         videoSlot.setAccessibleText(i18n.t("ficha.video"));
 
         portraitEmpty.setText(i18n.t("ficha.noPortrait"));
@@ -204,6 +206,7 @@ public final class FichaController extends BaseController implements RoutedScree
     /** Vuelca la ficha en la cabecera, la tabla y la reseña, y pide retrato y vídeo. */
     private void bind(Character value) {
         character = value;
+        mapa.mostrar(value, i18n);
         nameLabel.setText(value.nombre == null || value.nombre.isBlank()
                 ? i18n.t("ficha.unknown") : value.nombre);
         houseLabel.setText(i18n.house(value.casa));
@@ -249,7 +252,6 @@ public final class FichaController extends BaseController implements RoutedScree
         index = row(index, "patronus", "ficha.patronus", patronusText(character.patronus));
         index = listRow(index, "varita", "ficha.wand", FichaFormat.wands(character, i18n));
         index = listRow(index, "alias", "ficha.alias", character.alias);
-        index = row(index, null, "ficha.location", FichaFormat.location(character));
         index = row(index, "nacimiento", "ficha.birth", FichaFormat.birth(character));
         index = row(index, "muerte", "ficha.death", FichaFormat.death(character, i18n));
         index = listRow(index, "familia", "ficha.family", character.familia);
