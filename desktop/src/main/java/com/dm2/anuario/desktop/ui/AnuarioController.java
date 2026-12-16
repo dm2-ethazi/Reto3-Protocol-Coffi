@@ -28,7 +28,6 @@ import javafx.scene.layout.VBox;
 import java.text.Collator;
 import java.text.Normalizer;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -189,6 +188,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         });
 
         table.setItems(items);
+        table.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label(i18n.t("anuario.empty")));
         table.setRowFactory(view -> {
@@ -341,82 +341,10 @@ public final class AnuarioController extends BaseController implements RoutedScr
         load();
     }
 
-    /**
-     * Abre la ventana del informe: se elige una casa o un patrónus y se genera el PDF de esos
-     * personajes. El anuario completo nunca se puede generar.
-     */
+    /** Abre el selector con las filas marcadas del anuario. */
     @FXML
     private void openReport() {
-        if (busy) {
-            return;
-        }
-        List<FiltrosDialog.Option> houses = houseOptions();
-        if (houses.isEmpty()) {
-            return;
-        }
-        InformeDialog.show(i18n, window(), houses, patronusOptions()).ifPresent(this::buildReport);
-    }
-
-    /** Casas del índice, sin «Todas» ni «Sin casa»: el informe siempre es de una casa concreta. */
-    private List<FiltrosDialog.Option> houseOptions() {
-        List<FiltrosDialog.Option> options = new ArrayList<>();
-        for (Node node : houseIndex.getChildren()) {
-            if (node instanceof ToggleButton item) {
-                String value = String.valueOf(item.getUserData());
-                if (!value.isBlank() && !NO_HOUSE.equals(value)) {
-                    options.add(new FiltrosDialog.Option(value, item.getText()));
-                }
-            }
-        }
-        return options;
-    }
-
-    /**
-     * Genera el informe de la casa o el patrónus elegido y lo guarda donde elija la persona. Cada
-     * personaje va con su ficha completa, así que se piden sus datos y su retrato al servidor.
-     */
-    private void buildReport(InformeDialog.Choice choice) {
-        busy = true;
-        setBusy(true);
-        String generated = LocalDateTime.now().format(DateTimeFormatter
-                .ofPattern("dd/MM/yyyy HH:mm", Locale.of(i18n.language())));
-
-        Async.run(() -> {
-            List<Character> rows = fetchAll("", choice.byHouse() ? choice.value() : null, null, null);
-            List<InformePdf.Ficha> fichas = new ArrayList<>();
-            for (Character summary : rows) {
-                if (!choice.byHouse()
-                        && !choice.value().equals(patronusKey(summary.patronus))) {
-                    continue;
-                }
-                Character full = summary;
-                try {
-                    full = api.character(summary.slug);
-                } catch (RuntimeException ignored) {
-                    // Sin la ficha completa se usa lo que trae la lista: nunca se pierde la página.
-                }
-                fichas.add(InformePdf.of(full, i18n, InformePdf.retrato(api, full)));
-            }
-            if (fichas.isEmpty()) {
-                return null;
-            }
-            String cabecera = i18n.t(choice.byHouse() ? "report.house.cover" : "report.patronus.cover",
-                    choice.label());
-            return InformePdf.grupo(fichas, i18n, choice.coverTitle(i18n), choice.label(),
-                    generated, cabecera);
-        }, bytes -> {
-            busy = false;
-            setBusy(false);
-            if (bytes == null) {
-                Ui.info(i18n, window(), i18n.t("anuario.report"), i18n.t("report.empty"));
-                return;
-            }
-            Ui.saveFile(i18n, window(), choice.fileName(i18n), bytes);
-        }, error -> {
-            busy = false;
-            setBusy(false);
-            Ui.error(i18n, window(), error);
-        });
+        if (!busy) InformeDialog.show(i18n, window(), api, List.copyOf(table.getSelectionModel().getSelectedItems()));
     }
 
     /** Editar el seleccionado; también se invoca con Ctrl+E desde el shell. */
