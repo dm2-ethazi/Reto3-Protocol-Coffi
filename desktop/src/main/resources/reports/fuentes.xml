@@ -10,6 +10,7 @@
     </fontFamily>
     <fontFamily name="Noto Sans SC">
         <normal>fonts/NotoSansSC/Regular.ttf</normal>
+        <bold>fonts/NotoSansSC/Bold.ttf</bold>
         <pdfEncoding>Identity-H</pdfEncoding>
         <pdfEmbedded>true</pdfEmbedded>
     </fontFamily>

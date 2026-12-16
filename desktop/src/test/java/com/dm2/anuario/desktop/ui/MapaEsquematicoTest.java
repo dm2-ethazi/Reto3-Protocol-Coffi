@@ -45,11 +45,24 @@ final class MapaEsquematicoTest {
         c.longitud = -3.19;
         c.muggle = true;
         robot.interact(() -> mapa.mostrar(c, i));
-        assertEquals("Mapa: Edimburgo, 55,95 N, 3,19 O", mapa.getAccessibleText());
+        assertEquals("Mapa: Edimburgo · 55,95 N · 3,19 O", mapa.getAccessibleText());
         assertEquals(3, mapa.lookupAll("Circle").size());
         assertTrue(robot.lookup("Lugar muggle: sí").tryQuery().isPresent());
         robot.interact(() -> mapa.mostrar(new Character(), i));
         assertEquals(i.t("map.empty"), mapa.getAccessibleText());
         assertTrue(mapa.lookupAll("Circle").isEmpty());
+    }
+
+    /** Un nombre genérico («Muggle») no se antepone a las coordenadas, igual que en la ficha. */
+    @Test
+    void lugarGenericoNoSeMuestra() {
+        var i = new com.dm2.anuario.desktop.i18n.I18n("es");
+        var c = new com.dm2.anuario.desktop.model.Character();
+        c.latitud = 51.51;
+        c.longitud = -0.13;
+        c.nombreLugar = "Muggle";
+        assertEquals("51,51 N · 0,13 O", MapaEsquematico.ubicacion(c, i));
+        c.nombreLugar = ", Londres";
+        assertEquals("Londres · 51,51 N · 0,13 O", MapaEsquematico.ubicacion(c, i));
     }
 }

@@ -35,10 +35,11 @@ public final class MapaEsquematico extends VBox {
     /** Devuelve el nombre y ambas coordenadas con hemisferios en el idioma activo. */
     static String ubicacion(Character c, I18n i) {
         if (!c.tieneUbicacion()) return FichaFormat.location(c);
-        String punto = String.format(Locale.of(i.language()), "%.2f %s, %.2f %s",
+        String punto = String.format(Locale.of(i.language()), "%.2f %s · %.2f %s",
                 Math.abs(c.latitud), i.t(c.latitud < 0 ? "map.south" : "map.north"),
                 Math.abs(c.longitud), i.t(c.longitud < 0 ? "map.west" : "map.east"));
-        return c.nombreLugar == null || c.nombreLugar.isBlank() ? punto : c.nombreLugar.trim() + ", " + punto;
+        String lugar = FichaFormat.placeName(c.nombreLugar);
+        return lugar.isEmpty() ? punto : lugar + " · " + punto;
     }
 
     /** Texto alternativo del mapa en ambos soportes. */

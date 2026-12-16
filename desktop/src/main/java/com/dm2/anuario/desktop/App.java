@@ -61,7 +61,17 @@ public final class App extends Application {
         Fonts.load();
         config = new AppConfig();
         RegistroCliente registro = RegistroCliente.instalar(config);
-        Thread.setDefaultUncaughtExceptionHandler(RegistroCliente::errorNoCapturado);
+        // El log en fichero se suma a la salida de error de siempre: si el log no se pudo abrir,
+        // la traza sigue llegando a la consola y no se pierde ningún fallo.
+        Thread.UncaughtExceptionHandler previo = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            RegistroCliente.errorNoCapturado(thread, error);
+            if (previo != null) {
+                previo.uncaughtException(thread, error);
+            } else {
+                error.printStackTrace();
+            }
+        });
         if (registro != null) {
             registro.registrarArranque();
         }

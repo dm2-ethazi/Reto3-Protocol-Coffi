@@ -230,6 +230,12 @@ final class FichaFormat {
         return number + " " + matcher.group(2);
     }
 
+    /** Nombre de lugar limpio, o vacío si es genérico («muggle», «desconocido»…). */
+    static String placeName(String value) {
+        String place = cleanPlace(value);
+        return place.isEmpty() || isGenericPlace(place) ? "" : place;
+    }
+
     private static String cleanPlace(String value) {
         String text = value == null ? "" : value.trim();
         while (!text.isEmpty() && ",;:-–—".indexOf(text.charAt(0)) >= 0) {
