@@ -1,6 +1,8 @@
 package com.dm2.anuario.desktop.api;
 
 import com.dm2.anuario.desktop.config.AppConfig;
+import com.dm2.anuario.desktop.log.FiltroSecretos;
+import com.dm2.anuario.desktop.log.RegistroCliente;
 import com.dm2.anuario.desktop.model.Character;
 import com.dm2.anuario.desktop.model.CharacterPage;
 import com.dm2.anuario.desktop.model.House;
@@ -44,6 +46,9 @@ public final class ApiClient {
     /** Configuración local de la que se leen la URL base y el token en cada petición. */
     private final AppConfig config;
 
+    /** Registro local opcional; si es nulo se usa la instancia global instalada al arrancar. */
+    private final RegistroCliente registro;
+
     /** Cliente HTTP compartido: reutiliza conexiones y sigue las redirecciones normales. */
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(CONNECT_TIMEOUT)
@@ -52,7 +57,13 @@ public final class ApiClient {
 
     /** Crea el cliente; cada petición lee de la configuración la URL y el token vigentes. */
     public ApiClient(AppConfig config) {
+        this(config, null);
+    }
+
+    /** Crea el cliente asociando un registro explícito, útil para pruebas aisladas. */
+    public ApiClient(AppConfig config, RegistroCliente registro) {
         this.config = config;
+        this.registro = registro;
     }
 
     /** Cuerpo sin interpretar: el CSV, el XML y los medios no son JSON. */
@@ -407,19 +418,52 @@ public final class ApiClient {
      * {@code NETWORK_ERROR} y cualquier 4xx/5xx en {@link ApiException} con el catálogo del §3.1.
      */
     private HttpResponse<byte[]> send(HttpRequest request) {
+        long startNanos = System.nanoTime();
+        String method = request.method();
+        String path = FiltroSecretos.sanitizarRuta(request.uri(), config.token());
         HttpResponse<byte[]> response;
         try {
             response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
         } catch (IOException exception) {
-            throw new ApiException("NETWORK_ERROR", exception.getMessage(), 0, null);
+            long durationMs = elapsedMillis(startNanos);
+            ApiException apiException = new ApiException("NETWORK_ERROR", exception.getMessage(), 0, null, exception);
+            RegistroCliente log = registroActivo();
+            if (log != null) {
+                log.registrarErrorRed(method, path, "NETWORK_ERROR", durationMs, exception);
+                apiException.marcarRegistrada();
+            }
+            throw apiException;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            throw new ApiException("NETWORK_ERROR", interrupted.getMessage(), 0, null);
+            long durationMs = elapsedMillis(startNanos);
+            ApiException apiException = new ApiException("NETWORK_ERROR", interrupted.getMessage(), 0, null, interrupted);
+            RegistroCliente log = registroActivo();
+            if (log != null) {
+                log.registrarErrorRed(method, path, "NETWORK_ERROR", durationMs, interrupted);
+                apiException.marcarRegistrada();
+            }
+            throw apiException;
         }
         if (response.statusCode() >= 400) {
-            throw error(response);
+            long durationMs = elapsedMillis(startNanos);
+            ApiException apiException = error(response);
+            RegistroCliente log = registroActivo();
+            if (log != null) {
+                log.registrarErrorHttp(method, path, apiException.status(), apiException.code(),
+                        apiException.requestId(), durationMs);
+                apiException.marcarRegistrada();
+            }
+            throw apiException;
         }
         return response;
+    }
+
+    private RegistroCliente registroActivo() {
+        return registro != null ? registro : RegistroCliente.actual();
+    }
+
+    private static long elapsedMillis(long startNanos) {
+        return Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
     }
 
     /** Lee {code, message, request_id} del error para que la interfaz muestre el código del contrato. */

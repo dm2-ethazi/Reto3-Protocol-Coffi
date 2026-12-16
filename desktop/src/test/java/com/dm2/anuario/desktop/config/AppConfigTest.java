@@ -18,6 +18,8 @@ final class AppConfigTest {
         AppConfig initial = new AppConfig(file);
 
         assertEquals(file, initial.file());
+        assertEquals(tempDir.resolve("nested"), initial.directory());
+        assertEquals(Path.of("."), new AppConfig(Path.of("config.properties")).directory());
         assertEquals(AppConfig.DEFAULT_BASE_URL, initial.baseUrl());
         assertEquals("", initial.token());
         assertEquals("", initial.usuario());
