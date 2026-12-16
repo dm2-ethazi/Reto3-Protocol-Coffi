@@ -1,7 +1,9 @@
 package com.dm2.anuario.desktop.ui;
 
+import com.dm2.anuario.desktop.api.ApiException;
 import com.dm2.anuario.desktop.model.Character;
 import com.dm2.anuario.desktop.model.DocumentoXml;
+import com.fasterxml.jackson.databind.JsonNode;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -12,8 +14,10 @@ import javafx.scene.control.TextArea;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.media.Media;
@@ -27,8 +31,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /** Ficha completa del personaje, servida por la API al abrirla (§6.2). */
 public final class FichaController extends BaseController implements RoutedScreen, Refreshable {
@@ -47,6 +55,8 @@ public final class FichaController extends BaseController implements RoutedScree
     @FXML private ImageView portrait;
     @FXML private Label portraitEmpty;
     @FXML private StackPane portraitFrame;
+    @FXML private FlowPane headerMarks;
+    @FXML private Button restoreAllButton;
     @FXML private TextArea reviewArea;
     @FXML private Button editButton;
     @FXML private Button reportButton;
@@ -61,6 +71,9 @@ public final class FichaController extends BaseController implements RoutedScree
     @FXML private StackPane videoPlayer;
     @FXML private VBox videoEmpty;
     @FXML private MediaView videoView;
+
+    /** Campos de fuente que se pueden restaurar, con la clave de su etiqueta (§4.2.2). */
+    private static final Map<String, String> RESTORABLE = restorable();
 
     /** Ficha que se está mostrando; {@code null} mientras no llega del servidor. */
     private Character character;
@@ -83,6 +96,8 @@ public final class FichaController extends BaseController implements RoutedScree
         Ui.icon(refreshButton, "refresh");
         Ui.icon(deleteButton, "delete");
         Ui.icon(backButton, "back");
+        Ui.icon(restoreAllButton, "refresh");
+        restoreAllButton.setText(i18n.t("restore.all"));
         Ui.tooltip(editButton, i18n, "tip.edit");
         Ui.tooltip(reportButton, i18n, "tip.report");
         Ui.accessible(reportButton, i18n.t("anuario.report"));
@@ -188,23 +203,145 @@ public final class FichaController extends BaseController implements RoutedScree
         dataTable.getChildren().clear();
         dataTable.getChildren().add(headerRow());
         int index = 0;
-        index = row(index, "ficha.originalName", originalName());
-        index = row(index, "ficha.species", marked(character.especie, character.editado("especie")));
-        index = row(index, "ficha.gender", marked(genderText(character.genero), character.editado("genero")));
-        index = row(index, "ficha.patronus", marked(patronusText(character.patronus), character.editado("patronus")));
-        List<String> wands = FichaFormat.wands(character, i18n);
-        index = listRow(index, "ficha.wand", wands, character.editado("varita"));
-        index = listRow(index, "ficha.alias", character.alias, character.editado("alias"));
-        index = row(index, "ficha.location", FichaFormat.location(character));
-        index = row(index, "ficha.birth",
-                marked(FichaFormat.birth(character), character.editado("nacimiento")));
-        index = row(index, "ficha.death",
-                marked(FichaFormat.death(character, i18n), character.editado("muerte")));
-        index = listRow(index, "ficha.family", character.familia, character.editado("familia"));
-        index = listRow(index, "ficha.jobs", character.puestos, character.editado("puestos"));
-        index = listRow(index, "ficha.titles", character.titulos, character.editado("titulos"));
-        index = row(index, "ficha.description", character.descripcion);
-        row(index, "ficha.updated", FichaFormat.updated(character.actualizadoEn));
+        index = row(index, "nombre_original", "ficha.originalName", originalName());
+        index = row(index, "especie", "ficha.species", character.especie);
+        index = row(index, "genero", "ficha.gender", genderText(character.genero));
+        index = row(index, "patronus", "ficha.patronus", patronusText(character.patronus));
+        index = listRow(index, "varita", "ficha.wand", FichaFormat.wands(character, i18n));
+        index = listRow(index, "alias", "ficha.alias", character.alias);
+        index = row(index, null, "ficha.location", FichaFormat.location(character));
+        index = row(index, "nacimiento", "ficha.birth", FichaFormat.birth(character));
+        index = row(index, "muerte", "ficha.death", FichaFormat.death(character, i18n));
+        index = listRow(index, "familia", "ficha.family", character.familia);
+        index = listRow(index, "puestos", "ficha.jobs", character.puestos);
+        index = listRow(index, "titulos", "ficha.titles", character.titulos);
+        index = row(index, null, "ficha.description", character.descripcion);
+        row(index, null, "ficha.updated", FichaFormat.updated(character.actualizadoEn));
+        paintMarks();
+    }
+
+    /** Distintivos de nombre y casa en la cabecera, y el botón «Restaurar todo». */
+    private void paintMarks() {
+        headerMarks.getChildren().clear();
+        for (String field : List.of("nombre", "casa")) {
+            if (character.editado(field)) {
+                Label name = new Label(i18n.t(RESTORABLE.get(field)));
+                name.getStyleClass().add("ficha-cell-label");
+                HBox mark = editedBar(field);
+                mark.getChildren().add(0, name);
+                headerMarks.getChildren().add(mark);
+            }
+        }
+        headerMarks.setVisible(!headerMarks.getChildren().isEmpty());
+        headerMarks.setManaged(!headerMarks.getChildren().isEmpty());
+        boolean several = editedFields().size() > 1;
+        restoreAllButton.setVisible(several);
+        restoreAllButton.setManaged(several);
+    }
+
+    /** Campos restaurables que la ficha tiene marcados como editados. */
+    private List<String> editedFields() {
+        return RESTORABLE.keySet().stream().filter(character::editado).toList();
+    }
+
+    /** Distintivo «editado» (icono y texto) con su botón «Restaurar». */
+    private HBox editedBar(String field) {
+        String name = i18n.t(RESTORABLE.get(field));
+        Label mark = new Label(i18n.t("ficha.edited"), Icons.of("edit", 12));
+        mark.getStyleClass().add("ficha-edited");
+        mark.setAccessibleText(i18n.t("restore.markA11y", name));
+        mark.setMinWidth(Region.USE_PREF_SIZE);
+        Button restore = new Button(i18n.t("restore.one"));
+        restore.getStyleClass().add("restore-button");
+        restore.setMnemonicParsing(false);
+        restore.setMinWidth(Region.USE_PREF_SIZE);
+        restore.setAccessibleText(i18n.t("restore.oneA11y", name));
+        restore.setOnAction(event -> restore(List.of(field)));
+        HBox bar = new HBox(8, mark, restore);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        return bar;
+    }
+
+    @FXML
+    /** Restaura de una sola vez todos los campos editados. */
+    private void restoreAll() {
+        if (character != null) {
+            restore(editedFields());
+        }
+    }
+
+    /** Pide confirmación, restaura en el servidor y vuelve a cargar la ficha. */
+    private void restore(List<String> fields) {
+        if (character == null || fields.isEmpty()) {
+            return;
+        }
+        String names = fields.stream().map(field -> i18n.t(RESTORABLE.get(field)))
+                .collect(Collectors.joining(", "));
+        if (!Ui.confirm(i18n, window(), i18n.t("restore.confirmHeader"),
+                i18n.t("restore.confirmBody", names, character.nombre))) {
+            return;
+        }
+        String slug = character.slug;
+        dataTable.setDisable(true);
+        headerMarks.setDisable(true);
+        restoreAllButton.setDisable(true);
+        Async.run(() -> api.restoreSource(slug, fields), result -> {
+            unlockRestore();
+            refresh();
+            Ui.info(i18n, window(), i18n.t("restore.doneHeader"), restoreSummary(result));
+        }, error -> {
+            unlockRestore();
+            if (error instanceof ApiException failure && Aviso.missingRoute(failure)) {
+                Ui.info(i18n, window(), i18n.t("restore.confirmHeader"), i18n.t("restore.unavailable"));
+            } else {
+                Ui.error(i18n, window(), error);
+            }
+        });
+    }
+
+    /** Vuelve a activar los controles bloqueados mientras se restauraba. */
+    private void unlockRestore() {
+        dataTable.setDisable(false);
+        headerMarks.setDisable(false);
+        restoreAllButton.setDisable(false);
+    }
+
+    /** Resumen de la respuesta: qué se ha restaurado en cada almacén y qué se ha omitido. */
+    private String restoreSummary(JsonNode result) {
+        return i18n.t("restore.doneBody",
+                fieldNames(result.path("restaurados").path("postgres")),
+                fieldNames(result.path("restaurados").path("xml")),
+                fieldNames(result.path("omitidos")));
+    }
+
+    /** Nombres visibles de una lista de campos del servidor; raya si viene vacía. */
+    private String fieldNames(JsonNode fields) {
+        List<String> names = new ArrayList<>();
+        fields.forEach(node -> {
+            String field = node.isTextual() ? node.asText() : node.path("campo").asText(node.toString());
+            String key = RESTORABLE.get(field);
+            names.add(key == null ? field : i18n.t(key));
+        });
+        return names.isEmpty() ? "—" : String.join(", ", names);
+    }
+
+    /** Campos restaurables en el orden de la ficha. */
+    private static Map<String, String> restorable() {
+        Map<String, String> fields = new LinkedHashMap<>();
+        fields.put("nombre", "restore.field.nombre");
+        fields.put("casa", "restore.field.casa");
+        fields.put("nombre_original", "ficha.originalName");
+        fields.put("especie", "ficha.species");
+        fields.put("genero", "ficha.gender");
+        fields.put("patronus", "ficha.patronus");
+        fields.put("varita", "ficha.wand");
+        fields.put("alias", "ficha.alias");
+        fields.put("nacimiento", "ficha.birth");
+        fields.put("muerte", "ficha.death");
+        fields.put("familia", "ficha.family");
+        fields.put("puestos", "ficha.jobs");
+        fields.put("titulos", "ficha.titles");
+        return Collections.unmodifiableMap(fields);
     }
 
     /** Cabecera de la tabla: dos columnas, «campo» y «valor». */
@@ -223,11 +360,32 @@ public final class FichaController extends BaseController implements RoutedScree
         return row;
     }
 
-    /** Añade una fila y devuelve el índice siguiente; un valor vacío no crea fila. */
-    private int row(int index, String labelKey, String value) {
+    /**
+     * Añade una fila y devuelve el índice siguiente; un valor vacío no crea fila, salvo que se
+     * haya editado: entonces hace falta para poder restaurarlo.
+     */
+    private int row(int index, String field, String labelKey, String value) {
+        boolean edited = field != null && character.editado(field);
         if (value == null || value.isBlank()) {
-            return index;
+            if (!edited) {
+                return index;
+            }
+            value = i18n.t("ficha.unknown");
         }
+        return addRow(index, labelKey, value, edited ? field : null);
+    }
+
+    /** Fila con una lista: cada valor en su línea con viñeta y la marca de editado debajo. */
+    private int listRow(int index, String field, String labelKey, List<String> values) {
+        String text = values == null ? "" : values.stream()
+                .filter(value -> value != null && !value.isBlank())
+                .map(value -> "• " + value.trim())
+                .collect(Collectors.joining("\n"));
+        return row(index, field, labelKey, text);
+    }
+
+    /** Monta la fila; con {@code editedField} añade el distintivo y «Restaurar». */
+    private int addRow(int index, String labelKey, String value, String editedField) {
         Label field = new Label(i18n.t(labelKey));
         field.getStyleClass().add("ficha-cell-label");
         field.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
@@ -238,56 +396,13 @@ public final class FichaController extends BaseController implements RoutedScree
         text.getStyleClass().add("ficha-cell-value");
         text.setWrapText(true);
         text.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(text, Priority.ALWAYS);
         field.setLabelFor(text);
 
-        HBox row = new HBox(field, text);
-        row.getStyleClass().add("ficha-row");
-        if (index % 2 == 1) {
-            row.getStyleClass().add("ficha-row-alt");
-        }
-        dataTable.getChildren().add(row);
-        return index + 1;
-    }
-
-    /** Fila con una lista: cada valor en su línea con viñeta y la marca de editado debajo. */
-    private int listRow(int index, String labelKey, List<String> values, boolean edited) {
-        List<String> items = new ArrayList<>();
-        if (values != null) {
-            for (String value : values) {
-                if (value != null && !value.isBlank()) {
-                    items.add(value.trim());
-                }
-            }
-        }
-        if (items.isEmpty()) {
-            return index;
-        }
-        Label field = new Label(i18n.t(labelKey));
-        field.getStyleClass().add("ficha-cell-label");
-        field.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        field.setMaxWidth(LABEL_WIDTH);
-        field.setWrapText(true);
-        field.setPrefWidth(LABEL_WIDTH);
-
-        StringBuilder text = new StringBuilder("• ").append(items.get(0));
-        for (int position = 1; position < items.size(); position++) {
-            text.append('\n').append("• ").append(items.get(position));
-        }
-        Label list = new Label(text.toString());
-        list.getStyleClass().add("ficha-cell-value");
-        list.setWrapText(true);
-        list.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(list, Priority.ALWAYS);
-        field.setLabelFor(list);
-
-        VBox valueBox = new VBox(2, list);
+        VBox valueBox = new VBox(4, text);
         valueBox.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(valueBox, Priority.ALWAYS);
-        if (edited) {
-            Label mark = new Label(i18n.t("ficha.edited"));
-            mark.getStyleClass().add("ficha-edited");
-            valueBox.getChildren().add(mark);
+        if (editedField != null) {
+            valueBox.getChildren().add(editedBar(editedField));
         }
 
         HBox row = new HBox(field, valueBox);
@@ -494,7 +609,7 @@ public final class FichaController extends BaseController implements RoutedScree
         if (original == null || original.isBlank() || original.equals(character.nombre)) {
             return "";
         }
-        return marked(original, character.editado("nombre_original"));
+        return original;
     }
 
     /** Género en el idioma activo; un valor que no nombra hombre ni mujer se deja tal cual. */
@@ -523,14 +638,6 @@ public final class FichaController extends BaseController implements RoutedScree
         }
         String label = i18n.t("patronus." + key);
         return label.equals("patronus." + key) ? raw : label;
-    }
-
-    /** Añade la marca de «editado a mano»; un valor vacío no crea fila. */
-    private String marked(String value, boolean edited) {
-        if (value == null || value.isBlank()) {
-            return "";
-        }
-        return edited ? value + " · " + i18n.t("ficha.edited") : value;
     }
 
     /** Colorea la etiqueta de casa con la clase CSS de esa casa. */
@@ -564,26 +671,10 @@ public final class FichaController extends BaseController implements RoutedScree
                 }, error -> Ui.error(i18n, window(), error)));
     }
 
-    /**
-     * Genera el PDF de esta ficha, solo con sus datos, y lo guarda donde elija la persona. El
-     * retrato se pide al servidor en el mismo momento, para que salga si lo tiene.
-     */
+    /** Abre directamente la vista previa de la ficha cargada. */
     @FXML
     private void downloadReport() {
-        Character value = character;
-        if (value == null) {
-            return;
-        }
-        reportButton.setDisable(true);
-        Async.run(() -> InformePdf.personaje(
-                        InformePdf.of(value, i18n, InformePdf.retrato(api, value)), i18n),
-                bytes -> {
-                    reportButton.setDisable(false);
-                    Ui.saveFile(i18n, window(), InformePdf.fileName(value.nombre, i18n), bytes);
-                }, error -> {
-                    reportButton.setDisable(false);
-                    Ui.error(i18n, window(), error);
-                });
+        if (character != null) InformeDialog.preview(i18n, window(), api, List.of(character), true);
     }
 
     @FXML

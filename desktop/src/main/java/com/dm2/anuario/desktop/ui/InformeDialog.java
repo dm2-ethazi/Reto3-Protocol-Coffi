@@ -1,205 +1,180 @@
 package com.dm2.anuario.desktop.ui;
 
+import com.dm2.anuario.desktop.api.ApiClient;
 import com.dm2.anuario.desktop.i18n.I18n;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
-import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.Dialog;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
+import com.dm2.anuario.desktop.model.Character;
+import javafx.application.Platform;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.transformation.FilteredList;
+import javafx.scene.control.*;
+import javafx.scene.control.cell.CheckBoxListCell;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 import javafx.util.StringConverter;
 
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
+import java.util.concurrent.FutureTask;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
-/**
- * Ventana del informe en PDF: se elige una casa o un patrónus y se genera solo eso.
- *
- * <p>Nunca hay una opción de «todos los personajes»: el informe siempre lleva lo que se ha
- * elegido aquí. Si no hay patrónus en el anuario, ese tipo queda apagado.</p>
- */
+import static com.dm2.anuario.desktop.ui.InformePdf.t;
+
+/** Selección persistente al buscar y carga cancelable de los datos. */
 final class InformeDialog {
-
-    /** Ancho de la ventana: la lista de casas cabe sin cortar nombres. */
-    private static final double WIDTH = 460;
-
-    /**
-     * Lo elegido: el tipo de informe, el valor interno que entiende el anuario y su nombre visible,
-     * que también da nombre al archivo.
-     */
-    record Choice(boolean byHouse, String value, String label) {
-
-        /** Título de portada del informe, en el idioma activo. */
-        String coverTitle(I18n i18n) {
-            return i18n.t(byHouse ? "anuario.house" : "ficha.patronus");
-        }
-
-        /** Nombre de archivo propuesto: «Casa Gryffindor.pdf», «Patrónus Ciervo.pdf». */
-        String fileName(I18n i18n) {
-            String name = i18n.t(byHouse ? "report.house.cover" : "report.patronus.cover", label);
-            return InformePdf.fileName(name, i18n);
-        }
-    }
-
-    /** Utilidad estática: no se instancia. */
-    private InformeDialog() {
-    }
-
-    /**
-     * Abre la ventana y devuelve lo elegido, o vacío si se cancela.
-     *
-     * @param houses casas del anuario, sin «todas» ni «sin casa»
-     * @param patronus patrónus conocidos; puede estar vacío
-     */
-    static Optional<Choice> show(I18n i18n, Window owner,
-                                 List<FiltrosDialog.Option> houses,
-                                 List<FiltrosDialog.Option> patronus) {
-        return new Builder(i18n, owner, houses, patronus).open();
-    }
-
-    /** Monta la ventana y devuelve el resultado. */
-    private static final class Builder {
-
-        private final I18n i18n;
-        private final Window owner;
-        private final List<FiltrosDialog.Option> houses;
-        private final List<FiltrosDialog.Option> patronus;
-        private final ToggleGroup type = new ToggleGroup();
-        private final ComboBox<FiltrosDialog.Option> values = new ComboBox<>();
-        private final Button generate = new Button();
-        private Dialog<Choice> dialog;
-
-        Builder(I18n i18n, Window owner, List<FiltrosDialog.Option> houses,
-                List<FiltrosDialog.Option> patronus) {
-            this.i18n = i18n;
-            this.owner = owner;
-            this.houses = houses;
-            this.patronus = patronus;
-        }
-
-        Optional<Choice> open() {
-            build();
-            return dialog.showAndWait();
-        }
-
-        /** Monta la ventana sin abrirla. */
-        private Dialog<Choice> build() {
-            dialog = new Dialog<>();
-            dialog.initOwner(owner);
-            dialog.setTitle(i18n.t("anuario.report"));
-            dialog.setHeaderText(i18n.t("anuario.report"));
-            dialog.getDialogPane().setGraphic(Svg.fit("/img/escudo.svg", 34, 40));
-
-            ToggleButton house = new ToggleButton(i18n.t("anuario.house"));
-            ToggleButton patronusButton = new ToggleButton(i18n.t("ficha.patronus"));
-            for (ToggleButton button : List.of(house, patronusButton)) {
-                button.getStyleClass().add("chip");
-                button.setToggleGroup(type);
-                button.setMinHeight(34);
-                button.setAlignment(Pos.CENTER);
-                button.setMaxWidth(Double.MAX_VALUE);
-                HBox.setHgrow(button, Priority.ALWAYS);
-                // Un tipo elegido no se puede dejar sin marcar: siempre hay uno activo.
-                button.setOnAction(event -> {
-                    if (!button.isSelected()) {
-                        button.setSelected(true);
-                    }
-                });
+    /** Recupera el índice por páginas para permitir elegir fuera de la tabla visible. */
+    static void show(I18n i, Window owner, ApiClient api, List<Character> selected) {
+        run(i, owner, progress -> {
+            List<Character> rows = new ArrayList<>();
+            for (int page = 1; ; page++) {
+                check();
+                var result = api.characters("", null, null, page, 100, null);
+                rows.addAll(result.items());
+                if (page >= result.pages() || result.items().isEmpty()) break;
+                progress.accept((double) page / result.pages());
             }
-            house.setUserData(true);
-            patronusButton.setUserData(false);
-            patronusButton.setDisable(patronus.isEmpty());
+            return rows;
+        }, rows -> choose(i, owner, api, selected, rows));
+    }
 
-            values.setMaxWidth(Double.MAX_VALUE);
-            values.setConverter(new StringConverter<>() {
-                @Override
-                public String toString(FiltrosDialog.Option option) {
-                    return option == null ? "" : option.label();
-                }
-
-                @Override
-                public FiltrosDialog.Option fromString(String text) {
-                    return null;
-                }
+    /** Conserva una propiedad por fila aunque el filtro la oculte. */
+    private static void choose(I18n i, Window owner, ApiClient api, List<Character> selected, List<Character> rows) {
+        if (rows.isEmpty()) {
+            Ui.info(i, owner, i.t("report.title"), i.t("report.empty"));
+            return;
+        }
+        var dialog = new Dialog<ButtonType>();
+        dialog.initOwner(owner);
+        dialog.setTitle(i.t("report.title"));
+        var pane = dialog.getDialogPane();
+        var ok = new ButtonType(t(i, "pdf.preview"), ButtonBar.ButtonData.OK_DONE);
+        pane.getButtonTypes().addAll(ok, new ButtonType(i.t("action.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE));
+        var submit = pane.lookupButton(ok);
+        submit.setAccessibleText(ok.getText());
+        var count = new Label();
+        var marked = new LinkedHashSet<Character>();
+        var checks = new HashMap<Character, SimpleBooleanProperty>();
+        var ids = selected.stream().map(c -> c.slug).toList();
+        Runnable update = () -> {
+            count.setText(t(i, "pdf.selected", marked.size()));
+            submit.setDisable(marked.isEmpty());
+        };
+        for (Character c : rows) {
+            var flag = new SimpleBooleanProperty();
+            checks.put(c, flag);
+            flag.addListener((o, old, on) -> {
+                if (on) marked.add(c);
+                else marked.remove(c);
+                update.run();
             });
-            type.selectedToggleProperty().addListener((observable, old, selected) -> paintValues());
+            flag.set(ids.contains(c.slug));
+        }
+        update.run();
+        var visible = new FilteredList<>(FXCollections.observableArrayList(rows));
+        var list = new ListView<>(visible);
+        list.setAccessibleText(t(i, "pdf.list"));
+        list.setPrefHeight(300);
+        list.setCellFactory(view -> new CheckBoxListCell<>(checks::get, new StringConverter<Character>() {
+            /** Distingue homónimos mediante la casa. */
+            public String toString(Character c) { return c == null ? "" : c.nombre + " · " + i.house(c.casa); }
+            /** La lista es de solo lectura. */
+            public Character fromString(String value) { throw new UnsupportedOperationException(); }
+        }));
+        var search = new TextField();
+        search.setPromptText(t(i, "pdf.search"));
+        search.setAccessibleText(search.getPromptText());
+        search.textProperty().addListener((o, old, value) -> {
+            String q = value.strip().toLowerCase(Locale.ROOT);
+            visible.setPredicate(c -> (c.nombre + " " + String.join(" ", c.alias)).toLowerCase(Locale.ROOT).contains(q));
+        });
+        var all = new Button(t(i, "pdf.all"));
+        all.setOnAction(e -> visible.forEach(c -> checks.get(c).set(true)));
+        var none = new Button(t(i, "pdf.none"));
+        none.setOnAction(e -> checks.values().forEach(flag -> flag.set(false)));
+        var house = shortcut(i.t("anuario.house"), checks, c -> i.house(c.casa));
+        var patronus = shortcut(i.t("ficha.patronus"), checks, c -> InformePdf.patronus(c.patronus, i));
+        pane.setContent(new VBox(10, search, new HBox(10, house, patronus), list, new HBox(10, all, none), count));
+        Ui.prepare(dialog);
+        if (dialog.showAndWait().orElse(null) == ok) preview(i, owner, api, List.copyOf(marked), false);
+    }
 
-            VBox content = new VBox(12, typeRow(house, patronusButton), values);
-            content.setPrefWidth(WIDTH);
-            content.setPadding(new Insets(2, 0, 0, 0));
-            dialog.getDialogPane().setContent(content);
+    /** Un menú permite repetir el mismo atajo tras desmarcar filas. */
+    private static MenuButton shortcut(String title, Map<Character, SimpleBooleanProperty> checks,
+                                       Function<Character, String> key) {
+        var menu = new MenuButton(title);
+        menu.setAccessibleText(title);
+        checks.keySet().stream().map(key).filter(s -> !s.isBlank()).distinct().sorted().forEach(value -> {
+            var item = new MenuItem(value);
+            item.setOnAction(e -> checks.forEach((c, flag) -> {
+                if (key.apply(c).equals(value)) flag.set(true);
+            }));
+            menu.getItems().add(item);
+        });
+        menu.setDisable(menu.getItems().isEmpty());
+        return menu;
+    }
 
-            Button cancel = new Button(i18n.t("action.cancel"));
-            cancel.setOnAction(event -> dialog.close());
-            generate.setText(i18n.t("anuario.report"));
-            generate.getStyleClass().add("primary");
-            generate.setOnAction(event -> {
-                dialog.setResult(choice());
-                dialog.close();
-            });
-
-            Region spacer = new Region();
-            HBox.setHgrow(spacer, Priority.ALWAYS);
-            HBox footer = new HBox(10, spacer, cancel, generate);
-            footer.setAlignment(Pos.CENTER_RIGHT);
-            footer.setPadding(new Insets(6, 0, 0, 0));
-            content.getChildren().add(footer);
-
-            ButtonType escape = new ButtonType(i18n.t("action.close"),
-                    ButtonBar.ButtonData.CANCEL_CLOSE);
-            dialog.getDialogPane().getButtonTypes().setAll(escape);
-            Ui.prepare(dialog);
-            if (dialog.getDialogPane().lookupButton(escape) instanceof Node hidden) {
-                hidden.setVisible(false);
-                hidden.setManaged(false);
+    /** Solo una selección individual del índice necesita consultar la ficha completa. */
+    static void preview(I18n i, Window owner, ApiClient api, List<Character> rows, boolean loaded) {
+        if (rows.isEmpty()) {
+            Ui.info(i, owner, i.t("report.title"), i.t("report.empty"));
+            return;
+        }
+        boolean single = rows.size() == 1;
+        run(i, owner, progress -> {
+            List<InformePdf.Entry> data = new ArrayList<>();
+            for (var row : rows) {
+                check();
+                var c = single && !loaded ? api.character(row.slug) : row;
+                check();
+                var photo = InformePdf.scale(InformePdf.retrato(api, c), single ? 320 : 72);
+                data.add(new InformePdf.Entry(c, photo));
+                progress.accept((double) data.size() / (rows.size() + 1));
             }
-            if (dialog.getDialogPane().lookup(".button-bar") instanceof Node bar) {
-                bar.setVisible(false);
-                bar.setManaged(false);
-            }
+            check();
+            return InformePdf.fill(data, i);
+        }, print -> VistaPreviaInforme.show(i, owner, print,
+                InformePdf.fileName(single ? rows.getFirst().nombre : i.t("report.title"), i)));
+    }
 
-            values.valueProperty().addListener((observable, old, value) ->
-                    generate.setDisable(value == null));
-            house.setSelected(true);
-            paintValues();
-            return dialog;
-        }
+    /** Trabajo con notificación de progreso. */
+    private interface Job<T> {
+        /** Ejecuta la carga en el pool de Async. */
+        T load(Consumer<Double> progress) throws Exception;
+    }
 
-        /** Los dos tipos, uno al lado del otro y del mismo ancho. */
-        private HBox typeRow(ToggleButton house, ToggleButton patronusButton) {
-            HBox row = new HBox(10, house, patronusButton);
-            row.setAlignment(Pos.CENTER_LEFT);
-            return row;
-        }
+    /** Detiene el bucle entre peticiones. */
+    private static void check() throws InterruptedException {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+    }
 
-        /** Rellena la lista con las casas o con los patrónus del tipo marcado. */
-        private void paintValues() {
-            boolean byHouse = !(type.getSelectedToggle() != null
-                    && Boolean.FALSE.equals(type.getSelectedToggle().getUserData()));
-            List<FiltrosDialog.Option> list = byHouse ? houses : patronus;
-            values.getItems().setAll(list);
-            values.setValue(list.isEmpty() ? null : list.get(0));
-            generate.setDisable(list.isEmpty());
-        }
-
-        /** Lo elegido, o {@code null} si no hay nada que generar. */
-        private Choice choice() {
-            FiltrosDialog.Option option = values.getValue();
-            if (option == null) {
-                return null;
-            }
-            boolean byHouse = !(type.getSelectedToggle() != null
-                    && Boolean.FALSE.equals(type.getSelectedToggle().getUserData()));
-            return new Choice(byHouse, option.value(), option.label());
-        }
+    /** Interrumpe la petición en curso al cerrar y descarta resultados tardíos. */
+    private static <T> void run(I18n i, Window owner, Job<T> job, Consumer<T> done) {
+        var dialog = new Dialog<ButtonType>();
+        dialog.initOwner(owner);
+        dialog.setTitle(i.t("report.title"));
+        dialog.setHeaderText(t(i, "pdf.loading"));
+        var bar = new ProgressBar();
+        bar.setMaxWidth(Double.MAX_VALUE);
+        bar.setAccessibleText(dialog.getHeaderText());
+        dialog.getDialogPane().setContent(bar);
+        dialog.getDialogPane().getButtonTypes().add(new ButtonType(i.t("action.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE));
+        Ui.prepare(dialog);
+        var task = new FutureTask<T>(() -> job.load(value -> Platform.runLater(() -> bar.setProgress(value))));
+        dialog.setOnHidden(e -> task.cancel(true));
+        dialog.show();
+        Async.run(() -> {
+            task.run();
+            return task.get();
+        }, value -> {
+            if (!dialog.isShowing()) return;
+            dialog.close();
+            done.accept(value);
+        }, error -> {
+            if (!dialog.isShowing()) return;
+            dialog.close();
+            Ui.error(i, owner, error.getCause() == null ? error : error.getCause());
+        });
     }
 }

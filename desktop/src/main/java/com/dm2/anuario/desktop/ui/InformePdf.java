@@ -3,323 +3,191 @@ package com.dm2.anuario.desktop.ui;
 import com.dm2.anuario.desktop.api.ApiClient;
 import com.dm2.anuario.desktop.i18n.I18n;
 import com.dm2.anuario.desktop.model.Character;
-import javafx.application.Platform;
-import javafx.scene.image.Image;
-import javafx.scene.image.PixelFormat;
-import javafx.scene.image.PixelReader;
-import javafx.scene.image.WritablePixelFormat;
-import net.sf.jasperreports.engine.JRException;
-import net.sf.jasperreports.engine.JasperCompileManager;
-import net.sf.jasperreports.engine.JasperFillManager;
-import net.sf.jasperreports.engine.JasperPrint;
-import net.sf.jasperreports.engine.JasperReport;
-import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
+import net.sf.jasperreports.engine.*;
+import net.sf.jasperreports.engine.util.JRLoader;
+import net.sf.jasperreports.engine.data.JRMapCollectionDataSource;
 import net.sf.jasperreports.engine.export.JRPdfExporter;
-import net.sf.jasperreports.export.SimpleExporterInput;
-import net.sf.jasperreports.export.SimpleOutputStreamExporterOutput;
+import net.sf.jasperreports.export.*;
 
 import javax.imageio.ImageIO;
-import java.awt.Color;
-import java.awt.GradientPaint;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.IntBuffer;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+import java.io.*;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
 
-/**
- * Informes del anuario en PDF con JasperReports.
- *
- * <p>Solo hay dos informes y los dos llevan lo que el usuario ha elegido: la ficha de un personaje
- * y los personajes de una casa o de un patrónus. Nunca se genera el anuario completo.</p>
- *
- * <p>El diseño vive en las plantillas de {@code /reports}: escudo, retrato, la paleta de la
- * aplicación y la letra Alegreya Sans. Todos los textos de la plantilla llegan traducidos desde
- * fuera, así que la plantilla no sabe de idiomas.</p>
- */
+/** Prepara el modelo imprimible y exporta exactamente las páginas revisadas. */
 final class InformePdf {
+    private static final Map<String, JasperReport> templates = new HashMap<>();
+    private static BufferedImage watermark;
+    private static final I18n EN = new I18n("en");
 
-    /** Plantilla de una ficha suelta. */
-    private static final String PERSONAJE = "/reports/informe-personaje.jrxml";
+    /** Traducción de los controles nuevos mientras se completan los otros idiomas. */
+    static String t(I18n i, String key, Object... args) {
+        return (i.bundle().containsKey(key) ? i : EN).t(key, args);
+    }
 
-    /** Plantilla de una casa o un patrónus: portada y una página por personaje. */
-    private static final String GRUPO = "/reports/informe-grupo.jrxml";
+    /** Datos del índice y su retrato ya reducido. */
+    record Entry(Character person, BufferedImage image) {}
 
-    /** Plantillas compiladas: compilar cuesta y no cambian entre descargas. */
-    private static final Map<String, JasperReport> TEMPLATES = new HashMap<>();
-
-    /** Escudo ya dibujado en PNG: es igual en todos los informes. */
-    private static byte[] escudo;
-
-    /** Fondos y adornos ya dibujados en PNG; no cambian entre descargas. */
-    private static byte[] fondo;
-    private static byte[] cabeceraFicha;
-    private static byte[] cabeceraGrupo;
-    private static byte[] portada;
-
-    /** Pastillas de casa ya dibujadas, por casa y tamaño. */
-    private static final Map<String, byte[]> PASTILLAS = new HashMap<>();
-
-    /**
-     * Una ficha del informe, con los textos ya traducidos y el retrato listo para pintar. Es una
-     * clase con métodos {@code get…} porque la plantilla lee las propiedades por reflexión.
-     */
-    public static final class Ficha {
-
-        private final String nombre;
-        private final String casa;
-        private final String especie;
-        private final String genero;
-        private final String rol;
-        private final String patronus;
-        private final String alias;
-        private final String varita;
-        private final String ubicacion;
-        private final String nacimiento;
-        private final String muerte;
-        private final String familia;
-        private final String puestos;
-        private final String titulos;
-        private final String resena;
-        private final byte[] pastilla;
-        private final byte[] pastillaGrupo;
-        private final boolean casaOscura;
-        private final boolean hayRetrato;
-        private final byte[] retrato;
-
-        private Ficha(String nombre, String casa, String especie, String genero,
-                      String rol, String patronus, String alias, String varita,
-                      String ubicacion, String nacimiento, String muerte, String familia,
-                      String puestos, String titulos, String resena, byte[] pastilla,
-                      byte[] pastillaGrupo, boolean casaOscura, byte[] retrato) {
-            this.nombre = nombre;
-            this.casa = casa;
-            this.especie = especie;
-            this.genero = genero;
-            this.rol = rol;
-            this.patronus = patronus;
-            this.alias = alias;
-            this.varita = varita;
-            this.ubicacion = ubicacion;
-            this.nacimiento = nacimiento;
-            this.muerte = muerte;
-            this.familia = familia;
-            this.puestos = puestos;
-            this.titulos = titulos;
-            this.resena = resena;
-            this.pastilla = pastilla;
-            this.pastillaGrupo = pastillaGrupo;
-            this.casaOscura = casaOscura;
-            this.hayRetrato = retrato != null;
-            this.retrato = retrato;
+    /** Carga el diseño compilado o compila el fuente al ejecutar desde el IDE. */
+    private static synchronized JasperReport template(String name) throws Exception {
+        if (!templates.containsKey(name)) {
+            String base = "/reports/informe-" + name;
+            try (var compiled = InformePdf.class.getResourceAsStream(base + ".jasper")) {
+                if (compiled != null) {
+                    templates.put(name, (JasperReport) JRLoader.loadObject(compiled));
+                } else {
+                    try (var source = InformePdf.class.getResourceAsStream(base + ".jrxml")) {
+                        templates.put(name, JasperCompileManager.compileReport(source));
+                    }
+                }
+            }
         }
+        return templates.get(name);
+    }
 
-        /** Nombre que encabeza la ficha. */
-        public String getNombre() {
-            return nombre;
+    /** Conserva el alfa original del escudo al atenuarlo. */
+    private static synchronized BufferedImage background() throws IOException {
+        if (watermark == null) {
+            try (var in = InformePdf.class.getResourceAsStream("/reports/marca-agua.png")) {
+                var src = ImageIO.read(in);
+                var dst = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                for (int y = 0; y < src.getHeight(); y++) {
+                    for (int x = 0; x < src.getWidth(); x++) {
+                        int rgb = src.getRGB(x, y);
+                        dst.setRGB(x, y, (rgb & 0xffffff) | (Math.round((rgb >>> 24) * .07f) << 24));
+                    }
+                }
+                watermark = dst;
+            }
         }
+        return watermark;
+    }
 
-        /** Casa traducida, o «sin casa». */
-        public String getCasa() {
-            return casa;
-        }
-
-        /** Especie, o el aviso de que se desconoce. */
-        public String getEspecie() {
-            return especie;
-        }
-
-        /** Género en el idioma activo. */
-        public String getGenero() {
-            return genero;
-        }
-
-        /** Rol traducido, o «sin rol». */
-        public String getRol() {
-            return rol;
-        }
-
-        /** Patrónus en el idioma activo. */
-        public String getPatronus() {
-            return patronus;
-        }
-
-        /** Alias separados por comas. */
-        public String getAlias() {
-            return alias;
-        }
-
-        /** Madera, núcleo y longitud de la varita. */
-        public String getVarita() {
-            return varita;
-        }
-
-        /** Nombre del lugar asociado. */
-        public String getUbicacion() {
-            return ubicacion;
-        }
-
-        /** Fecha de nacimiento. */
-        public String getNacimiento() {
-            return nacimiento;
-        }
-
-        /** Fecha de muerte. */
-        public String getMuerte() {
-            return muerte;
-        }
-
-        /** Familiares separados por comas. */
-        public String getFamilia() {
-            return familia;
-        }
-
-        /** Puestos ocupados. */
-        public String getPuestos() {
-            return puestos;
-        }
-
-        /** Títulos. */
-        public String getTitulos() {
-            return titulos;
-        }
-
-        /** Reseña, o el aviso de que no hay. */
-        public String getResena() {
-            return resena;
-        }
-
-        /** Fondo redondeado de la etiqueta de casa, del tamaño de la ficha suelta. */
-        public byte[] getPastilla() {
-            return pastilla;
-        }
-
-        /** Fondo redondeado de la etiqueta de casa, del tamaño de la página de grupo. */
-        public byte[] getPastillaGrupo() {
-            return pastillaGrupo;
-        }
-
-        /** ¿La casa lleva texto oscuro encima? Solo Hufflepuff, por su fondo claro. */
-        public boolean getCasaOscura() {
-            return casaOscura;
-        }
-
-        /** ¿Hay retrato que pintar? */
-        public boolean getHayRetrato() {
-            return hayRetrato;
-        }
-
-                /**
-         * Retrato para la plantilla; {@code null} si no hay. Son bytes y no un flujo porque la
-         * plantilla usa la misma imagen en varias páginas y un flujo solo se puede leer una vez.
-         */
-        public byte[] getRetrato() {
-            return retrato;
+    /** Limita la memoria antes de acumular los retratos del listado. */
+    static BufferedImage scale(byte[] bytes, int limit) {
+        if (bytes == null) return null;
+        try {
+            var src = ImageIO.read(new ByteArrayInputStream(bytes));
+            if (src == null) return null;
+            double ratio = Math.min(1, (double) limit / Math.max(src.getWidth(), src.getHeight()));
+            int w = Math.max(1, (int) (src.getWidth() * ratio));
+            int h = Math.max(1, (int) (src.getHeight() * ratio));
+            var dst = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+            var g = dst.createGraphics();
+            g.drawImage(src.getScaledInstance(w, h, java.awt.Image.SCALE_AREA_AVERAGING), 0, 0, null);
+            g.dispose();
+            return dst;
+        } catch (IOException | RuntimeException ignored) {
+            return null;
         }
     }
 
-    /** Utilidad estática: no se instancia. */
-    private InformePdf() {
+    /** Ordena por casa y calcula los recuentos antes de paginar. */
+    static JasperPrint fill(List<Entry> entries, I18n i) throws Exception {
+        if (entries.isEmpty()) throw new IllegalArgumentException(i.t("report.empty"));
+        boolean single = entries.size() == 1;
+        Character first = entries.getFirst().person();
+        var counts = entries.stream().collect(Collectors.groupingBy(
+                e -> i.house(e.person().casa), TreeMap::new, Collectors.counting()));
+        Map<String, Object> p = new HashMap<>();
+        p.put("title", i.t(single ? "report.ficha" : "report.title"));
+        p.put("selection", single ? first.nombre : t(i, "pdf.selected", entries.size()));
+        p.put("date", i.t("report.subtitle", LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))));
+        p.put("watermark", background());
+        p.put("brand", i.t("report.footer"));
+        p.put("page", t(i, "pdf.page"));
+        p.put("of", t(i, "pdf.of"));
+        p.put("total", i.t("report.total", entries.size()));
+        p.put("summary", counts.entrySet().stream().map(e -> e.getKey() + "  " + e.getValue())
+                .collect(Collectors.joining("     ·     ")));
+        String[] columns = {"anuario.col.name", "anuario.col.house", "anuario.col.role", "ficha.species", "ficha.patronus"};
+        for (int n = 0; n < columns.length; n++) p.put("col" + n, i.t(columns[n]));
+        List<Map<String, ?>> rows = new ArrayList<>();
+        for (Entry entry : entries) {
+            Character c = entry.person();
+            String house = i.house(c.casa);
+            Map<String, Object> row = new HashMap<>();
+            row.put("name", missing(c.nombre, i));
+            row.put("house", house);
+            row.put("group", house + "    /    " + counts.get(house));
+            row.put("role", i.role(c.rol));
+            row.put("species", missing(c.especie, i));
+            row.put("patronus", missing(patronus(c.patronus, i), i));
+            row.put("photo", entry.image());
+            row.put("alt", i.t(entry.image() == null ? "ficha.noPortrait" : "ficha.portrait") + " · " + c.nombre);
+            if (single) {
+                p.putAll(row);
+                p.put("identity", house + "    ·    " + i.role(c.rol));
+                details(c, i).forEach((key, value) -> rows.add(Map.of("label", t(i, key), "value", missing(value, i))));
+            } else rows.add(row);
+        }
+        if (!single) rows.sort(Comparator.comparing(row -> row.get("house").toString()));
+        var print = JasperFillManager.fillReport(template(single ? "personaje" : "grupo"), p,
+                new JRMapCollectionDataSource(rows));
+        print.setName(p.get("title") + " · " + p.get("selection"));
+        print.setProperty("net.sf.jasperreports.export.pdf.tag.language", i.language());
+        return print;
     }
 
-    /**
-     * Convierte una ficha de la aplicación en una ficha del informe: traduce los textos, escribe el
-     * aviso de dato desconocido en los vacíos y comprueba que el retrato se puede leer.
-     *
-     * @param character ficha con los datos del servidor
-     * @param i18n idioma activo
-     * @param retrato bytes del retrato, o {@code null} si no tiene
-     */
-    static Ficha of(Character character, I18n i18n, byte[] retrato) {
-        String resena = character.resena == null || character.resena.isBlank()
-                ? i18n.t("ficha.noReview") : character.resena.trim();
-        String ubicacion = FichaFormat.location(character);
-        return new Ficha(
-                missing(character.nombre, i18n),
-                i18n.house(character.casa),
-                missing(character.especie, i18n),
-                missing(genero(character.genero, i18n), i18n),
-                i18n.role(character.rol),
-                missing(patronus(character.patronus, i18n), i18n),
-                missing(bullets(character.alias), i18n),
-                missing(bullets(FichaFormat.wands(character, i18n)), i18n),
-                ubicacion.isBlank() ? i18n.t("ficha.noPlace") : ubicacion.trim(),
-                missing(FichaFormat.birth(character), i18n),
-                missing(FichaFormat.death(character, i18n), i18n),
-                missing(bullets(character.familia), i18n),
-                missing(bullets(character.puestos), i18n),
-                missing(bullets(character.titulos), i18n),
-                resena,
-                pastilla(character.casa, 112, 21),
-                pastilla(character.casa, 100, 19),
-                "hufflepuff".equalsIgnoreCase(character.casa == null ? "" : character.casa),
-                imagen(retrato));
+    /** Una fila extensible por campo, incluidos los datos de procedencia disponibles. */
+    private static Map<String, String> details(Character c, I18n i) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        fields.put("ficha.originalName", c.nombreOriginal);
+        fields.put("ficha.alias", bullets(c.alias));
+        fields.put("ficha.species", c.especie);
+        fields.put("ficha.gender", genero(c.genero, i));
+        fields.put("anuario.col.vital", c.vivo == null ? null : i.t(c.vivo ? "ficha.alive" : "ficha.dead"));
+        fields.put("ficha.birth", FichaFormat.birth(c));
+        fields.put("ficha.death", FichaFormat.death(c, i));
+        fields.put("ficha.patronus", patronus(c.patronus, i));
+        fields.put("ficha.wand", bullets(FichaFormat.wands(c, i)));
+        String location = FichaFormat.location(c);
+        if (location.isBlank() && c.tieneUbicacion()) location = c.latitud + ", " + c.longitud;
+        fields.put("ficha.location", location);
+        fields.put("anuario.col.place", bool(c.muggle, i));
+        fields.put("ficha.family", bullets(c.familia));
+        fields.put("ficha.jobs", bullets(c.puestos));
+        fields.put("ficha.titles", bullets(c.titulos));
+        fields.put("ficha.description", c.descripcion);
+        fields.put("ficha.review", c.resena);
+        fields.put("pdf.id", c.slug);
+        fields.put("ficha.updated", c.actualizadoEn);
+        if (c.inmortal != null) fields.put("ficha.immortal", bool(c.inmortal, i));
+        if (c.retratoRef != null) fields.put("ficha.portrait", c.retratoRef);
+        if (c.videoRef != null) fields.put("ficha.video", c.videoRef);
+        if (c.videoDuracionS != null) fields.put("pdf.duration", c.videoDuracionS + " s");
+        if (c.potterdbId != null) fields.put("pdf.source", c.potterdbId);
+        if (c.importId != null) fields.put("pdf.import", c.importId);
+        if (c.rowHash != null) fields.put("pdf.hash", c.rowHash);
+        if (c.borradoEn != null) fields.put("pdf.deleted", c.borradoEn);
+        if (!c.camposEditados.isEmpty()) fields.put("pdf.edited", String.join(", ", c.camposEditados));
+        return fields;
     }
 
-    /** Textos fijos de la plantilla, todos en el idioma activo. */
-    static Map<String, Object> labels(I18n i18n) {
-        Map<String, Object> labels = new LinkedHashMap<>();
-        labels.put("datos", i18n.t("ficha.data"));
-        labels.put("casa", i18n.t("anuario.col.house"));
-        labels.put("especie", i18n.t("ficha.species"));
-        labels.put("genero", i18n.t("ficha.gender"));
-        labels.put("rol", i18n.t("anuario.col.role"));
-        labels.put("patronus", i18n.t("ficha.patronus"));
-        labels.put("alias", i18n.t("ficha.alias"));
-        labels.put("varita", i18n.t("ficha.wand"));
-        labels.put("ubicacion", i18n.t("ficha.location"));
-        labels.put("nacimiento", i18n.t("ficha.birth"));
-        labels.put("muerte", i18n.t("ficha.death"));
-        labels.put("familia", i18n.t("ficha.family"));
-        labels.put("puestos", i18n.t("ficha.jobs"));
-        labels.put("titulos", i18n.t("ficha.titles"));
-        labels.put("resena", i18n.t("ficha.review"));
-        labels.put("sinRetrato", i18n.t("ficha.noPortrait"));
-        labels.put("sinResena", i18n.t("ficha.noReview"));
-        labels.put("app", i18n.t("app.title"));
-        labels.put("ficha", i18n.t("report.ficha"));
-        return labels;
+    /** Traduce los indicadores opcionales. */
+    private static String bool(Boolean value, I18n i) {
+        return value == null ? null : t(i, value ? "pdf.yes" : "pdf.no");
     }
 
-    /** Informe de una sola ficha, en una página. */
-    static byte[] personaje(Ficha ficha, I18n i18n) {
-        Map<String, Object> parameters = parameters(i18n);
-        return export(PERSONAJE, parameters, List.of(ficha));
+    /** Exporta con idioma, título y estructura de lectura. */
+    static byte[] export(JasperPrint print) throws JRException {
+        var out = new ByteArrayOutputStream();
+        var exporter = new JRPdfExporter();
+        var config = new SimplePdfExporterConfiguration();
+        config.setTagged(true);
+        config.setTagLanguage(print.getProperty("net.sf.jasperreports.export.pdf.tag.language"));
+        config.setMetadataTitle(print.getName());
+        exporter.setConfiguration(config);
+        exporter.setExporterInput(new SimpleExporterInput(print));
+        exporter.setExporterOutput(new SimpleOutputStreamExporterOutput(out));
+        exporter.exportReport();
+        return out.toByteArray();
     }
 
-    /**
-     * Informe de los personajes de una casa o de un patrónus: portada con lo elegido y después una
-     * página por personaje.
-     *
-     * @param fichas personajes ya filtrados, en el orden en que se quieren las páginas
-     * @param titulo nombre del tipo de informe («Casa», «Patrónus»)
-     * @param valor lo elegido («Gryffindor», «Ciervo»)
-     */
-    static byte[] grupo(List<Ficha> fichas, I18n i18n, String titulo, String valor, String generado,
-                        String cabecera) {
-        Map<String, Object> parameters = parameters(i18n);
-        parameters.put("PORTADA_TITULO", titulo);
-        parameters.put("PORTADA_VALOR", valor);
-        parameters.put("PORTADA_CONTEO", fichas.size() == 1
-                ? i18n.t("report.totalOne") : i18n.t("report.total", fichas.size()));
-        parameters.put("PORTADA_FECHA", i18n.t("report.subtitle", generado));
-        parameters.put("CABECERA_TEXTO", cabecera);
-        return export(GRUPO, parameters, fichas);
-    }
-
-    /** Bytes del retrato de un personaje, o {@code null} si no tiene o no se puede leer. */
+    /** Recupera el retrato si existe. */
     static byte[] retrato(ApiClient api, Character character) {
         if (character == null || character.retratoRef == null || character.retratoRef.isBlank()) {
             return null;
@@ -339,218 +207,7 @@ final class InformePdf {
         return (clean.isEmpty() ? i18n.t("report.ficha") : clean) + ".pdf";
     }
 
-    /** Parámetros comunes a las dos plantillas. */
-    private static Map<String, Object> parameters(I18n i18n) {
-        Map<String, Object> parameters = new HashMap<>();
-        parameters.put("ETIQUETAS", labels(i18n));
-        parameters.put("ESCUDO", escudoPng());
-        parameters.put("PIE", i18n.t("report.footer"));
-        parameters.put("FONDO", fondoPng());
-        parameters.put("CABECERA", cabeceraPng(true));
-        parameters.put("CABECERA_GRUPO", cabeceraPng(false));
-        parameters.put("PORTADA", portadaPng());
-        return parameters;
-    }
-
-    /** Rellena la plantilla con las fichas y devuelve los bytes del PDF. */
-    private static byte[] export(String template, Map<String, Object> parameters, List<Ficha> fichas) {
-        try {
-            JasperPrint print = JasperFillManager.fillReport(template(template), parameters,
-                    new JRBeanCollectionDataSource(new ArrayList<>(fichas)));
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            JRPdfExporter exporter = new JRPdfExporter();
-            exporter.setExporterInput(new SimpleExporterInput(print));
-            exporter.setExporterOutput(new SimpleOutputStreamExporterOutput(output));
-            exporter.exportReport();
-            return output.toByteArray();
-        } catch (JRException exception) {
-            throw new IllegalStateException("No se puede generar el informe", exception);
-        }
-    }
-
-    /** Plantilla compilada, compilándola la primera vez. */
-    private static synchronized JasperReport template(String path) throws JRException {
-        JasperReport report = TEMPLATES.get(path);
-        if (report == null) {
-            InputStream source = InformePdf.class.getResourceAsStream(path);
-            if (source == null) {
-                throw new JRException("No se encuentra la plantilla del informe");
-            }
-            report = JasperCompileManager.compileReport(source);
-            TEMPLATES.put(path, report);
-        }
-        return report;
-    }
-
-    /** Escudo en PNG, dibujado una sola vez desde el SVG de la aplicación. */
-    private static synchronized byte[] escudoPng() {
-        if (escudo != null) {
-            return escudo;
-        }
-        Runnable draw = () -> escudo = toPng(Svg.raster(Svg.load("/img/escudo.svg"), 300));
-        if (Platform.isFxApplicationThread()) {
-            draw.run();
-        } else {
-            CountDownLatch done = new CountDownLatch(1);
-            Platform.runLater(() -> {
-                try {
-                    draw.run();
-                } finally {
-                    done.countDown();
-                }
-            });
-            try {
-                done.await(20, TimeUnit.SECONDS);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
-        }
-        if (escudo == null) {
-            throw new IllegalStateException("No se puede dibujar el escudo del informe");
-        }
-        return escudo;
-    }
-
-    /** Convierte una imagen de JavaFX en un PNG, que es lo que entiende el informe. */
-    private static byte[] toPng(Image image) {
-        int width = (int) image.getWidth();
-        int height = (int) image.getHeight();
-        BufferedImage buffered = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        PixelReader reader = image.getPixelReader();
-        WritablePixelFormat<IntBuffer> format = PixelFormat.getIntArgbInstance();
-        int[] pixels = new int[width * height];
-        reader.getPixels(0, 0, width, height, format, pixels, 0, width);
-        // El escudo se dibuja sobre blanco: ese blanco pasa a transparente para que se vea
-        // directamente sobre la cabecera verde y sobre el panel de la portada.
-        for (int index = 0; index < pixels.length; index++) {
-            int color = pixels[index];
-            int red = (color >> 16) & 0xFF;
-            int green = (color >> 8) & 0xFF;
-            int blue = color & 0xFF;
-            if (red >= 244 && green >= 244 && blue >= 244) {
-                pixels[index] = color & 0x00FFFFFF;
-            }
-        }
-        buffered.setRGB(0, 0, width, height, pixels, 0, width);
-        return encode(buffered);
-    }
-
-    /** Escribe una imagen como PNG en memoria. */
-    private static byte[] encode(BufferedImage image) {
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        try {
-            ImageIO.write(image, "png", output);
-        } catch (IOException error) {
-            throw new IllegalStateException("No se puede preparar una imagen del informe", error);
-        }
-        return output.toByteArray();
-    }
-
-    /** Fondo de página: pergamino claro arriba y más tostado abajo. */
-    private static synchronized byte[] fondoPng() {
-        if (fondo != null) {
-            return fondo;
-        }
-        BufferedImage image = new BufferedImage(595, 842, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = image.createGraphics();
-        g.setPaint(new GradientPaint(0, 0, new Color(0xF7F1E3), 0, 842, new Color(0xE4D6B8)));
-        g.fillRect(0, 0, 595, 842);
-        g.dispose();
-        fondo = encode(image);
-        return fondo;
-    }
-
-    /** Banda verde de la cabecera, con un filete dorado abajo. */
-    private static synchronized byte[] cabeceraPng(boolean ficha) {
-        byte[] cached = ficha ? cabeceraFicha : cabeceraGrupo;
-        if (cached != null) {
-            return cached;
-        }
-        int width = 595;
-        int height = ficha ? 124 : 92;
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = image.createGraphics();
-        g.setPaint(new GradientPaint(0, 0, new Color(0x264C3B), width, height, new Color(0x193227)));
-        g.fillRect(0, 0, width, height);
-        g.setColor(new Color(0xB08D57));
-        g.fillRect(0, height - 2, width, 2);
-        g.dispose();
-        cached = encode(image);
-        if (ficha) {
-            cabeceraFicha = cached;
-        } else {
-            cabeceraGrupo = cached;
-        }
-        return cached;
-    }
-
-    /** Panel verde redondeado de la portada, con filete dorado interior. */
-    private static synchronized byte[] portadaPng() {
-        if (portada != null) {
-            return portada;
-        }
-        int width = 499;
-        int height = 530;
-        int radius = 26;
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = image.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setPaint(new GradientPaint(0, 0, new Color(0x264C3B), width, height, new Color(0x193227)));
-        g.fill(new RoundRectangle2D.Float(0, 0, width, height, radius, radius));
-        g.setColor(new Color(0xB08D57));
-        g.setStroke(new java.awt.BasicStroke(1.2f));
-        g.draw(new RoundRectangle2D.Float(10, 10, width - 20, height - 20, radius - 8, radius - 8));
-        g.dispose();
-        portada = encode(image);
-        return portada;
-    }
-
-    /** Pastilla redondeada con el color de la casa; gris cálido si no hay casa. */
-    private static byte[] pastilla(String casa, int width, int height) {
-        String raw = casa == null ? "" : casa.toLowerCase(Locale.ROOT);
-        String key = raw + ":" + width + "x" + height;
-        synchronized (PASTILLAS) {
-            byte[] cached = PASTILLAS.get(key);
-            if (cached != null) {
-                return cached;
-            }
-        }
-        Color color = switch (raw) {
-            case "gryffindor" -> new Color(0x7F0909);
-            case "slytherin" -> new Color(0x1A472A);
-            case "ravenclaw" -> new Color(0x0E1A40);
-            case "hufflepuff" -> new Color(0xECB939);
-            default -> new Color(0x6B6252);
-        };
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = image.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(color);
-        g.fill(new RoundRectangle2D.Float(0, 0, width, height, height, height));
-        g.dispose();
-        byte[] bytes = encode(image);
-        synchronized (PASTILLAS) {
-            PASTILLAS.put(key, bytes);
-        }
-        return bytes;
-    }
-
-    /** Un retrato que no se puede leer se queda fuera; la plantilla pone el aviso. */
-    private static byte[] imagen(byte[] bytes) {
-        if (bytes == null || bytes.length == 0) {
-            return null;
-        }
-        try {
-            if (ImageIO.read(new ByteArrayInputStream(bytes)) == null) {
-                return null;
-            }
-        } catch (IOException error) {
-            return null;
-        }
-        return bytes;
-    }
-
-    /** Género en el idioma activo; un texto que no nombra hombre ni mujer se queda como está. */
+    /** Traduce el género cuando se reconoce. */
     private static String genero(String raw, I18n i18n) {
         if (raw == null || raw.isBlank()) {
             return "";
@@ -566,7 +223,7 @@ final class InformePdf {
     }
 
     /** Patrónus conocido en el idioma activo; si no está en la lista, se deja el original. */
-    private static String patronus(String raw, I18n i18n) {
+    static String patronus(String raw, I18n i18n) {
         if (raw == null || raw.isBlank()) {
             return "";
         }

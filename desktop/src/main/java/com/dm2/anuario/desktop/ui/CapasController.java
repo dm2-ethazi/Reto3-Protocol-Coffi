@@ -1,0 +1,674 @@
+package com.dm2.anuario.desktop.ui;
+
+import com.dm2.anuario.desktop.api.ApiClient;
+import com.dm2.anuario.desktop.api.ApiException;
+import com.dm2.anuario.desktop.api.Json;
+import com.dm2.anuario.desktop.model.Character;
+import com.dm2.anuario.desktop.model.DocumentoXml;
+import com.fasterxml.jackson.databind.JsonNode;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.collections.FXCollections;
+import javafx.fxml.FXML;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
+import javafx.stage.Window;
+import javafx.util.StringConverter;
+import org.w3c.dom.Document;
+
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.stream.StreamResult;
+import java.io.ByteArrayInputStream;
+import java.io.StringWriter;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
+/**
+ * Pantalla «Capas» (§6.2): el documento de cada capa, la edición de la ficha documental en XML,
+ * las consultas Q1–Q6 y el informe de importación.
+ */
+public final class CapasController extends BaseController implements RoutedScreen, Refreshable {
+
+    /** Capas del contrato; solo xml y binary admiten escritura. */
+    private static final List<String> LAYERS = List.of("json", "csv", "xml", "binary", "relational");
+
+    /** Catálogo Q1–Q6 con los parámetros que pide cada consulta. */
+    private static final Map<String, List<String>> QUERIES = queries();
+
+    @FXML private Button backButton;
+    @FXML private ComboBox<String> layerBox;
+    @FXML private TextField searchField;
+    @FXML private Button searchButton;
+    @FXML private ComboBox<Character> characterBox;
+    @FXML private Button viewButton;
+    @FXML private Label noticeLabel;
+    @FXML private VBox documentStatus;
+    @FXML private TextArea documentArea;
+    @FXML private Button copyButton;
+    @FXML private Button downloadButton;
+    @FXML private VBox formPane;
+    @FXML private TextArea reviewField;
+    @FXML private TextField birthField;
+    @FXML private TextField deathField;
+    @FXML private TextArea familyField;
+    @FXML private TextArea jobsField;
+    @FXML private TextArea titlesField;
+    @FXML private Button saveButton;
+    @FXML private VBox saveStatus;
+    @FXML private ComboBox<String> queryBox;
+    @FXML private Label queryDescription;
+    @FXML private VBox paramsBox;
+    @FXML private Button runButton;
+    @FXML private VBox queryStatus;
+    @FXML private Label compareLabel;
+    @FXML private TableView<JsonNode> resultTable;
+    @FXML private TextArea resultArea;
+    @FXML private Tab documentsTab;
+    @FXML private Tab importTab;
+    @FXML private VBox importBox;
+
+    private final Aviso documentNotice = new Aviso();
+    private final Aviso saveNotice = new Aviso();
+    private final Aviso queryNotice = new Aviso();
+
+    /** Lectores de los parámetros de la consulta elegida. */
+    private final Map<String, Supplier<String>> params = new LinkedHashMap<>();
+
+    private ImportacionView importView;
+
+    /** Documento que se está viendo, tal como llegó del servidor. */
+    private ApiClient.Raw document;
+    private String documentLayer;
+    private String documentSlug = "";
+
+    /** Valores leídos del XML: solo se guarda lo que difiere de ellos. */
+    private DocumentoXml.Documento original;
+
+    /** Números de petición: una respuesta atrasada no pisa a la última. */
+    private int documentRequest;
+    private int queryRequest;
+
+    /** Evita recargar mientras la propia pantalla rellena los desplegables. */
+    private boolean filling;
+
+    @FXML
+    private void initialize() {
+        documentStatus.getChildren().add(documentNotice);
+        saveStatus.getChildren().add(saveNotice);
+        queryStatus.getChildren().add(queryNotice);
+
+        Ui.icon(backButton, "back");
+        Ui.icon(searchButton, "search");
+        Ui.icon(viewButton, "visibility");
+        Ui.icon(copyButton, "list");
+        Ui.icon(downloadButton, "download");
+        Ui.icon(saveButton, "save");
+        Ui.icon(runButton, "play");
+        Ui.tooltip(saveButton, i18n, "capas.tip.save");
+
+        layerBox.setConverter(converter(layer -> i18n.t("capas.layer." + layer)));
+        characterBox.setConverter(converter(this::characterLabel));
+        queryBox.setConverter(converter(id -> id + " · " + i18n.t("capas.query." + id)));
+
+        filling = true;
+        layerBox.setItems(FXCollections.observableArrayList(LAYERS));
+        layerBox.setValue("xml");
+        Character all = new Character();
+        characterBox.setItems(FXCollections.observableArrayList(all));
+        characterBox.setValue(all);
+        queryBox.setItems(FXCollections.observableArrayList(QUERIES.keySet()));
+        queryBox.setValue("Q1");
+        filling = false;
+
+        layerBox.setOnAction(event -> reload());
+        characterBox.setOnAction(event -> reload());
+        searchField.setOnAction(event -> search());
+        queryBox.setOnAction(event -> paintParams());
+        resultTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        resultTable.setPlaceholder(new Label(i18n.t("capas.noRows")));
+
+        importView = new ImportacionView(api, i18n);
+        importBox.getChildren().add(importView);
+        importTab.selectedProperty().addListener((observable, old, selected) -> {
+            if (selected) {
+                importView.refresh();
+            }
+        });
+        paintParams();
+    }
+
+    @Override
+    public void onShown(Route route) {
+        reload();
+    }
+
+    @Override
+    /** F5 recarga la pestaña visible. */
+    public void refresh() {
+        if (importTab.isSelected()) {
+            importView.refresh();
+        } else {
+            reload();
+        }
+    }
+
+    @FXML
+    private void goBack() {
+        nav.show(Destination.ANUARIO);
+    }
+
+    // --- Documentos ---------------------------------------------------------------------
+
+    /** Busca por nombre o alias y, si el texto es un slug, también por slug. */
+    @FXML
+    private void search() {
+        String text = searchField.getText() == null ? "" : searchField.getText().trim();
+        if (text.isEmpty()) {
+            characterBox.setValue(characterBox.getItems().get(0));
+            return;
+        }
+        searchButton.setDisable(true);
+        documentNotice.busy(i18n.t("capas.searching"));
+        Async.run(() -> {
+            Map<String, Character> found = new LinkedHashMap<>();
+            if (text.matches("[a-z0-9]+(-[a-z0-9]+)*")) {
+                try {
+                    Character exact = api.character(text);
+                    found.put(exact.slug, exact);
+                } catch (ApiException missing) {
+                    if (!"CHARACTER_NOT_FOUND".equals(missing.code())) {
+                        throw missing;
+                    }
+                }
+            }
+            for (Character item : api.characters(text, null, null, 1, 20, "nombre").items()) {
+                found.putIfAbsent(item.slug, item);
+            }
+            return new ArrayList<>(found.values());
+        }, found -> {
+            searchButton.setDisable(false);
+            filling = true;
+            Character all = characterBox.getItems().get(0);
+            characterBox.getItems().setAll(all);
+            characterBox.getItems().addAll(found);
+            characterBox.setValue(found.isEmpty() ? all : found.get(0));
+            filling = false;
+            if (found.isEmpty()) {
+                documentNotice.info(i18n.t("capas.noMatches", text));
+            } else {
+                reload();
+            }
+        }, error -> {
+            searchButton.setDisable(false);
+            documentNotice.error(i18n, error);
+        });
+    }
+
+    /** Pide el documento de la capa y el personaje elegidos. */
+    @FXML
+    private void reload() {
+        if (filling || layerBox.getValue() == null) {
+            return;
+        }
+        String layer = layerBox.getValue();
+        Character selected = characterBox.getValue();
+        String slug = selected == null ? "" : selected.slug;
+        int current = ++documentRequest;
+
+        paintNotice(layer);
+        clearDocument();
+        documentNotice.busy(i18n.t("capas.loading"));
+        Async.run(() -> api.source(layer, slug), raw -> {
+            if (current != documentRequest) {
+                return;
+            }
+            showDocument(layer, slug, raw);
+            documentNotice.clear();
+        }, error -> {
+            if (current == documentRequest) {
+                documentNotice.error(i18n, error);
+            }
+        });
+    }
+
+    /** Aviso de solo lectura de las capas que no se editan aquí. */
+    private void paintNotice(String layer) {
+        boolean readOnly = !"xml".equals(layer) && !"binary".equals(layer);
+        if (readOnly) {
+            noticeLabel.setText(i18n.t("capas.readOnly." + layer));
+            noticeLabel.setGraphic(Icons.of("info", 14));
+        }
+        noticeLabel.setVisible(readOnly);
+        noticeLabel.setManaged(readOnly);
+    }
+
+    private void clearDocument() {
+        document = null;
+        original = null;
+        documentArea.clear();
+        copyButton.setDisable(true);
+        downloadButton.setDisable(true);
+        saveNotice.clear();
+        showForm(false);
+    }
+
+    private void showDocument(String layer, String slug, ApiClient.Raw raw) {
+        document = raw;
+        documentLayer = layer;
+        documentSlug = slug;
+        documentArea.setText(readable(raw));
+        copyButton.setDisable(false);
+        downloadButton.setDisable(false);
+        if ("xml".equals(layer) && !slug.isEmpty()) {
+            fillForm(DocumentoXml.parse(raw.text(), raw.contentType()));
+            showForm(true);
+        }
+    }
+
+    /** JSON y XML en una sola línea se sangran para leerlos; la descarga lleva los bytes. */
+    private static String readable(ApiClient.Raw raw) {
+        String text = raw.text().strip();
+        try {
+            if (text.startsWith("{") || text.startsWith("[")) {
+                return Json.mapper().writerWithDefaultPrettyPrinter()
+                        .writeValueAsString(Json.mapper().readTree(text));
+            }
+            if (text.startsWith("<") && text.indexOf('\n') < 0) {
+                DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+                factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+                Document tree = factory.newDocumentBuilder()
+                        .parse(new ByteArrayInputStream(raw.body()));
+                TransformerFactory transformers = TransformerFactory.newInstance();
+                transformers.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+                Transformer transformer = transformers.newTransformer();
+                transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+                transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
+                transformer.setOutputProperty("{http://xml.apache.org/xslt}indent-amount", "2");
+                StringWriter out = new StringWriter();
+                transformer.transform(new DOMSource(tree), new StreamResult(out));
+                return out.toString();
+            }
+        } catch (Exception unreadable) {
+            // Si no se puede sangrar, se muestra tal cual llegó.
+        }
+        return text;
+    }
+
+    @FXML
+    private void copyDocument() {
+        ClipboardContent content = new ClipboardContent();
+        content.putString(documentArea.getText());
+        Clipboard.getSystemClipboard().setContent(content);
+        documentNotice.ok(i18n.t("capas.copied"));
+    }
+
+    @FXML
+    private void downloadDocument() {
+        if (document == null) {
+            return;
+        }
+        String extension = switch (documentLayer) {
+            case "csv" -> "csv";
+            case "xml" -> document.text().strip().startsWith("<") ? "xml" : "json";
+            default -> "json";
+        };
+        String name = documentLayer + "-" + (documentSlug.isEmpty() ? "anuario" : documentSlug);
+        Ui.saveFile(i18n, window(), name + "." + extension, document.body());
+    }
+
+    // --- Edición documental -------------------------------------------------------------
+
+    private void showForm(boolean visible) {
+        formPane.setVisible(visible);
+        formPane.setManaged(visible);
+    }
+
+    private void fillForm(DocumentoXml.Documento values) {
+        original = values;
+        reviewField.setText(Objects.toString(values.resena(), ""));
+        birthField.setText(Objects.toString(values.nacimiento(), ""));
+        deathField.setText(Objects.toString(values.muerte(), ""));
+        familyField.setText(String.join("\n", values.familia()));
+        jobsField.setText(String.join("\n", values.puestos()));
+        titlesField.setText(String.join("\n", values.titulos()));
+        saveButton.setDisable(false);
+    }
+
+    /** Campos que difieren del documento: enviar el resto los marcaría como editados. */
+    private Map<String, Object> changes() {
+        Map<String, Object> changes = new LinkedHashMap<>();
+        putText(changes, "resena", reviewField.getText(), original.resena());
+        putText(changes, "nacimiento", birthField.getText(), original.nacimiento());
+        putText(changes, "muerte", deathField.getText(), original.muerte());
+        putList(changes, "familia", familyField.getText(), original.familia());
+        putList(changes, "puestos", jobsField.getText(), original.puestos());
+        putList(changes, "titulos", titlesField.getText(), original.titulos());
+        return changes;
+    }
+
+    private static void putText(Map<String, Object> changes, String field, String value, String old) {
+        String text = value == null ? "" : value.strip();
+        if (!text.equals(Objects.toString(old, "").strip())) {
+            changes.put(field, text);
+        }
+    }
+
+    private static void putList(Map<String, Object> changes, String field, String value, List<String> old) {
+        List<String> items = Objects.toString(value, "").lines()
+                .map(String::strip).filter(line -> !line.isEmpty()).toList();
+        if (!items.equals(old)) {
+            changes.put(field, items);
+        }
+    }
+
+    /** Guarda por la ruta XML y vuelve a leer el documento (T-13); también con Ctrl+S. */
+    @FXML
+    public void save() {
+        if (original == null || !documentsTab.isSelected() || !formPane.isVisible()
+                || saveButton.isDisabled()) {
+            return;
+        }
+        Map<String, Object> changes = changes();
+        if (changes.isEmpty()) {
+            saveNotice.info(i18n.t("capas.noChanges"));
+            return;
+        }
+        String slug = documentSlug;
+        int current = documentRequest;
+        saveButton.setDisable(true);
+        saveNotice.busy(i18n.t("capas.saving"));
+        Async.run(() -> api.updateDocumental(slug, changes), saved -> {
+            if (current == documentRequest) {
+                reread(slug, current);
+            }
+        }, error -> {
+            if (current == documentRequest) {
+                saveButton.setDisable(false);
+                saveNotice.error(i18n, error);
+            }
+        });
+    }
+
+    /** Lectura de vuelta: lo que se enseña es lo que ha quedado en BaseX. */
+    private void reread(String slug, int current) {
+        saveNotice.busy(i18n.t("capas.rereading"));
+        Async.run(() -> api.source("xml", slug), raw -> {
+            if (current != documentRequest) {
+                return;
+            }
+            showDocument("xml", slug, raw);
+            saveNotice.ok(i18n.t("capas.saved",
+                    LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"))));
+        }, error -> {
+            if (current == documentRequest) {
+                saveNotice.fail(i18n.t("capas.savedNoRead") + " " + Aviso.describe(i18n, error));
+            }
+        });
+    }
+
+    // --- Consultas XQuery ---------------------------------------------------------------
+
+    private static Map<String, List<String>> queries() {
+        Map<String, List<String>> queries = new LinkedHashMap<>();
+        queries.put("Q1", List.of("casa"));
+        queries.put("Q2", List.of("texto"));
+        queries.put("Q3", List.of());
+        queries.put("Q4", List.of("slug", "campo", "valor"));
+        queries.put("Q5", List.of("slug"));
+        queries.put("Q6", List.of("slug"));
+        return queries;
+    }
+
+    /** Dibuja los campos de la consulta elegida. */
+    private void paintParams() {
+        String id = queryBox.getValue();
+        queryDescription.setText(i18n.t("capas.query." + id + ".detail"));
+        paramsBox.getChildren().clear();
+        params.clear();
+        queryNotice.clear();
+        showResult(null);
+        for (String name : QUERIES.get(id)) {
+            Node control;
+            switch (name) {
+                case "casa" -> control = choice(name,
+                        List.of("Gryffindor", "Slytherin", "Ravenclaw", "Hufflepuff", "sin-casa"));
+                case "campo" -> control = choice(name, DocumentoXml.CAMPOS);
+                case "valor" -> {
+                    TextArea area = new TextArea();
+                    area.setPrefRowCount(3);
+                    area.setWrapText(true);
+                    area.setPromptText(i18n.t("capas.param.valorHint"));
+                    params.put(name, area::getText);
+                    control = area;
+                }
+                default -> {
+                    TextField field = new TextField("slug".equals(name) ? documentSlug : "");
+                    field.setOnAction(event -> runQuery());
+                    params.put(name, () -> field.getText().strip());
+                    control = field;
+                }
+            }
+            Label label = new Label(i18n.t("capas.param." + name));
+            label.getStyleClass().add("field-label");
+            label.setLabelFor(control);
+            control.setAccessibleText(label.getText());
+            paramsBox.getChildren().add(new VBox(4, label, control));
+        }
+    }
+
+    private ComboBox<String> choice(String name, List<String> values) {
+        ComboBox<String> box = new ComboBox<>(FXCollections.observableArrayList(values));
+        box.getSelectionModel().selectFirst();
+        box.setMaxWidth(Double.MAX_VALUE);
+        params.put(name, box::getValue);
+        return box;
+    }
+
+    @FXML
+    private void runQuery() {
+        String id = queryBox.getValue();
+        Map<String, String> variables = new LinkedHashMap<>();
+        params.forEach((name, value) -> variables.put(name, value.get()));
+        // Q6 borra el documento y Q4 con el valor vacío retira el campo: se pregunta antes.
+        boolean destructive = "Q6".equals(id) || "Q4".equals(id) && variables.get("valor").isBlank();
+        if (destructive && !Ui.confirm(i18n, window(), i18n.t("capas.confirmHeader"),
+                i18n.t("capas.confirm." + id, variables.get("slug"), variables.getOrDefault("campo", "")))) {
+            return;
+        }
+        int current = ++queryRequest;
+        runButton.setDisable(true);
+        showResult(null);
+        queryNotice.busy(i18n.t("capas.running", id));
+        Async.run(() -> api.xquery(id, variables), body -> {
+            runButton.setDisable(false);
+            if (current != queryRequest) {
+                return;
+            }
+            showResult(body);
+            queryNotice.ok(i18n.t("capas.rows", id, body.path("total").asInt(body.path("filas").size())));
+            compare(id, variables, current);
+            if ("Q4".equals(id) || "Q6".equals(id)) {
+                reload();
+            }
+        }, error -> {
+            runButton.setDisable(false);
+            if (current == queryRequest) {
+                queryNotice.error(i18n, error);
+            }
+        });
+    }
+
+    /** Q1 y Q3 se acompañan del recuento de PostgreSQL para compararlos (T-23). */
+    private void compare(String id, Map<String, String> variables, int current) {
+        Callable<String> work;
+        if ("Q1".equals(id) && !"sin-casa".equals(variables.get("casa"))) {
+            work = () -> i18n.t("capas.pg.house", variables.get("casa"),
+                    String.valueOf(api.characters(null, variables.get("casa"), null, 1, 1, null).total()));
+        } else if ("Q3".equals(id)) {
+            work = () -> i18n.t("capas.pg.houses", api.houses().stream()
+                    .map(house -> house.nombre() + " " + house.personajes())
+                    .collect(Collectors.joining(" · ")));
+        } else {
+            return;
+        }
+        Async.run(work, text -> {
+            if (current == queryRequest) {
+                showCompare(text);
+            }
+        }, error -> {
+            if (current == queryRequest) {
+                showCompare(i18n.t("capas.pg.fail") + " " + Aviso.describe(i18n, error));
+            }
+        });
+    }
+
+    private void showCompare(String text) {
+        compareLabel.setText(text == null ? "" : text);
+        compareLabel.setVisible(text != null);
+        compareLabel.setManaged(text != null);
+    }
+
+    /** Las filas planas van a la tabla; cualquier otra forma, como texto. */
+    private void showResult(JsonNode body) {
+        showCompare(null);
+        resultTable.getColumns().clear();
+        resultTable.getItems().clear();
+        resultArea.clear();
+        boolean table = body != null && tabular(body.path("filas"));
+        boolean text = body != null && !table;
+        resultTable.setVisible(table);
+        resultTable.setManaged(table);
+        resultArea.setVisible(text);
+        resultArea.setManaged(text);
+        if (text) {
+            resultArea.setText(body.has("filas") && body.path("filas").isEmpty()
+                    ? i18n.t("capas.noRows") : body.toPrettyString());
+        }
+        if (!table) {
+            return;
+        }
+        Set<String> keys = new LinkedHashSet<>();
+        body.path("filas").forEach(row -> row.fieldNames().forEachRemaining(keys::add));
+        for (String key : keys) {
+            TableColumn<JsonNode, String> column = new TableColumn<>(key);
+            column.setCellValueFactory(cell ->
+                    new ReadOnlyStringWrapper(cellText(cell.getValue().path(key))));
+            column.setCellFactory(CapasController::wrappingCell);
+            column.setMinWidth(100);
+            // La columna del texto largo es ancha; si no caben todas, la tabla se desplaza.
+            column.setPrefWidth("valor".equals(key) || "errores".equals(key) ? 420 : 170);
+            resultTable.getColumns().add(column);
+        }
+        body.path("filas").forEach(resultTable.getItems()::add);
+    }
+
+    /** ¿Son todas las filas objetos con valores simples o listas de valores simples? */
+    private static boolean tabular(JsonNode rows) {
+        if (!rows.isArray() || rows.isEmpty()) {
+            return false;
+        }
+        for (JsonNode row : rows) {
+            if (!row.isObject()) {
+                return false;
+            }
+            for (JsonNode value : row) {
+                if (value.isObject()) {
+                    return false;
+                }
+                for (JsonNode item : value) {
+                    if (item.isContainerNode()) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    private String cellText(JsonNode value) {
+        if (value.isMissingNode() || value.isNull() || value.isArray() && value.isEmpty()) {
+            return "—";
+        }
+        if (value.isBoolean()) {
+            return i18n.t(value.asBoolean() ? "capas.yes" : "capas.no");
+        }
+        if (value.isArray()) {
+            List<String> items = new ArrayList<>();
+            value.forEach(item -> items.add(item.asText()));
+            return String.join("\n", items);
+        }
+        return value.asText();
+    }
+
+    /** Celda que envuelve el texto: una reseña larga no se corta. */
+    private static TableCell<JsonNode, String> wrappingCell(TableColumn<JsonNode, String> column) {
+        return new TableCell<>() {
+            private final Text text = new Text();
+
+            {
+                text.getStyleClass().add("capas-cell");
+                text.wrappingWidthProperty().bind(column.widthProperty().subtract(18));
+                setPrefHeight(USE_COMPUTED_SIZE);
+            }
+
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                text.setText(empty ? "" : item);
+                setGraphic(empty ? null : text);
+            }
+        };
+    }
+
+    // --- Utilidades ---------------------------------------------------------------------
+
+    private String characterLabel(Character character) {
+        return character.slug.isEmpty() ? i18n.t("capas.allCharacters")
+                : character.nombre + " (" + character.slug + ")";
+    }
+
+    private static <T> StringConverter<T> converter(Function<T, String> label) {
+        return new StringConverter<>() {
+            @Override
+            public String toString(T value) {
+                return value == null ? "" : label.apply(value);
+            }
+
+            @Override
+            public T fromString(String text) {
+                return null;
+            }
+        };
+    }
+
+    private Window window() {
+        return layerBox.getScene() == null ? null : layerBox.getScene().getWindow();
+    }
+}
