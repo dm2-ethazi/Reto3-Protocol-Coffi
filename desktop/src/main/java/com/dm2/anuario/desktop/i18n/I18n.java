@@ -41,7 +41,8 @@ public final class I18n {
     public void setLanguage(String value) {
         String code = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
         this.language = supports(code) ? code : "es";
-        this.bundle = ResourceBundle.getBundle(BUNDLE, Locale.of(this.language));
+        ResourceBundle own = ResourceBundle.getBundle(BUNDLE, Locale.of(this.language));
+        this.bundle = "en".equals(this.language) ? own : new Fallback(own, englishBundle());
     }
 
     /** Bundle activo, que es el que recibe el {@code FXMLLoader} para los textos de los FXML. */
@@ -95,5 +96,41 @@ public final class I18n {
         String key = "role." + value.toLowerCase(Locale.ROOT);
         String label = t(key);
         return label.equals(key) ? role : label;
+    }
+
+    /** Bundle inglés, que es la recaída de cualquier clave que falte en el idioma activo. */
+    private static ResourceBundle englishBundle() {
+        return ResourceBundle.getBundle(BUNDLE, Locale.ENGLISH);
+    }
+
+    /**
+     * Bundle del idioma activo que, si le falta una clave, la toma del inglés. Así una traducción
+     * pendiente nunca rompe un FXML (que exige todas sus claves) ni enseña la clave en pantalla.
+     */
+    private static final class Fallback extends ResourceBundle {
+
+        private final ResourceBundle own;
+
+        Fallback(ResourceBundle own, ResourceBundle english) {
+            this.own = own;
+            setParent(english);
+        }
+
+        @Override
+        protected Object handleGetObject(String key) {
+            return own.containsKey(key) ? own.getObject(key) : null;
+        }
+
+        @Override
+        public java.util.Enumeration<String> getKeys() {
+            java.util.Set<String> keys = new java.util.LinkedHashSet<>(own.keySet());
+            keys.addAll(parent.keySet());
+            return java.util.Collections.enumeration(keys);
+        }
+
+        @Override
+        public Locale getLocale() {
+            return own.getLocale();
+        }
     }
 }

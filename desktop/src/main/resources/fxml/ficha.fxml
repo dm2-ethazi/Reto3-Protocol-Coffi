@@ -6,6 +6,7 @@
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
@@ -46,13 +47,20 @@
                     <Label minWidth="-Infinity" fx:id="houseLabel" styleClass="house-tag"/>
                 </HBox>
                 <Label minWidth="-Infinity" fx:id="roleLabel" styleClass="ficha-role"/>
+                <!-- Nombre y casa editados a mano: distintivo y «Restaurar» junto a la cabecera. -->
+                <FlowPane fx:id="headerMarks" hgap="14" vgap="6" visible="false" managed="false"/>
             </VBox>
         </HBox>
 
         <!-- Datos y vídeo: cada columna gana espacio al ampliar la ventana. -->
         <HBox spacing="18" alignment="TOP_LEFT">
             <VBox spacing="8" HBox.hgrow="ALWAYS">
-                <Label minWidth="-Infinity" text="%ficha.data" styleClass="section-title"/>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label minWidth="-Infinity" text="%ficha.data" styleClass="section-title"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="restoreAllButton" onAction="#restoreAll"
+                            visible="false" managed="false" mnemonicParsing="false"/>
+                </HBox>
                 <VBox fx:id="dataTable" styleClass="ficha-table"/>
             </VBox>
             <VBox spacing="8" prefWidth="360" minWidth="280" maxWidth="560" HBox.hgrow="ALWAYS">

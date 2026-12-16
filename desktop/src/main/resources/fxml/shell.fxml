@@ -24,6 +24,8 @@
             <Region HBox.hgrow="ALWAYS"/>
             <Button fx:id="helpButton" onAction="#showShortcuts" styleClass="icon-button"
                     mnemonicParsing="false"/>
+            <Button fx:id="layersButton" onAction="#openCapas"
+                    styleClass="home-settings" mnemonicParsing="false"/>
             <Button fx:id="usersButton" text="%home.users" onAction="#openUsuarios"
                     styleClass="home-settings" mnemonicParsing="false"/>
             <Button fx:id="settingsButton" text="%home.settings" onAction="#openAjustes"

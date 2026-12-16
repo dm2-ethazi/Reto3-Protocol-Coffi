@@ -751,6 +751,21 @@
     -fx-background-color: transparent;
 }
 
+/* --- D capas --- */
+.capas-tabs .tab { -fx-background-color: #232B3D; }
+.capas-tabs .tab:selected { -fx-background-color: #B08D57; }
+.capas-tabs .tab .tab-label { -fx-text-fill: #E9E1CF; }
+.capas-tabs .tab:selected .tab-label { -fx-text-fill: #1B1B1B; }
+.capas-notice { -fx-text-fill: #E9E1CF; -fx-background-color: #232B3D; }
+.capas-notice .icon, .aviso .icon { -fx-fill: #C9B98F; }
+.capas-cell { -fx-fill: #E9E1CF; }
+.aviso .label { -fx-text-fill: #E9E1CF; }
+.aviso .progress-indicator { -fx-progress-color: #C9B98F; }
+.aviso-error { -fx-border-color: #F0A0A0; }
+.aviso-error .label { -fx-text-fill: #F0A0A0; }
+.aviso-error .icon { -fx-fill: #F0A0A0; }
+.ficha-edited .icon { -fx-fill: #C9B98F; }
+
 /* --- Línea B --- */
 .dialog-text-scroll,
 .dialog-text-scroll > .viewport {
