@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.dm2.anuario.desktop.ui.AcercaController"
+            styleClass="about-root" prefWidth="640" prefHeight="520">
+    <top>
+        <VBox styleClass="about-header" spacing="0">
+            <padding>
+                <Insets top="26" right="32" bottom="24" left="32"/>
+            </padding>
+            <HBox spacing="18" alignment="CENTER_LEFT">
+                <Pane fx:id="crestSlot" minWidth="64" prefWidth="64" maxWidth="64"
+                      minHeight="74" prefHeight="74" maxHeight="74"/>
+                <VBox spacing="2" HBox.hgrow="ALWAYS">
+                    <Label fx:id="titleLabel" styleClass="about-title" wrapText="true" minHeight="-Infinity"/>
+                    <Label fx:id="subtitleLabel" styleClass="about-sub" wrapText="true" minHeight="-Infinity"/>
+                </VBox>
+            </HBox>
+        </VBox>
+    </top>
+    <center>
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="about-scroll" focusTraversable="true">
+            <VBox spacing="12" styleClass="about-body">
+                <padding>
+                    <Insets top="22" right="32" bottom="18" left="32"/>
+                </padding>
+                <Label fx:id="taglineLabel" styleClass="about-tagline" wrapText="true" minHeight="-Infinity"/>
+                <Separator/>
+                <Label minWidth="-Infinity" fx:id="authorsTitle" styleClass="section-title"/>
+                <Label fx:id="authorsLabel" styleClass="value" wrapText="true" minHeight="-Infinity"/>
+                <Label minWidth="-Infinity" fx:id="techTitle" styleClass="section-title"/>
+                <Label fx:id="techLabel" styleClass="value" wrapText="true" minHeight="-Infinity"/>
+                <Label fx:id="versionLabel" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+            </VBox>
+        </ScrollPane>
+    </center>
+</BorderPane>

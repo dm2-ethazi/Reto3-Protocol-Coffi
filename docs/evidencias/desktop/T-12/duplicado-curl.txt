@@ -1,0 +1,11 @@
+$ log de la API durante el alta repetida desde el escritorio (un solo POST)
+INFO:     172.21.0.1:34976 - "POST /api/v1/characters HTTP/1.1" 409 Conflict
+
+$ POST /characters con el mismo slug
+HTTP/1.1 409 Conflict
+
+{"code":"SLUG_ALREADY_EXISTS","message":"Ya existe un personaje con slug «aceptacion-sin-puente»","request_id":"428123c86fbe41fba9c24bcb818cf47f"}
+
+
+$ GET /characters/aceptacion-sin-puente-2
+404

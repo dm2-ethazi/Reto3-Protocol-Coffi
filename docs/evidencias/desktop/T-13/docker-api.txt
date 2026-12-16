@@ -1,0 +1,2 @@
+{"timestamp": "2026-12-16T13:50:12+0100", "level": "INFO", "logger": "anuario.xml", "message": "xml_editado", "request_id": "ee603f5f222448249af71d2cc8727a37", "slug": "aceptacion-sin-puente", "campos": ["resena"]}
+INFO:     172.21.0.1:37996 - "PUT /api/v1/sources/xml/characters/aceptacion-sin-puente HTTP/1.1" 200 OK

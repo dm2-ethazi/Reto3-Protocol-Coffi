@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import java.lang.String?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.dm2.anuario.desktop.ui.InicioController"
+            styleClass="home-root">
+    <center>
+        <StackPane alignment="CENTER">
+            <padding>
+                <Insets top="40" right="40" bottom="40" left="40"/>
+            </padding>
+
+            <!-- Mapa antiguo muy tenue: lo dibuja el controlador con el SVG de /img. -->
+            <Pane fx:id="mapLayer" mouseTransparent="true"/>
+
+            <!-- Portada partida: escudo verde a la izquierda, formulario en crema a la derecha. -->
+            <!-- maxHeight -Infinity: la tarjeta se ajusta a su contenido y no se estira en alto. -->
+            <HBox fx:id="loginCard" styleClass="login-sheet" alignment="CENTER"
+                  prefWidth="680" maxWidth="680" maxHeight="-Infinity">
+
+                <StackPane styleClass="login-crest-panel"
+                           prefWidth="216" minWidth="216" maxWidth="216">
+                    <VBox alignment="CENTER" spacing="14" maxWidth="Infinity">
+                        <Pane fx:id="crestSlot"
+                              minWidth="146" prefWidth="146" maxWidth="146"
+                              minHeight="146" prefHeight="146" maxHeight="146"/>
+                        <VBox alignment="CENTER" spacing="0" maxWidth="Infinity">
+                            <Label fx:id="brandLabel" styleClass="login-brand" wrapText="true" minHeight="-Infinity"/>
+                            <Label fx:id="brandSubLabel" styleClass="login-brand-sub" wrapText="true" minHeight="-Infinity"/>
+                        </VBox>
+                        <Region styleClass="login-crest-rule"
+                                minWidth="64" prefWidth="64" maxWidth="64"
+                                minHeight="2" prefHeight="2" maxHeight="2"/>
+                    </VBox>
+                </StackPane>
+
+                <VBox styleClass="login-form-panel" alignment="CENTER_LEFT" spacing="6"
+                      HBox.hgrow="ALWAYS" maxWidth="Infinity">
+                    <Label text="%login.title" styleClass="login-title" wrapText="true" minHeight="-Infinity"/>
+                    <Label text="%login.subtitle" styleClass="login-sub" wrapText="true" minHeight="-Infinity"/>
+                    <Label minWidth="-Infinity" text="%login.user" styleClass="field-label" userData="userField">
+                        <VBox.margin>
+                            <Insets top="18"/>
+                        </VBox.margin>
+                    </Label>
+                    <TextField fx:id="userField" promptText="%login.userPrompt"/>
+                    <Label minWidth="-Infinity" text="%login.password" styleClass="field-label" userData="passwordField">
+                        <VBox.margin>
+                            <Insets top="10"/>
+                        </VBox.margin>
+                    </Label>
+                    <!-- La contraseña se puede mostrar: el ojo cambia entre oculta y visible. -->
+                    <StackPane styleClass="password-row" maxWidth="Infinity">
+                        <PasswordField fx:id="passwordField" promptText="%login.passwordPrompt"/>
+                        <TextField fx:id="passwordVisible" promptText="%login.passwordPrompt"
+                                   visible="false" managed="false"/>
+                        <Button fx:id="revealButton" styleClass="reveal-button"
+                                StackPane.alignment="CENTER_RIGHT"
+                                minWidth="32" prefWidth="32" maxWidth="32"
+                                minHeight="32" prefHeight="32" maxHeight="32">
+                            <StackPane.margin>
+                                <Insets right="4"/>
+                            </StackPane.margin>
+                        </Button>
+                    </StackPane>
+                    <!-- Aviso sin enlace: la recuperación de contraseña no está conectada. -->
+                    <Label text="%login.forgot" styleClass="login-forgot" wrapText="true" minHeight="-Infinity">
+                        <VBox.margin>
+                            <Insets top="8"/>
+                        </VBox.margin>
+                    </Label>
+                    <Label fx:id="errorLabel" styleClass="login-error" wrapText="true" minHeight="-Infinity"
+                           visible="false" managed="false"/>
+                    <Button fx:id="loginButton" text="%login.enter" onAction="#attemptLogin"
+                            maxWidth="Infinity" defaultButton="true">
+                        <styleClass>
+                            <String fx:value="primary"/>
+                            <String fx:value="login-button"/>
+                        </styleClass>
+                        <VBox.margin>
+                            <Insets top="14"/>
+                        </VBox.margin>
+                    </Button>
+                </VBox>
+            </HBox>
+
+        </StackPane>
+    </center>
+    <!-- Ajustes antes de entrar: abajo a la derecha, fuera del bloque de login. -->
+    <bottom>
+        <HBox alignment="CENTER_RIGHT">
+            <padding>
+                <Insets top="0" right="30" bottom="24" left="30"/>
+            </padding>
+            <Button fx:id="settingsButton" text="%home.settings" onAction="#openSettings"
+                    styleClass="home-settings" mnemonicParsing="false"/>
+        </HBox>
+    </bottom>
+</BorderPane>

@@ -1,0 +1,8 @@
+﻿HTTP/1.1 400 Bad Request
+date: Wed, 16 Dec 2026 11:59:26 GMT
+server: uvicorn
+content-length: 158
+content-type: application/json
+x-request-id: 4d9786b40abf4dc0aca1d67d1ec34053
+
+{"code":"QUERY_NOT_ALLOWED","message":"'no-catalogada' no está en el catálogo; usa Q1, Q2, Q3, Q4, Q5 o Q6","request_id":"4d9786b40abf4dc0aca1d67d1ec34053"}

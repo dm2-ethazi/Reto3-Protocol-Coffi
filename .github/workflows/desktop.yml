@@ -1,0 +1,51 @@
+name: Desktop CI
+
+on:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+
+jobs:
+  desktop:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    defaults:
+      run:
+        working-directory: desktop
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Configurar JDK 21 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: desktop/pom.xml
+
+      - name: Compilar, probar y comprobar cobertura JaCoCo
+        run: mvn -B verify
+
+      - name: Subir informe JaCoCo
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: jacoco-report-${{ matrix.os }}
+          path: desktop/target/site/jacoco
+
+      - name: Subir JAR sombreado
+        uses: actions/upload-artifact@v6
+        with:
+          name: anuario-desktop-jar-${{ matrix.os }}
+          path: desktop/target/anuario-desktop.jar

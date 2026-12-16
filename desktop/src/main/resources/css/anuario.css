@@ -1,0 +1,1468 @@
+/* Anuario Digital · identidad pergamino (#F5EFE1), tinta (#1B1B1B) y dorado (#B08D57). */
+
+/* Tipografía base. Theme selecciona la familia CJK para japonés y chino. */
+.root {
+    -fx-font-family: "Inter";
+    -fx-font-size: 14px;
+    -fx-text-fill: #1B1B1B;
+}
+
+Text,
+.text {
+    -fx-font-smoothing-type: gray;
+}
+
+.app-root {
+    -fx-background-color: #F5EFE1;
+}
+
+/* --- Navegación ---------------------------------------------------------------- */
+
+.sidebar {
+    -fx-background-color: #1E3B2F;
+}
+
+.brand {
+    -fx-text-fill: #F5EFE1;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
+.brand-sub {
+    -fx-text-fill: #C9B98F;
+    -fx-font-size: 11.5px;
+}
+
+.version {
+    -fx-text-fill: #8FA396;
+    -fx-font-size: 11px;
+}
+
+/* Dos selectores: el estilo base .button tambien aplica a estos botones y va despues. */
+.sidebar .nav-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #E9E1CF;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 10 12 10 12;
+    -fx-background-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 0 3;
+    -fx-font-size: 14.5px;
+    -fx-cursor: hand;
+}
+
+.sidebar .nav-button:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+}
+
+.sidebar .nav-button.selected {
+    -fx-background-color: rgba(176, 141, 87, 0.24);
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: #B08D57;
+    -fx-border-radius: 6;
+}
+
+.sidebar .nav-button:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+    -fx-border-radius: 6;
+}
+
+/* --- Cabecera y estado --------------------------------------------------------- */
+
+.topbar {
+    -fx-background-color: #FBF7EC;
+    -fx-border-color: transparent transparent #DED3B8 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.screen-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+}
+
+/* Encabezado de la aplicación, con el mismo aire que la cabecera de la portada. */
+.app-brand-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+}
+
+/* Mismo cuerpo que los botones de la cabecera: «de Hogwarts» no queda más pequeño. */
+.app-brand-sub {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: #6B6252;
+}
+
+.api-chip {
+    -fx-background-color: #E8DFC9;
+    -fx-background-radius: 10;
+    -fx-padding: 3 10 3 10;
+    -fx-font-size: 11px;
+    -fx-text-fill: #4A4436;
+}
+
+.content {
+    -fx-background-color: #F5EFE1;
+}
+
+.statusbar {
+    -fx-background-color: #EFE6D2;
+    -fx-border-color: #DED3B8 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-font-size: 12px;
+}
+
+/* Punto de conexión: verde con la API en marcha, rojo cuando no responde. */
+.status-dot {
+    -fx-min-width: 9;
+    -fx-min-height: 9;
+    -fx-pref-width: 9;
+    -fx-pref-height: 9;
+    -fx-max-width: 9;
+    -fx-max-height: 9;
+    -fx-background-radius: 5;
+    -fx-background-color: #8C8474;
+}
+
+.status-dot-ok {
+    -fx-background-color: #2E7D32;
+}
+
+.status-dot-bad {
+    -fx-background-color: #B3261E;
+}
+
+.muted {
+    -fx-text-fill: #6B6252;
+    -fx-font-size: 12px;
+}
+
+.field-label {
+    -fx-text-fill: #5C5443;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+}
+
+.page-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+}
+
+.section-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+    -fx-border-color: transparent transparent #B08D57 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 0 0 4 0;
+}
+
+/* Valores de la ficha y del paginador: color explícito para que el tema oscuro lo cambie. */
+.value {
+    -fx-text-fill: #1B1B1B;
+}
+
+.error-text {
+    -fx-text-fill: #7F0909;
+    -fx-font-size: 12.5px;
+}
+
+/* Aviso debajo de un campo: alineado con el campo, detrás del icono. */
+.editor-form .field-label {
+    -fx-padding: 5 0 0 0;
+}
+
+.field-error {
+    -fx-text-fill: #7F0909;
+    -fx-font-size: 12.5px;
+    -fx-padding: 0 0 0 20;
+}
+
+/* --- Controles ----------------------------------------------------------------- */
+
+.button {
+    -fx-background-color: #EFE6D2;
+    -fx-text-fill: #1B1B1B;
+    -fx-background-radius: 6;
+    -fx-border-color: #D6C9AC;
+    -fx-border-radius: 6;
+    -fx-padding: 7 14 7 14;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: #E4D8BC;
+}
+
+.button.primary {
+    -fx-background-color: #1E3B2F;
+    -fx-text-fill: #F5EFE1;
+    -fx-border-color: #1E3B2F;
+}
+
+.button.primary:hover {
+    -fx-background-color: #2A5141;
+}
+
+.button.danger {
+    -fx-text-fill: #7F0909;
+    -fx-border-color: #C9A9A9;
+}
+
+.button:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+.text-field,
+.password-field,
+.text-area,
+.combo-box {
+    -fx-background-color: #FFFDF7;
+    -fx-border-color: #D6C9AC;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+}
+
+.text-field:focused,
+.password-field:focused,
+.text-area:focused,
+.combo-box:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+/* La flecha del desplegable usa el mismo papel que el campo, también en los editables. */
+.combo-box .arrow-button,
+.combo-box-base .arrow-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.combo-box .arrow,
+.combo-box-base .arrow {
+    -fx-background-color: #4A4436;
+}
+
+.combo-box-base > .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 8 4 8 12;
+}
+
+.combo-box .list-cell {
+    -fx-text-fill: #1B1B1B;
+    -fx-background-color: #FFFDF7;
+}
+
+.check-box {
+    -fx-text-fill: #1B1B1B;
+}
+
+/* Calendario del filtro: la misma caja que un desplegable, en los dos temas. */
+.date-picker {
+    -fx-background-color: #FFFDF7;
+    -fx-border-color: #D6C9AC;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+}
+
+.date-picker .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-prompt-text-fill: #6B6252;
+}
+
+.date-picker .arrow-button {
+    -fx-background-color: transparent;
+}
+
+.date-picker:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+/* --- Iconos, ayudas y foco ---------------------------------------------------- */
+
+.icon {
+    -fx-fill: #1B1B1B;
+}
+
+.sidebar .nav-button .icon {
+    -fx-fill: #D9CEB4;
+}
+
+.sidebar .nav-button.selected .icon {
+    -fx-fill: #FFFFFF;
+}
+
+.button.primary .icon {
+    -fx-fill: #F5EFE1;
+}
+
+.button.danger .icon {
+    -fx-fill: #7F0909;
+}
+
+/* Botones solo-icono: sin fondo circular, el trazo es de un único color. */
+.icon-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 6 8 6 8;
+}
+
+.icon-button:hover {
+    -fx-background-color: rgba(30, 59, 47, 0.10);
+}
+
+.icon-button:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+.icon-button .icon {
+    -fx-fill: #1E3B2F;
+}
+
+/* Lupa y actualizar: botones dorados de la paleta, con el icono en tinta para el contraste. */
+.action-button {
+    -fx-background-color: #B08D57;
+    -fx-border-color: #B08D57;
+    -fx-border-width: 1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 6 9 6 9;
+    -fx-cursor: hand;
+}
+
+.action-button:hover {
+    -fx-background-color: #C6A36C;
+    -fx-border-color: #C6A36C;
+}
+
+.action-button:focused {
+    -fx-border-color: #1E3B2F;
+    -fx-border-width: 2;
+}
+
+.action-button .icon {
+    -fx-fill: #14120C;
+}
+
+.tooltip.app-tooltip {
+    -fx-background-color: #1E3B2F;
+    -fx-text-fill: #F5EFE1;
+    -fx-font-size: 12px;
+    -fx-background-radius: 6;
+    -fx-padding: 7 10 7 10;
+}
+
+.tooltip.app-tooltip .label {
+    -fx-text-fill: #F5EFE1;
+}
+
+.table-view:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+/* --- Tabla del anuario -------------------------------------------------------- */
+
+.anuario-table {
+    -fx-background-color: #FFFDF7;
+    -fx-border-color: #DED3B8;
+    -fx-border-radius: 6;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #1E3B2F;
+}
+
+.table-view .column-header {
+    -fx-background-color: transparent;
+    -fx-size: 36;
+}
+
+.table-view .filler,
+.table-view .column-header-background .filler {
+    -fx-background-color: #1E3B2F;
+    -fx-size: 36;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #F5EFE1;
+    -fx-font-weight: bold;
+    /* Un punto más pequeño: las cabeceras largas (ruso, alemán) caben sin recortes. */
+    -fx-font-size: 12.5px;
+}
+
+.table-row-cell {
+    -fx-background-color: #FFFDF7;
+    /* Línea de separación de una fila con la siguiente, del mismo tono que los bordes. */
+    -fx-border-color: transparent transparent #DED3B8 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-table-cell-border-color: transparent;
+}
+
+.table-cell {
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: #FAF5E9;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #DCCBA4;
+}
+
+.table-row-cell:selected .text {
+    -fx-fill: #1B1B1B;
+}
+
+.table-cell {
+    -fx-padding: 6 10 6 10;
+    -fx-text-fill: #1B1B1B;
+}
+
+.table-view .placeholder .label {
+    -fx-text-fill: #6B6252;
+}
+
+.pager {
+    -fx-padding: 5 10 5 10;
+}
+
+.pager-label {
+    -fx-font-size: 12.5px;
+}
+
+/* --- Ficha -------------------------------------------------------------------- */
+
+.screen {
+    -fx-background-color: #F5EFE1;
+}
+
+.screen-scroll,
+.screen-scroll > .viewport {
+    -fx-background-color: #F5EFE1;
+}
+
+.ficha-name {
+    -fx-font-size: 30px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1B1B1B;
+}
+
+.ficha-role {
+    -fx-font-size: 14px;
+    -fx-text-fill: #5C5443;
+}
+
+.portrait-frame {
+    -fx-background-color: #E8DFC9;
+    -fx-background-radius: 4;
+    -fx-border-color: #B08D57;
+    -fx-border-radius: 4;
+    -fx-border-width: 2;
+    -fx-padding: 4;
+}
+
+/* Sin retrato: el marco se queda y el aviso va dentro, en tinta suave. */
+.portrait-empty-text {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: #6B6252;
+    -fx-alignment: center;
+}
+
+.house-tag {
+    -fx-padding: 3 10 3 10;
+    -fx-background-radius: 10;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #FFFFFF;
+    -fx-background-color: #6B6252;
+}
+
+.house-gryffindor {
+    -fx-background-color: #7F0909;
+}
+
+.house-slytherin {
+    -fx-background-color: #1A472A;
+}
+
+.house-ravenclaw {
+    -fx-background-color: #0E1A40;
+}
+
+.house-hufflepuff {
+    -fx-background-color: #ECB939;
+    -fx-text-fill: #1B1B1B;
+}
+
+/* Tabla de datos de la ficha: dos columnas alineadas y filas alternas. */
+.ficha-table {
+    -fx-background-color: #FFFDF7;
+    -fx-background-radius: 6;
+    -fx-border-color: #D9CDB2;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+}
+
+.ficha-table-head {
+    -fx-background-color: #E8DFC9;
+    -fx-background-radius: 6 6 0 0;
+    -fx-padding: 8 12 8 12;
+}
+
+.ficha-head-label,
+.ficha-head-value {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+}
+
+.ficha-row {
+    -fx-padding: 8 12 8 12;
+    -fx-border-color: transparent transparent #E4DAC4 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.ficha-row-alt {
+    -fx-background-color: #FAF5E9;
+}
+
+.ficha-cell-label {
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #5C5443;
+}
+
+.ficha-cell-value {
+    -fx-font-size: 13.5px;
+    -fx-text-fill: #1B1B1B;
+}
+
+.ficha-edited {
+    -fx-font-size: 11.5px;
+    -fx-font-style: italic;
+    -fx-text-fill: #6B6252;
+}
+
+/* Botón de volver: verde de la app, arriba a la izquierda y bien visible. */
+.back-button {
+    -fx-background-color: #1E3B2F;
+    -fx-text-fill: #FFFDF7;
+    -fx-border-color: #1E3B2F;
+    -fx-font-weight: bold;
+    -fx-padding: 8 16 8 12;
+}
+
+.back-button:hover {
+    -fx-background-color: #264C3B;
+}
+
+.back-button .icon {
+    -fx-fill: #FFFDF7;
+}
+
+/* Hueco del vídeo: el mismo tamaño con vídeo y sin vídeo. */
+.video-slot {
+    -fx-background-color: #1B1B1B;
+    -fx-background-radius: 6;
+    -fx-border-color: #B08D57;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+}
+
+.video-empty-text {
+    -fx-font-size: 13px;
+    -fx-text-fill: #E8DFC9;
+}
+
+.video-empty-icon .icon {
+    -fx-fill: #B08D57;
+}
+
+.video-play {
+    -fx-background-color: rgba(176, 141, 87, 0.92);
+    -fx-background-radius: 24;
+    -fx-border-color: transparent;
+    -fx-min-width: 48;
+    -fx-min-height: 48;
+    -fx-max-width: 48;
+    -fx-max-height: 48;
+    -fx-padding: 0;
+}
+
+.video-play:hover {
+    -fx-background-color: #C6A36C;
+}
+
+.video-play .icon {
+    -fx-fill: #161A24;
+}
+
+/* Pantalla completa: botón pequeño sobre el vídeo y botón de cierre en la ventana grande. */
+.video-full {
+    -fx-background-color: rgba(0, 0, 0, 0.55);
+    -fx-background-radius: 16;
+    -fx-border-color: transparent;
+    -fx-padding: 6;
+    -fx-cursor: hand;
+}
+
+.video-full:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.78);
+}
+
+.video-full .icon,
+.video-full-close .icon {
+    -fx-fill: #FFFFFF;
+}
+
+.video-full-close {
+    -fx-background-color: rgba(0, 0, 0, 0.55);
+    -fx-background-radius: 22;
+    -fx-border-color: transparent;
+    -fx-padding: 9;
+    -fx-cursor: hand;
+}
+
+.video-full-close:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.80);
+}
+
+/* Buscador con «x» dentro: solo se ve cuando hay texto que borrar. */
+.search-box .text-field {
+    -fx-padding: 6 32 6 8;
+}
+
+.search-clear {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+    -fx-min-width: 28;
+    -fx-min-height: 28;
+    -fx-max-width: 28;
+    -fx-max-height: 28;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+
+.search-clear:hover {
+    -fx-background-color: rgba(30, 59, 47, 0.12);
+}
+
+.search-clear:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+.search-clear .icon {
+    -fx-fill: #5C5443;
+}
+
+.review-area {
+    -fx-font-size: 14px;
+}
+
+.review-area .content {
+    -fx-background-color: #FFFDF7;
+}
+
+/* --- Capas -------------------------------------------------------------------- */
+
+.code-area,
+.vars-area {
+    -fx-font-size: 12px;
+}
+
+.code-area .content,
+.vars-area .content {
+    -fx-background-color: #FFFDF7;
+}
+
+.capas-split {
+    -fx-background-color: transparent;
+    -fx-padding: 10 0 0 0;
+}
+
+/* Divisor invisible pero arrastrable: deja aire entre las dos tarjetas. */
+.capas-split > .split-pane-divider {
+    -fx-background-color: transparent;
+    -fx-padding: 0 5 0 5;
+}
+
+/* Tarjetas de capas: el marco lo pone la tarjeta, no el area de texto. */
+.panel {
+    -fx-background-color: #FFFDF7;
+    -fx-background-radius: 6;
+    -fx-border-color: #DED3B8;
+    -fx-border-radius: 6;
+}
+
+.panel .code-area,
+.panel .code-area .content {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.panel .code-area:focused {
+    -fx-border-color: #B08D57;
+}
+
+/* --- Portada ------------------------------------------------------------------ */
+
+/* Fondo de la ventana de login: pergamino para que la tarjeta verde flote encima. */
+.home-root {
+    -fx-background-color: linear-gradient(to bottom right, #F7F1E3, #E4D6B8);
+}
+
+.home-brand {
+    -fx-font-size: 34px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+}
+
+.home-sub {
+    -fx-font-size: 14px;
+    -fx-text-fill: #6B6252;
+}
+
+.home-rule {
+    -fx-background-color: #B08D57;
+    -fx-background-radius: 2;
+}
+
+.home-card {
+    -fx-background-color: #FFFDF7;
+    -fx-background-radius: 12;
+    -fx-border-color: #D6C9AC;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 34 36 34 36;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(30, 59, 47, 0.18), 24, 0.12, 0, 8);
+}
+
+.home-card:hover {
+    -fx-background-color: #FBF7EC;
+    -fx-border-color: #B08D57;
+    -fx-effect: dropshadow(gaussian, rgba(30, 59, 47, 0.26), 28, 0.16, 0, 10);
+}
+
+.home-card:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+.home-card-icon {
+    -fx-background-color: #1E3B2F;
+    -fx-background-radius: 40;
+    -fx-min-width: 76;
+    -fx-min-height: 76;
+    -fx-max-width: 76;
+    -fx-max-height: 76;
+}
+
+.home-card-icon .icon {
+    -fx-fill: #F5EFE1;
+}
+
+.home-card-title {
+    -fx-font-size: 25px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+}
+
+.home-card-text {
+    -fx-font-size: 14px;
+    -fx-text-fill: #5C5443;
+}
+
+.home-card-action {
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #856538;
+}
+
+.home-settings {
+    -fx-background-color: transparent;
+    -fx-text-fill: #5C5443;
+    -fx-border-color: #D6C9AC;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 6 12 6 10;
+    -fx-font-size: 12.5px;
+    -fx-cursor: hand;
+}
+
+.home-settings:hover {
+    -fx-background-color: #EFE6D2;
+}
+
+.home-settings .icon {
+    -fx-fill: #5C5443;
+}
+
+.home-version {
+    -fx-font-size: 11px;
+    -fx-text-fill: #6B6252;
+}
+
+/* El acceso a ajustes comparte estilo en la portada y en la barra de estado. */
+.statusbar .home-settings {
+    -fx-padding: 3 10 3 8;
+    -fx-font-size: 12px;
+}
+
+/* --- Login ------------------------------------------------------------------- */
+
+/* Portada partida: escudo verde a la izquierda, formulario en crema a la derecha. */
+
+/* Panel, no ventana: sin borde ni sombra de marco, esquinas suaves. */
+.login-sheet {
+    -fx-background-color: transparent;
+    -fx-background-radius: 12;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-effect: null;
+}
+
+/* Panel izquierdo: verde profundo, redondeado solo por la izquierda. */
+.login-crest-panel {
+    -fx-background-color: linear-gradient(to bottom, #264C3B, #193227);
+    -fx-background-radius: 11 0 0 11;
+    -fx-padding: 22;
+}
+
+/* Marca bajo el escudo: el nombre en crema y "Hogwarts" en dorado claro. */
+.login-brand {
+    -fx-font-size: 27px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #F7F2E7;
+}
+
+.login-brand-sub {
+    -fx-font-size: 15px;
+    -fx-text-fill: #C9B98F;
+}
+
+.login-crest-rule {
+    -fx-background-color: #B08D57;
+}
+
+/* Panel derecho: papel crema, redondeado a la derecha, con aire ajustado al formulario. */
+.login-form-panel {
+    -fx-background-color: #FFFDF7;
+    -fx-background-radius: 0 11 11 0;
+    -fx-padding: 30 30 30 28;
+}
+
+.login-title {
+    -fx-font-size: 23px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+}
+
+.login-sub {
+    -fx-font-size: 13px;
+    -fx-text-fill: #6B6252;
+}
+
+/* Sobre el crema, las etiquetas van en tinta suave y el aviso en rojo legible. */
+.login-form-panel .field-label {
+    -fx-text-fill: #5C5443;
+}
+
+.login-error {
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #A32222;
+}
+
+/* Aviso de contraseña olvidada: solo texto, no es un enlace. */
+.login-forgot {
+    -fx-font-size: 12px;
+    -fx-text-fill: #6B6252;
+}
+
+/* Botón dorado con texto oscuro: contraste suficiente en los dos temas. */
+.login-form-panel .login-button {
+    -fx-background-color: #B08D57;
+    -fx-text-fill: #14211B;
+    -fx-border-color: #B08D57;
+    -fx-background-radius: 9;
+    -fx-border-radius: 9;
+    -fx-padding: 10 18 10 18;
+    -fx-font-size: 14.5px;
+}
+
+.login-form-panel .login-button:hover {
+    -fx-background-color: #C6A36C;
+    -fx-border-color: #C6A36C;
+}
+
+.login-form-panel .login-button .icon {
+    -fx-fill: #14211B;
+}
+
+/* Campos blancos con borde fino: se leen igual sobre el crema del formulario. */
+.login-form-panel .text-field,
+.login-form-panel .password-field {
+    -fx-background-color: #FFFFFF;
+    -fx-text-fill: #1B1B1B;
+    -fx-prompt-text-fill: #6B6252;
+    -fx-border-color: #D6C9AC;
+    -fx-background-radius: 9;
+    -fx-border-radius: 9;
+    -fx-padding: 8 12 8 12;
+}
+
+/* El ojo vive dentro del propio campo: el texto deja libre el hueco de la derecha. */
+.password-row .text-field,
+.password-row .password-field {
+    -fx-padding: 8 38 8 12;
+}
+
+.password-row .reveal-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+
+.password-row .reveal-button:hover {
+    -fx-background-color: rgba(30, 59, 47, 0.10);
+}
+
+.password-row .reveal-button .icon {
+    -fx-fill: #6B6252;
+}
+
+/* Token de acceso en Ajustes: el ojo vive dentro del campo y el texto deja libre su hueco. */
+.token-box .text-field,
+.token-box .password-field {
+    -fx-padding: 8 40 8 12;
+}
+
+/* Los puntos de la contraseña son un carácter de la fuente y en este tipo salen enormes:
+   el oculto usa la letra del sistema, con puntos de tamaño normal. El aviso y el campo
+   visible conservan la tipografía de la app. Vale para el token de Ajustes y para el
+   campo de contraseña del inicio de sesión. */
+.token-box .password-field,
+.password-row .password-field {
+    -fx-font-family: "System";
+    -fx-font-size: 13px;
+}
+
+.token-box .password-field .prompt-text,
+.password-row .password-field .prompt-text {
+    -fx-font-family: "Inter";
+    -fx-font-size: 13px;
+}
+
+/* --- Diálogos y avisos ------------------------------------------------------- */
+
+.ajustes-root {
+    -fx-background-color: #F5EFE1;
+}
+
+.dialog-pane {
+    -fx-background-color: #FBF7EC;
+    -fx-background-radius: 16;
+    -fx-border-color: #DED3B8;
+    -fx-border-radius: 16;
+    -fx-border-width: 1;
+    -fx-padding: 0 0 4 0;
+    -fx-font-family: "Inter";
+}
+
+.dialog-pane > .header-panel {
+    -fx-background-color: #1E3B2F;
+    -fx-background-radius: 15 15 0 0;
+    -fx-padding: 16 22 16 22;
+}
+
+.dialog-pane > .header-panel .label {
+    -fx-text-fill: #F5EFE1;
+    -fx-font-size: 15.5px;
+    -fx-font-weight: bold;
+}
+
+.dialog-pane > .content {
+    -fx-padding: 18 22 10 22;
+}
+
+.dialog-pane .label {
+    -fx-text-fill: #1B1B1B;
+}
+
+.dialog-pane .muted {
+    -fx-text-fill: #6B6252;
+}
+
+.dialog-pane .button-bar {
+    -fx-padding: 6 18 14 18;
+}
+
+.dialog-pane .button-bar .container {
+    -fx-spacing: 10;
+}
+
+.dialog-pane .button {
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 8 20 8 20;
+}
+
+.dialog-pane .button.primary {
+    -fx-background-color: #1E3B2F;
+    -fx-text-fill: #F5EFE1;
+    -fx-border-color: #1E3B2F;
+}
+
+.dialog-pane .button.primary:hover {
+    -fx-background-color: #2A5141;
+}
+
+/* Confirmación: ventana nativa con el contenido a sangre y cuadrado, como Ayuda y Acerca de. */
+.confirm-root {
+    -fx-background-color: #FBF7EC;
+    -fx-font-family: "Inter";
+}
+
+.confirm-header {
+    -fx-background-color: #1E3B2F;
+    -fx-padding: 16 22 16 22;
+}
+
+.confirm-title {
+    -fx-text-fill: #F5EFE1;
+    -fx-font-size: 15.5px;
+    -fx-font-weight: bold;
+}
+
+.confirm-body {
+    -fx-padding: 18 22 16 22;
+}
+
+.confirm-root .button {
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 8 20 8 20;
+}
+
+/* --- Índice de casas del anuario (1C) ----------------------------------------- */
+
+.house-index {
+    -fx-background-color: #1E3B2F;
+    -fx-background-radius: 10;
+    -fx-border-color: #B08D57;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+}
+
+.index-title {
+    -fx-text-fill: #C9B98F;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 0 6 6;
+}
+
+.index-scroll,
+.index-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.index-item {
+    -fx-background-color: transparent;
+    -fx-text-fill: #E9E1CF;
+    -fx-border-color: transparent;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 8 10 8 10;
+    -fx-alignment: CENTER_LEFT;
+    -fx-cursor: hand;
+}
+
+.index-item:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+}
+
+.index-item:selected {
+    -fx-background-color: rgba(176, 141, 87, 0.26);
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: #B08D57;
+}
+
+.index-item:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+.index-count {
+    -fx-text-fill: #C9B98F;
+    -fx-font-size: 11.5px;
+}
+
+.index-item:selected .index-count {
+    -fx-text-fill: #F7F2E7;
+}
+
+/* --- Ajustes con vista previa (2C) -------------------------------------------- */
+
+.settings-card {
+    -fx-background-color: #FFFDF7;
+    -fx-background-radius: 12;
+    -fx-border-color: #DED3B8;
+    -fx-border-radius: 12;
+}
+
+.segmented .toggle-button {
+    -fx-background-color: #EFE6D2;
+    -fx-text-fill: #1B1B1B;
+    -fx-border-color: #D6C9AC;
+    -fx-padding: 8 16 8 16;
+    -fx-cursor: hand;
+}
+
+.segmented .toggle-button:hover {
+    -fx-background-color: #E4D8BC;
+}
+
+.segmented .toggle-button:selected {
+    -fx-background-color: #1E3B2F;
+    -fx-text-fill: #F5EFE1;
+    -fx-border-color: #1E3B2F;
+}
+
+.segmented .toggle-button:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+.segmented .segment-left,
+.segmented .segment-right {
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+}
+
+.preview-panel {
+    -fx-background-color: #FBF7EC;
+    -fx-background-radius: 12;
+    -fx-border-color: #DED3B8;
+    -fx-border-radius: 12;
+}
+
+.preview-card {
+    -fx-background-color: #FFFDF7;
+    -fx-background-radius: 10;
+    -fx-border-color: #DED3B8;
+    -fx-border-radius: 10;
+}
+
+.preview-head {
+    -fx-background-color: linear-gradient(to bottom, #264C3B, #193227);
+    -fx-background-radius: 9 9 0 0;
+}
+
+.preview-brand {
+    -fx-text-fill: #F7F2E7;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.preview-brand-sub {
+    -fx-text-fill: #C9B98F;
+    -fx-font-size: 11px;
+}
+
+.preview-head-row {
+    -fx-background-color: #1E3B2F;
+    -fx-padding: 7 10 7 10;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.preview-col {
+    -fx-text-fill: #F5EFE1;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.preview-row {
+    -fx-padding: 7 10 7 10;
+    -fx-alignment: CENTER_LEFT;
+    -fx-border-color: transparent transparent #EEE4CD transparent;
+}
+
+.preview-row-alt {
+    -fx-background-color: #FAF5E9;
+}
+
+.preview-cell {
+    -fx-text-fill: #1B1B1B;
+    -fx-font-size: 11.5px;
+}
+
+/* --- Acerca de (3A) ----------------------------------------------------------- */
+
+.about-root {
+    -fx-background-color: #F5EFE1;
+}
+
+.about-header {
+    -fx-background-color: linear-gradient(to bottom, #264C3B, #193227);
+}
+
+.about-title {
+    -fx-text-fill: #F7F2E7;
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+}
+
+.about-sub {
+    -fx-text-fill: #C9B98F;
+    -fx-font-size: 14px;
+}
+
+.about-scroll,
+.about-scroll > .viewport,
+.about-body {
+    -fx-background-color: #F5EFE1;
+}
+
+.about-tagline {
+    -fx-text-fill: #1B1B1B;
+    -fx-font-size: 15px;
+}
+
+/* Lista de atajos de la ayuda: una línea por tecla, con aire entre ellas. */
+.help-list {
+    -fx-text-fill: #1B1B1B;
+    -fx-font-size: 13.5px;
+    -fx-line-spacing: 5px;
+}
+
+/* --- Chips de filtro, tarjetas de ayuda y campos con icono ------------------- */
+
+/* Lista de la ventana de filtros: se desplaza dentro de la ventana y no estira el diálogo. */
+.filters-scroll,
+.filters-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.filters-scroll {
+    -fx-padding: 0 4 0 0;
+    -fx-background-insets: 0;
+}
+
+.filters-scroll .scroll-bar:vertical {
+    -fx-background-color: transparent;
+}
+
+/* Opción de filtro: una celda de la rejilla, del mismo tamaño que sus vecinas. */
+.chip {
+    -fx-background-color: #EFE6D2;
+    -fx-background-radius: 8;
+    -fx-border-color: #D6C9AC;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 7 12 7 12;
+    -fx-text-fill: #1B1B1B;
+    -fx-font-size: 13px;
+    -fx-cursor: hand;
+}
+
+.chip:hover {
+    -fx-background-color: #E4D9BE;
+}
+
+.chip:selected {
+    -fx-background-color: #1E3B2F;
+    -fx-border-color: #1E3B2F;
+    -fx-text-fill: #F5EFE1;
+}
+
+.chip:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+/* Pie de la ventana de filtros: «Quitar filtro» a la izquierda y las acciones a la derecha. */
+.filters-footer {
+    -fx-border-color: #DED3B8 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 12 0 0 0;
+}
+
+.field-icon .icon {
+    -fx-fill: #5C5443;
+}
+
+.help-card {
+    -fx-background-color: #FFFDF7;
+    -fx-background-radius: 10;
+    -fx-border-color: #DED3B8;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 10 14 10 14;
+}
+
+.help-keys {
+    -fx-min-width: 160;
+}
+
+.keycap {
+    -fx-background-color: linear-gradient(to bottom, #FFFDF7, #EFE6D2);
+    -fx-background-radius: 6;
+    -fx-border-color: #C9B98F;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+    -fx-padding: 3 9 3 9;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1E3B2F;
+    -fx-effect: dropshadow(gaussian, rgba(30, 59, 47, 0.20), 2, 0, 0, 1);
+}
+
+.help-plus {
+    -fx-text-fill: #5C5443;
+    -fx-font-weight: bold;
+}
+
+.help-action {
+    -fx-text-fill: #2B2B2B;
+    -fx-font-size: 13px;
+}
+
+/* --- Capa de atajos (Alt) ----------------------------------------------------- */
+
+/* Fondo suave: deja ver la pantalla que hay detrás. */
+.shortcuts-layer {
+    -fx-background-color: rgba(20, 30, 24, 0.42);
+}
+
+/* Lista centrada, con el mismo papel y borde que las tarjetas de la app. */
+.shortcuts-panel {
+    -fx-background-color: #FBF7EC;
+    -fx-background-radius: 14;
+    -fx-border-color: #DED3B8;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(20, 30, 24, 0.35), 28, 0.18, 0, 10);
+}
+
+.shortcuts-scroll,
+.shortcuts-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.shortcuts-scroll {
+    /* Margen a la derecha y abajo: la barra no tapa el borde de las tarjetas. */
+    -fx-padding: 0 12 14 0;
+    -fx-background-insets: 0;
+}
+
+/* --- D capas --- */
+.capas-tabs .tab-header-background { -fx-background-color: transparent; -fx-border-color: transparent transparent #B08D57 transparent; }
+.capas-tabs .tab { -fx-background-color: #E8DFC9; -fx-background-radius: 6 6 0 0; -fx-padding: 6 14 6 14; }
+.capas-tabs .tab:selected { -fx-background-color: #1E3B2F; }
+.capas-tabs .tab .tab-label { -fx-text-fill: #1B1B1B; }
+.capas-tabs .tab:selected .tab-label { -fx-text-fill: #F5EFE1; -fx-font-weight: bold; }
+.capas-tabs .tab .focus-indicator { -fx-border-color: transparent; }
+.capas-tabs:focused .tab:selected .focus-indicator { -fx-border-color: #B08D57; -fx-border-width: 2; }
+.capas-code { -fx-font-family: "Consolas", "DejaVu Sans Mono", monospace; -fx-font-size: 13px; }
+.capas-notice { -fx-text-fill: #1B1B1B; -fx-background-color: #E8DFC9; -fx-background-radius: 6; -fx-padding: 8 12 8 12; }
+.capas-notice .icon, .aviso .icon { -fx-fill: #856538; }
+.capas-cell { -fx-fill: #1B1B1B; }
+.aviso { -fx-padding: 4 0 4 0; }
+.aviso .label { -fx-text-fill: #1B1B1B; }
+.aviso .progress-indicator { -fx-progress-color: #1E3B2F; }
+.aviso-error { -fx-border-color: #7F0909; -fx-border-radius: 6; -fx-padding: 6 10 6 10; }
+.aviso-error .label { -fx-text-fill: #7F0909; }
+.aviso-error .icon { -fx-fill: #7F0909; }
+.ficha-edited .icon { -fx-fill: #856538; }
+.button.restore-button { -fx-font-size: 12px; -fx-padding: 2 10 2 10; }
+.import-grid { -fx-padding: 14 16 14 16; }
+
+/* --- Línea B --- */
+.anuario-table .table-cell {
+    -fx-wrap-text: true;
+}
+
+.ajustes-root .preview-panel {
+    -fx-min-width: 290;
+}
+
+.dialog-text-scroll,
+.dialog-text-scroll > .viewport {
+    -fx-background-color: #FBF7EC;
+    -fx-padding: 0;
+}
+
+.report-list .check-box-list-cell {
+    -fx-wrap-text: true;
+}
+
+.report-preview,
+.report-preview > .viewport {
+    -fx-background-color: #F5EFE1;
+}
+
+.report-toolbar {
+    -fx-background-color: #F5EFE1;
+}
+
+/* --- C accesibilidad --- */
+/* Fila con el foco dentro de una tabla o lista (la usa a11y.css). */
+.root {
+    -a11y-row: #EFE6D2;
+    -a11y-row-selected: #DCCBA4;
+    -a11y-row-text: #1B1B1B;
+}
+
+/* Iconos de error: del mismo color que su texto. */
+.root .error-text .icon,
+.root .field-error .icon,
+.root .login-error .icon {
+    -fx-fill: #7F0909;
+}
+
+/* --- Mapa esquemático --- */
+.media-title { -fx-font-weight: bold; -fx-text-fill: #1E3B2F; }
+.map-card {
+    -fx-padding: 4 10 8;
+    -fx-border-color: #B08D57;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+    -fx-alignment: center-left;
+    -fx-background-color: #FFFCF5;
+}
+
+/* --- Tipografía del contrato --- */
+.review-area,
+.ficha-cell-value,
+#reviewField,
+#queryDescription,
+.capas-notice,
+.capas-cell,
+.about-body .label,
+.help-action {
+    -fx-font-family: "Open Sans";
+}
+
+.anuario-table .table-cell#actualizado_en {
+    -fx-padding: 6 4 6 4;
+}

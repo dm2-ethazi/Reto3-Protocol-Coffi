@@ -1,0 +1,8 @@
+$ GET /characters/aceptacion-sin-puente tras la edición
+HTTP/1.1 200 OK
+
+{"slug":"aceptacion-sin-puente","potterdb_id":null,"nombre":"Aceptacion Sin Puente Editado","nombre_original":null,"especie":"Human","genero":null,"casa":"Gryffindor","rol":"alumnado","descripcion":null,"patronus":"Goat","vivo":null,"alias":["AliasSinPuente"],"varita":null,"varitas":null,"ubicacion":null,"retrato_ref":null,"video_ref":null,"retrato_url":null,"video_url":null,"video_duracion_s":null,"import_id":null,"actualizado_en":"2026-12-16T13:48:57.467387+01:00","row_hash":"357c2dde9a0b61d439cb93fb34b20f9e06b04434eef6c87f5851e9bd01b83c27","borrado_en":null,"campos_editados":[{"campo":"especie","autor":"aceptacion-admin","actualizado_en":null},{"campo":"casa","autor":"aceptacion-admin","actualizado_en":null},{"campo":"patronus","autor":"aceptacion-admin","actualizado_en":null},{"campo":"alias","autor":"aceptacion-admin","actualizado_en":null},{"campo":"nombre","autor":"aceptacion-admin","actualizado_en":null}],"campos_editados_xml":[]}
+
+
+$ log de la API
+INFO:     172.21.0.1:38140 - "PATCH /api/v1/characters/aceptacion-sin-puente HTTP/1.1" 200 OK

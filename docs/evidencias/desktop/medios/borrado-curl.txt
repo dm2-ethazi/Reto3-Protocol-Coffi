@@ -1,0 +1,12 @@
+$ GET /sources/binary/characters/aceptacion-demo-cofii tras borrar ambos
+HTTP/1.1 200 OK
+
+[]
+
+
+$ log de la API
+INFO:     172.21.0.1:35622 - "POST /api/v1/uploads HTTP/1.1" 201 Created
+INFO:     172.21.0.1:35636 - "PUT /api/v1/uploads/dcf049d949be2b8c?offset=0 HTTP/1.1" 200 OK
+INFO:     172.21.0.1:35644 - "PUT /api/v1/characters/aceptacion-demo-cofii/video HTTP/1.1" 200 OK
+INFO:     172.21.0.1:56034 - "DELETE /api/v1/characters/aceptacion-demo-cofii/media/retrato HTTP/1.1" 204 No Content
+INFO:     172.21.0.1:37206 - "DELETE /api/v1/characters/aceptacion-demo-cofii/media/video HTTP/1.1" 204 No Content

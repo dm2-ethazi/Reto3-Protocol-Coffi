@@ -1,0 +1,3 @@
+﻿Cliente HTTP_2, respuesta HTTP_1_1, HTTP 400
+Invalid HTTP request received.
+Cliente HTTP_1_1, respuesta HTTP_1_1, HTTP 200

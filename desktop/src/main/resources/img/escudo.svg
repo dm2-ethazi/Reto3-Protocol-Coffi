@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="232" viewBox="0 0 200 232">
+  <!-- Emblema grabado: escudo heráldico, estrella de rumbos y libro abierto, en dorado. -->
+
+  <!-- Estrella de remate, justo encima del escudo. -->
+  <path d="M100 2 L104 10 L112 14 L104 18 L100 26 L96 18 L88 14 L96 10 Z"
+        fill="#C6A36C" fill-opacity="0.95"/>
+
+  <!-- Escudo: trazo exterior y filete interior. -->
+  <g fill="none" stroke="#B08D57" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M32 42 C32 34 38 30 46 30 H154 C162 30 168 34 168 42 V112 C168 150 152 176 128 192
+             C118 199 109 206 100 212 C91 206 82 199 72 192 C48 176 32 150 32 112 Z"
+          stroke-width="2.6"/>
+    <path d="M40 48 C40 42 44 38 50 38 H150 C156 38 160 42 160 48 V112 C160 150 146 172 124 188
+             C114 195 107 201 100 205 C93 201 86 195 76 188 C54 172 40 150 40 112 Z"
+          stroke-width="1.1" stroke-opacity="0.8"/>
+  </g>
+
+  <!-- Velo tenue dentro del escudo: el dorado gana cuerpo sin tapar el verde. -->
+  <path d="M40 48 C40 42 44 38 50 38 H150 C156 38 160 42 160 48 V112 C160 150 146 172 124 188
+           C114 195 107 201 100 205 C93 201 86 195 76 188 C54 172 40 150 40 112 Z"
+        fill="#C6A36C" fill-opacity="0.06"/>
+
+  <!-- Estrella de cuatro rumbos. -->
+  <path d="M122 86 L107 89.5 L100 108 L93 89.5 L78 86 L93 82.5 L100 64 L107 82.5 Z"
+        fill="#C6A36C" fill-opacity="0.88"/>
+
+  <!-- Libro abierto, con aire respecto al filete del escudo. -->
+  <g fill="none" stroke="#C6A36C" stroke-width="1.7" stroke-linejoin="round"
+     stroke-linecap="round">
+    <path d="M72 146 C86 139 95 141 100 146 V176 C95 171 86 168 72 175 Z"
+          fill="#B08D57" fill-opacity="0.28"/>
+    <path d="M128 146 C114 139 105 141 100 146 V176 C105 171 114 168 128 175 Z"
+          fill="#B08D57" fill-opacity="0.28"/>
+    <path d="M100 146 V176" stroke-opacity="0.9"/>
+  </g>
+
+  <!-- Renglones del libro. -->
+  <g fill="none" stroke="#C6A36C" stroke-width="1" stroke-opacity="0.6">
+    <path d="M78 155 C84 152 90 153 95 155"/>
+    <path d="M78 163 C84 160 90 161 95 163"/>
+    <path d="M78 170 C84 167 90 168 95 170"/>
+    <path d="M122 155 C116 152 110 153 105 155"/>
+    <path d="M122 163 C116 160 110 161 105 163"/>
+    <path d="M122 170 C116 167 110 168 105 170"/>
+  </g>
+
+  <!-- Base del libro. -->
+  <path d="M72 175 C82 171 92 171 100 176 C108 171 118 171 128 175"
+        fill="none" stroke="#B08D57" stroke-width="1.4" stroke-linecap="round"
+        stroke-opacity="0.9"/>
+</svg>
