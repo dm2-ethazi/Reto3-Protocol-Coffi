@@ -20,11 +20,11 @@ public final class AyudaController extends BaseController {
     @FXML private VBox sections;
 
     @FXML
-    /** Pinta el escudo y monta las tarjetas de atajos del idioma activo. */
+    /** Pinta el logo de la app y monta las tarjetas de atajos del idioma activo. */
     private void initialize() {
-        javafx.scene.layout.Pane crest = Svg.fit("/img/escudo.svg", 62, 72);
-        A11y.image(crest, i18n.t("a11y.crest"));
-        crestSlot.getChildren().setAll(crest);
+        javafx.scene.image.ImageView logo = Ui.logo(62);
+        A11y.image(logo, i18n.t("a11y.appIcon"));
+        crestSlot.getChildren().setAll(logo);
         titleLabel.setText(i18n.t("shortcuts.title"));
         subtitleLabel.setText(i18n.t("shortcuts.header"));
         introLabel.setText(i18n.t("shortcuts.intro"));
