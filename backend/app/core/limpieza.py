@@ -227,9 +227,7 @@ def clasificar_rol(attributes: Mapping[str, Any]) -> str | None:
     puestos = [str(valor) for valor in attributes.get("jobs") or []]
     puestos += [str(valor) for valor in attributes.get("titles") or []]
     texto_puestos = " ".join(puestos).casefold()
-    if any(
-        re.search(rf"\b{re.escape(senal)}", texto_puestos) for senal in SENALES_PROFESORADO
-    ):
+    if any(re.search(rf"\b{re.escape(senal)}", texto_puestos) for senal in SENALES_PROFESORADO):
         return "profesorado"
     casa = attributes.get("house")
     if isinstance(casa, str) and casa.strip():

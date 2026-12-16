@@ -8,8 +8,9 @@
 
 import logging
 from collections.abc import Iterator
-from typing import Annotated
+from typing import Annotated, Any
 
+import psycopg
 from fastapi import APIRouter, Depends, Request, Response, status
 
 from app.api.deps import get_app_settings
@@ -95,7 +96,7 @@ def emitir_token(
     password = credenciales.password.get_secret_value()
 
     if settings.database_url:
-        conexion: Conexion | None = None
+        conexion: psycopg.Connection[dict[str, Any]] | None = None
         try:
             conexion = conectar(settings.database_url)
             guardado = ServicioUsuarios(conexion).iniciar_sesion(nombre, password)
@@ -250,9 +251,7 @@ def rotar_token(
     "/auth/users/{usuario}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Borra un usuario",
-    description=(
-        "Solo un token admin. No permite borrar al último administrador activo."
-    ),
+    description=("Solo un token admin. No permite borrar al último administrador activo."),
     responses={
         204: {"description": "Usuario borrado"},
         400: {"model": ErrorResponse, "description": "Se quedaría sin administradores"},

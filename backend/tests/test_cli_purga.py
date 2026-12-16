@@ -101,9 +101,9 @@ def test_evidencia_recorre_paginas_y_descarta_resto(tmp_path: Path) -> None:
     (tmp_path / "indice.json").write_text("{}", encoding="utf-8")
     (tmp_path / "roto.json").write_text("{no es json", encoding="utf-8")
     datos = json.loads(
-        Path(__file__).parent.joinpath("fixtures", "potterdb_pagina.json").read_text(
-            encoding="utf-8"
-        )
+        Path(__file__)
+        .parent.joinpath("fixtures", "potterdb_pagina.json")
+        .read_text(encoding="utf-8")
     )
     (tmp_path / "pagina-1.json").write_text(json.dumps(datos), encoding="utf-8")
 
@@ -132,9 +132,7 @@ def test_borrar_ficheros_respeta_media_dir(tmp_path: Path) -> None:
     assert fuera.exists()
 
 
-def test_ejecutar_simula_sin_escribir(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_ejecutar_simula_sin_escribir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conexion = ConexionFalsa(
         [_fila("harry-potter", "p1", "alumnado"), _fila("resto", "p2", "resto")]
     )
@@ -155,9 +153,7 @@ def test_ejecutar_simula_sin_escribir(
     assert conexion.cerrada
 
 
-def test_ejecutar_aplica_actualiza_y_purga(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_ejecutar_aplica_actualiza_y_purga(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     media = tmp_path / "media"
     (media / "resto").mkdir(parents=True)
     (media / "resto" / "retrato.jpg").write_bytes(b"jpg")

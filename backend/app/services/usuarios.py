@@ -136,8 +136,10 @@ class ServicioUsuarios:
         if not columnas:
             raise ValidationFailedError("el PATCH no trae ningún campo que cambiar")
 
-        pierde_admin = actual.rol == "admin" and actual.activo and (
-            cambios.rol not in (None, "admin") or cambios.activo is False
+        pierde_admin = (
+            actual.rol == "admin"
+            and actual.activo
+            and (cambios.rol not in (None, "admin") or cambios.activo is False)
         )
         if pierde_admin and actor is not None and actor.casefold() == actual.usuario.casefold():
             raise ValidationFailedError("no puedes quitarte a ti mismo el rol admin")

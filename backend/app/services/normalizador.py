@@ -226,9 +226,7 @@ _MATERIALES_NUCLEO: Final[re.Pattern[str]] = re.compile(
 )
 
 #: Una varita temporal o dudosa pierde ante una definitiva con los mismos datos.
-_TEMPORAL: Final[re.Pattern[str]] = re.compile(
-    r"temporar|former|possib|looks like", re.IGNORECASE
-)
+_TEMPORAL: Final[re.Pattern[str]] = re.compile(r"temporar|former|possib|looks like", re.IGNORECASE)
 
 
 def _longitud_cm(texto: str) -> float | None:
@@ -377,8 +375,7 @@ def _varita(attributes: Mapping[str, Any]) -> Varita | None:
     def _puntos(candidato: tuple[Varita, bool]) -> tuple[int, bool]:
         varita, temporal = candidato
         datos = sum(
-            valor is not None
-            for valor in (varita.madera, varita.nucleo, varita.longitud_cm)
+            valor is not None for valor in (varita.madera, varita.nucleo, varita.longitud_cm)
         )
         return datos, not temporal
 
