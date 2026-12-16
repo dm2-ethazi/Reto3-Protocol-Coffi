@@ -122,6 +122,36 @@ final class CapasControllerTest {
         }
     }
 
+    /** La capa binaria muestra el retrato y los datos del vídeo del personaje. */
+    @Test
+    void binaryMedia(FxRobot robot) throws Exception {
+        server.on("GET /api/v1/sources/binary/characters", exchange -> FakeApiServer.json(exchange, 200, "[]"));
+        server.on("GET /api/v1/sources/binary/characters/harry-potter", exchange ->
+                FakeApiServer.json(exchange, 200, """
+                        [{"slug":"harry-potter","tipo":"retrato","mime":"image/png","ancho":128,"alto":128},
+                         {"slug":"harry-potter","tipo":"video","mime":"video/mp4","duracion_s":42,"bytes":12582912}]
+                        """));
+        server.on("GET /api/v1/characters/harry-potter/media/retrato", exchange -> {
+            try (var stream = getClass().getResourceAsStream("/img/icon/icon-128.png")) {
+                FakeApiServer.respond(exchange, 200, "image/png", stream.readAllBytes());
+            }
+        });
+        @SuppressWarnings("unchecked")
+        ComboBox<String> layer = robot.lookup("#layerBox").queryAs(ComboBox.class);
+        TextField search = robot.lookup("#searchField").queryAs(TextField.class);
+        robot.interact(() -> {
+            layer.setValue("binary");
+            search.setText("harry-potter");
+            robot.lookup("#searchButton").queryButton().fire();
+        });
+        var portrait = robot.lookup("#portraitImage").queryAs(javafx.scene.image.ImageView.class);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> portrait.getImage() != null);
+        assertTrue(robot.lookup("#videoInfo").queryAs(Label.class).getText().contains("42"));
+        assertFalse(robot.lookup("#deleteVideo").queryButton().isDisabled());
+        robot.interact(() -> layer.setValue("json"));
+        assertFalse(robot.lookup("#mediaPane").query().isVisible());
+    }
+
     @Test
     void loadsLayersEditsXmlRunsQueriesAndLoadsImportReport(FxRobot robot) throws Exception {
         TextArea documentArea = robot.lookup("#documentArea").queryAs(TextArea.class);

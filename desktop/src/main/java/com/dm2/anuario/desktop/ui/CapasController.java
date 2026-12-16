@@ -11,6 +11,12 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
+import javafx.concurrent.Task;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.stage.FileChooser;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -122,6 +128,7 @@ public final class CapasController extends BaseController implements RoutedScree
 
     @FXML
     private void initialize() {
+        initMedia();
         documentStatus.getChildren().add(documentNotice);
         saveStatus.getChildren().add(saveNotice);
         queryStatus.getChildren().add(queryNotice);
@@ -279,6 +286,7 @@ public final class CapasController extends BaseController implements RoutedScree
             characterBox.setValue(found.isEmpty() ? all : found.get(0));
             filling = false;
             if (found.isEmpty()) {
+                showMedia(false);
                 documentNotice.info(i18n.t("capas.noMatches", text));
             } else {
                 reload();
@@ -299,6 +307,7 @@ public final class CapasController extends BaseController implements RoutedScree
         String slug = selected == null ? "" : selected.slug;
         int current = ++documentRequest;
 
+        showMedia(false);
         paintNotice(layer);
         clearDocument();
         documentNotice.busy(i18n.t("capas.loading"));
@@ -341,6 +350,9 @@ public final class CapasController extends BaseController implements RoutedScree
         documentLayer = layer;
         documentSlug = slug;
         documentArea.setText(readable(raw));
+        if ("binary".equals(layer) && !slug.isEmpty()) {
+            loadMedia(slug, raw);
+        }
         copyButton.setDisable(false);
         downloadButton.setDisable(false);
         if ("xml".equals(layer) && !slug.isEmpty()) {
@@ -398,6 +410,152 @@ public final class CapasController extends BaseController implements RoutedScree
         };
         String name = documentLayer + "-" + (documentSlug.isEmpty() ? "anuario" : documentSlug);
         Ui.saveFile(i18n, window(), name + "." + extension, document.body());
+    }
+
+    // --- Medios de la capa binaria -----------------------------------------------------
+
+    @FXML private ScrollPane mediaPane;
+    @FXML private VBox mediaStatus;
+    @FXML private VBox mediaActions;
+    @FXML private Region mediaBusy;
+    @FXML private ImageView portraitImage;
+    @FXML private Label portraitInfo;
+    @FXML private Label videoInfo;
+    @FXML private ProgressBar mediaProgress;
+    @FXML private Button cancelMedia;
+    @FXML private Button uploadPortrait;
+    @FXML private Button uploadVideo;
+    @FXML private Button deletePortrait;
+    @FXML private Button deleteVideo;
+
+    private final Aviso mediaNotice = new Aviso();
+    private Task<Void> transfer;
+
+    /** Configura los controles de medios y sus nombres accesibles. */
+    private void initMedia() {
+        mediaStatus.getChildren().add(mediaNotice);
+        for (Button button : List.of(uploadPortrait, uploadVideo, deletePortrait, deleteVideo)) {
+            button.setAccessibleText(button.getText());
+            button.setWrapText(true);
+            button.setMinHeight(32);
+            button.setMaxWidth(Double.MAX_VALUE);
+        }
+        portraitInfo.accessibleTextProperty().bind(portraitInfo.textProperty());
+        videoInfo.accessibleTextProperty().bind(videoInfo.textProperty());
+        uploadPortrait.setOnAction(event -> chooseMedia(false));
+        uploadVideo.setOnAction(event -> chooseMedia(true));
+        deletePortrait.setOnAction(event -> removeMedia("retrato", deletePortrait));
+        deleteVideo.setOnAction(event -> removeMedia("video", deleteVideo));
+        cancelMedia.setOnAction(event -> {
+            if (transfer != null) {
+                transfer.cancel();
+            }
+        });
+    }
+
+    /** Oculta el panel cuando deja de corresponder al documento actual. */
+    private void showMedia(boolean visible) {
+        mediaPane.setManaged(visible);
+        mediaPane.setVisible(visible);
+        mediaNotice.clear();
+    }
+
+    /** Lee los metadatos de binary y carga únicamente la miniatura del retrato. */
+    private void loadMedia(String slug, ApiClient.Raw raw) {
+        showMedia(true);
+        int current = documentRequest;
+        portraitImage.setImage(null);
+        portraitImage.setManaged(false);
+        portraitInfo.setText(i18n.t("ficha.noPortrait"));
+        videoInfo.setText(i18n.t("ficha.noVideo"));
+        deletePortrait.setDisable(true);
+        deleteVideo.setDisable(true);
+        try {
+            for (JsonNode item : Json.mapper().readTree(raw.body())) {
+                if ("video".equals(item.path("tipo").asText())) {
+                    deleteVideo.setDisable(false);
+                    videoInfo.setText(i18n.t("media.video", item.path("duracion_s").asText("—"),
+                            item.path("bytes").asText("—")));
+                } else if ("retrato".equals(item.path("tipo").asText())) {
+                    deletePortrait.setDisable(false);
+                    portraitInfo.setText(i18n.t("ficha.portrait"));
+                    Async.run(() -> new Image(new ByteArrayInputStream(api.media(slug, "retrato")),
+                            300, 236, true, true), image -> {
+                        if (current == documentRequest) {
+                            portraitImage.setManaged(true);
+                            portraitImage.setImage(image);
+                        }
+                    }, error -> {
+                        if (current == documentRequest) {
+                            mediaNotice.error(i18n, error);
+                        }
+                    });
+                }
+            }
+        } catch (java.io.IOException error) {
+            mediaNotice.error(i18n, error);
+        }
+    }
+
+    /** El selector limita las extensiones y el servidor comprueba el contenido. */
+    private void chooseMedia(boolean video) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle((video ? uploadVideo : uploadPortrait).getText());
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(
+                i18n.t(video ? "ficha.video" : "ficha.portrait"),
+                video ? List.of("*.mp4", "*.mov", "*.webm") : List.of("*.jpg", "*.jpeg", "*.png", "*.webp")));
+        String slug = documentSlug;
+        var file = chooser.showOpenDialog(window());
+        if (file != null) {
+            changeMedia(() -> {
+                if (video) {
+                    api.uploadVideo(slug, file.toPath(), value -> Platform.runLater(() ->
+                            mediaProgress.setProgress(value == 1 ? -1 : value)));
+                } else {
+                    api.uploadPortrait(slug, file.toPath());
+                }
+                return null;
+            }, true);
+        }
+    }
+
+    /** Confirma el medio y el personaje antes del borrado. */
+    private void removeMedia(String type, Button button) {
+        String slug = documentSlug;
+        if (Ui.confirm(i18n, window(), button.getText(), i18n.t("media.confirm", slug))) {
+            changeMedia(() -> {
+                api.deleteMedia(slug, type);
+                return null;
+            }, false);
+        }
+    }
+
+    /** Una operación por pantalla; al cancelar se interrumpe también la petición HTTP. */
+    private void changeMedia(Callable<Void> work, boolean upload) {
+        mediaNotice.clear();
+        mediaProgress.setProgress(-1);
+        cancelMedia.setVisible(upload);
+        cancelMedia.setManaged(upload);
+        mediaBusy.setVisible(true);
+        mediaBusy.setManaged(true);
+        mediaActions.setDisable(true);
+        transfer = Async.run(work, ignored -> finishMedia(null), this::finishMedia);
+        transfer.setOnCancelled(event -> finishMedia(null));
+    }
+
+    /** Recupera los controles y vuelve a leer los medios de la selección vigente. */
+    private void finishMedia(Throwable error) {
+        transfer = null;
+        mediaBusy.setVisible(false);
+        mediaBusy.setManaged(false);
+        mediaActions.setDisable(false);
+        if (error == null) {
+            if (mediaPane.isVisible()) {
+                reload();
+            }
+        } else {
+            mediaNotice.error(i18n, error);
+        }
     }
 
     // --- Edición documental -------------------------------------------------------------
