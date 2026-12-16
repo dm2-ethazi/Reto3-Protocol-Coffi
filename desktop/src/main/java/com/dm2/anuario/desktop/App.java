@@ -3,6 +3,7 @@ package com.dm2.anuario.desktop;
 import com.dm2.anuario.desktop.api.ApiClient;
 import com.dm2.anuario.desktop.config.AppConfig;
 import com.dm2.anuario.desktop.i18n.I18n;
+import com.dm2.anuario.desktop.log.RegistroCliente;
 import com.dm2.anuario.desktop.ui.AjustesController;
 import com.dm2.anuario.desktop.ui.Destination;
 import com.dm2.anuario.desktop.ui.Fonts;
@@ -59,6 +60,11 @@ public final class App extends Application {
         // La fuente va incrustada: se registra antes de montar ninguna pantalla.
         Fonts.load();
         config = new AppConfig();
+        RegistroCliente registro = RegistroCliente.instalar(config);
+        Thread.setDefaultUncaughtExceptionHandler(RegistroCliente::errorNoCapturado);
+        if (registro != null) {
+            registro.registrarArranque();
+        }
         i18n = new I18n(config.language());
         api = new ApiClient(config);
         // Alt sola muestra los atajos en cualquier ventana, también en las que se abran después.
@@ -167,6 +173,12 @@ public final class App extends Application {
     /** Aplica las imágenes de marca de todos los tamaños a la ventana principal. */
     private static void applyIcon(Stage stage) {
         Ui.applyIcon(stage);
+    }
+
+    /** Cierra el registro local de logs al terminar el ciclo de vida de JavaFX. */
+    @Override
+    public void stop() {
+        RegistroCliente.cerrar();
     }
 
     /** Punto de entrada del ciclo de vida de JavaFX. */

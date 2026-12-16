@@ -75,6 +75,12 @@ public final class AppConfig {
         return file;
     }
 
+    /** Directorio donde viven la configuración y los ficheros de log locales. */
+    public Path directory() {
+        Path parent = file.getParent();
+        return parent != null ? parent : Path.of(".");
+    }
+
     /** URL base tal cual la escribió el usuario (ver {@link #normalizedBaseUrl()} para usarla). */
     public String baseUrl() {
         return baseUrl;
