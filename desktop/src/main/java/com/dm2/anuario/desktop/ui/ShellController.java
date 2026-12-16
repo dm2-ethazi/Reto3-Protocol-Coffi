@@ -1,6 +1,7 @@
 package com.dm2.anuario.desktop.ui;
 
 import com.dm2.anuario.desktop.model.Character;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Scene;
@@ -92,18 +93,33 @@ public final class ShellController extends BaseController implements Navigator {
         }
     }
 
-    /** Al abrir la ventana, el foco arranca en la pantalla que se está mostrando. */
+    /** El foco arranca en la pantalla mostrada: buscador, primer campo o «Volver». */
     public void focusInitial() {
+        // El contenido de una zona con barra no está en la escena hasta que se aplica el CSS.
+        root.applyCss();
+        root.layout();
         if (currentController instanceof AnuarioController anuario) {
             anuario.focusSearch();
+        } else if (currentController instanceof EditorController editor) {
+            editor.focusInitial();
+        } else if (content.lookup(".back-button") instanceof Button back) {
+            back.requestFocus();
         } else {
-            settingsButton.requestFocus();
+            helpButton.requestFocus();
         }
+    }
+
+    /** Pide permiso a la pantalla actual antes de abandonarla. */
+    private boolean canLeave() {
+        return !(currentController instanceof CapasController capas) || capas.confirmDiscard();
     }
 
     @FXML
     /** Anuario: al venir del menú se descarta el historial. */
     private void openAnuario() {
+        if (!canLeave()) {
+            return;
+        }
         history.clear();
         render(Route.anuario());
     }
@@ -111,6 +127,9 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML
     /** Ajustes: al venir del menú se descarta el historial. */
     private void openAjustes() {
+        if (!canLeave()) {
+            return;
+        }
         history.clear();
         render(Route.ajustes());
     }
@@ -118,7 +137,7 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML
     /** Usuarios: solo para rol admin; al venir del menú se descarta el historial. */
     private void openUsuarios() {
-        if (!"admin".equalsIgnoreCase(config.rol())) {
+        if (!"admin".equalsIgnoreCase(config.rol()) || !canLeave()) {
             return;
         }
         history.clear();
@@ -128,6 +147,9 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML
     /** Capas: al venir del menú se descarta el historial. */
     private void openCapas() {
+        if (!canLeave()) {
+            return;
+        }
         history.clear();
         render(Route.capas());
     }
@@ -150,7 +172,7 @@ public final class ShellController extends BaseController implements Navigator {
      * ruta, así el botón de volver de la ficha lleva al Anuario y no al formulario.
      */
     public void showFicha(String slug) {
-        if (slug == null || slug.isBlank()) {
+        if (slug == null || slug.isBlank() || !canLeave()) {
             return;
         }
         if (current.destination() == Destination.EDITOR) {
@@ -167,6 +189,9 @@ public final class ShellController extends BaseController implements Navigator {
     @Override
     /** Editor de un personaje o alta ({@code null}); también apila la ruta actual. */
     public void showEditor(Character character) {
+        if (!canLeave()) {
+            return;
+        }
         history.push(current);
         render(Route.editor(character));
     }
@@ -175,6 +200,11 @@ public final class ShellController extends BaseController implements Navigator {
     /** Vuelve a la ruta anterior; desde el Anuario no hay atrás y desde la ficha, siempre al Anuario. */
     public void back() {
         if (current.destination() == Destination.ANUARIO) {
+            return;
+        }
+        if (current.destination() == Destination.CAPAS) {
+            // Desde Capas se sale al Anuario; openAnuario pregunta por los cambios sin guardar.
+            openAnuario();
             return;
         }
         if (current.destination() == Destination.FICHA) {
@@ -231,6 +261,7 @@ public final class ShellController extends BaseController implements Navigator {
         layersButton.setManaged(!enCapas);
         paintStatus();
         onLayoutChanged.run();
+        Platform.runLater(this::focusInitial);
     }
 
     /** Atajos de teclado del contrato §6.2; se instalan una sola vez por escena. */
@@ -245,7 +276,13 @@ public final class ShellController extends BaseController implements Navigator {
             }
         });
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.N, KeyCombination.CONTROL_DOWN),
-                () -> showEditor(null));
+                this::createNew);
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.ENTER, KeyCombination.CONTROL_DOWN),
+                () -> {
+                    if (currentController instanceof CapasController capas) {
+                        capas.runSelectedQuery();
+                    }
+                });
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.ESCAPE), this::back);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.DIGIT1, KeyCombination.CONTROL_DOWN),
                 this::openAnuario);
@@ -264,8 +301,30 @@ public final class ShellController extends BaseController implements Navigator {
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F1), this::showShortcuts);
     }
 
-    /** Ctrl+B: lleva el foco al buscador del Anuario (si es la pantalla actual). */
+    /** Ctrl+N: alta de personaje; en Usuarios, alta de cuenta. En el editor no hace nada. */
+    private void createNew() {
+        if (currentController instanceof UsuariosController usuarios) {
+            usuarios.nuevo();
+        } else if (!(currentController instanceof EditorController)) {
+            showEditor(null);
+        }
+    }
+
+    /**
+     * Ctrl+B: buscador de la pantalla. Donde no hay, se va al Anuario; en el editor no hace nada
+     * para no perder lo escrito.
+     */
     private void focusSearch() {
+        if (currentController instanceof CapasController capas) {
+            capas.focusSearch();
+            return;
+        }
+        if (currentController instanceof EditorController) {
+            return;
+        }
+        if (!(currentController instanceof AnuarioController)) {
+            openAnuario();
+        }
         if (currentController instanceof AnuarioController anuario) {
             anuario.focusSearch();
         }
@@ -300,6 +359,7 @@ public final class ShellController extends BaseController implements Navigator {
         stage.initOwner(stage());
         stage.initModality(Modality.WINDOW_MODAL);
         stage.setTitle(i18n.t("shortcuts.title"));
+        loaded.root().setAccessibleText(stage.getTitle());
         stage.setScene(helpScene);
         stage.setResizable(true);
         prepareModal(stage, helpScene);
@@ -326,6 +386,7 @@ public final class ShellController extends BaseController implements Navigator {
         Ui.accessible(aboutButton, i18n.t("about.header"));
         Ui.tooltip(aboutButton, i18n, "tip.about");
         statusLabel.setAccessibleRole(AccessibleRole.TEXT);
+        statusLabel.setAccessibleText(statusLabel.getText());
         root.setAccessibleText(i18n.t("app.title"));
         content.setAccessibleText(i18n.t("a11y.content"));
     }
@@ -341,6 +402,7 @@ public final class ShellController extends BaseController implements Navigator {
         stage.initOwner(stage());
         stage.initModality(Modality.WINDOW_MODAL);
         stage.setTitle(i18n.t("about.header"));
+        loaded.root().setAccessibleText(stage.getTitle());
         stage.setScene(aboutScene);
         stage.setResizable(true);
         prepareModal(stage, aboutScene);
@@ -367,6 +429,7 @@ public final class ShellController extends BaseController implements Navigator {
         }
         statusDot.getStyleClass().add(online ? "status-dot-ok" : "status-dot-bad");
         statusLabel.setText(i18n.t(online ? "status.connected" : "status.offline"));
+        A11y.announce(statusLabel, statusLabel.getText());
     }
 
     /** Configura los tamaños y el cierre con Escape de la ventana modal. */

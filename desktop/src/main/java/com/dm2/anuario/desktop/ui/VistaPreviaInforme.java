@@ -55,6 +55,10 @@ final class VistaPreviaInforme {
         scroll.setFitToWidth(true);
         scroll.setPannable(true);
         scroll.setAccessibleText(t(i, "pdf.preview"));
+        scroll.setAccessibleHelp(i.t("a11y.previewHelp"));
+        scroll.setFocusTraversable(true);
+        image.setAccessibleRole(javafx.scene.AccessibleRole.IMAGE_VIEW);
+        position.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
         scroll.viewportBoundsProperty().addListener((o, old, bounds) -> {
             if (fit) image.setFitWidth(Math.max(1, bounds.getWidth() - 28));
         });
@@ -62,12 +66,10 @@ final class VistaPreviaInforme {
         next = button("next", "›", () -> go(page + 1));
         var save = button("save", null, this::save);
         save.getStyleClass().add("primary");
+        save.setDefaultButton(true);
         var tools = new FlowPane(8, 6, prev, position, next, button("out", "−", () -> zoom(.8)),
                 button("reset", null, () -> zoom(0)), button("in", "+", () -> zoom(1.25)),
-                button("fit", null, () -> {
-                    fit = true;
-                    image.setFitWidth(scroll.getViewportBounds().getWidth() - 28);
-                }), button("print", null, this::printReport), save);
+                button("fit", null, this::fitWidth), button("print", null, this::printReport), save);
         tools.getStyleClass().add("report-toolbar");
         tools.setPadding(new Insets(10));
         tools.setAlignment(Pos.CENTER);
@@ -77,6 +79,7 @@ final class VistaPreviaInforme {
         scene.getStylesheets().addAll(Theme.sheets());
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::key);
         stage.setScene(scene);
+        A11y.install(scene);
         Ui.protectText(scene.getRoot());
         Ui.prepareStage(stage, 650, 440);
     }
@@ -102,6 +105,7 @@ final class VistaPreviaInforme {
                 switch (e.getCode()) {
                     case PLUS, ADD, EQUALS -> zoom(1.25);
                     case MINUS, SUBTRACT -> zoom(.8);
+                    case DIGIT0, NUMPAD0 -> fitWidth();
                     case S -> save();
                     case P -> printReport();
                     default -> { return; }
@@ -109,6 +113,12 @@ final class VistaPreviaInforme {
             }
         }
         e.consume();
+    }
+
+    /** La página ocupa el ancho de la ventana. */
+    private void fitWidth() {
+        fit = true;
+        image.setFitWidth(Math.max(1, scroll.getViewportBounds().getWidth() - 28));
     }
 
     /** Ajusta la escala respecto al tamaño físico de la página en puntos. */
@@ -124,7 +134,7 @@ final class VistaPreviaInforme {
         if (index < 0 || index >= count) return;
         page = index;
         position.setText(t(i, "pdf.position", index + 1, count));
-        position.setAccessibleText(position.getText());
+        A11y.announce(position, position.getText());
         image.setAccessibleText(position.getText());
         prev.setDisable(index == 0);
         next.setDisable(index == count - 1);

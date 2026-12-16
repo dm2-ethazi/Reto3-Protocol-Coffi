@@ -48,7 +48,6 @@ final class ImportacionView extends VBox {
         idLabel.setLabelFor(idField);
         idLabel.setMinWidth(USE_PREF_SIZE);
         idField.setPromptText(i18n.t("import.idPrompt"));
-        idField.setAccessibleText(i18n.t("import.id"));
         idField.setPrefColumnCount(30);
         idField.setOnAction(event -> refresh());
         refreshButton = new Button(i18n.t("action.refresh"));
@@ -183,6 +182,8 @@ final class ImportacionView extends VBox {
         data.setWrapText(true);
         data.setMinHeight(USE_PREF_SIZE);
         name.setLabelFor(data);
+        data.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
+        data.setAccessibleText(name.getText() + ": " + data.getText());
         grid.addRow(row, name, data);
         return row + 1;
     }

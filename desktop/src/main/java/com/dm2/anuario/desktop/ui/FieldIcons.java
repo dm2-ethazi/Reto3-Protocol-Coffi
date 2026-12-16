@@ -50,6 +50,10 @@ final class FieldIcons {
         field.setMaxWidth(width);
         HBox.setHgrow(field, Priority.ALWAYS);
 
+        // La fila ocupará la misma posición: el orden de los hijos es el orden de Tab. Se anota
+        // antes de crear la fila, porque al meter el campo en ella sale de la rejilla.
+        int position = grid == null ? -1 : grid.getChildren().indexOf(field);
+
         HBox box = new HBox(6, holder, field);
         box.setAlignment(valignment == javafx.geometry.VPos.TOP ? Pos.TOP_LEFT : Pos.CENTER_LEFT);
         box.getStyleClass().add("field-with-icon");
@@ -61,9 +65,9 @@ final class FieldIcons {
             box.setMaxWidth(Double.MAX_VALUE);
             return;
         }
-        grid.getChildren().remove(field);
-        grid.add(box, column == null ? 0 : column, row == null ? 0 : row,
+        GridPane.setConstraints(box, column == null ? 0 : column, row == null ? 0 : row,
                 columnSpan == null ? 1 : columnSpan, rowSpan == null ? 1 : rowSpan);
+        grid.getChildren().add(position, box);
         if (valignment != null) {
             GridPane.setValignment(box, valignment);
         }

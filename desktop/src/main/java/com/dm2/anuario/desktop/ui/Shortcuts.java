@@ -43,7 +43,25 @@ final class Shortcuts {
             new Section("shortcuts.group.edit", List.of(
                     new Shortcut(new String[]{"Ctrl", "N"}, "shortcuts.act.new"),
                     new Shortcut(new String[]{"Ctrl", "E"}, "shortcuts.act.edit"),
-                    new Shortcut(new String[]{"Ctrl", "S"}, "shortcuts.act.save"))));
+                    new Shortcut(new String[]{"Ctrl", "S"}, "shortcuts.act.save"))),
+            new Section("shortcuts.group.table", List.of(
+                    new Shortcut(new String[]{"Enter"}, "shortcuts.act.open"),
+                    new Shortcut(new String[]{"Shift", "F10"}, "shortcuts.act.sort"))),
+            new Section("shortcuts.group.layers", List.of(
+                    new Shortcut(new String[]{"F5"}, "shortcuts.act.reloadLayer"),
+                    new Shortcut(new String[]{"Ctrl", "B"}, "shortcuts.act.searchLayer"),
+                    new Shortcut(new String[]{"Ctrl", "Tab"}, "shortcuts.act.nextTab"),
+                    new Shortcut(new String[]{"Ctrl", "Enter"}, "shortcuts.act.runQuery"),
+                    new Shortcut(new String[]{"Ctrl", "S"}, "shortcuts.act.saveDocument"))),
+            new Section("shortcuts.group.preview", List.of(
+                    new Shortcut(new String[]{"PgUp"}, "shortcuts.act.prevPage"),
+                    new Shortcut(new String[]{"PgDn"}, "shortcuts.act.nextPage"),
+                    new Shortcut(new String[]{"Ctrl", "+"}, "shortcuts.act.zoomIn"),
+                    new Shortcut(new String[]{"Ctrl", "-"}, "shortcuts.act.zoomOut"),
+                    new Shortcut(new String[]{"Ctrl", "0"}, "shortcuts.act.fitWidth"),
+                    new Shortcut(new String[]{"Ctrl", "S"}, "shortcuts.act.savePdf"),
+                    new Shortcut(new String[]{"Ctrl", "P"}, "shortcuts.act.print"),
+                    new Shortcut(new String[]{"Esc"}, "shortcuts.act.close"))));
 
     /** Utilidad estática: no se instancia. */
     private Shortcuts() {

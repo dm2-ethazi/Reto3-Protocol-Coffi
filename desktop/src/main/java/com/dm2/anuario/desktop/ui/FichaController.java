@@ -109,8 +109,10 @@ public final class FichaController extends BaseController implements RoutedScree
         reportButton.setDisable(true);
         Ui.accessible(deleteButton, i18n.t("action.delete"));
         Ui.accessible(reviewButton, i18n.t("ficha.editReview"));
-        reviewArea.setAccessibleText(i18n.t("ficha.review"));
-        portrait.setAccessibleText(i18n.t("ficha.portraitA11y"));
+        A11y.readOnly(reviewArea, i18n.t("ficha.review"));
+        A11y.image(portrait, i18n.t("ficha.portraitA11y"));
+        videoView.setAccessibleText(i18n.t("ficha.video"));
+        nameLabel.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
 
         videoEmptyIcon.setGraphic(Icons.of("play", 30));
         playButton.setGraphic(Icons.of("play"));
@@ -174,6 +176,9 @@ public final class FichaController extends BaseController implements RoutedScree
 
         paintData();
         paintReview();
+        A11y.image(portrait, i18n.t("ficha.portraitA11y") + ": " + nameLabel.getText());
+        A11y.announce(nameLabel, i18n.t("a11y.loaded") + " " + nameLabel.getText()
+                + ", " + houseLabel.getText() + ", " + roleLabel.getText());
 
         reviewButton.setDisable(false);
         editButton.setDisable(false);
@@ -407,6 +412,8 @@ public final class FichaController extends BaseController implements RoutedScree
 
         HBox row = new HBox(field, valueBox);
         row.getStyleClass().add("ficha-row");
+        row.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
+        row.setAccessibleText(field.getText() + ": " + value);
         if (index % 2 == 1) {
             row.getStyleClass().add("ficha-row-alt");
         }
@@ -518,6 +525,7 @@ public final class FichaController extends BaseController implements RoutedScree
         close.setGraphic(Icons.of("fullscreenExit", 22));
         close.getStyleClass().add("video-full-close");
         close.setAccessibleText(i18n.t("action.close"));
+        close.setMinSize(32, 32);
         close.setOnAction(event -> closeFullscreen());
         StackPane.setAlignment(close, Pos.TOP_RIGHT);
         StackPane.setMargin(close, new Insets(18));
