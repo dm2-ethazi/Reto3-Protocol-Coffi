@@ -147,6 +147,10 @@ public final class UsuariosController extends BaseController implements RoutedSc
         if (usuario == null) {
             return;
         }
+        if (!Ui.confirm(i18n, ventana(), i18n.t("usuarios.passwordConfirmHeader"),
+                i18n.t("usuarios.passwordConfirmBody", usuario.nombre()))) {
+            return;
+        }
         Optional<String> password = pedirPassword(i18n.t("usuarios.passwordHeader", usuario.nombre()));
         if (password.isEmpty()) {
             return;
@@ -166,6 +170,10 @@ public final class UsuariosController extends BaseController implements RoutedSc
     private void cambiarRol() {
         Usuario usuario = seleccionado();
         if (usuario == null) {
+            return;
+        }
+        if (!Ui.confirm(i18n, ventana(), i18n.t("usuarios.roleConfirmHeader"),
+                i18n.t("usuarios.roleConfirmBody", usuario.nombre()))) {
             return;
         }
         ChoiceDialog<String> dialogo = new ChoiceDialog<>(usuario.rol(), "admin", "basico");
@@ -196,6 +204,11 @@ public final class UsuariosController extends BaseController implements RoutedSc
             return;
         }
         boolean nuevoEstado = !usuario.activo();
+        String pregunta = i18n.t(nuevoEstado ? "usuarios.activateConfirmBody"
+                : "usuarios.deactivateConfirmBody", usuario.nombre());
+        if (!Ui.confirm(i18n, ventana(), i18n.t("usuarios.stateConfirmHeader"), pregunta)) {
+            return;
+        }
         Async.run(
                 () -> api.cambiarUsuario(usuario.nombre(), null, null, nuevoEstado),
                 resultado -> {
@@ -211,6 +224,10 @@ public final class UsuariosController extends BaseController implements RoutedSc
     private void rotarToken() {
         Usuario usuario = seleccionado();
         if (usuario == null) {
+            return;
+        }
+        if (!Ui.confirm(i18n, ventana(), i18n.t("usuarios.tokenConfirmHeader"),
+                i18n.t("usuarios.tokenConfirmBody", usuario.nombre()))) {
             return;
         }
         Async.run(
