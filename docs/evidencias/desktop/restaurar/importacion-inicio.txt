@@ -1,0 +1,8 @@
+﻿HTTP/1.1 202 Accepted
+date: Wed, 16 Dec 2026 11:58:44 GMT
+server: uvicorn
+content-length: 52
+content-type: application/json
+x-request-id: 76d54f4a498b4bc2a8666e3a9050a864
+
+{"import_id":"d503a357-4f70-4fdd-8787-e73205fa2ca6"}

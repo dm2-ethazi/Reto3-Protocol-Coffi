@@ -1,0 +1,8 @@
+﻿HTTP/1.1 409 Conflict
+date: Wed, 16 Dec 2026 11:59:26 GMT
+server: uvicorn
+content-length: 139
+content-type: application/json
+x-request-id: b167e2d59a344a649de23715df40ca6f
+
+{"code":"LAYER_READ_ONLY","message":"Las capas json, csv y relational son de solo lectura","request_id":"b167e2d59a344a649de23715df40ca6f"}
