@@ -1,0 +1,144 @@
+/* Accesibilidad (§7.2): foco visible y tamaño de objetivo. Se carga la última, en los dos temas.
+   El anillo se dibuja hacia fuera (insets negativos) para que el foco no mueva nada: donde el
+   control ya tiene borde de 1 px el inset es -1, y donde no tiene borde es -2. */
+
+.root {
+    -fx-focus-color: #B08D57;
+    -fx-faint-focus-color: transparent;
+}
+
+/* --- Controles con borde de 1 px ---------------------------------------------- */
+
+.root .button:focused,
+.root .toggle-button:focused,
+.root .text-field:focused,
+.root .password-field:focused,
+.root .text-area:focused,
+.root .combo-box:focused,
+.root .combo-box-base:focused,
+.root .date-picker:focused,
+.root .table-view.anuario-table:focused,
+.dialog-pane .button:focused,
+.dialog-pane .button.primary:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+    -fx-border-insets: -1;
+    -fx-border-style: solid;
+}
+
+/* El campo interior del calendario no repite el anillo del propio calendario. */
+.root .date-picker .text-field:focused {
+    -fx-border-color: transparent;
+}
+
+/* --- Controles sin borde ------------------------------------------------------ */
+
+.root .check-box:focused,
+.root .menu-button:focused,
+.root .list-view:focused,
+.root .table-view:focused,
+.root .hyperlink:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+    -fx-border-insets: -2;
+    -fx-border-radius: 4;
+}
+
+/* Una zona con barra llega al borde de la ventana: su anillo se pinta por dentro. */
+.root .scroll-pane:focused {
+    -fx-effect: innershadow(gaussian, #B08D57, 5, 0.9, 0, 0);
+}
+
+/* Fila activa dentro de una tabla o lista: se pinta con fondos, que no ocupan sitio. */
+.root .table-view:focused .table-row-cell:focused {
+    -fx-background-color: #B08D57, -a11y-row;
+    -fx-background-insets: 0, 2;
+}
+
+.root .table-view:focused .table-row-cell:focused:selected {
+    -fx-background-color: #856538, -a11y-row-selected;
+}
+
+.root .list-view:focused .list-cell:focused {
+    -fx-background-color: #856538, -a11y-row;
+    -fx-background-insets: 0, 2;
+    -fx-text-fill: -a11y-row-text;
+}
+
+/* La pestaña elegida es dorada en el tema oscuro: también lleva la línea oscura. */
+.root .capas-tabs:focused .tab:selected .focus-indicator {
+    -fx-border-color: #B08D57, #14211B;
+    -fx-border-width: 2, 1;
+    -fx-border-insets: -2, 0;
+    -fx-border-style: solid, solid;
+}
+
+/* Icono de la cabecera verde de los diálogos: claro, como su título. */
+.dialog-pane > .header-panel .icon {
+    -fx-fill: #F5EFE1;
+}
+
+/* --- Botones dorados: una línea oscura separa el anillo del relleno ----------- */
+
+.root .action-button:focused,
+.root .button.primary:focused,
+.root .toggle-button:selected:focused,
+.dialog-pane .button.primary:focused,
+.root .login-form-panel .login-button:focused,
+.root .video-play:focused {
+    -fx-border-color: #B08D57, #14211B;
+    -fx-border-width: 2, 1;
+    -fx-border-insets: -2, 0;
+    -fx-border-style: solid, solid;
+}
+
+/* --- Tamaño de objetivo (32 px como mínimo) ----------------------------------- */
+
+.root .menu-button,
+.root .combo-box-base,
+.root .text-field,
+.root .password-field,
+.root .check-box,
+.root .toggle-button.chip,
+.root .toggle-button.index-item,
+.root .button.restore-button,
+.root .button.home-settings {
+    -fx-min-height: 32;
+}
+
+.root .date-picker .text-field {
+    -fx-min-height: 30;
+}
+
+.root .icon-button,
+.root .action-button,
+.root .pager {
+    -fx-min-width: 34;
+    -fx-min-height: 34;
+}
+
+.root .search-clear,
+.root .video-full,
+.root .password-row .reveal-button {
+    -fx-min-width: 32;
+    -fx-min-height: 32;
+}
+
+.root .search-clear {
+    -fx-max-width: 32;
+    -fx-max-height: 32;
+    -fx-background-radius: 16;
+    -fx-border-radius: 16;
+}
+
+.root .capas-tabs {
+    -fx-tab-min-height: 24;
+}
+
+.root .capas-tabs .tab {
+    -fx-padding: 8 14 8 14;
+}
+
+.root .with-error-icon {
+    -fx-graphic-text-gap: 6;
+}

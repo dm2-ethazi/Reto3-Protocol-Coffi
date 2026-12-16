@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620">
+  <!-- Mapa antiguo muy tenue: retícula, costas, islas, derrota y rosa de los vientos.
+       Todo en dorado con poca opacidad para que no compita con el formulario. -->
+
+  <!-- Retícula de grados. -->
+  <g fill="none" stroke="#B08D57" stroke-width="1" stroke-opacity="0.10">
+    <path d="M80 0V620 M200 0V620 M320 0V620 M440 0V620 M560 0V620 M680 0V620 M800 0V620 M920 0V620"/>
+    <path d="M0 70H960 M0 190H960 M0 310H960 M0 430H960 M0 550H960"/>
+  </g>
+
+  <!-- Costa principal y su línea de sombra. -->
+  <g fill="none" stroke="#B08D57" stroke-width="1.2" stroke-opacity="0.21">
+    <path d="M-20 436 C56 404 92 366 152 371 C212 376 242 336 302 341 C362 346 402 306 462 316 C522 326 562 291 622 298 C682 306 722 271 792 278 C862 285 902 256 980 264"/>
+    <path d="M-20 458 C56 426 94 388 154 393 C214 398 244 358 304 363 C364 368 404 328 464 338 C524 348 564 313 624 320 C684 328 724 293 794 300 C864 307 904 278 980 286"/>
+  </g>
+
+  <!-- Islas y bajos. -->
+  <g fill="#B08D57" fill-opacity="0.13" stroke="#B08D57" stroke-width="1" stroke-opacity="0.22">
+    <ellipse cx="196" cy="150" rx="62" ry="34"/>
+    <ellipse cx="236" cy="196" rx="26" ry="14"/>
+    <ellipse cx="404" cy="120" rx="46" ry="24"/>
+    <ellipse cx="452" cy="164" rx="18" ry="9"/>
+    <ellipse cx="726" cy="424" rx="58" ry="28"/>
+    <ellipse cx="782" cy="466" rx="22" ry="11"/>
+  </g>
+
+  <!-- Curvas de nivel. -->
+  <g fill="none" stroke="#B08D57" stroke-width="1" stroke-opacity="0.15">
+    <path d="M150 130 C176 108 222 108 246 130 C268 152 246 178 214 178 C182 178 130 154 150 130 Z"/>
+    <path d="M158 132 C180 118 216 118 234 134 C250 150 232 168 210 168 C186 168 140 150 158 132 Z"/>
+    <path d="M382 104 C404 88 438 88 456 106 C472 122 456 140 432 140 C408 140 364 122 382 104 Z"/>
+    <path d="M702 410 C728 392 766 392 786 412 C804 430 786 450 760 450 C732 450 680 430 702 410 Z"/>
+  </g>
+
+  <!-- Derrota punteada. -->
+  <g fill="#B08D57" fill-opacity="0.28">
+    <circle cx="120" cy="520" r="2.6"/>
+    <circle cx="168" cy="498" r="2.6"/>
+    <circle cx="216" cy="470" r="2.6"/>
+    <circle cx="268" cy="438" r="2.6"/>
+    <circle cx="324" cy="404" r="2.6"/>
+    <circle cx="382" cy="378" r="2.6"/>
+    <circle cx="442" cy="360" r="2.6"/>
+    <circle cx="504" cy="350" r="2.6"/>
+  </g>
+
+  <!-- Rosa de los vientos. -->
+  <g fill="none" stroke="#B08D57" stroke-opacity="0.28">
+    <circle cx="828" cy="132" r="34"/>
+    <circle cx="828" cy="132" r="24" stroke-opacity="0.20"/>
+    <path d="M828 92V172 M788 132H868"/>
+    <path d="M828 100 L837 123 L860 132 L837 141 L828 164 L819 141 L796 132 L819 123 Z"
+          fill="#B08D57" fill-opacity="0.20"/>
+  </g>
+</svg>

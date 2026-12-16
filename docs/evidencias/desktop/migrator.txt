@@ -1,0 +1,13 @@
+﻿migrator-1  | → 001_tipos.sql
+migrator-1  | → 002_casas.sql
+migrator-1  | → 003_importacion.sql
+migrator-1  | → 004_personaje.sql
+migrator-1  | → 005_medio.sql
+migrator-1  | → 006_potterdb_identidad.sql
+migrator-1  | → 007_importacion_cerrojo.sql
+migrator-1  | → 008_busqueda.sql
+migrator-1  | → 011_listado_personajes.sql
+migrator-1  | → 012_topes_listas.sql
+migrator-1  | → 013_anuario_usuarios.sql
+migrator-1  | → 014_importacion_conservados_almacen.sql
+migrator-1  | ✔ 12 aplicada(s), 0 ya estaban

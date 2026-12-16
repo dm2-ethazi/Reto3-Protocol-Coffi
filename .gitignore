@@ -35,5 +35,7 @@ Thumbs.db
 data/relay-key.txt
 data/relay-public.txt
 data/relay-url.txt
-data/logs/
 relay/metadata.json
+
+# Salida de build del cliente de escritorio
+desktop/target/

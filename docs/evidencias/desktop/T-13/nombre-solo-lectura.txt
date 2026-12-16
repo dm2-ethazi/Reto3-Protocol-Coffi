@@ -1,0 +1,5 @@
+$ PUT /sources/xml/characters/aceptacion-sin-puente {"nombre":"Otro"}
+HTTP/1.1 409 Conflict
+
+{"code":"XML_FIELD_READ_ONLY","message":"Campos de solo lectura en la capa XML: nombre. La identidad y la casa se cambian en /characters.","request_id":"45601b1a8ed84b1abef1f8e7a1476822"}
+

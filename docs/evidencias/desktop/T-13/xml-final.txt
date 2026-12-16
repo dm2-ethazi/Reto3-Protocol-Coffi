@@ -1,0 +1,4 @@
+HTTP/1.1 200 OK
+x-ruta: gryffindor/aceptacion-sin-puente.xml
+
+<personaje slug="aceptacion-sin-puente" actualizado-en="2026-12-16T12:50:12.152278Z"><nombre>Aceptacion Sin Puente</nombre><alias>AliasSinPuente</alias><resena>Resena sin puente contra la API real</resena><control/></personaje>
