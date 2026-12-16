@@ -172,9 +172,9 @@ public final class Ui {
         title.setMaxWidth(DIALOG_TEXT_WIDTH);
         HBox.setHgrow(title, Priority.ALWAYS);
 
-        javafx.scene.layout.Pane crest = Svg.fit("/img/escudo.svg", 34, 40);
-        A11y.image(crest, i18n.t("a11y.crest"));
-        HBox headerRow = new HBox(16, title, crest);
+        javafx.scene.image.ImageView logo = Ui.logo(40);
+        A11y.image(logo, i18n.t("a11y.appIcon"));
+        HBox headerRow = new HBox(16, logo, title);
         headerRow.setAlignment(Pos.CENTER_LEFT);
         headerRow.setMaxWidth(Double.MAX_VALUE);
         VBox headerPanel = new VBox(headerRow);
