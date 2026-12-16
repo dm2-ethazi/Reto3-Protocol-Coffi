@@ -1,0 +1,4 @@
+Modelo: alacena_despensa
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: a tall rustic larder shelf rack made of thick wooden boards and posts, holding sacks of flour, clay pots, cheese wheels and hanging garlic, realistic medieval style, aged and weathered, muted natural colors, front view, single object, game asset, isolated on plain grey background, PBR

@@ -1,0 +1,4 @@
+Modelo: mesa_frascos_a
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: alchemist wooden worktable with glass potion flasks, bottles, a mortar and pestle and small vials with green liquid, game asset, isolated on plain grey background, PBR

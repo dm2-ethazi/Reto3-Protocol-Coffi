@@ -1,0 +1,4 @@
+Modelo: chimenea
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: a medieval indoor fireplace (hearth) only: wide arched opening with soot-blackened back, flat stone mantel shelf on two carved stone pillars, sloped stone smoke hood above going up to the ceiling, grey stone blocks, front view, single object, game asset, isolated on plain grey background, PBR
