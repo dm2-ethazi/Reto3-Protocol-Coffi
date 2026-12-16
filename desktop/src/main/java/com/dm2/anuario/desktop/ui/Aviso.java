@@ -44,6 +44,10 @@ public final class Aviso extends HBox {
 
     /** Petición en curso. */
     public void busy(String message) {
+        if (Theme.reduceMotion()) {
+            paint(Icons.of("refresh", 15), message, false);
+            return;
+        }
         ProgressIndicator spinner = new ProgressIndicator();
         spinner.setPrefSize(18, 18);
         spinner.setMaxSize(18, 18);
@@ -62,7 +66,7 @@ public final class Aviso extends HBox {
 
     /** Error ya traducido. */
     public void fail(String message) {
-        paint(Icons.of("close", 15), message, true);
+        paint(Icons.of("error", 15), message, true);
     }
 
     /** Error del servidor traducido por su {@code code}. */
@@ -104,12 +108,12 @@ public final class Aviso extends HBox {
     private void paint(Node icon, String message, boolean error) {
         mark.getChildren().setAll(icon);
         text.setText(message);
-        setAccessibleText(message);
         getStyleClass().remove("aviso-error");
         if (error) {
             getStyleClass().add("aviso-error");
         }
         setVisible(true);
         setManaged(true);
+        A11y.announce(this, message);
     }
 }

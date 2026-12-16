@@ -140,13 +140,16 @@ final class FiltrosDialog {
         title.setMaxWidth(CONTENT_WIDTH);
         HBox.setHgrow(title, Priority.ALWAYS);
 
-        HBox header = new HBox(16, title, Svg.fit("/img/escudo.svg", 34, 40));
+        javafx.scene.layout.Pane crest = Svg.fit("/img/escudo.svg", 34, 40);
+        A11y.image(crest, i18n.t("a11y.crest"));
+        HBox header = new HBox(16, title, crest);
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("confirm-header");
 
         date.setPrefWidth(250);
         date.setMaxWidth(Region.USE_PREF_SIZE);
-        Ui.accessible(date, i18n.t("filter.type.updated"));
+        A11y.date(date, i18n.t("filter.type.updated"));
+        date.setAccessibleHelp(i18n.t("filter.datePrompt"));
 
         sections.setPadding(new javafx.geometry.Insets(2, 4, 4, 0));
         render();
@@ -165,8 +168,10 @@ final class FiltrosDialog {
 
         Button cancel = new Button(i18n.t("action.cancel"));
         cancel.setOnAction(event -> close(null));
+        cancel.setCancelButton(true);
 
         Button apply = new Button(i18n.t("filters.apply"));
+        apply.setDefaultButton(true);
         apply.getStyleClass().add("primary");
         apply.setOnAction(event -> close(choice()));
 
@@ -198,9 +203,15 @@ final class FiltrosDialog {
         stage.setScene(scene);
         stage.setResizable(true);
         Ui.protectText(root);
+        A11y.apply(root);
         Ui.prepareStage(stage, CONTENT_WIDTH + SIDE_PADDING * 2, 400);
         stage.sizeToScene();
-        stage.setOnShown(event -> cancel.requestFocus());
+        // El foco empieza en la primera opción: Enter aplica y Esc cancela.
+        stage.setOnShown(event -> {
+            if (sections.lookup(".chip") instanceof ToggleButton first) {
+                first.requestFocus();
+            }
+        });
     }
 
     /** Cierra la ventana con un resultado, o con vacío si se cancela. */
@@ -296,6 +307,8 @@ final class FiltrosDialog {
         ToggleButton chip = new ToggleButton(option.label());
         chip.setToggleGroup(group);
         chip.setUserData(new Picked(type, option.value()));
+        chip.setMnemonicParsing(false);
+        chip.setAccessibleText(type.label(i18n) + ": " + option.label());
         chip.getStyleClass().add("chip");
         chip.setAlignment(Pos.CENTER);
         chip.setWrapText(true);

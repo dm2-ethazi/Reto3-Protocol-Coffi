@@ -200,6 +200,7 @@
 .date-picker .text-field {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
+    -fx-prompt-text-fill: #A9A08C;
 }
 
 .date-picker .arrow-button {
@@ -809,4 +810,20 @@
 
 .report-toolbar .label {
     -fx-text-fill: #F1EBDD;
+}
+
+/* --- C accesibilidad --- */
+.root {
+    -a11y-row: #232B3D;
+    -a11y-row-selected: #6E5B38;
+    -a11y-row-text: #F2EDE3;
+}
+
+.root .error-text .icon,
+.root .field-error .icon {
+    -fx-fill: #F0B4B4;
+}
+
+.root .login-error .icon {
+    -fx-fill: #FFC2C2;
 }

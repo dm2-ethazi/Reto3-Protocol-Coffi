@@ -156,6 +156,9 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** Clave (búsqueda, casa, rol y orden) de {@link #fullRows}. */
     private String fullKey;
 
+    /** Control con el foco cuando empezó la carga; se le devuelve al terminar. */
+    private Node focusBeforeLoad;
+
     /** Grupo de botones del índice de casas. */
     private ToggleGroup houseGroup = new ToggleGroup();
 
@@ -188,11 +191,20 @@ public final class AnuarioController extends BaseController implements RoutedScr
         });
 
         table.setItems(items);
+        // Fecha y hora en una línea, también con la letra al 130 %.
+        colActualizado.setMinWidth(1.15 * Theme.textScale());
         table.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         table.setPlaceholder(new Label(i18n.t("anuario.empty")));
         table.setRowFactory(view -> {
-            TableRow<Character> row = new TableRow<>();
+            TableRow<Character> row = new TableRow<>() {
+                /** La fila se lee entera, con el nombre de cada columna. */
+                @Override
+                protected void updateItem(Character item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setAccessibleText(empty || item == null ? "" : rowText(item));
+                }
+            };
             row.setOnMouseClicked(event -> {
                 if (event.getClickCount() == 2 && !row.isEmpty()) {
                     nav.showFicha(row.getItem().slug);
@@ -209,6 +221,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
                 }
             }
         });
+        table.setContextMenu(sortMenu());
         table.getSortOrder().addListener((ListChangeListener<TableColumn<Character, ?>>) change -> serverSort());
 
         sizeBox.setItems(FXCollections.observableArrayList(25, 50, 100));
@@ -238,6 +251,37 @@ public final class AnuarioController extends BaseController implements RoutedScr
         load();
     }
 
+    /** Texto de una fila para el lector de pantalla. */
+    private String rowText(Character item) {
+        List<String> parts = new ArrayList<>();
+        for (TableColumn<Character, ?> column : columns) {
+            Object value = column.getCellData(item);
+            parts.add(column.getText() + ": " + (value == null ? "" : value));
+        }
+        return String.join(", ", parts);
+    }
+
+    /** Ordenar sin ratón: las cabeceras no reciben foco, así que el menú de la tabla lo ofrece. */
+    private javafx.scene.control.ContextMenu sortMenu() {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        for (TableColumn<Character, ?> column : columns) {
+            javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(
+                    i18n.t("a11y.sortBy", column.getText()));
+            item.setMnemonicParsing(false);
+            item.setOnAction(event -> {
+                boolean ascending = table.getSortOrder().contains(column)
+                        && column.getSortType() == TableColumn.SortType.ASCENDING;
+                column.setSortType(ascending
+                        ? TableColumn.SortType.DESCENDING : TableColumn.SortType.ASCENDING);
+                if (!table.getSortOrder().equals(List.of(column))) {
+                    table.getSortOrder().setAll(List.of(column));
+                }
+            });
+            menu.getItems().add(item);
+        }
+        return menu;
+    }
+
     /** Iconos, tooltips y textos accesibles de los controles de la pantalla. */
     private void prepareAccessibility() {
         Ui.icon(searchButton, "search");
@@ -262,11 +306,10 @@ public final class AnuarioController extends BaseController implements RoutedScr
         Ui.tooltip(sizeBox, i18n, "tip.pageSize");
         Ui.tooltip(searchField, i18n, "tip.searchField");
 
-        searchField.setAccessibleText(i18n.t("tip.searchField"));
         Ui.accessible(searchButton, i18n.t("tip.search"));
         Ui.accessible(refreshButton, i18n.t("tip.refresh"));
         Ui.accessible(newButton, i18n.t("tip.new"));
-        Ui.accessible(sizeBox, i18n.t("tip.pageSize"));
+        A11y.combo(sizeBox, i18n.t("tip.pageSize"));
         Ui.accessible(prevButton, i18n.t("tip.prev"));
         Ui.accessible(nextButton, i18n.t("tip.next"));
         table.setAccessibleText(i18n.t("a11y.table"));
@@ -528,7 +571,9 @@ public final class AnuarioController extends BaseController implements RoutedScr
         item.setWrapText(true);
         item.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         item.setAlignment(Pos.CENTER_LEFT);
+        item.setMnemonicParsing(false);
         Ui.tooltip(item, i18n, "tip.house");
+        item.setAccessibleText(count < 0 ? label : label + ", " + i18n.t("anuario.total", count));
         if (count >= 0) {
             Label badge = new Label(Long.toString(count));
             badge.getStyleClass().add("index-count");
@@ -699,6 +744,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
         pageLabel.setText(i18n.t("anuario.page", 1, 1));
         totalLabel.setText("—");
         placeholder(i18n.t("status.offline"));
+        A11y.announce(totalLabel, i18n.t("status.offline"));
         Ui.error(i18n, window(), error);
         loadPending();
     }
@@ -790,6 +836,7 @@ public final class AnuarioController extends BaseController implements RoutedScr
             pageLabel.setText(i18n.t("anuario.page", page, pages));
         }
         totalLabel.setText(i18n.t("anuario.total", total));
+        A11y.announce(totalLabel, i18n.t("a11y.loaded") + " " + totalLabel.getText());
         prevButton.setDisable(page <= 1);
         nextButton.setDisable(page >= pages);
     }
@@ -840,8 +887,15 @@ public final class AnuarioController extends BaseController implements RoutedScr
 
     /** Bloquea la pantalla y muestra el indicador mientras hay una petición en vuelo. */
     private void setBusy(boolean value) {
-        spinner.setVisible(value);
-        spinner.setManaged(value);
+        boolean animated = value && !Theme.reduceMotion();
+        spinner.setVisible(animated);
+        spinner.setManaged(animated);
+        if (value) {
+            focusBeforeLoad = table.getScene() == null ? null : table.getScene().getFocusOwner();
+            if (Theme.reduceMotion()) {
+                totalLabel.setText(i18n.t("capas.loading"));
+            }
+        }
         searchButton.setDisable(value);
         refreshButton.setDisable(value);
         newButton.setDisable(value);
@@ -853,6 +907,25 @@ public final class AnuarioController extends BaseController implements RoutedScr
         // Los botones de página también: pulsar dos veces seguidas perdía el segundo clic.
         prevButton.setDisable(value || page <= 1);
         nextButton.setDisable(value || page >= pages);
+        if (!value) {
+            restoreFocus();
+        }
+    }
+
+    /** Desactivar el control enfocado mueve el foco; al terminar la carga se le devuelve. */
+    private void restoreFocus() {
+        Node previous = focusBeforeLoad;
+        focusBeforeLoad = null;
+        if (previous == null || previous.getScene() == null) {
+            return;
+        }
+        if (previous instanceof ToggleButton) {
+            // El índice de casas se puede haber reconstruido; el botón marcado es el mismo sitio.
+            previous = (Node) houseGroup.getSelectedToggle();
+        }
+        if (previous != null && !previous.isDisabled()) {
+            previous.requestFocus();
+        }
     }
 
     /** Ventana de la tabla, dueña de los diálogos de error. */

@@ -50,13 +50,13 @@
                       HBox.hgrow="ALWAYS" maxWidth="Infinity">
                     <Label text="%login.title" styleClass="login-title" wrapText="true" minHeight="-Infinity"/>
                     <Label text="%login.subtitle" styleClass="login-sub" wrapText="true" minHeight="-Infinity"/>
-                    <Label minWidth="-Infinity" text="%login.user" styleClass="field-label" labelFor="$userField">
+                    <Label minWidth="-Infinity" text="%login.user" styleClass="field-label" userData="userField">
                         <VBox.margin>
                             <Insets top="18"/>
                         </VBox.margin>
                     </Label>
                     <TextField fx:id="userField" promptText="%login.userPrompt"/>
-                    <Label minWidth="-Infinity" text="%login.password" styleClass="field-label" labelFor="$passwordField">
+                    <Label minWidth="-Infinity" text="%login.password" styleClass="field-label" userData="passwordField">
                         <VBox.margin>
                             <Insets top="10"/>
                         </VBox.margin>
