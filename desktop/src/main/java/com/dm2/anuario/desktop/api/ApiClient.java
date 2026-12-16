@@ -182,6 +182,27 @@ public final class ApiClient {
         return post("/sources/xml/query", body);
     }
 
+    /** {@code GET /imports}: informes de importación; la ruta puede no estar publicada. */
+    public JsonNode imports() {
+        return get("/imports", Map.of());
+    }
+
+    /** {@code GET /imports/{import_id}}: estado y contadores de una importación. */
+    public JsonNode importReport(String importId) {
+        return get("/imports/" + segment(importId), Map.of());
+    }
+
+    /**
+     * {@code POST /characters/{slug}/restore-source}: quita la marca de edición de los campos,
+     * en PostgreSQL o en BaseX, y devuelve el valor de PotterDB (§4.2.2).
+     */
+    public JsonNode restoreSource(String slug, List<String> campos) {
+        ObjectNode body = Json.mapper().createObjectNode();
+        ArrayNode array = body.putArray("campos");
+        campos.forEach(array::add);
+        return post("/characters/" + segment(slug) + "/restore-source", body);
+    }
+
     /** {@code GET /health}: estado de PostgreSQL, BaseX y el almacén de medios. */
     public JsonNode health() {
         return sendJson(HttpRequest.newBuilder(URI.create(serviceRoot() + "/health"))

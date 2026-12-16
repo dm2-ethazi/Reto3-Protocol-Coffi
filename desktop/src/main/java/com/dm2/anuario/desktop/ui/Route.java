@@ -20,6 +20,11 @@ public record Route(Destination destination, String slug, Character character) {
         return new Route(Destination.USUARIOS, null, null);
     }
 
+    /** Capas de persistencia, consultas XQuery e informe de importación. */
+    public static Route capas() {
+        return new Route(Destination.CAPAS, null, null);
+    }
+
     /** Ficha de lectura de un personaje. */
     public static Route ficha(String slug) {
         return new Route(Destination.FICHA, slug, null);

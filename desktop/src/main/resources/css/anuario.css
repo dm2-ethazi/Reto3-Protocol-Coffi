@@ -1374,3 +1374,25 @@
     -fx-padding: 0 12 14 0;
     -fx-background-insets: 0;
 }
+
+/* --- D capas --- */
+.capas-tabs .tab-header-background { -fx-background-color: transparent; -fx-border-color: transparent transparent #B08D57 transparent; }
+.capas-tabs .tab { -fx-background-color: #E8DFC9; -fx-background-radius: 6 6 0 0; -fx-padding: 6 14 6 14; }
+.capas-tabs .tab:selected { -fx-background-color: #1E3B2F; }
+.capas-tabs .tab .tab-label { -fx-text-fill: #1B1B1B; }
+.capas-tabs .tab:selected .tab-label { -fx-text-fill: #F5EFE1; -fx-font-weight: bold; }
+.capas-tabs .tab .focus-indicator { -fx-border-color: transparent; }
+.capas-tabs:focused .tab:selected .focus-indicator { -fx-border-color: #B08D57; -fx-border-width: 2; }
+.capas-code { -fx-font-family: "Consolas", "DejaVu Sans Mono", monospace; -fx-font-size: 13px; }
+.capas-notice { -fx-text-fill: #1B1B1B; -fx-background-color: #E8DFC9; -fx-background-radius: 6; -fx-padding: 8 12 8 12; }
+.capas-notice .icon, .aviso .icon { -fx-fill: #856538; }
+.capas-cell { -fx-fill: #1B1B1B; }
+.aviso { -fx-padding: 4 0 4 0; }
+.aviso .label { -fx-text-fill: #1B1B1B; }
+.aviso .progress-indicator { -fx-progress-color: #1E3B2F; }
+.aviso-error { -fx-border-color: #7F0909; -fx-border-radius: 6; -fx-padding: 6 10 6 10; }
+.aviso-error .label { -fx-text-fill: #7F0909; }
+.aviso-error .icon { -fx-fill: #7F0909; }
+.ficha-edited .icon { -fx-fill: #856538; }
+.button.restore-button { -fx-font-size: 12px; -fx-padding: 2 10 2 10; }
+.import-grid { -fx-padding: 14 16 14 16; }
