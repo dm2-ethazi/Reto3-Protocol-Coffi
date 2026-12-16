@@ -38,6 +38,7 @@ final class Shortcuts {
             new Section("shortcuts.group.nav", List.of(
                     new Shortcut(new String[]{"Ctrl", "1"}, "shortcuts.act.yearbook"),
                     new Shortcut(new String[]{"Ctrl", "2"}, "shortcuts.act.settings"),
+                    new Shortcut(new String[]{"Ctrl", "3"}, "shortcuts.act.layers"),
                     new Shortcut(new String[]{"Esc"}, "shortcuts.act.back"))),
             new Section("shortcuts.group.edit", List.of(
                     new Shortcut(new String[]{"Ctrl", "N"}, "shortcuts.act.new"),
