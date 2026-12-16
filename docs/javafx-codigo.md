@@ -127,7 +127,7 @@ La pestaña Consultas envía el identificador del catálogo y sus variables a `P
 | Q5 · slug | Valida el documento guardado con el XSD del servidor. |
 | Q6 · slug | Pide confirmación, borra el documento de BaseX y comprueba su ausencia. |
 
-La pestaña Importación muestra el listado o el informe de una ejecución identificada por su ID y desglosa los campos conservados por almacén (hoy el recuento de PostgreSQL sale vacío, ver la [aceptación](evidencias/desktop/README.md)). Si la API no publica el listado, se puede consultar el detalle por ID. [Capturas de Capas](evidencias/desktop/capas/)
+La pestaña Importación muestra el listado o el informe de una ejecución identificada por su ID y desglosa los campos conservados por almacén. Si la API no publica el listado, se puede consultar el detalle por ID. [Capturas de Capas](evidencias/desktop/capas/)
 
 En la ficha, `MapaEsquematico` dibuja la ubicación a partir de las coordenadas del personaje. El bloque Medios carga el retrato y prepara la reproducción mediante JavaFX Media. Las operaciones de carga y borrado están en Documentos, en la capa binaria.
 
