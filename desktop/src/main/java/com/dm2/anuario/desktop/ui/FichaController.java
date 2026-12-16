@@ -211,7 +211,9 @@ public final class FichaController extends BaseController implements RoutedScree
     private HBox headerRow() {
         Label field = new Label(i18n.t("ficha.col.field"));
         field.getStyleClass().add("ficha-head-label");
-        field.setMinWidth(LABEL_WIDTH);
+        field.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        field.setMaxWidth(LABEL_WIDTH);
+        field.setWrapText(true);
         field.setPrefWidth(LABEL_WIDTH);
         Label value = new Label(i18n.t("ficha.col.value"));
         value.getStyleClass().add("ficha-head-value");
@@ -228,7 +230,9 @@ public final class FichaController extends BaseController implements RoutedScree
         }
         Label field = new Label(i18n.t(labelKey));
         field.getStyleClass().add("ficha-cell-label");
-        field.setMinWidth(LABEL_WIDTH);
+        field.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        field.setMaxWidth(LABEL_WIDTH);
+        field.setWrapText(true);
         field.setPrefWidth(LABEL_WIDTH);
         Label text = new Label(value);
         text.getStyleClass().add("ficha-cell-value");
@@ -261,7 +265,9 @@ public final class FichaController extends BaseController implements RoutedScree
         }
         Label field = new Label(i18n.t(labelKey));
         field.getStyleClass().add("ficha-cell-label");
-        field.setMinWidth(LABEL_WIDTH);
+        field.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        field.setMaxWidth(LABEL_WIDTH);
+        field.setWrapText(true);
         field.setPrefWidth(LABEL_WIDTH);
 
         StringBuilder text = new StringBuilder("• ").append(items.get(0));
@@ -417,6 +423,9 @@ public final class FichaController extends BaseController implements RoutedScree
         stage.initModality(Modality.WINDOW_MODAL);
         stage.setTitle(i18n.t("ficha.videoFull"));
         stage.setScene(scene);
+        Ui.applyIcon(stage);
+        view.fitWidthProperty().bind(scene.widthProperty());
+        view.fitHeightProperty().bind(scene.heightProperty());
         stage.setFullScreenExitHint("");
         stage.setFullScreen(true);
         stage.setOnHidden(event -> {

@@ -750,3 +750,9 @@
 .shortcuts-scroll > .viewport {
     -fx-background-color: transparent;
 }
+
+/* --- Línea B --- */
+.dialog-text-scroll,
+.dialog-text-scroll > .viewport {
+    -fx-background-color: #1B2130;
+}

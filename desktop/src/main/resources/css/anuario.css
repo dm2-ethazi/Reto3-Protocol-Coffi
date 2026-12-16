@@ -1374,3 +1374,18 @@
     -fx-padding: 0 12 14 0;
     -fx-background-insets: 0;
 }
+
+/* --- Línea B --- */
+.anuario-table .table-cell {
+    -fx-wrap-text: true;
+}
+
+.ajustes-root .preview-panel {
+    -fx-min-width: 290;
+}
+
+.dialog-text-scroll,
+.dialog-text-scroll > .viewport {
+    -fx-background-color: #FBF7EC;
+    -fx-padding: 0;
+}

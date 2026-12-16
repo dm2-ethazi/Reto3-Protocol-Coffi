@@ -22,8 +22,8 @@
                 <Pane fx:id="crestSlot" minWidth="64" prefWidth="64" maxWidth="64"
                       minHeight="74" prefHeight="74" maxHeight="74"/>
                 <VBox spacing="2" HBox.hgrow="ALWAYS">
-                    <Label fx:id="titleLabel" styleClass="about-title" wrapText="true"/>
-                    <Label fx:id="subtitleLabel" styleClass="about-sub" wrapText="true"/>
+                    <Label fx:id="titleLabel" styleClass="about-title" wrapText="true" minHeight="-Infinity"/>
+                    <Label fx:id="subtitleLabel" styleClass="about-sub" wrapText="true" minHeight="-Infinity"/>
                 </VBox>
             </HBox>
         </VBox>
@@ -34,7 +34,7 @@
                 <padding>
                     <Insets top="22" right="32" bottom="18" left="32"/>
                 </padding>
-                <Label fx:id="introLabel" styleClass="about-tagline" wrapText="true"/>
+                <Label fx:id="introLabel" styleClass="about-tagline" wrapText="true" minHeight="-Infinity"/>
                 <Separator/>
                 <!-- Cada sección y cada tarjeta de teclas las monta el controlador. -->
                 <VBox fx:id="sections" spacing="18"/>
