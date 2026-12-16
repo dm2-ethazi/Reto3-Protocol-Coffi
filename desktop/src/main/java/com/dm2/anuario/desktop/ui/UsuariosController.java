@@ -3,6 +3,8 @@ package com.dm2.anuario.desktop.ui;
 import com.dm2.anuario.desktop.model.Usuario;
 import com.fasterxml.jackson.databind.JsonNode;
 import javafx.collections.FXCollections;
+import javafx.geometry.Pos;
+import javafx.scene.Scene;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -15,7 +17,15 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 
 import java.util.ArrayList;
@@ -25,6 +35,7 @@ import java.util.Optional;
 /** Gestión de usuarios (solo rol admin): alta, contraseña, rol, estado, token y borrado. */
 public final class UsuariosController extends BaseController implements RoutedScreen {
 
+    @FXML private Button backButton;
     @FXML private Label titleLabel;
     @FXML private Label hintLabel;
     @FXML private ListView<Usuario> usersList;
@@ -39,6 +50,8 @@ public final class UsuariosController extends BaseController implements RoutedSc
     @FXML
     /** Pinta textos, iconos y la fábrica de filas. */
     private void initialize() {
+        Ui.icon(backButton, "back");
+        Ui.tooltip(backButton, i18n, "tip.backAnuario");
         titleLabel.setText(i18n.t("usuarios.title"));
         hintLabel.setText(i18n.t("usuarios.hint"));
         newButton.setText(i18n.t("usuarios.new"));
@@ -51,6 +64,14 @@ public final class UsuariosController extends BaseController implements RoutedSc
         Ui.icon(tokenButton, "key");
         Ui.icon(deleteButton, "delete");
         applyCellFactory();
+    }
+
+    @FXML
+    /** Vuelve al anuario. */
+    private void goBack() {
+        if (nav != null) {
+            nav.show(Destination.ANUARIO);
+        }
     }
 
     @Override
@@ -151,7 +172,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
                 i18n.t("usuarios.passwordConfirmBody", usuario.nombre()))) {
             return;
         }
-        Optional<String> password = pedirPassword(i18n.t("usuarios.passwordHeader", usuario.nombre()));
+        Optional<String> password = pedirPassword(usuario.nombre());
         if (password.isEmpty()) {
             return;
         }
@@ -246,7 +267,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
             return;
         }
         if (!Ui.confirm(i18n, ventana(), i18n.t("usuarios.deleteHeader", usuario.nombre()),
-                i18n.t("usuarios.deleteBody"))) {
+                i18n.t("usuarios.deleteBody", usuario.nombre()))) {
             return;
         }
         Async.run(
@@ -293,19 +314,112 @@ public final class UsuariosController extends BaseController implements RoutedSc
         return dialogo.showAndWait();
     }
 
-    /** Pide una contraseña nueva en un diálogo. */
-    private Optional<String> pedirPassword(String cabecera) {
-        Dialog<String> dialogo = new Dialog<>();
-        dialogo.initOwner(ventana());
-        dialogo.setTitle(i18n.t("usuarios.password"));
-        dialogo.setHeaderText(cabecera);
+    /** Resultado del último diálogo de contraseña; null si se cancela. */
+    private String passwordResult;
+
+    /** Pide la contraseña nueva de un usuario en una ventana con el diseño de la app. */
+    private Optional<String> pedirPassword(String usuario) {
+        passwordResult = null;
+
+        Label title = new Label(i18n.t("usuarios.passwordIntro"));
+        title.getStyleClass().add("confirm-title");
+        title.setWrapText(true);
+        title.setMaxWidth(548);
+        HBox.setHgrow(title, Priority.ALWAYS);
+
+        HBox headerRow = new HBox(16, title, Svg.fit("/img/escudo.svg", 34, 40));
+        headerRow.setAlignment(Pos.CENTER_LEFT);
+        headerRow.setMaxWidth(Double.MAX_VALUE);
+        VBox headerPanel = new VBox(headerRow);
+        headerPanel.getStyleClass().add("confirm-header");
+
+        Label caption = new Label(i18n.t("usuarios.passwordHeader", usuario));
+        caption.setWrapText(true);
+        caption.setMaxWidth(548);
+        caption.getStyleClass().add("value");
+
         PasswordField campo = new PasswordField();
-        dialogo.getDialogPane().setContent(campo);
-        ButtonType guardar = new ButtonType(i18n.t("action.save"), ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancelar = new ButtonType(i18n.t("action.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
-        dialogo.getDialogPane().getButtonTypes().setAll(guardar, cancelar);
-        Ui.prepare(dialogo);
-        dialogo.setResultConverter(boton -> boton == guardar ? campo.getText() : null);
-        return dialogo.showAndWait();
+        campo.setPromptText(i18n.t("usuarios.passwordPrompt"));
+        campo.setMaxWidth(Double.MAX_VALUE);
+        Ui.accessible(campo, i18n.t("usuarios.passwordPrompt"));
+
+        Label error = new Label(i18n.t("usuarios.passwordRequired"));
+        error.getStyleClass().add("field-error");
+        error.setWrapText(true);
+        error.setVisible(false);
+        error.setManaged(false);
+        campo.textProperty().addListener((observable, old, value) -> {
+            if (!value.isBlank()) {
+                error.setVisible(false);
+                error.setManaged(false);
+            }
+        });
+
+        Button cancel = new Button(i18n.t("action.cancel"));
+        cancel.setOnAction(event -> {
+            passwordResult = null;
+            closeWindow(cancel);
+        });
+        Button accept = new Button(i18n.t("action.save"));
+        accept.getStyleClass().add("primary");
+        accept.setDefaultButton(true);
+        accept.setOnAction(event -> submitPassword(campo, error));
+        campo.setOnAction(event -> submitPassword(campo, error));
+
+        HBox buttons = new HBox(10, cancel, accept);
+        buttons.setAlignment(Pos.CENTER_RIGHT);
+
+        VBox body = new VBox(12, caption, campo, error, buttons);
+        body.getStyleClass().add("confirm-body");
+        VBox.setMargin(buttons, new javafx.geometry.Insets(6, 0, 0, 0));
+
+        BorderPane root = new BorderPane();
+        root.getStyleClass().add("confirm-root");
+        root.setTop(headerPanel);
+        root.setCenter(body);
+        root.setMinWidth(480);
+        root.setPrefWidth(480);
+
+        Scene scene = new Scene(root);
+        Theme.apply(scene, Theme.isDark() ? "dark" : "light");
+        scene.setFill(Color.web(Theme.isDark() ? "#1B2130" : "#FBF7EC"));
+        scene.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                passwordResult = null;
+                closeWindow(cancel);
+            }
+        });
+
+        Stage stage = new Stage();
+        if (ventana() != null) {
+            stage.initOwner(ventana());
+            stage.initModality(Modality.WINDOW_MODAL);
+        }
+        stage.setTitle(i18n.t("usuarios.password"));
+        stage.setScene(scene);
+        stage.setResizable(false);
+        stage.sizeToScene();
+        stage.setOnShown(event -> campo.requestFocus());
+        stage.showAndWait();
+        return Optional.ofNullable(passwordResult);
+    }
+
+    /** Acepta la contraseña solo si no está vacía; si lo está, avisa y deja el foco en el campo. */
+    private void submitPassword(PasswordField campo, Label error) {
+        if (campo.getText() == null || campo.getText().isBlank()) {
+            error.setVisible(true);
+            error.setManaged(true);
+            campo.requestFocus();
+            return;
+        }
+        passwordResult = campo.getText();
+        closeWindow(campo);
+    }
+
+    /** Cierra la ventana que contiene el nodo. */
+    private void closeWindow(javafx.scene.Node node) {
+        if (node.getScene() != null && node.getScene().getWindow() != null) {
+            node.getScene().getWindow().hide();
+        }
     }
 }

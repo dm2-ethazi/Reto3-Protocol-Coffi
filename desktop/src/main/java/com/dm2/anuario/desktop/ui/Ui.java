@@ -271,8 +271,8 @@ public final class Ui {
     private static void protectDialogButtons(DialogPane pane) {
         for (ButtonType type : pane.getButtonTypes()) {
             if (pane.lookupButton(type) instanceof ButtonBase button) {
-                // Un margen sobre el ancho preferido: con cirílico o chino el texto no se recorta.
-                button.setMinWidth(button.prefWidth(-1) + 12);
+                // Ancho mínimo = ancho que pide el texto: nunca se recorta, en ningún idioma.
+                button.setMinWidth(Region.USE_PREF_SIZE);
                 button.setWrapText(false);
                 if (type.getButtonData() == ButtonBar.ButtonData.OK_DONE
                         && !button.getStyleClass().contains("primary")) {
