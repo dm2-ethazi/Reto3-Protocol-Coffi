@@ -34,7 +34,7 @@ import java.util.List;
 import java.util.Optional;
 
 /** Gestión de usuarios (solo rol admin): alta, contraseña, rol, estado, token y borrado. */
-public final class UsuariosController extends BaseController implements RoutedScreen {
+public final class UsuariosController extends BaseController implements RoutedScreen, Refreshable {
 
     @FXML private Button backButton;
     @FXML private Label titleLabel;
@@ -65,6 +65,9 @@ public final class UsuariosController extends BaseController implements RoutedSc
         Ui.icon(tokenButton, "key");
         Ui.icon(deleteButton, "delete");
         applyCellFactory();
+        titleLabel.setLabelFor(usersList);
+        usersList.setAccessibleText(i18n.t("usuarios.title"));
+        usersList.setAccessibleHelp(i18n.t("usuarios.hint"));
     }
 
     @FXML
@@ -89,6 +92,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
                 super.updateItem(item, empty);
                 if (empty || item == null) {
                     setText(null);
+                    setAccessibleText("");
                 } else {
                     setWrapText(true);
                     setText(item.etiqueta(
@@ -96,15 +100,18 @@ public final class UsuariosController extends BaseController implements RoutedSc
                             i18n.t("usuarios.rolBasico"),
                             i18n.t("usuarios.activo"),
                             i18n.t("usuarios.inactivo")));
+                    setAccessibleText(getText());
                 }
             }
         });
     }
 
     @FXML
-    /** Recarga las cuentas desde GET /auth/users. */
-    private void refresh() {
-        statusLabel.setText(i18n.t("usuarios.loading"));
+    @Override
+    /** Recarga las cuentas desde GET /auth/users; también con F5. */
+    public void refresh() {
+        statusLabel.setGraphic(null);
+        status(i18n.t("usuarios.loading"));
         Async.run(api::usuarios, this::pintar, this::fallo);
     }
 
@@ -117,13 +124,20 @@ public final class UsuariosController extends BaseController implements RoutedSc
             }
         }
         usersList.setItems(FXCollections.observableArrayList(usuarios));
-        statusLabel.setText(i18n.t("usuarios.total", usuarios.size()));
+        status(i18n.t("usuarios.total", usuarios.size()));
     }
 
     /** Muestra el error al usuario sin tumbar la pantalla. */
     private void fallo(Throwable throwable) {
-        statusLabel.setText(i18n.t("usuarios.fail"));
+        statusLabel.setGraphic(Icons.of("error", 14));
+        status(i18n.t("usuarios.fail"));
         Ui.error(i18n, ventana(), throwable);
+    }
+
+    /** Texto de estado, anunciado al lector de pantalla. */
+    private void status(String text) {
+        statusLabel.setText(text);
+        A11y.announce(statusLabel, text);
     }
 
     /** Ventana de la pantalla para los diálogos. */
@@ -141,8 +155,8 @@ public final class UsuariosController extends BaseController implements RoutedSc
     }
 
     @FXML
-    /** Alta de un usuario con contraseña y rol. */
-    private void nuevo() {
+    /** Alta de un usuario con contraseña y rol; también con Ctrl+N. */
+    void nuevo() {
         Optional<Formulario> datos = pedirFormulario();
         if (datos.isEmpty()) {
             return;
@@ -303,17 +317,21 @@ public final class UsuariosController extends BaseController implements RoutedSc
         javafx.scene.layout.ColumnConstraints values = new javafx.scene.layout.ColumnConstraints();
         values.setHgrow(Priority.ALWAYS);
         grid.getColumnConstraints().setAll(labels, values);
-        grid.add(new Label(i18n.t("login.user")), 0, 0);
-        grid.add(usuario, 1, 0);
-        grid.add(new Label(i18n.t("login.password")), 0, 1);
-        grid.add(password, 1, 1);
-        grid.add(new Label(i18n.t("usuarios.role")), 0, 2);
-        grid.add(rol, 1, 2);
+        String[] keys = {"login.user", "login.password", "usuarios.role"};
+        javafx.scene.control.Control[] fields = {usuario, password, rol};
+        for (int row = 0; row < keys.length; row++) {
+            Label label = new Label(i18n.t(keys[row]));
+            label.setLabelFor(fields[row]);
+            grid.add(label, 0, row);
+            grid.add(fields[row], 1, row);
+        }
+        A11y.combo(rol, i18n.t("usuarios.role"));
         dialogo.getDialogPane().setContent(grid);
         ButtonType guardar = new ButtonType(i18n.t("action.save"), ButtonBar.ButtonData.OK_DONE);
         ButtonType cancelar = new ButtonType(i18n.t("action.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
         dialogo.getDialogPane().getButtonTypes().setAll(guardar, cancelar);
         Ui.prepare(dialogo);
+        dialogo.setOnShown(event -> javafx.application.Platform.runLater(usuario::requestFocus));
         dialogo.setResultConverter(boton -> boton == guardar
                 ? new Formulario(usuario.getText().trim(), password.getText(),
                         rol.getSelectionModel().getSelectedItem())
@@ -334,7 +352,9 @@ public final class UsuariosController extends BaseController implements RoutedSc
         title.setMaxWidth(548);
         HBox.setHgrow(title, Priority.ALWAYS);
 
-        HBox headerRow = new HBox(16, title, Svg.fit("/img/escudo.svg", 34, 40));
+        javafx.scene.layout.Pane crest = Svg.fit("/img/escudo.svg", 34, 40);
+        A11y.image(crest, i18n.t("a11y.crest"));
+        HBox headerRow = new HBox(16, title, crest);
         headerRow.setAlignment(Pos.CENTER_LEFT);
         headerRow.setMaxWidth(Double.MAX_VALUE);
         VBox headerPanel = new VBox(headerRow);
@@ -348,10 +368,12 @@ public final class UsuariosController extends BaseController implements RoutedSc
         PasswordField campo = new PasswordField();
         campo.setPromptText(i18n.t("usuarios.passwordPrompt"));
         campo.setMaxWidth(Double.MAX_VALUE);
+        caption.setLabelFor(campo);
         Ui.accessible(campo, i18n.t("usuarios.passwordPrompt"));
 
         Label error = new Label(i18n.t("usuarios.passwordRequired"));
         error.getStyleClass().add("field-error");
+        A11y.errorMark(error);
         error.setWrapText(true);
         error.setVisible(false);
         error.setManaged(false);
@@ -367,6 +389,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
             passwordResult = null;
             closeWindow(cancel);
         });
+        cancel.setCancelButton(true);
         Button accept = new Button(i18n.t("action.save"));
         accept.getStyleClass().add("primary");
         accept.setDefaultButton(true);
@@ -405,6 +428,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
         stage.setScene(scene);
         stage.setResizable(false);
         Ui.protectText(root);
+        A11y.apply(root);
         Ui.prepareStage(stage, 480, 0);
         stage.sizeToScene();
         stage.setOnShown(event -> campo.requestFocus());

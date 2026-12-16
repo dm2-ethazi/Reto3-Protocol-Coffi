@@ -20,7 +20,9 @@ public final class AcercaController extends BaseController {
     @FXML
     /** Pinta el icono y todos los textos del idioma activo. */
     private void initialize() {
-        crestSlot.getChildren().setAll(Ui.logo(62));
+        javafx.scene.image.ImageView logo = Ui.logo(62);
+        A11y.image(logo, i18n.t("a11y.appIcon"));
+        crestSlot.getChildren().setAll(logo);
         titleLabel.setText(i18n.t("action.about"));
         subtitleLabel.setText(i18n.t("app.brand"));
         taglineLabel.setText(i18n.t("about.tagline"));

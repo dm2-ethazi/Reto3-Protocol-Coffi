@@ -51,9 +51,10 @@ public final class InicioController extends BaseController {
         Ui.accessible(settingsButton, i18n.t("home.settings"));
         brandLabel.setText(i18n.t("login.brand"));
         brandSubLabel.setText(i18n.t("login.brandSub"));
-        userField.setAccessibleText(i18n.t("login.user"));
         passwordField.setAccessibleText(i18n.t("login.password"));
         passwordVisible.setAccessibleText(i18n.t("login.password"));
+        errorLabel.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
+        A11y.errorMark(errorLabel);
         loginButton.setAccessibleText(i18n.t("login.enter"));
         revealButton.setOnAction(event -> togglePassword());
         passwordField.setOnAction(event -> attemptLogin());
@@ -92,7 +93,9 @@ public final class InicioController extends BaseController {
 
     /** Coloca el icono de la aplicación en el panel verde. */
     private void paintCrest() {
-        crestSlot.getChildren().setAll(Ui.logo(146));
+        javafx.scene.image.ImageView logo = Ui.logo(146);
+        A11y.image(logo, i18n.t("a11y.appIcon"));
+        crestSlot.getChildren().setAll(logo);
     }
 
     /** Pinta el mapa antiguo tenue y lo reescala cuando cambia el tamaño de la ventana. */

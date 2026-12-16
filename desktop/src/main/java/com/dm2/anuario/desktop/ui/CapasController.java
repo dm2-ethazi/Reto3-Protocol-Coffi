@@ -6,6 +6,7 @@ import com.dm2.anuario.desktop.api.Json;
 import com.dm2.anuario.desktop.model.Character;
 import com.dm2.anuario.desktop.model.DocumentoXml;
 import com.fasterxml.jackson.databind.JsonNode;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -148,8 +149,14 @@ public final class CapasController extends BaseController implements RoutedScree
         queryBox.setValue("Q1");
         filling = false;
 
-        layerBox.setOnAction(event -> reload());
-        characterBox.setOnAction(event -> reload());
+        A11y.combo(layerBox, i18n.t("capas.layer"));
+        A11y.combo(characterBox, i18n.t("capas.character"));
+        A11y.combo(queryBox, i18n.t("capas.query"));
+        A11y.readOnly(documentArea, i18n.t("capas.document"));
+        A11y.readOnly(resultArea, i18n.t("capas.result"));
+
+        layerBox.setOnAction(event -> userReload());
+        characterBox.setOnAction(event -> userReload());
         searchField.setOnAction(event -> search());
         queryBox.setOnAction(event -> paintParams());
         resultTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
@@ -171,12 +178,56 @@ public final class CapasController extends BaseController implements RoutedScree
     }
 
     @Override
-    /** F5 recarga la pestaña visible. */
+    /** F5 recarga la pestaña visible; si se perderían cambios, pregunta antes. */
     public void refresh() {
         if (importTab.isSelected()) {
             importView.refresh();
         } else {
+            userReload();
+        }
+    }
+
+    /** ¿Se puede perder lo que hay en el formulario? Sin cambios, sí; con ellos se pregunta. */
+    boolean confirmDiscard() {
+        if (original == null || !formPane.isVisible() || changes().isEmpty()) {
+            return true;
+        }
+        return Ui.confirm(i18n, window(), i18n.t("capas.discard.header"),
+                i18n.t("capas.discard.body", documentSlug));
+    }
+
+    /** Recarga pedida por el usuario; si no quiere perder los cambios, se deshace la elección. */
+    @FXML
+    private void userReload() {
+        if (filling) {
+            return;
+        }
+        if (confirmDiscard()) {
             reload();
+            return;
+        }
+        Platform.runLater(() -> {
+            filling = true;
+            layerBox.setValue(documentLayer);
+            characterBox.getItems().stream().filter(item -> item.slug.equals(documentSlug))
+                    .findFirst().ifPresent(characterBox::setValue);
+            filling = false;
+        });
+    }
+
+    /** Ctrl+B: el buscador de documentos. */
+    void focusSearch() {
+        documentsTab.getTabPane().getSelectionModel().select(documentsTab);
+        Platform.runLater(() -> {
+            searchField.requestFocus();
+            searchField.selectAll();
+        });
+    }
+
+    /** Ctrl+Enter: ejecuta la consulta elegida si esa es la pestaña visible. */
+    void runSelectedQuery() {
+        if (!documentsTab.isSelected() && !importTab.isSelected() && !runButton.isDisabled()) {
+            runQuery();
         }
     }
 
@@ -191,6 +242,12 @@ public final class CapasController extends BaseController implements RoutedScree
     @FXML
     private void search() {
         String text = searchField.getText() == null ? "" : searchField.getText().trim();
+        if (!confirmDiscard()) {
+            return;
+        }
+        // Ya confirmado: lo que haya en el formulario no se vuelve a preguntar.
+        original = null;
+        showForm(false);
         if (text.isEmpty()) {
             characterBox.setValue(characterBox.getItems().get(0));
             return;
@@ -233,7 +290,6 @@ public final class CapasController extends BaseController implements RoutedScree
     }
 
     /** Pide el documento de la capa y el personaje elegidos. */
-    @FXML
     private void reload() {
         if (filling || layerBox.getValue() == null) {
             return;
@@ -466,6 +522,7 @@ public final class CapasController extends BaseController implements RoutedScree
                     area.setPrefRowCount(3);
                     area.setWrapText(true);
                     area.setPromptText(i18n.t("capas.param.valorHint"));
+                    area.setAccessibleHelp(area.getPromptText());
                     params.put(name, area::getText);
                     control = area;
                 }
@@ -480,7 +537,9 @@ public final class CapasController extends BaseController implements RoutedScree
             label.getStyleClass().add("field-label");
             label.setMinWidth(Region.USE_PREF_SIZE);
             label.setLabelFor(control);
-            control.setAccessibleText(label.getText());
+            if (control instanceof ComboBox<?> combo) {
+                A11y.combo(combo, label.getText());
+            }
             paramsBox.getChildren().add(new VBox(4, label, control));
         }
     }
@@ -518,7 +577,7 @@ public final class CapasController extends BaseController implements RoutedScree
             queryNotice.ok(i18n.t("capas.rows", id, body.path("total").asInt(body.path("filas").size())));
             compare(id, variables, current);
             if ("Q4".equals(id) || "Q6".equals(id)) {
-                reload();
+                userReload();
             }
         }, error -> {
             runButton.setDisable(false);
@@ -638,6 +697,7 @@ public final class CapasController extends BaseController implements RoutedScree
             private final Text text = new Text();
 
             {
+                setAccessibleText("");
                 text.getStyleClass().add("capas-cell");
                 text.wrappingWidthProperty().bind(column.widthProperty().subtract(18));
                 setPrefHeight(USE_COMPUTED_SIZE);
@@ -647,6 +707,7 @@ public final class CapasController extends BaseController implements RoutedScree
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
                 text.setText(empty ? "" : item);
+                setAccessibleText(empty ? "" : column.getText() + ": " + item);
                 setGraphic(empty ? null : text);
             }
         };

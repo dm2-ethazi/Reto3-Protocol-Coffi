@@ -5,6 +5,7 @@ import com.dm2.anuario.desktop.model.Character;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -94,19 +95,6 @@ public final class EditorController extends BaseController implements RoutedScre
         Ui.tooltip(saveButton, i18n, "tip.save");
         Ui.tooltip(cancelButton, i18n, "tip.cancel");
         Ui.accessible(saveButton, i18n.t("action.save") + " (Ctrl+S)");
-        Ui.accessible(nameField, i18n.t("editor.name"));
-        Ui.accessible(houseBox, i18n.t("editor.house"));
-        Ui.accessible(roleBox, i18n.t("editor.role"));
-        Ui.accessible(speciesBox, i18n.t("ficha.species"));
-        Ui.accessible(genderBox, i18n.t("ficha.gender"));
-        Ui.accessible(patronusBox, i18n.t("ficha.patronus"));
-        Ui.accessible(aliasField, i18n.t("ficha.alias"));
-        Ui.accessible(wandWoodField, i18n.t("editor.wandWood"));
-        Ui.accessible(wandCoreField, i18n.t("editor.wandCore"));
-        Ui.accessible(wandCmField, i18n.t("editor.wandCm"));
-        Ui.accessible(latField, i18n.t("editor.lat"));
-        Ui.accessible(lonField, i18n.t("editor.lon"));
-        Ui.accessible(placeField, i18n.t("editor.place"));
         // Icono delante de cada campo y ancho acotado: el formulario no se estira.
         FieldIcons.decorate(nameField, "person", 300);
         FieldIcons.decorate(houseBox, "home", 300);
@@ -125,8 +113,10 @@ public final class EditorController extends BaseController implements RoutedScre
         onlyNumbers(latField, true);
         onlyNumbers(lonField, true);
         errorLabel.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
+        A11y.errorMark(errorLabel);
         for (Label fieldError : List.of(nameError, roleError, speciesError, patronusError)) {
             fieldError.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
+            A11y.errorMark(fieldError);
         }
         houseBox.setConverter(new StringConverter<>() {
             /** Muestra «sin casa» cuando el campo está vacío. */
@@ -148,6 +138,30 @@ public final class EditorController extends BaseController implements RoutedScre
         preparePatronus();
         showError(null);
         loadHouses(null);
+        // Los cuadros de texto toman su nombre de la etiqueta; los desplegables añaden el valor.
+        A11y.combo(houseBox, i18n.t("editor.house"));
+        A11y.combo(roleBox, i18n.t("editor.role"));
+        A11y.combo(speciesBox, i18n.t("ficha.species"));
+        A11y.combo(genderBox, i18n.t("ficha.gender"));
+        A11y.combo(patronusBox, i18n.t("ficha.patronus"));
+    }
+
+    /** El foco empieza en el nombre, el primer campo del formulario. */
+    void focusInitial() {
+        nameField.requestFocus();
+    }
+
+    /** Lleva el foco al primer campo con aviso, que es lo que el lector de pantalla lee. */
+    private void focusFirstError() {
+        Node target = nameError.isVisible() ? nameField : roleError.isVisible() ? roleBox
+                : speciesError.isVisible() ? speciesBox : patronusError.isVisible() ? patronusBox : null;
+        nameField.setAccessibleHelp(nameError.isVisible() ? nameError.getText() : null);
+        roleBox.setAccessibleHelp(roleError.isVisible() ? roleError.getText() : null);
+        speciesBox.setAccessibleHelp(speciesError.isVisible() ? speciesError.getText() : null);
+        patronusBox.setAccessibleHelp(patronusError.isVisible() ? patronusError.getText() : null);
+        if (target != null) {
+            target.requestFocus();
+        }
     }
 
     /** Las tres cajas de números solo aceptan dígitos, separador decimal y, si toca, el signo. */
@@ -379,6 +393,7 @@ public final class EditorController extends BaseController implements RoutedScre
         String problem = validate();
         if (problem != null || hasFieldErrors()) {
             showError(problem);
+            focusFirstError();
             return;
         }
         Character draft = original == null ? new Character() : original.copy();

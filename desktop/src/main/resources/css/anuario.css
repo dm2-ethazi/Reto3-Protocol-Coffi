@@ -90,7 +90,7 @@
 /* Mismo cuerpo que los botones de la cabecera: «de Hogwarts» no queda más pequeño. */
 .app-brand-sub {
     -fx-font-size: 12.5px;
-    -fx-text-fill: #8A7B5C;
+    -fx-text-fill: #6B6252;
 }
 
 .api-chip {
@@ -271,7 +271,7 @@
 .date-picker .text-field {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
-    -fx-prompt-text-fill: #8C8474;
+    -fx-prompt-text-fill: #6B6252;
 }
 
 .date-picker .arrow-button {
@@ -790,7 +790,7 @@
 .home-card-action {
     -fx-font-size: 12.5px;
     -fx-font-weight: bold;
-    -fx-text-fill: #B08D57;
+    -fx-text-fill: #856538;
 }
 
 .home-settings {
@@ -814,7 +814,7 @@
 
 .home-version {
     -fx-font-size: 11px;
-    -fx-text-fill: #8C8474;
+    -fx-text-fill: #6B6252;
 }
 
 /* El acceso a ajustes comparte estilo en la portada y en la barra de estado. */
@@ -919,7 +919,7 @@
 .login-form-panel .password-field {
     -fx-background-color: #FFFFFF;
     -fx-text-fill: #1B1B1B;
-    -fx-prompt-text-fill: #8C8474;
+    -fx-prompt-text-fill: #6B6252;
     -fx-border-color: #D6C9AC;
     -fx-background-radius: 9;
     -fx-border-radius: 9;
@@ -1423,4 +1423,19 @@
 
 .report-toolbar {
     -fx-background-color: #F5EFE1;
+}
+
+/* --- C accesibilidad --- */
+/* Fila con el foco dentro de una tabla o lista (la usa a11y.css). */
+.root {
+    -a11y-row: #EFE6D2;
+    -a11y-row-selected: #DCCBA4;
+    -a11y-row-text: #1B1B1B;
+}
+
+/* Iconos de error: del mismo color que su texto. */
+.root .error-text .icon,
+.root .field-error .icon,
+.root .login-error .icon {
+    -fx-fill: #7F0909;
 }

@@ -76,15 +76,39 @@ final class InformeDialog {
         list.setAccessibleText(t(i, "pdf.list"));
         list.setPrefSize(530, 300);
         list.getStyleClass().add("report-list");
-        list.setCellFactory(view -> new CheckBoxListCell<>(checks::get, new StringConverter<Character>() {
+        StringConverter<Character> names = new StringConverter<>() {
             /** Distingue homónimos mediante la casa. */
             public String toString(Character c) { return c == null ? "" : c.nombre + " · " + i.house(c.casa); }
             /** La lista es de solo lectura. */
             public Character fromString(String value) { throw new UnsupportedOperationException(); }
-        }));
+        };
+        list.setCellFactory(view -> new CheckBoxListCell<>(checks::get, names) {
+            /** La celda dice el nombre, la casa y si está marcada. */
+            @Override
+            public void updateItem(Character item, boolean empty) {
+                super.updateItem(item, empty);
+                setAccessibleText(empty || item == null ? "" : names.toString(item) + ", "
+                        + i.t(checks.get(item).get() ? "a11y.checked" : "a11y.unchecked"));
+                if (getGraphic() instanceof CheckBox box) {
+                    box.setFocusTraversable(false);
+                    box.setAccessibleText(empty || item == null ? "" : names.toString(item));
+                }
+            }
+        });
+        list.setAccessibleHelp(i.t("a11y.reportListHelp"));
+        // Las casillas no reciben Tab: con la lista enfocada, Espacio marca la fila.
+        list.setOnKeyPressed(e -> {
+            Character row = list.getSelectionModel().getSelectedItem();
+            if (e.getCode() == javafx.scene.input.KeyCode.SPACE && row != null) {
+                checks.get(row).set(!checks.get(row).get());
+                list.refresh();
+                e.consume();
+            }
+        });
         var search = new TextField();
         search.setPromptText(t(i, "pdf.search"));
         search.setAccessibleText(search.getPromptText());
+        search.setAccessibleHelp(search.getPromptText());
         search.textProperty().addListener((o, old, value) -> {
             String q = value.strip().toLowerCase(Locale.ROOT);
             visible.setPredicate(c -> (c.nombre + " " + String.join(" ", c.alias)).toLowerCase(Locale.ROOT).contains(q));
@@ -97,6 +121,7 @@ final class InformeDialog {
         var patronus = shortcut(i.t("ficha.patronus"), checks, c -> InformePdf.patronus(c.patronus, i));
         pane.setContent(new VBox(10, search, new FlowPane(10, 6, house, patronus), list, new FlowPane(10, 6, all, none), count));
         Ui.prepare(dialog);
+        dialog.setOnShown(e -> Platform.runLater(search::requestFocus));
         if (dialog.showAndWait().orElse(null) == ok) preview(i, owner, api, List.copyOf(marked), false);
     }
 
@@ -156,7 +181,7 @@ final class InformeDialog {
         dialog.initOwner(owner);
         dialog.setTitle(i.t("report.title"));
         dialog.setHeaderText(t(i, "pdf.loading"));
-        var bar = new ProgressBar();
+        var bar = new ProgressBar(Theme.reduceMotion() ? 0 : ProgressBar.INDETERMINATE_PROGRESS);
         bar.setMaxWidth(Double.MAX_VALUE);
         bar.setAccessibleText(dialog.getHeaderText());
         dialog.getDialogPane().setContent(bar);

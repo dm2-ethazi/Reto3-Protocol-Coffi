@@ -60,6 +60,7 @@ public final class ViewLoader {
         try {
             Parent root = loader.load();
             Ui.protectText(root);
+            A11y.apply(root, loader.getNamespace());
             return new Loaded(root, loader.getController());
         } catch (IOException exception) {
             throw new IllegalStateException("No se puede cargar /fxml/" + fxmlName, exception);
