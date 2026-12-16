@@ -5,7 +5,7 @@
   name="informe_grupo" pageWidth="595" pageHeight="842" columnWidth="523"
   leftMargin="36" rightMargin="36" topMargin="30" bottomMargin="30" isSummaryWithPageHeaderAndFooter="true">
   <property name="net.sf.jasperreports.export.pdf.tagged" value="true"/>
-  <style name="base" isDefault="true" fontName="Alegreya Sans" pdfEncoding="Identity-H" isPdfEmbedded="true">
+  <style name="base" isDefault="true" fontName="Open Sans" pdfEncoding="Identity-H" isPdfEmbedded="true">
     <conditionalStyle>
       <conditionExpression><![CDATA["ja".equals($P{REPORT_LOCALE}.getLanguage()) || "zh".equals($P{REPORT_LOCALE}.getLanguage())]]></conditionExpression>
       <style fontName="Noto Sans SC"/>
@@ -76,27 +76,27 @@
   <columnHeader>
     <band height="27" splitType="Stretch">
       <textField>
-        <reportElement x="34" y="0" width="176" height="24" forecolor="#856538"></reportElement>
+        <reportElement x="34" y="0" width="142" height="24" forecolor="#856538"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
         <textFieldExpression><![CDATA[$P{col0}]]></textFieldExpression>
       </textField>
       <textField>
-        <reportElement x="181" y="0" width="261" height="24" forecolor="#856538"></reportElement>
+        <reportElement x="181" y="0" width="80" height="24" forecolor="#856538"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
         <textFieldExpression><![CDATA[$P{col1}]]></textFieldExpression>
       </textField>
       <textField>
-        <reportElement x="266" y="0" width="339" height="24" forecolor="#856538"></reportElement>
+        <reportElement x="266" y="0" width="89" height="24" forecolor="#856538"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
         <textFieldExpression><![CDATA[$P{col2}]]></textFieldExpression>
       </textField>
       <textField>
-        <reportElement x="344" y="0" width="418" height="24" forecolor="#856538"></reportElement>
+        <reportElement x="361" y="0" width="57" height="24" forecolor="#856538"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
         <textFieldExpression><![CDATA[$P{col3}]]></textFieldExpression>
       </textField>
       <textField>
-        <reportElement x="423" y="0" width="518" height="24" forecolor="#856538"></reportElement>
+        <reportElement x="423" y="0" width="95" height="24" forecolor="#856538"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
         <textFieldExpression><![CDATA[$P{col4}]]></textFieldExpression>
       </textField>
@@ -111,27 +111,27 @@
         <hyperlinkTooltipExpression>$F{alt}</hyperlinkTooltipExpression>
       </image>
       <textField textAdjust="StretchHeight">
-        <reportElement x="34" y="8" width="176" height="19" forecolor="#1B1B1B"></reportElement>
+        <reportElement x="34" y="8" width="142" height="19" forecolor="#1B1B1B"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Top"><font size="11" isBold="true"/></textElement>
         <textFieldExpression><![CDATA[$F{name}]]></textFieldExpression>
       </textField>
       <textField textAdjust="StretchHeight">
-        <reportElement x="181" y="8" width="261" height="19" forecolor="#1B1B1B"></reportElement>
+        <reportElement x="181" y="8" width="80" height="19" forecolor="#1B1B1B"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Top"><font size="11" isBold="false"/></textElement>
         <textFieldExpression><![CDATA[$F{house}]]></textFieldExpression>
       </textField>
       <textField textAdjust="StretchHeight">
-        <reportElement x="266" y="8" width="339" height="19" forecolor="#1B1B1B"></reportElement>
+        <reportElement x="266" y="8" width="89" height="19" forecolor="#1B1B1B"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Top"><font size="11" isBold="false"/></textElement>
         <textFieldExpression><![CDATA[$F{role}]]></textFieldExpression>
       </textField>
       <textField textAdjust="StretchHeight">
-        <reportElement x="344" y="8" width="418" height="19" forecolor="#1B1B1B"></reportElement>
+        <reportElement x="361" y="8" width="57" height="19" forecolor="#1B1B1B"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Top"><font size="11" isBold="false"/></textElement>
         <textFieldExpression><![CDATA[$F{species}]]></textFieldExpression>
       </textField>
       <textField textAdjust="StretchHeight">
-        <reportElement x="423" y="8" width="518" height="19" forecolor="#1B1B1B"></reportElement>
+        <reportElement x="423" y="8" width="95" height="19" forecolor="#1B1B1B"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Top"><font size="11" isBold="false"/></textElement>
         <textFieldExpression><![CDATA[$F{patronus}]]></textFieldExpression>
       </textField>

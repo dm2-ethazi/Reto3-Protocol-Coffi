@@ -5,24 +5,14 @@ import javafx.scene.text.Font;
 import java.io.InputStream;
 import java.util.List;
 
-/**
- * Tipografía de la aplicación: Alegreya Sans, incrustada en los recursos.
- *
- * <p>Las variantes se cargan desde {@code /fonts} al arrancar, así que la aplicación no depende de
- * las fuentes instaladas en el ordenador. La familia se define una sola vez en el CSS; si un
- * carácter no existe en la fuente (chino, japonés), JavaFX lo saca de las fuentes del sistema.</p>
- */
+/** Registra la tipografía incrustada de la interfaz. */
 public final class Fonts {
 
     /** Familia que usa el CSS; es el nombre interno de los ficheros cargados. */
-    public static final String FAMILY = "Alegreya Sans";
+    public static final String FAMILY = "Inter";
 
     /** Tamaño de referencia al registrar cada cara; el CSS fija el tamaño real. */
     private static final double REGISTER_SIZE = 14;
-
-    /** Variantes incrustadas: redonda, media, negrita y sus cursivas. */
-    private static final List<String> FACES =
-            List.of("Regular", "Medium", "Bold", "Italic", "BoldItalic");
 
     /** Hay fuentes cargadas: no se repite el trabajo. */
     private static boolean loaded;
@@ -37,8 +27,14 @@ public final class Fonts {
             return;
         }
         loaded = true;
-        for (String face : FACES) {
-            String path = "/fonts/AlegreyaSans-" + face + ".ttf";
+        register("/fonts/inter/Inter-", List.of("Regular", "Medium", "SemiBold", "Bold"));
+        register("/fonts/opensans/OpenSans-", List.of("Regular", "Italic", "SemiBold", "Bold"));
+    }
+
+    /** Registra cada variante y conserva la recuperación de JavaFX para glifos ausentes. */
+    private static void register(String prefix, List<String> faces) {
+        for (String face : faces) {
+            String path = prefix + face + ".ttf";
             try (InputStream stream = Fonts.class.getResourceAsStream(path)) {
                 if (stream != null) {
                     Font.loadFont(stream, REGISTER_SIZE);

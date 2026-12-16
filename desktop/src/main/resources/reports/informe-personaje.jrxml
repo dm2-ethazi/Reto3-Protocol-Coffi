@@ -5,7 +5,7 @@
   name="informe_personaje" pageWidth="595" pageHeight="842" columnWidth="523"
   leftMargin="36" rightMargin="36" topMargin="30" bottomMargin="30" isSummaryWithPageHeaderAndFooter="true">
   <property name="net.sf.jasperreports.export.pdf.tagged" value="true"/>
-  <style name="base" isDefault="true" fontName="Alegreya Sans" pdfEncoding="Identity-H" isPdfEmbedded="true">
+  <style name="base" isDefault="true" fontName="Open Sans" pdfEncoding="Identity-H" isPdfEmbedded="true">
     <conditionalStyle>
       <conditionExpression><![CDATA["ja".equals($P{REPORT_LOCALE}.getLanguage()) || "zh".equals($P{REPORT_LOCALE}.getLanguage())]]></conditionExpression>
       <style fontName="Noto Sans SC"/>
