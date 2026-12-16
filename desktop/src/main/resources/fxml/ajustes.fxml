@@ -27,24 +27,25 @@
     </fx:define>
 
     <top>
-        <VBox spacing="4">
+        <VBox spacing="4" maxWidth="1240" BorderPane.alignment="TOP_CENTER">
             <!-- Volver al anuario: arriba a la izquierda, con el icono de la casa. -->
             <HBox alignment="CENTER_LEFT" spacing="8">
                 <Button fx:id="backButton" text="%ajustes.back" onAction="#back"
                         styleClass="back-button"/>
             </HBox>
             <Region minHeight="10"/>
-            <Label fx:id="titleLabel" text="%ajustes.title" styleClass="page-title"/>
-            <Label fx:id="hintLabel" text="%ajustes.hint" styleClass="muted" wrapText="true"/>
+            <Label minWidth="-Infinity" fx:id="titleLabel" text="%ajustes.title" styleClass="page-title"/>
+            <Label fx:id="hintLabel" text="%ajustes.hint" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
             <Region minHeight="16"/>
         </VBox>
     </top>
 
     <center>
-        <HBox spacing="20" alignment="TOP_LEFT">
+        <HBox spacing="20" alignment="TOP_LEFT" maxWidth="1240" maxHeight="-Infinity"
+              BorderPane.alignment="TOP_CENTER">
 
             <!-- Columna izquierda: los ajustes, sin botón Guardar; se guardan al salir del campo. -->
-            <VBox styleClass="settings-card" spacing="12" prefWidth="380" minWidth="320" maxWidth="440">
+            <VBox styleClass="settings-card" spacing="12" prefWidth="380" minWidth="320" maxWidth="440" HBox.hgrow="ALWAYS">
                 <padding>
                     <Insets top="22" right="22" bottom="20" left="22"/>
                 </padding>
@@ -53,18 +54,18 @@
                             VBox.vgrow="ALWAYS">
                     <VBox spacing="16">
                         <VBox spacing="6">
-                            <Label fx:id="languageLabel" text="%ajustes.language" styleClass="field-label"
+                            <Label minWidth="-Infinity" fx:id="languageLabel" text="%ajustes.language" styleClass="field-label"
                                    labelFor="$languageBox"/>
                             <HBox spacing="6" alignment="CENTER_LEFT" styleClass="field-with-icon"
                                   maxWidth="Infinity">
-                                <Label fx:id="languageIcon" styleClass="field-icon"/>
+                                <Label minWidth="-Infinity" fx:id="languageIcon" styleClass="field-icon"/>
                                 <ComboBox fx:id="languageBox" maxWidth="Infinity"
                                           HBox.hgrow="ALWAYS" onAction="#languageChanged"/>
                             </HBox>
                         </VBox>
 
                         <VBox spacing="6">
-                            <Label fx:id="themeLabel" text="%ajustes.theme" styleClass="field-label"/>
+                            <Label minWidth="-Infinity" fx:id="themeLabel" text="%ajustes.theme" styleClass="field-label"/>
                             <HBox spacing="6" styleClass="segmented">
                                 <ToggleButton fx:id="lightButton" text="%theme.light" toggleGroup="$themeGroup"
                                               onAction="#themeChanged" maxWidth="Infinity" HBox.hgrow="ALWAYS"
@@ -77,21 +78,21 @@
 
                         <!-- Servidor: lo último que se toca y lo único que muestra un dato técnico. -->
                         <VBox spacing="6">
-                            <Label fx:id="serverLabel" text="%ajustes.server" styleClass="section-title"/>
-                            <Label fx:id="urlLabel" text="%ajustes.url" styleClass="field-label"
+                            <Label minWidth="-Infinity" fx:id="serverLabel" text="%ajustes.server" styleClass="section-title"/>
+                            <Label minWidth="-Infinity" fx:id="urlLabel" text="%ajustes.url" styleClass="field-label"
                                    labelFor="$urlField"/>
                             <HBox spacing="6" alignment="CENTER_LEFT" styleClass="field-with-icon"
                                   maxWidth="320">
-                                <Label fx:id="urlIcon" styleClass="field-icon"/>
+                                <Label minWidth="-Infinity" fx:id="urlIcon" styleClass="field-icon"/>
                                 <TextField fx:id="urlField" promptText="%ajustes.urlPrompt"
                                            HBox.hgrow="ALWAYS"/>
                             </HBox>
-                            <Label fx:id="tokenLabel" text="%ajustes.session" styleClass="field-label"
+                            <Label minWidth="-Infinity" fx:id="tokenLabel" text="%ajustes.session" styleClass="field-label"
                                    labelFor="$sessionLabel"/>
                             <HBox spacing="6" alignment="CENTER_LEFT" styleClass="field-with-icon"
                                   maxWidth="320">
-                                <Label fx:id="tokenIcon" styleClass="field-icon"/>
-                                <Label fx:id="sessionLabel" styleClass="value" wrapText="true"
+                                <Label minWidth="-Infinity" fx:id="tokenIcon" styleClass="field-icon"/>
+                                <Label fx:id="sessionLabel" styleClass="value" wrapText="true" minHeight="-Infinity"
                                        HBox.hgrow="ALWAYS"/>
                             </HBox>
                         </VBox>
@@ -111,7 +112,7 @@
                 <padding>
                     <Insets top="22" right="22" bottom="20" left="22"/>
                 </padding>
-                <Label fx:id="previewTitle" text="%ajustes.preview" styleClass="section-title"/>
+                <Label minWidth="-Infinity" fx:id="previewTitle" text="%ajustes.preview" styleClass="section-title"/>
 
                 <VBox styleClass="preview-card" spacing="0" maxWidth="Infinity"
                       VBox.vgrow="NEVER">
@@ -119,8 +120,8 @@
                         <padding>
                             <Insets top="14" right="16" bottom="14" left="16"/>
                         </padding>
-                        <Label text="%app.brand" styleClass="preview-brand" wrapText="true"/>
-                        <Label text="%app.brandSub" styleClass="preview-brand-sub" wrapText="true"/>
+                        <Label text="%app.brand" styleClass="preview-brand" wrapText="true" minHeight="-Infinity"/>
+                        <Label text="%app.brandSub" styleClass="preview-brand-sub" wrapText="true" minHeight="-Infinity"/>
                     </VBox>
 
                     <VBox styleClass="preview-body" spacing="0" maxWidth="Infinity">
@@ -129,37 +130,35 @@
                         </padding>
                         <HBox styleClass="preview-head-row" spacing="10" maxWidth="Infinity" alignment="CENTER_LEFT">
                             <Label fx:id="previewColName" styleClass="preview-col" alignment="CENTER_LEFT"
-                                   minWidth="0" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                            <Label fx:id="previewColHouse" styleClass="preview-col" minWidth="96" prefWidth="96" maxWidth="96"/>
-                            <Label fx:id="previewColRole" styleClass="preview-col" minWidth="84" prefWidth="84" maxWidth="84"/>
+                                   minWidth="0" wrapText="true" minHeight="-Infinity" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label fx:id="previewColHouse" styleClass="preview-col" minWidth="96" prefWidth="96" maxWidth="96" wrapText="true" minHeight="-Infinity"/>
+                            <Label fx:id="previewColRole" styleClass="preview-col" minWidth="84" prefWidth="84" maxWidth="84" wrapText="true" minHeight="-Infinity"/>
                         </HBox>
                         <HBox styleClass="preview-row" spacing="10" maxWidth="Infinity" alignment="CENTER_LEFT">
                             <Label fx:id="previewName1" text="Harry Potter" styleClass="preview-cell" alignment="CENTER_LEFT"
-                                   minWidth="0" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                   minWidth="0" wrapText="true" minHeight="-Infinity" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
                             <Label fx:id="previewHouse1" text="Gryffindor" styleClass="preview-cell" alignment="CENTER_LEFT"
-                                   minWidth="96" prefWidth="96" maxWidth="96"/>
-                            <Label fx:id="previewRole1" styleClass="preview-cell" alignment="CENTER_LEFT" minWidth="84" prefWidth="84" maxWidth="84"/>
+                                   minWidth="96" prefWidth="96" maxWidth="96" wrapText="true" minHeight="-Infinity"/>
+                            <Label fx:id="previewRole1" styleClass="preview-cell" alignment="CENTER_LEFT" minWidth="84" prefWidth="84" maxWidth="84" wrapText="true" minHeight="-Infinity"/>
                         </HBox>
                         <HBox styleClass="preview-row preview-row-alt" spacing="10" maxWidth="Infinity" alignment="CENTER_LEFT">
                             <Label fx:id="previewName2" text="Hermione Granger" styleClass="preview-cell" alignment="CENTER_LEFT"
-                                   minWidth="0" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                   minWidth="0" wrapText="true" minHeight="-Infinity" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
                             <Label fx:id="previewHouse2" text="Gryffindor" styleClass="preview-cell" alignment="CENTER_LEFT"
-                                   minWidth="96" prefWidth="96" maxWidth="96"/>
-                            <Label fx:id="previewRole2" styleClass="preview-cell" alignment="CENTER_LEFT" minWidth="84" prefWidth="84" maxWidth="84"/>
+                                   minWidth="96" prefWidth="96" maxWidth="96" wrapText="true" minHeight="-Infinity"/>
+                            <Label fx:id="previewRole2" styleClass="preview-cell" alignment="CENTER_LEFT" minWidth="84" prefWidth="84" maxWidth="84" wrapText="true" minHeight="-Infinity"/>
                         </HBox>
                         <HBox styleClass="preview-row" spacing="10" maxWidth="Infinity" alignment="CENTER_LEFT">
                             <Label fx:id="previewName3" text="Draco Malfoy" styleClass="preview-cell" alignment="CENTER_LEFT"
-                                   minWidth="0" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                                   minWidth="0" wrapText="true" minHeight="-Infinity" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
                             <Label fx:id="previewHouse3" text="Slytherin" styleClass="preview-cell" alignment="CENTER_LEFT"
-                                   minWidth="96" prefWidth="96" maxWidth="96"/>
-                            <Label fx:id="previewRole3" styleClass="preview-cell" alignment="CENTER_LEFT" minWidth="84" prefWidth="84" maxWidth="84"/>
+                                   minWidth="96" prefWidth="96" maxWidth="96" wrapText="true" minHeight="-Infinity"/>
+                            <Label fx:id="previewRole3" styleClass="preview-cell" alignment="CENTER_LEFT" minWidth="84" prefWidth="84" maxWidth="84" wrapText="true" minHeight="-Infinity"/>
                         </HBox>
                     </VBox>
                 </VBox>
 
-                <!-- La pista queda pegada abajo: la tarjeta no se estira y la columna no se descoloca. -->
-                <Region VBox.vgrow="ALWAYS" minHeight="0"/>
-                <Label fx:id="previewHint" text="%ajustes.previewHint" styleClass="muted" wrapText="true"/>
+                <Label fx:id="previewHint" text="%ajustes.previewHint" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
             </VBox>
         </HBox>
     </center>

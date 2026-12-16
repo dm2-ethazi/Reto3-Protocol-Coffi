@@ -38,31 +38,31 @@
                            accessibleText="%ficha.portraitA11y"/>
                 <!-- Sin retrato el marco se queda y dentro se explica que no hay. -->
                 <Label fx:id="portraitEmpty" text="%ficha.noPortrait" styleClass="portrait-empty-text"
-                       wrapText="true" textAlignment="CENTER" maxWidth="140"/>
+                       wrapText="true" minHeight="-Infinity" textAlignment="CENTER" maxWidth="140"/>
             </StackPane>
             <VBox spacing="8" HBox.hgrow="ALWAYS">
-                <Label fx:id="nameLabel" styleClass="ficha-name" wrapText="true"/>
+                <Label fx:id="nameLabel" styleClass="ficha-name" wrapText="true" minHeight="-Infinity"/>
                 <HBox spacing="10" alignment="CENTER_LEFT">
-                    <Label fx:id="houseLabel" styleClass="house-tag"/>
+                    <Label minWidth="-Infinity" fx:id="houseLabel" styleClass="house-tag"/>
                 </HBox>
-                <Label fx:id="roleLabel" styleClass="ficha-role"/>
+                <Label minWidth="-Infinity" fx:id="roleLabel" styleClass="ficha-role"/>
             </VBox>
         </HBox>
 
-        <!-- Datos en tabla y hueco de vídeo, siempre con el mismo tamaño. -->
+        <!-- Datos y vídeo: cada columna gana espacio al ampliar la ventana. -->
         <HBox spacing="18" alignment="TOP_LEFT">
             <VBox spacing="8" HBox.hgrow="ALWAYS">
-                <Label text="%ficha.data" styleClass="section-title"/>
+                <Label minWidth="-Infinity" text="%ficha.data" styleClass="section-title"/>
                 <VBox fx:id="dataTable" styleClass="ficha-table"/>
             </VBox>
-            <VBox spacing="8" prefWidth="320" minWidth="320" maxWidth="320">
-                <Label text="%ficha.video" styleClass="section-title"/>
+            <VBox spacing="8" prefWidth="360" minWidth="280" maxWidth="560" HBox.hgrow="ALWAYS">
+                <Label minWidth="-Infinity" text="%ficha.video" styleClass="section-title"/>
                 <StackPane fx:id="videoSlot" styleClass="video-slot"
                            prefWidth="320" prefHeight="200" minHeight="200" maxHeight="200">
                     <VBox fx:id="videoEmpty" alignment="CENTER" spacing="10" styleClass="video-empty">
-                        <Label fx:id="videoEmptyIcon" styleClass="video-empty-icon"/>
+                        <Label minWidth="-Infinity" fx:id="videoEmptyIcon" styleClass="video-empty-icon"/>
                         <Label fx:id="videoEmptyLabel" text="%ficha.noVideo" styleClass="video-empty-text"
-                               wrapText="true" textAlignment="CENTER" maxWidth="260"/>
+                               wrapText="true" minHeight="-Infinity" textAlignment="CENTER" maxWidth="260"/>
                     </VBox>
                     <StackPane fx:id="videoPlayer" visible="false" managed="false">
                         <MediaView fx:id="videoView" fitWidth="320" fitHeight="200" preserveRatio="true"/>
@@ -80,7 +80,7 @@
 
         <!-- Reseña: solo se edita el texto, con su propio botón. -->
         <HBox spacing="8" alignment="CENTER_LEFT">
-            <Label text="%ficha.review" styleClass="section-title"/>
+            <Label minWidth="-Infinity" text="%ficha.review" styleClass="section-title"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Button fx:id="reviewButton" text="%ficha.editReview" onAction="#editReview"/>
         </HBox>
