@@ -19,6 +19,7 @@ from app.models.importacion import InformeImportacion, LoteImportacion
 from app.models.personaje import FichaFuente
 from app.repositories.conexion import Conexion
 from app.repositories.postgres import RepositorioPostgres
+from app.repositories.xml_documento import limpiar_lista, limpiar_texto
 from app.services.media import ServicioMedios
 from app.services.normalizador import Normalizador
 from app.services.potterdb import ImportadorPotterDb
@@ -85,8 +86,10 @@ class ServicioImportacion:
         lote: LoteImportacion,
         import_id: UUID,
         repo: RepositorioPostgres,
+        *,
+        estado: str = "ok",
     ) -> None:
-        """Escribe las fichas respetando las marcas y cierra el informe de la importación."""
+        """Escribe las fichas respetando las marcas y deja los contadores en el informe."""
 
         inicio = time.perf_counter()
         altas = actualizaciones = conservados = lapidas = retratos = 0
@@ -116,7 +119,7 @@ class ServicioImportacion:
             descartes=lote.descartes,
             lapidas=lapidas,
             duracion_ms=duracion_ms,
-            estado="ok",
+            estado=estado,
         )
         logger.info(
             "potterdb_consolidado",
@@ -181,7 +184,7 @@ class ServicioImportacion:
         documento que falte lo lista verify y lo crea reconcile (#15).
         """
 
-        informe = {"alta": 0, "actualizacion": 0, "sin_cambios": 0, "errores": 0}
+        informe = {"alta": 0, "actualizacion": 0, "sin_cambios": 0, "errores": 0, "conservados": 0}
         if self._xml is None:
             return informe
         for slug, potterdb_id in lote.consolidados:
@@ -191,7 +194,15 @@ class ServicioImportacion:
             try:
                 fila = repo.detalle(slug)
                 resultado = self._xml.cargar_narrativa(
-                    narrativa.model_copy(update={"slug": slug, "casa": fila.casa})
+                    # Claves copiadas de la fila, que ya respeta las marcas (§4.4).
+                    narrativa.model_copy(
+                        update={
+                            "slug": slug,
+                            "casa": fila.casa,
+                            "nombre": limpiar_texto(fila.nombre) or slug,
+                            "alias": limpiar_lista(fila.alias),
+                        }
+                    )
                 )
                 if resultado.vivo is False or fila.vivo is False:
                     repo.actualizar_vivo(slug, resultado.vivo)
@@ -204,6 +215,7 @@ class ServicioImportacion:
                 informe["errores"] += 1
                 continue
             informe[resultado.accion] += 1
+            informe["conservados"] += len(resultado.conservados_por_edicion)
         logger.info("xml_narrativa_importacion", extra=informe)
         return informe
 
@@ -235,19 +247,31 @@ def ejecutar_importacion(
     try:
         try:
             lote = servicio.descargar(import_id)
-            servicio.consolidar(lote, import_id, repo)
+            # Con BaseX la pasada sigue `en_curso` hasta escribir los documentos: así el
+            # informe `ok` ya trae los conservados de los dos almacenes.
+            servicio.consolidar(
+                lote, import_id, repo, estado="en_curso" if servicio.con_xml else "ok"
+            )
             conexion.commit()
         except Exception as exc:
             _marcar_error(repo, conexion, import_id, exc)
             raise
-        servicio.confirmar()
-        if servicio.con_xml:
-            try:
-                servicio.cargar_narrativa(lote, repo)
+        conservados_xml = 0
+        try:
+            servicio.confirmar()
+            if servicio.con_xml:
+                try:
+                    conservados_xml = servicio.cargar_narrativa(lote, repo)["conservados"]
+                    conexion.commit()
+                except Exception:
+                    conexion.rollback()
+                    logger.exception(
+                        "xml_narrativa_importacion", extra={"import_id": str(import_id)}
+                    )
+        finally:
+            if servicio.con_xml:
+                repo.finalizar_importacion(import_id, conservados_xml=conservados_xml)
                 conexion.commit()
-            except Exception:
-                conexion.rollback()
-                logger.exception("xml_narrativa_importacion", extra={"import_id": str(import_id)})
         return repo.importacion(import_id)
     finally:
         servicio.cerrar()

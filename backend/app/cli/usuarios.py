@@ -60,9 +60,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if len(password) < MIN_PASSWORD:
             print(f"La contraseña debe tener al menos {MIN_PASSWORD} caracteres")
             return 1
-        creado = servicio.crear(
-            UsuarioNuevo(usuario=args.crear, password=password, rol=args.rol)
-        )
+        creado = servicio.crear(UsuarioNuevo(usuario=args.crear, password=password, rol=args.rol))
         conexion.commit()
         print(f"Usuario creado: {creado.usuario} ({creado.rol})")
         print(f"Token fijo: {creado.token}")

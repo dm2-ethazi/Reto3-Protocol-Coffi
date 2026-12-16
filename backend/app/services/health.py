@@ -62,9 +62,7 @@ def _json(settings: Settings) -> LayerHealth:
     """Evidencia cruda de PotterDB (#8): sin páginas guardadas no hay capa JSON."""
 
     if not settings.potterdb_dir.is_dir() or not any(settings.potterdb_dir.glob("*.json")):
-        return LayerHealth(
-            estado="not_configured", detalle="Sin evidencia de PotterDB importada"
-        )
+        return LayerHealth(estado="not_configured", detalle="Sin evidencia de PotterDB importada")
     return LayerHealth(estado="ok")
 
 
@@ -72,9 +70,7 @@ def _binaria(settings: Settings) -> LayerHealth:
     """Capa de medios (#14): ffmpeg/ffprobe instalados y data/media escribible."""
 
     if shutil.which(settings.ffprobe_bin) is None or shutil.which(settings.ffmpeg_bin) is None:
-        return LayerHealth(
-            estado="not_configured", detalle="ffmpeg/ffprobe no están instalados"
-        )
+        return LayerHealth(estado="not_configured", detalle="ffmpeg/ffprobe no están instalados")
     try:
         settings.media_dir.mkdir(parents=True, exist_ok=True)
         sonda = settings.media_dir / f".health-{os.getpid()}"

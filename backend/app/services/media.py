@@ -93,16 +93,12 @@ def _sondear(ffprobe: str, ruta: Path) -> dict[str, Any]:
         raise _HerramientaError("ffprobe devolvió un JSON inesperado")
     crudo_pistas = datos.get("streams", [])
     pistas = (
-        [p for p in crudo_pistas if isinstance(p, dict)]
-        if isinstance(crudo_pistas, list)
-        else []
+        [p for p in crudo_pistas if isinstance(p, dict)] if isinstance(crudo_pistas, list) else []
     )
     video = next((p for p in pistas if p.get("codec_type") == "video"), None)
     crudo_formato = datos.get("format")
     formato: dict[str, Any] = crudo_formato if isinstance(crudo_formato, dict) else {}
-    duracion = _numero(video.get("duration") if video else None) or _numero(
-        formato.get("duration")
-    )
+    duracion = _numero(video.get("duration") if video else None) or _numero(formato.get("duration"))
     return {
         "codec": video.get("codec_name") if video else None,
         "ancho": int(video.get("width") or 0) if video else 0,
@@ -294,9 +290,7 @@ class ServicioMedios:
             codec=_CODEC_VIDEO,
             bitrate=bitrate,
         )
-        self._repo.actualizar_referencias(
-            slug, video_ref=ruta_video, video_duracion_s=duracion
-        )
+        self._repo.actualizar_referencias(slug, video_ref=ruta_video, video_duracion_s=duracion)
         logger.info(
             "video_guardado",
             extra={"slug": slug, "duracion_s": duracion, "bytes": bytes_final},
@@ -479,8 +473,7 @@ class ServicioMedios:
         if info["ancho"] > maximo or info["alto"] > maximo:
             escala = [
                 "-vf",
-                f"scale='min({maximo},iw)':'min({maximo},ih)':"
-                "force_original_aspect_ratio=decrease",
+                f"scale='min({maximo},iw)':'min({maximo},ih)':force_original_aspect_ratio=decrease",
             ]
         resultado = self._ejecutar(
             [

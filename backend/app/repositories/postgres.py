@@ -26,7 +26,7 @@ from app.core.errors import (
 )
 from app.core.limpieza import variantes_rol
 from app.models.csv import FichaCsv
-from app.models.importacion import InformeImportacion
+from app.models.importacion import ConservadosPorAlmacen, InformeImportacion
 from app.models.persistencia import IdentidadFila
 from app.models.personaje import (
     CampoEditado,
@@ -194,13 +194,20 @@ _Q5 = (
 )
 
 _LISTAR_BASE: Final[str] = (
-    f"SELECT {_COLUMNAS} FROM personaje p"
-    " WHERE p.borrado_en IS NULL AND f_nombre_propio(p.nombre)"
+    f"SELECT {_COLUMNAS} FROM personaje p WHERE p.borrado_en IS NULL AND f_nombre_propio(p.nombre)"
 )
 
 _DETALLE: Final[str] = (
     f"SELECT {_COLUMNAS} FROM personaje p WHERE p.slug = %s AND p.borrado_en IS NULL"
 )
+
+_FILA_CAPA: Final[str] = f"SELECT {_COLUMNAS} FROM personaje p WHERE p.slug = %s"
+
+_PAGINA_FILAS: Final[str] = (
+    f"SELECT {_COLUMNAS} FROM personaje p ORDER BY p.slug LIMIT %s OFFSET %s"
+)
+
+_CONTAR_FILAS: Final[str] = "SELECT count(*) AS total FROM personaje"
 
 _CASAS: Final[str] = (
     "SELECT c.nombre, count(p.id) AS personajes"
@@ -416,18 +423,37 @@ _CASA_EXISTE: Final[str] = "SELECT 1 AS existe FROM casa WHERE nombre = %s"
 _CERRAR_IMPORTACION: Final[str] = (
     "UPDATE importacion SET terminada_en = now(), paginas = %(paginas)s,"
     " altas = %(altas)s, actualizaciones = %(actualizaciones)s,"
-    " conservados_por_edicion = %(conservados)s, descartes = %(descartes)s,"
+    " conservados_por_edicion = %(conservados)s,"
+    " conservados_relational = %(conservados)s, conservados_xml = 0,"
+    " descartes = %(descartes)s,"
     " lapsus = %(lapidas)s, duracion_ms = %(duracion_ms)s, estado = %(estado)s,"
     " error = NULL"
     " WHERE id = %(id)s"
 )
 
-# Informe de GET /imports/{id} (§3): los contadores que dejó la última pasada.
-_IMPORTACION: Final[str] = (
-    "SELECT id, iniciada_en, terminada_en, paginas, altas, actualizaciones,"
-    " conservados_por_edicion, descartes, lapsus, duracion_ms, estado, error"
-    " FROM importacion WHERE id = %s"
+# Cierre tras el paso de BaseX: suma lo que ha conservado la marca del documento.
+_FINALIZAR_IMPORTACION: Final[str] = (
+    "UPDATE importacion SET conservados_xml = %(xml)s,"
+    " conservados_por_edicion = conservados_por_edicion + %(xml)s,"
+    " estado = 'ok', terminada_en = now()"
+    " WHERE id = %(id)s AND estado = 'en_curso'"
 )
+
+_COLUMNAS_IMPORTACION: Final[str] = (
+    "id, iniciada_en, terminada_en, paginas, altas, actualizaciones,"
+    " conservados_por_edicion, conservados_relational, conservados_xml,"
+    " descartes, lapsus, duracion_ms, estado, error"
+)
+
+_LISTAR_IMPORTACIONES: Final[str] = (
+    f"SELECT {_COLUMNAS_IMPORTACION} FROM importacion"
+    " ORDER BY iniciada_en DESC, id LIMIT %s OFFSET %s"
+)
+
+_CONTAR_IMPORTACIONES: Final[str] = "SELECT count(*) AS total FROM importacion"
+
+# Informe de GET /imports/{id} (§3): los contadores que dejó la última pasada.
+_IMPORTACION: Final[str] = f"SELECT {_COLUMNAS_IMPORTACION} FROM importacion WHERE id = %s"
 
 # Solo se cierra la que estaba en curso: no se pisa un informe ya terminado. El código
 # de error viaja al informe de GET /imports/{id} sin mensajes con secretos del driver.
@@ -523,6 +549,33 @@ def _marcas_json(
         [marca.model_dump(mode="json", exclude_none=True) for marca in marcas],
         ensure_ascii=False,
     )
+
+
+def _asignaciones_fuente(valores: Mapping[str, Any]) -> tuple[list[str], dict[str, Any]]:
+    """`SET` de columnas de fuente; las claves vienen siempre de `CAMPOS_FUENTE`."""
+
+    asignaciones: list[str] = []
+    parametros: dict[str, Any] = {}
+    for campo, valor in valores.items():
+        if campo == "varita":
+            asignaciones.append(
+                "varita = CASE WHEN %(varita_madera)s::text IS NULL"
+                " AND %(varita_nucleo)s::text IS NULL"
+                " AND %(varita_longitud)s::numeric IS NULL THEN NULL"
+                " ELSE ROW(%(varita_madera)s::varchar, %(varita_nucleo)s::varchar,"
+                " %(varita_longitud)s::numeric)::tipo_varita END"
+            )
+            varita = None if valor is None else Varita.model_validate(valor)
+            parametros["varita_madera"] = varita.madera if varita else None
+            parametros["varita_nucleo"] = varita.nucleo if varita else None
+            parametros["varita_longitud"] = varita.longitud_cm if varita else None
+        elif campo == "alias":
+            asignaciones.append("alias = %(alias)s::text[]")
+            parametros["alias"] = valor
+        else:
+            asignaciones.append(f"{campo} = %({campo})s")
+            parametros[campo] = valor
+    return asignaciones, parametros
 
 
 def _campos_editados(fila: Mapping[str, Any] | None) -> tuple[str, ...]:
@@ -675,6 +728,10 @@ def a_informe(fila: Mapping[str, Any]) -> InformeImportacion:
         altas=int(fila.get("altas") or 0),
         actualizaciones=int(fila.get("actualizaciones") or 0),
         conservados_por_edicion=int(fila.get("conservados_por_edicion") or 0),
+        conservados_por_almacen=ConservadosPorAlmacen(
+            relational=int(fila.get("conservados_relational") or 0),
+            xml=int(fila.get("conservados_xml") or 0),
+        ),
         descartes=int(fila.get("descartes") or 0),
         lapidas=int(fila.get("lapsus") or 0),
         duracion_ms=fila.get("duracion_ms"),
@@ -888,32 +945,9 @@ class RepositorioPostgres:
         if not enviados:
             return actual
 
-        asignaciones: list[str] = []
-        parametros: dict[str, Any] = {"slug": slug}
-        nuevos: list[str] = []
-        for campo in CAMPOS_FUENTE:
-            if campo not in enviados:
-                continue
-            valor = enviados[campo]
-            if campo == "varita":
-                asignaciones.append(
-                    "varita = CASE WHEN %(varita_madera)s::text IS NULL"
-                    " AND %(varita_nucleo)s::text IS NULL"
-                    " AND %(varita_longitud)s::numeric IS NULL THEN NULL"
-                    " ELSE ROW(%(varita_madera)s::varchar, %(varita_nucleo)s::varchar,"
-                    " %(varita_longitud)s::numeric)::tipo_varita END"
-                )
-                varita = None if valor is None else Varita.model_validate(valor)
-                parametros["varita_madera"] = varita.madera if varita else None
-                parametros["varita_nucleo"] = varita.nucleo if varita else None
-                parametros["varita_longitud"] = varita.longitud_cm if varita else None
-            elif campo == "alias":
-                asignaciones.append("alias = %(alias)s::text[]")
-                parametros["alias"] = valor
-            else:
-                asignaciones.append(f"{campo} = %({campo})s")
-                parametros[campo] = valor
-            nuevos.append(campo)
+        nuevos = [campo for campo in CAMPOS_FUENTE if campo in enviados]
+        asignaciones, parametros = _asignaciones_fuente({c: enviados[c] for c in nuevos})
+        parametros["slug"] = slug
 
         # Campos operativos: no son de fuente, así que se escriben sin marca. La fuente
         # nunca los pisa (`COALESCE(EXCLUDED.rol, p.rol)`), y el PATCH los admite con las
@@ -948,6 +982,46 @@ class RepositorioPostgres:
         if fila is None:
             raise CharacterNotFoundError(f"No hay personaje con slug «{slug}»")
         return a_personaje(fila)
+
+    def restaurar(self, slug: str, fuente: FichaFuente, campos: Sequence[str]) -> Personaje:
+        """Escribe el valor de la fuente y retira la marca de esos campos (§4.2.2)."""
+
+        actual = self.detalle(slug)
+        origen = fuente.model_dump()
+        elegidos = [campo for campo in CAMPOS_FUENTE if campo in campos]
+        if not elegidos:
+            return actual
+        asignaciones, parametros = _asignaciones_fuente({c: origen[c] for c in elegidos})
+        restantes = [marca for marca in actual.campos_editados if marca.campo not in elegidos]
+        parametros["slug"] = slug
+        parametros["campos_editados"] = _marcas_json(restantes, [], None)
+        asignaciones.append("campos_editados = %(campos_editados)s::jsonb")
+        fila = self._fila(
+            "UPDATE personaje AS p SET " + ", ".join(asignaciones) + ", actualizado_en = now()"
+            " WHERE p.slug = %(slug)s AND p.borrado_en IS NULL"
+            " RETURNING " + _COLUMNAS,
+            parametros,
+        )
+        if fila is None:
+            raise CharacterNotFoundError(f"No hay personaje con slug «{slug}»")
+        return a_personaje(fila)
+
+    def fila_personaje(self, slug: str) -> Personaje | None:
+        """Fila tal cual, lápidas incluidas: la vista de la capa relational y del CSV."""
+
+        fila = self._fila(_FILA_CAPA, [slug])
+        return None if fila is None else a_personaje(fila)
+
+    def pagina_filas(self, *, limite: int, desde: int) -> list[Personaje]:
+        """Filas de la tabla personaje por slug, lápidas incluidas."""
+
+        return [a_personaje(fila) for fila in self._filas(_PAGINA_FILAS, [limite, desde])]
+
+    def contar_filas(self) -> int:
+        """Número de filas de la tabla personaje, lápidas incluidas."""
+
+        fila = self._fila(_CONTAR_FILAS)
+        return 0 if fila is None else int(fila["total"])
 
     def crear(self, datos: PersonajeNuevo, *, autor: str | None = None) -> Personaje:
         """Alta de §4.3: devuelve la ficha creada o SLUG_ALREADY_EXISTS.
@@ -1263,6 +1337,22 @@ class RepositorioPostgres:
                 "estado": estado,
             },
         )
+
+    def finalizar_importacion(self, import_id: UUID, *, conservados_xml: int) -> None:
+        """Da por terminada la pasada una vez escrito BaseX (§4.2.2 paso 6)."""
+
+        self._ejecutar(_FINALIZAR_IMPORTACION, {"id": import_id, "xml": conservados_xml})
+
+    def importaciones(self, *, limite: int, desde: int) -> list[InformeImportacion]:
+        """Informes de la más reciente a la más antigua."""
+
+        return [a_informe(f) for f in self._filas(_LISTAR_IMPORTACIONES, [limite, desde])]
+
+    def contar_importaciones(self) -> int:
+        """Total de importaciones registradas."""
+
+        fila = self._fila(_CONTAR_IMPORTACIONES)
+        return 0 if fila is None else int(fila["total"])
 
     def marcar_error(self, import_id: UUID, error: str = "INTERNAL_ERROR") -> None:
         """Deja en `error` el código estable de una importación que no se cerró (§3)."""

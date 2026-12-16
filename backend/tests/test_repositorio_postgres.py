@@ -805,6 +805,14 @@ def test_integracion_alta_detalle_y_listado(repo: RepositorioPostgres) -> None:
     assert gryffindor.personajes == 1
 
 
+def test_integracion_busqueda_por_nombre_y_alias(repo: RepositorioPostgres) -> None:
+    repo.upsert(ficha(alias=["The Boy Who Lived"]))
+
+    for texto in ("harry", "boy who"):
+        assert [p.slug for p in repo.listar(q=texto)] == ["harry-potter"]
+        assert repo.contar(q=texto) == 1
+
+
 def test_integracion_segunda_pasada_no_actualiza(repo: RepositorioPostgres) -> None:
     repo.upsert(ficha())
 

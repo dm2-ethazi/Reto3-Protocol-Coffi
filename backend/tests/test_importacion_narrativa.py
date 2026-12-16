@@ -50,6 +50,10 @@ class RepositorioConFilas:
     def cerrar_importacion(self, _import_id: UUID, **datos: Any) -> None:
         self.cerrado = datos
 
+    def finalizar_importacion(self, _import_id: UUID, **_datos: Any) -> None:
+        assert self.cerrado is not None
+        self.cerrado["estado"] = "ok"
+
     def importacion(self, _import_id: UUID) -> None:
         return None
 
@@ -92,6 +96,7 @@ def test_sin_basex_la_importacion_sigue_igual() -> None:
         "actualizacion": 0,
         "sin_cambios": 0,
         "errores": 0,
+        "conservados": 0,
     }
 
 

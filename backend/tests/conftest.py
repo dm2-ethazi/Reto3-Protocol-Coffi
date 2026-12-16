@@ -1,3 +1,6 @@
+"""Fixtures comunes. La suite no depende del .env ni de las variables de quien la ejecuta."""
+
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -5,9 +8,34 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.security import hash_password
-from app.main import create_app
+
+
+def _variables_de_configuracion() -> list[str]:
+    """Variables del entorno que `Settings` leería (no distingue mayúsculas)."""
+
+    return [nombre for nombre in os.environ if nombre.lower() in Settings.model_fields]
+
+
+# Antes de importar app.main, que crea la aplicación al importarse: sin .env ni variables
+# heredadas, DATABASE_URL, BASEX_PASSWORD y el resto valen lo que diga cada prueba.
+Settings.model_config["env_file"] = None
+for _nombre in _variables_de_configuracion():
+    del os.environ[_nombre]
+
+from app.main import create_app  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def configuracion_aislada(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Cada prueba empieza sin configuración heredada; la que la necesite usa `setenv`."""
+
+    for nombre in _variables_de_configuracion():
+        monkeypatch.delenv(nombre)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture

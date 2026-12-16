@@ -15,6 +15,7 @@ from app.api.v1.routes import (
     persistence,
     snapshots,
     sources_binary,
+    sources_layers,
     sources_xml,
     trace,
 )
@@ -29,4 +30,5 @@ router.include_router(exports.router)
 router.include_router(imports.router)
 router.include_router(snapshots.router)
 router.include_router(sources_xml.router)
+router.include_router(sources_layers.router)
 router.include_router(persistence.router)

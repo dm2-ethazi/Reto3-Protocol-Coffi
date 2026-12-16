@@ -152,6 +152,11 @@ class XmlFalso:
         self.borrados: list[str] = []
         self.movidos: list[tuple[str, str | None]] = []
         self.narrativas: list[object] = []
+        self.copiados: list[dict[str, object]] = []
+
+    def copiar_claves(self, slug: str, **claves: object) -> bool:
+        self.copiados.append({"slug": slug, **claves})
+        return True
 
     def cargar_narrativa(self, ficha: object) -> object:
         from app.models.documento import ResultadoNarrativa
@@ -166,6 +171,9 @@ class XmlFalso:
     def borrar(self, slug: str) -> int:
         self.borrados.append(slug)
         return 1
+
+    def marcas(self, _slug: str) -> list[object]:
+        return []
 
     def mover(self, slug: str, casa: str | None) -> bool:
         self.movidos.append((slug, casa))
@@ -279,16 +287,11 @@ def test_detalle_da_una_url_absoluta_del_retrato(
 ) -> None:
     preparar(client, RepositorioFalso())
 
-    cuerpo = client.get(
-        "/api/v1/characters/harry-potter", headers=auth_headers
-    ).json()
+    cuerpo = client.get("/api/v1/characters/harry-potter", headers=auth_headers).json()
 
     # `retrato_ref` es una ruta de disco; el móvil necesita una URL que pueda pedir.
     assert cuerpo["retrato_ref"] == "media/retratos/harry-potter.jpg"
-    assert (
-        cuerpo["retrato_url"]
-        == "http://testserver/api/v1/characters/harry-potter/media/retrato"
-    )
+    assert cuerpo["retrato_url"] == "http://testserver/api/v1/characters/harry-potter/media/retrato"
     assert cuerpo["video_url"] is None
 
 
@@ -299,9 +302,7 @@ def test_listado_da_la_url_de_cada_retrato(
 
     items = client.get("/api/v1/characters", headers=auth_headers).json()["items"]
 
-    assert items[0]["retrato_url"].endswith(
-        "/api/v1/characters/harry-potter/media/retrato"
-    )
+    assert items[0]["retrato_url"].endswith("/api/v1/characters/harry-potter/media/retrato")
 
 
 def test_detalle_usa_el_host_publico_del_relevo(
@@ -320,8 +321,7 @@ def test_detalle_usa_el_host_publico_del_relevo(
 
     # Desde el móvil, 127.0.0.1 no es la API: la URL sale del host por el que llegó.
     assert (
-        cuerpo["retrato_url"]
-        == "https://coffi-relay.coffi-anuario.workers.dev"
+        cuerpo["retrato_url"] == "https://coffi-relay.coffi-anuario.workers.dev"
         "/api/v1/characters/harry-potter/media/retrato"
     )
 

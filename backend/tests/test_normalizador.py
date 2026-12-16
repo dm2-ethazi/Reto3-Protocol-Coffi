@@ -40,9 +40,7 @@ def test_normaliza_el_personaje_completo() -> None:
     assert harry.rol == "alumnado"
     assert harry.vivo is None
     assert harry.alias == ["The Boy Who Lived", "The Chosen One"]
-    assert harry.varita == Varita(
-        madera="Holly", nucleo="phoenix feather", longitud_cm=27.9
-    )
+    assert harry.varita == Varita(madera="Holly", nucleo="phoenix feather", longitud_cm=27.9)
     assert harry.varitas == "Acebo, pluma de fénix, 27,9 cm"
     assert len(harry.row_hash) == 64
     assert set(harry.row_hash) <= set("0123456789abcdef")
@@ -108,15 +106,11 @@ def test_aplana_la_lista_de_wands() -> None:
 
 
 def test_aplana_la_varita_anidada_antigua() -> None:
-    recurso = _recurso(
-        wand={"wood": "Holly", "core": "Phoenix feather", "length": "27,9"}
-    )
+    recurso = _recurso(wand={"wood": "Holly", "core": "Phoenix feather", "length": "27,9"})
     normalizada = Normalizador().ficha(recurso)
 
     assert normalizada is not None
-    assert normalizada.varita == Varita(
-        madera="Holly", nucleo="Phoenix feather", longitud_cm=27.9
-    )
+    assert normalizada.varita == Varita(madera="Holly", nucleo="Phoenix feather", longitud_cm=27.9)
 
 
 def test_elige_la_varita_con_mas_datos_y_no_la_temporal() -> None:
@@ -130,9 +124,7 @@ def test_elige_la_varita_con_mas_datos_y_no_la_temporal() -> None:
     normalizada = Normalizador().ficha(recurso)
 
     assert normalizada is not None
-    assert normalizada.varita == Varita(
-        madera="Holly", nucleo="phoenix feather", longitud_cm=27.9
-    )
+    assert normalizada.varita == Varita(madera="Holly", nucleo="phoenix feather", longitud_cm=27.9)
     assert normalizada.varitas == (
         "Acebo, pluma de fénix, 27,9 cm; Vid, cuerda de corazón de dragón, 25,4 cm"
     )
