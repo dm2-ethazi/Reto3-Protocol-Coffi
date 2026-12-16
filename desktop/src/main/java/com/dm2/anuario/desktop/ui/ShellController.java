@@ -111,6 +111,9 @@ public final class ShellController extends BaseController implements Navigator {
 
     /** Pide permiso a la pantalla actual antes de abandonarla. */
     private boolean canLeave() {
+        if (currentController instanceof EditorController editor) {
+            return editor.confirmLeave();
+        }
         return !(currentController instanceof CapasController capas) || capas.confirmDiscard();
     }
 
@@ -213,7 +216,7 @@ public final class ShellController extends BaseController implements Navigator {
         }
         if (history.isEmpty()) {
             openAnuario();
-        } else {
+        } else if (canLeave()) {
             render(history.pop());
         }
     }

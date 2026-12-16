@@ -84,6 +84,12 @@ public final class EditorController extends BaseController implements RoutedScre
     /** Ficha que se edita; {@code null} cuando el formulario es un alta. */
     private Character original;
 
+    /** Hay un POST o un PATCH sin respuesta. */
+    private boolean saving;
+
+    /** La vista ya se ha retirado: una respuesta tardía no debe navegar. */
+    private boolean left;
+
     /** {@code true} si estamos dando de alta una ficha nueva. */
     private boolean creating = true;
 
@@ -137,6 +143,7 @@ public final class EditorController extends BaseController implements RoutedScre
         prepareGender();
         preparePatronus();
         showError(null);
+        formTitle.sceneProperty().addListener((observable, old, scene) -> left = scene == null);
         loadHouses(null);
         // Los cuadros de texto toman su nombre de la etiqueta; los desplegables añaden el valor.
         A11y.combo(houseBox, i18n.t("editor.house"));
@@ -370,7 +377,7 @@ public final class EditorController extends BaseController implements RoutedScre
     private void populate(Character value) {
         nameField.setText(value.nombre);
         houseBox.setValue(value.casa == null ? "" : value.casa);
-        roleBox.setValue(EDITOR_ROLES.contains(value.rol) ? value.rol : null);
+        roleBox.setValue(value.rol != null && EDITOR_ROLES.contains(value.rol) ? value.rol : null);
         if (value.especie != null && !value.especie.isBlank() && !species.contains(value.especie)) {
             species.add(value.especie);
         }
@@ -389,6 +396,9 @@ public final class EditorController extends BaseController implements RoutedScre
     /** Guardar; también se invoca con Ctrl+S desde el shell. */
     @FXML
     public void save() {
+        if (saving) {
+            return;
+        }
         clearFieldErrors();
         String problem = validate();
         if (problem != null || hasFieldErrors()) {
@@ -423,36 +433,58 @@ public final class EditorController extends BaseController implements RoutedScre
         draft.longitud = parseNumber(lonField.getText());
         draft.nombreLugar = emptyToNull(placeField.getText());
 
+        if (saveButton.isFocused()) {
+            cancelButton.requestFocus();
+        }
         saveButton.setDisable(true);
+        saving = true;
         showError(null);
         if (creating) {
             create(draft, draft.slug, 1);
             return;
         }
-        Async.run(() -> api.update(draft), saved -> {
-            saveButton.setDisable(false);
+        Async.run(() -> api.update(draft), saved -> saved(saved, draft), this::saveFailed);
+    }
+
+    /** Fin correcto: solo se abre la ficha si el usuario sigue en este formulario. */
+    private void saved(Character saved, Character draft) {
+        saveFinished();
+        if (!left) {
             nav.showFicha(saved.slug == null || saved.slug.isBlank() ? draft.slug : saved.slug);
-        }, error -> {
-            saveButton.setDisable(false);
-            Ui.error(i18n, window(), error);
-        });
+        }
+    }
+
+    /** El error se avisa aunque ya se haya salido: la operación no se ha hecho. */
+    private void saveFailed(Throwable error) {
+        saveFinished();
+        Ui.error(i18n, window(), error);
+    }
+
+    private void saveFinished() {
+        saving = false;
+        saveButton.setDisable(false);
+    }
+
+    /**
+     * ¿Se puede abandonar el formulario? Con un guardado pendiente se pregunta, porque el servidor
+     * puede confirmarlo igualmente.
+     */
+    boolean confirmLeave() {
+        return !saving || Ui.confirm(i18n, window(),
+                i18n.t("editor.leave.header"), i18n.t("editor.leave.body"));
     }
 
     /** Alta con el slug generado; si ese nombre ya existe, se prueba con un número detrás. */
     private void create(Character draft, String base, int attempt) {
-        Async.run(() -> api.create(draft), saved -> {
-            saveButton.setDisable(false);
-            nav.showFicha(saved.slug == null || saved.slug.isBlank() ? draft.slug : saved.slug);
-        }, error -> {
+        Async.run(() -> api.create(draft), saved -> saved(saved, draft), error -> {
             if (error instanceof ApiException apiError
                     && "SLUG_ALREADY_EXISTS".equals(apiError.code())
-                    && attempt < MAX_SLUG_ATTEMPTS) {
+                    && attempt < MAX_SLUG_ATTEMPTS && !left) {
                 draft.slug = base + "-" + (attempt + 1);
                 create(draft, base, attempt + 1);
                 return;
             }
-            saveButton.setDisable(false);
-            Ui.error(i18n, window(), error);
+            saveFailed(error);
         });
     }
 

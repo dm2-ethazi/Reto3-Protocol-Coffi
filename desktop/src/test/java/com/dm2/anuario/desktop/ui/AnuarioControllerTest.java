@@ -122,6 +122,29 @@ final class AnuarioControllerTest {
     }
 
     @Test
+    void queuedRequestKeepsTheSearchThatWasAskedFor(FxRobot robot) throws Exception {
+        @SuppressWarnings("unchecked")
+        TableView<Character> table = robot.lookup("#table").queryAs(TableView.class);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> table.getItems().size() == 2);
+        TextField searchField = robot.lookup("#searchField").queryAs(TextField.class);
+        Button searchButton = robot.lookup("#searchButton").queryAs(Button.class);
+
+        // Con los cuatro hilos ocupados, la búsqueda se queda en cola.
+        var release = new java.util.concurrent.CountDownLatch(1);
+        robot.interact(() -> {
+            for (int n = 0; n < 4; n++) {
+                Async.run(() -> release.await(10, TimeUnit.SECONDS), done -> { }, error -> { });
+            }
+            searchField.setText("hermione");
+            searchButton.fire();
+            searchField.setText("otra cosa");
+        });
+        release.countDown();
+
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> lastQuery.get().contains("q=hermione"));
+    }
+
+    @Test
     void loadsTableSearchesFiltersLocallyPaginatesAndNavigates(FxRobot robot) throws Exception {
         @SuppressWarnings("unchecked")
         TableView<Character> table = robot.lookup("#table").queryAs(TableView.class);
