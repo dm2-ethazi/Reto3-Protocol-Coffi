@@ -202,7 +202,7 @@ final class InformePdf {
         fields.put("ficha.description", c.descripcion);
         fields.put("ficha.review", c.resena);
         fields.put("pdf.id", c.slug);
-        fields.put("ficha.updated", c.actualizadoEn);
+        fields.put("ficha.updated", FichaFormat.updated(c.actualizadoEn));
         if (c.inmortal != null) fields.put("ficha.immortal", bool(c.inmortal, i));
         if (c.retratoRef != null) fields.put("ficha.portrait", c.retratoRef);
         if (c.videoRef != null) fields.put("ficha.video", c.videoRef);
