@@ -56,7 +56,9 @@ class ServicioRestauracion:
             raise BaseXUnavailableError("La capa XML no está configurada")
 
         abierto = None
-        if self._xml is not None and (documentales or "casa" in postgres):
+        # nombre, alias y casa tienen copia en el documento: hay que refrescarla.
+        copias = {"nombre", "alias", "casa"}.intersection(postgres)
+        if self._xml is not None and (documentales or copias):
             abierto = self._xml.abrir(slug)
         editados = abierto[1].editados() if abierto else set()
         xml = [c for c in documentales if c in editados]
@@ -78,8 +80,15 @@ class ServicioRestauracion:
             self._repo.actualizar_vivo(slug, vivo_de(valores["muerte"]))
             personaje = self._repo.detalle(slug)
         mover = "casa" in postgres
-        if self._xml is not None and abierto is not None and (xml or mover):
-            self._xml.restaurar(*abierto, valores, casa=personaje.casa, mover=mover)
+        if self._xml is not None and abierto is not None and (xml or copias):
+            self._xml.restaurar(
+                *abierto,
+                valores,
+                nombre=personaje.nombre,
+                alias=personaje.alias,
+                casa=personaje.casa,
+                mover=mover,
+            )
         logger.info(
             "campos_restaurados",
             extra={"slug": slug, "postgres": postgres, "xml": xml, "omitidos": omitidos},

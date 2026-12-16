@@ -215,8 +215,9 @@ def crear_personaje(
     summary="Modifica los campos de fuente de un personaje",
     description=(
         "200 con la ficha actualizada; 404 si no existe. Cada columna escrita se añade a "
-        "campos_editados en la misma sentencia (§4.2.2) y, si cambia la casa, el documento "
-        "XML se mueve a su colección en la misma petición (§4.4)."
+        "campos_editados en la misma sentencia (§4.2.2). En la misma petición el documento "
+        "XML copia el nombre y los alias nuevos y, si cambia la casa, se mueve a su "
+        "colección (§4.4)."
     ),
     responses={
         400: _INVALIDO,
@@ -242,8 +243,19 @@ def modificar_personaje(
         if "casa" in cambios.model_fields_set and cambios.casa is not None:
             repositorio.exigir_casa(cambios.casa)
         personaje = repositorio.parchear(slug, cambios, autor=cliente.name)
-        if "casa" in cambios.model_fields_set and xml is not None:
-            # La casa es la colección: si BaseX no responde, la petición no se aplica.
+        enviados = cambios.model_fields_set
+        # Si BaseX no responde, la petición no se aplica.
+        if xml is not None and enviados & {"nombre", "alias"}:
+            # Copias del documento; con la casa, todo va en la misma escritura.
+            xml.copiar_claves(
+                slug,
+                nombre=personaje.nombre,
+                alias=personaje.alias,
+                casa=personaje.casa,
+                mover="casa" in enviados,
+            )
+        elif xml is not None and "casa" in enviados:
+            # La casa es la colección del documento.
             xml.mover(slug, personaje.casa)
     except Exception:
         conexion.rollback()

@@ -19,6 +19,7 @@ from app.models.importacion import InformeImportacion, LoteImportacion
 from app.models.personaje import FichaFuente
 from app.repositories.conexion import Conexion
 from app.repositories.postgres import RepositorioPostgres
+from app.repositories.xml_documento import limpiar_lista, limpiar_texto
 from app.services.media import ServicioMedios
 from app.services.normalizador import Normalizador
 from app.services.potterdb import ImportadorPotterDb
@@ -193,7 +194,15 @@ class ServicioImportacion:
             try:
                 fila = repo.detalle(slug)
                 resultado = self._xml.cargar_narrativa(
-                    narrativa.model_copy(update={"slug": slug, "casa": fila.casa})
+                    # Claves copiadas de la fila, que ya respeta las marcas (§4.4).
+                    narrativa.model_copy(
+                        update={
+                            "slug": slug,
+                            "casa": fila.casa,
+                            "nombre": limpiar_texto(fila.nombre) or slug,
+                            "alias": limpiar_lista(fila.alias),
+                        }
+                    )
                 )
                 if resultado.vivo is False or fila.vivo is False:
                     repo.actualizar_vivo(slug, resultado.vivo)

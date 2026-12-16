@@ -152,6 +152,11 @@ class XmlFalso:
         self.borrados: list[str] = []
         self.movidos: list[tuple[str, str | None]] = []
         self.narrativas: list[object] = []
+        self.copiados: list[dict[str, object]] = []
+
+    def copiar_claves(self, slug: str, **claves: object) -> bool:
+        self.copiados.append({"slug": slug, **claves})
+        return True
 
     def cargar_narrativa(self, ficha: object) -> object:
         from app.models.documento import ResultadoNarrativa
