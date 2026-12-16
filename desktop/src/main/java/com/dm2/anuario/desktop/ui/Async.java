@@ -32,7 +32,7 @@ public final class Async {
      * @param onSuccess se ejecuta en el hilo de la interfaz con el resultado
      * @param onFailure se ejecuta en el hilo de la interfaz con la excepción original
      */
-    public static <T> void run(Callable<T> work, Consumer<T> onSuccess, Consumer<Throwable> onFailure) {
+    public static <T> Task<T> run(Callable<T> work, Consumer<T> onSuccess, Consumer<Throwable> onFailure) {
         Task<T> task = new Task<>() {
             /** Ejecuta la petición bloqueante en el hilo del pool. */
             @Override
@@ -43,5 +43,6 @@ public final class Async {
         task.setOnSucceeded(event -> onSuccess.accept(task.getValue()));
         task.setOnFailed(event -> onFailure.accept(task.getException()));
         POOL.execute(task);
+        return task;
     }
 }
