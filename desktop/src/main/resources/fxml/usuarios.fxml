@@ -14,6 +14,10 @@
         <Insets top="20" right="20" bottom="24" left="20"/>
     </padding>
 
+    <HBox alignment="CENTER_LEFT" spacing="8">
+        <Button fx:id="backButton" text="%ajustes.back" onAction="#goBack" styleClass="back-button"
+                mnemonicParsing="false"/>
+    </HBox>
     <Label fx:id="titleLabel" text="%usuarios.title" styleClass="section-title"/>
     <Label fx:id="hintLabel" text="%usuarios.hint" wrapText="true"/>
 
