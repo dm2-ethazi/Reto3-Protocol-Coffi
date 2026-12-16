@@ -81,13 +81,13 @@
                         <VBox spacing="6">
                             <Label minWidth="-Infinity" fx:id="scaleLabel" styleClass="field-label"/>
                             <HBox spacing="6" styleClass="segmented">
-                                <ToggleButton fx:id="scale100" text="100 %" userData="100" toggleGroup="$scaleGroup"
+                                <ToggleButton fx:id="scale100" userData="100" toggleGroup="$scaleGroup"
                                               onAction="#scaleChanged" maxWidth="Infinity" HBox.hgrow="ALWAYS"
                                               styleClass="segment-left"/>
-                                <ToggleButton fx:id="scale115" text="115 %" userData="115" toggleGroup="$scaleGroup"
+                                <ToggleButton fx:id="scale115" userData="115" toggleGroup="$scaleGroup"
                                               onAction="#scaleChanged" maxWidth="Infinity" HBox.hgrow="ALWAYS"
                                               styleClass="segment-left"/>
-                                <ToggleButton fx:id="scale130" text="130 %" userData="130" toggleGroup="$scaleGroup"
+                                <ToggleButton fx:id="scale130" userData="130" toggleGroup="$scaleGroup"
                                               onAction="#scaleChanged" maxWidth="Infinity" HBox.hgrow="ALWAYS"
                                               styleClass="segment-right"/>
                             </HBox>
@@ -114,6 +114,9 @@
                                 <Label fx:id="sessionLabel" styleClass="value" wrapText="true" minHeight="-Infinity"
                                        HBox.hgrow="ALWAYS"/>
                             </HBox>
+                            <Label minWidth="-Infinity" fx:id="apiTokenLabel" text="%ajustes.token" styleClass="field-label"
+                                   userData="apiTokenField"/>
+                            <PasswordField fx:id="apiTokenField" promptText="%ajustes.tokenPrompt" maxWidth="320"/>
                         </VBox>
                     </VBox>
                 </ScrollPane>

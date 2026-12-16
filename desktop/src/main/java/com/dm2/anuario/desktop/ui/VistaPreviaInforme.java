@@ -10,6 +10,10 @@ import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
 import javafx.stage.*;
+import net.sf.jasperreports.engine.JRPrintElement;
+import net.sf.jasperreports.engine.JRPrintFrame;
+import net.sf.jasperreports.engine.JRPrintPage;
+import net.sf.jasperreports.engine.JRPrintText;
 import net.sf.jasperreports.engine.JasperPrint;
 import net.sf.jasperreports.engine.JasperPrintManager;
 
@@ -17,11 +21,18 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import static com.dm2.anuario.desktop.ui.InformePdf.t;
 
 /** Previsualiza una página cada vez sin volver a consultar el servidor. */
 final class VistaPreviaInforme {
+    /** Una página densa del listado cabe entera. */
+    private static final int MAX_PAGE_TEXT = 4000;
+
     private final Stage stage = new Stage();
     private final ImageView image = new ImageView();
     private final ScrollPane scroll = new ScrollPane(new StackPane(image));
@@ -135,9 +146,19 @@ final class VistaPreviaInforme {
         page = index;
         position.setText(t(i, "pdf.position", index + 1, count));
         A11y.announce(position, position.getText());
-        image.setAccessibleText(position.getText());
-        prev.setDisable(index == 0);
-        next.setDisable(index == count - 1);
+        String reading = position.getText() + ". " + pageText(print.getPages().get(index));
+        image.setAccessibleText(reading);
+        // El área desplazable es la que recibe el foco: también lee la página.
+        scroll.setAccessibleText(t(i, "pdf.preview") + ". " + reading);
+        boolean first = index == 0;
+        boolean last = index == count - 1;
+        if (!first) prev.setDisable(false);
+        if (!last) next.setDisable(false);
+        // El foco sale del botón antes de desactivarlo, para que no se pierda.
+        if (first && prev.isFocused()) (last ? scroll : next).requestFocus();
+        if (last && next.isFocused()) (first ? scroll : prev).requestFocus();
+        prev.setDisable(first);
+        next.setDisable(last);
         image.setImage(null);
         scroll.setVvalue(0);
         Async.run(() -> {
@@ -149,6 +170,32 @@ final class VistaPreviaInforme {
         }, error -> Ui.error(i, stage, error));
     }
 
+    /** Texto de una página en orden de lectura, recortado para el lector de pantalla. */
+    static String pageText(JRPrintPage sheet) {
+        List<TextAt> found = new ArrayList<>();
+        collect(sheet.getElements(), 0, 0, found);
+        found.sort(Comparator.comparingInt(TextAt::y).thenComparingInt(TextAt::x));
+        String text = found.stream().map(TextAt::text).collect(Collectors.joining(". "));
+        return text.length() <= MAX_PAGE_TEXT ? text : text.substring(0, MAX_PAGE_TEXT) + "…";
+    }
+
+    /** Recorre los marcos acumulando su posición. */
+    private static void collect(List<JRPrintElement> elements, int left, int top, List<TextAt> found) {
+        for (JRPrintElement element : elements) {
+            if (element instanceof JRPrintFrame frame) {
+                collect(frame.getElements(), left + frame.getX(), top + frame.getY(), found);
+            } else if (element instanceof JRPrintText label) {
+                String value = label.getFullText();
+                if (value != null && !value.isBlank()) {
+                    found.add(new TextAt(left + label.getX(), top + label.getY(), value.strip()));
+                }
+            }
+        }
+    }
+
+    /** Texto y posición dentro de la página. */
+    private record TextAt(int x, int y, String text) {}
+
     /** Exporta el documento revisado al fichero elegido. */
     private void save() {
         var chooser = new FileChooser();
@@ -156,7 +203,7 @@ final class VistaPreviaInforme {
         chooser.setInitialFileName(filename);
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF", "*.pdf"));
         var file = chooser.showSaveDialog(stage);
-        if (file != null) Async.run(() -> Files.write(file.toPath(), InformePdf.export(print)),
+        if (file != null) Async.run(() -> Files.write(InformePdf.pdfPath(file.toPath()), InformePdf.export(print)),
                 ignored -> {}, error -> Ui.error(i, stage, error));
     }
 

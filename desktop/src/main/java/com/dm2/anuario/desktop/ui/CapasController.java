@@ -100,6 +100,9 @@ public final class CapasController extends BaseController implements RoutedScree
     private final Aviso saveNotice = new Aviso();
     private final Aviso queryNotice = new Aviso();
 
+    /** Solo aparece si se guardó pero falló la lectura de vuelta. */
+    private final Button rereadButton = new Button();
+
     /** Lectores de los parámetros de la consulta elegida. */
     private final Map<String, Supplier<String>> params = new LinkedHashMap<>();
 
@@ -124,6 +127,13 @@ public final class CapasController extends BaseController implements RoutedScree
     private void initialize() {
         documentStatus.getChildren().add(documentNotice);
         saveStatus.getChildren().add(saveNotice);
+        rereadButton.setText(i18n.t("capas.reread"));
+        rereadButton.setId("rereadButton");
+        rereadButton.setMnemonicParsing(false);
+        rereadButton.setOnAction(event -> requestReread());
+        Ui.icon(rereadButton, "refresh");
+        showReread(false);
+        saveStatus.getChildren().add(rereadButton);
         queryStatus.getChildren().add(queryNotice);
 
         Ui.icon(backButton, "back");
@@ -166,7 +176,7 @@ public final class CapasController extends BaseController implements RoutedScree
         importBox.getChildren().add(importView);
         importTab.selectedProperty().addListener((observable, old, selected) -> {
             if (selected) {
-                importView.refresh();
+                importView.opened();
             }
         });
         paintParams();
@@ -333,6 +343,8 @@ public final class CapasController extends BaseController implements RoutedScree
         copyButton.setDisable(true);
         downloadButton.setDisable(true);
         saveNotice.clear();
+        showReread(false);
+        freezeForm(false);
         showForm(false);
     }
 
@@ -415,7 +427,20 @@ public final class CapasController extends BaseController implements RoutedScree
         familyField.setText(String.join("\n", values.familia()));
         jobsField.setText(String.join("\n", values.puestos()));
         titlesField.setText(String.join("\n", values.titulos()));
+        freezeForm(false);
         saveButton.setDisable(false);
+    }
+
+    /** Mientras hay un PUT o un GET en marcha no se escribe: se perdería al releer. */
+    private void freezeForm(boolean frozen) {
+        for (var field : List.of(reviewField, birthField, deathField, familyField, jobsField, titlesField)) {
+            field.setEditable(!frozen);
+        }
+    }
+
+    private void showReread(boolean visible) {
+        rereadButton.setVisible(visible);
+        rereadButton.setManaged(visible);
     }
 
     /** Campos que difieren del documento: enviar el resto los marcaría como editados. */
@@ -438,8 +463,7 @@ public final class CapasController extends BaseController implements RoutedScree
     }
 
     private static void putList(Map<String, Object> changes, String field, String value, List<String> old) {
-        List<String> items = Objects.toString(value, "").lines()
-                .map(String::strip).filter(line -> !line.isEmpty()).toList();
+        List<String> items = lines(value);
         if (!items.equals(old)) {
             changes.put(field, items);
         }
@@ -459,18 +483,53 @@ public final class CapasController extends BaseController implements RoutedScree
         }
         String slug = documentSlug;
         int current = documentRequest;
+        DocumentoXml.Documento sent = formValues();
+        if (saveButton.isFocused()) {
+            reviewField.requestFocus();
+        }
         saveButton.setDisable(true);
+        showReread(false);
+        freezeForm(true);
         saveNotice.busy(i18n.t("capas.saving"));
         Async.run(() -> api.updateDocumental(slug, changes), saved -> {
             if (current == documentRequest) {
+                // El servidor ya tiene lo enviado: es la nueva base para detectar cambios.
+                original = sent;
                 reread(slug, current);
             }
         }, error -> {
             if (current == documentRequest) {
+                freezeForm(false);
                 saveButton.setDisable(false);
                 saveNotice.error(i18n, error);
             }
         });
+    }
+
+    /** Lo que hay escrito ahora en el formulario. */
+    private DocumentoXml.Documento formValues() {
+        return new DocumentoXml.Documento(birthField.getText(), deathField.getText(),
+                lines(familyField.getText()), lines(jobsField.getText()), lines(titlesField.getText()),
+                reviewField.getText(), original.editados());
+    }
+
+    private static List<String> lines(String value) {
+        return Objects.toString(value, "").lines()
+                .map(String::strip).filter(line -> !line.isEmpty()).toList();
+    }
+
+    /** Releer a petición: sustituye el borrador, así que pregunta si hay cambios nuevos. */
+    private void requestReread() {
+        if (!confirmDiscard()) {
+            return;
+        }
+        if (rereadButton.isFocused()) {
+            reviewField.requestFocus();
+        }
+        showReread(false);
+        saveButton.setDisable(true);
+        freezeForm(true);
+        reread(documentSlug, documentRequest);
     }
 
     /** Lectura de vuelta: lo que se enseña es lo que ha quedado en BaseX. */
@@ -485,6 +544,10 @@ public final class CapasController extends BaseController implements RoutedScree
                     LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"))));
         }, error -> {
             if (current == documentRequest) {
+                // El borrador se conserva y se puede volver a guardar o a leer.
+                freezeForm(false);
+                saveButton.setDisable(false);
+                showReread(true);
                 saveNotice.fail(i18n.t("capas.savedNoRead") + " " + Aviso.describe(i18n, error));
             }
         });

@@ -17,8 +17,8 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 /**
- * Informe de la última importación (§4.2). Solo lee: la importación la lanza el operador. Sin id
- * pide el listado; si el servidor no lo publica, se puede consultar una importación por su id.
+ * Informe de una importación (§4.2). Solo lee: la importación la lanza el operador. Se consulta
+ * por id; sin id, «Actualizar» prueba además el listado, que el contrato no obliga a publicar.
  */
 final class ImportacionView extends VBox {
 
@@ -80,6 +80,13 @@ final class ImportacionView extends VBox {
         getChildren().addAll(bar, note, status, grid);
     }
 
+    /** Al abrir la pestaña solo se consulta si ya hay un id escrito. */
+    void opened() {
+        if (idField.getText() != null && !idField.getText().isBlank()) {
+            refresh();
+        }
+    }
+
     /** Pide el informe de la importación escrita o, sin id, el de la última. */
     void refresh() {
         String id = idField.getText() == null ? "" : idField.getText().trim();
@@ -105,7 +112,7 @@ final class ImportacionView extends VBox {
             refreshButton.setDisable(false);
             hideGrid();
             if (error instanceof ApiException failure && id.isEmpty() && Aviso.missingRoute(failure)) {
-                status.fail(i18n.t("import.noList"));
+                status.info(i18n.t("import.noList"));
             } else {
                 status.error(i18n, error);
             }

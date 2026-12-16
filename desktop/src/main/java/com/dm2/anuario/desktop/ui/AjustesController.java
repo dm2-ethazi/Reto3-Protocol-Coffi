@@ -7,6 +7,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleButton;
@@ -16,6 +17,8 @@ import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.io.IOException;
+import java.text.NumberFormat;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -47,6 +50,8 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML private Label previewRole3;
     @FXML private ComboBox<String> languageBox;
     @FXML private TextField urlField;
+    @FXML private Label apiTokenLabel;
+    @FXML private PasswordField apiTokenField;
     @FXML private ToggleButton lightButton;
     @FXML private ToggleButton darkButton;
     @FXML private ToggleGroup themeGroup;
@@ -59,6 +64,9 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML private Button logoutButton;
     @FXML private Button backButton;
     @FXML private javafx.scene.layout.HBox footerBar;
+
+    /** Token con el que se rellenó el campo: solo se guarda si el usuario lo cambia. */
+    private String shownToken = "";
 
     /** Evita aplicar un cambio mientras el propio formulario se está rellenando. */
     private boolean filling;
@@ -86,6 +94,13 @@ public final class AjustesController extends BaseController implements RoutedScr
         urlField.setText(config.baseUrl());
         // La dirección se guarda al salir del campo: no hay botón Guardar.
         urlField.focusedProperty().addListener((observable, old, focused) -> {
+            if (!focused) {
+                storeServer();
+            }
+        });
+        shownToken = config.token();
+        apiTokenField.setText(shownToken);
+        apiTokenField.focusedProperty().addListener((observable, old, focused) -> {
             if (!focused) {
                 storeServer();
             }
@@ -273,7 +288,7 @@ public final class AjustesController extends BaseController implements RoutedScr
     }
 
     /**
-     * Guarda la dirección si ha cambiado. Se llama al salir del campo y al cerrar la pantalla; si
+     * Guarda la dirección y el token si han cambiado. Se llama al salir del campo y al cerrar la pantalla; si
      * la escritura falla, se avisa sin cortar el resto.
      */
     private void storeServer() {
@@ -281,11 +296,20 @@ public final class AjustesController extends BaseController implements RoutedScr
             return;
         }
         String url = urlField.getText() == null ? "" : urlField.getText();
-        if (Objects.equals(url.trim(), config.baseUrl())) {
-            return;
+        boolean changed = !Objects.equals(url.trim(), config.baseUrl());
+        if (changed) {
+            config.baseUrl(url);
         }
-        config.baseUrl(url);
-        saveQuietly();
+        // Un campo vacío no borra la sesión: para eso está «Cerrar sesión».
+        String token = apiTokenField.getText() == null ? "" : apiTokenField.getText().trim();
+        if (!token.isEmpty() && !token.equals(shownToken)) {
+            shownToken = token;
+            config.token(token);
+            changed = true;
+        }
+        if (changed) {
+            saveQuietly();
+        }
     }
 
     /** Rellena el desplegable con los doce idiomas y deja seleccionado el activo. */
@@ -314,6 +338,9 @@ public final class AjustesController extends BaseController implements RoutedScr
                 + ("admin".equalsIgnoreCase(config.rol()) ? i18n.t("usuarios.rolAdmin")
                         : i18n.t("usuarios.rolBasico")));
         urlField.setPromptText(i18n.t("ajustes.urlPrompt"));
+        apiTokenLabel.setText(i18n.t("ajustes.token"));
+        apiTokenField.setPromptText(i18n.t("ajustes.tokenPrompt"));
+        apiTokenField.setAccessibleText(i18n.t("ajustes.token"));
         previewTitle.setText(i18n.t("ajustes.preview"));
         previewHint.setText(i18n.t("ajustes.previewHint"));
         previewColName.setText(i18n.t("anuario.col.name"));
@@ -333,7 +360,9 @@ public final class AjustesController extends BaseController implements RoutedScr
         motionBox.setAccessibleHelp(i18n.t("ajustes.reduceMotionHelp"));
         lightButton.setAccessibleText(i18n.t("ajustes.theme") + ": " + i18n.t("theme.light"));
         darkButton.setAccessibleText(i18n.t("ajustes.theme") + ": " + i18n.t("theme.dark"));
+        NumberFormat percent = NumberFormat.getPercentInstance(Locale.forLanguageTag(i18n.language()));
         for (ToggleButton button : java.util.List.of(scale100, scale115, scale130)) {
+            button.setText(percent.format(Integer.parseInt(button.getUserData().toString()) / 100.0));
             button.setAccessibleText(i18n.t("ajustes.textScale") + ": " + button.getText());
         }
         Ui.tooltip(logoutButton, i18n, "tip.logout");

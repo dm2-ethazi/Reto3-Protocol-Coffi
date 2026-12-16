@@ -12,9 +12,14 @@ import net.sf.jasperreports.export.*;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /** Prepara el modelo imprimible y exporta exactamente las páginas revisadas. */
@@ -85,8 +90,17 @@ final class InformePdf {
         }
     }
 
-    /** Ordena por casa y calcula los recuentos antes de paginar. */
+    /** Informe sin criterio de selección: la ficha abierta o una fila de la tabla. */
     static JasperPrint fill(List<Entry> entries, I18n i) throws Exception {
+        return fill(entries, i, null);
+    }
+
+    /**
+     * Ordena por casa y calcula los recuentos antes de paginar.
+     *
+     * @param criterion criterio de selección ya traducido, o {@code null} si no se eligió con uno
+     */
+    static JasperPrint fill(List<Entry> entries, I18n i, String criterion) throws Exception {
         if (entries.isEmpty()) throw new IllegalArgumentException(i.t("report.empty"));
         boolean single = entries.size() == 1;
         Character first = entries.getFirst().person();
@@ -95,7 +109,8 @@ final class InformePdf {
         Map<String, Object> p = new HashMap<>();
         p.put(JRParameter.REPORT_LOCALE, Locale.forLanguageTag(i.language()));
         p.put("title", i.t(single ? "report.ficha" : "report.title"));
-        p.put("selection", single ? first.nombre : t(i, "pdf.selected", entries.size()));
+        p.put("selection", criterion != null ? criterion
+                : single ? first.nombre : t(i, "pdf.selected", entries.size()));
         p.put("date", i.t("report.subtitle", LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))));
         p.put("watermark", background());
         p.put("brand", i.t("report.footer"));
@@ -201,11 +216,79 @@ final class InformePdf {
         }
     }
 
+    /**
+     * Criterio de la selección: las casas o patrónus aplicados si explican exactamente lo marcado;
+     * en otro caso, selección manual.
+     *
+     * @param marked personajes elegidos
+     * @param rows índice completo sobre el que actúan los atajos
+     * @param applied atajos usados: descripción traducida y a quién marca cada uno
+     */
+    static String criterion(Collection<Character> marked, List<Character> rows,
+                            Map<String, Predicate<Character>> applied, I18n i) {
+        Set<Character> chosen = new HashSet<>(marked);
+        Set<Character> covered = new HashSet<>();
+        List<String> labels = new ArrayList<>();
+        applied.forEach((label, matches) -> {
+            List<Character> group = rows.stream().filter(matches).toList();
+            if (!group.isEmpty() && chosen.containsAll(group)) {
+                covered.addAll(group);
+                labels.add(label);
+            }
+        });
+        return !labels.isEmpty() && covered.equals(chosen)
+                ? String.join("  ·  ", labels) : i.t("report.criteria.manual", chosen.size());
+    }
+
+    /** Nombres que Windows reserva para dispositivos, con o sin extensión. */
+    private static final Pattern RESERVED = Pattern.compile("(?i)(CON|PRN|AUX|NUL|(COM|LPT)[0-9¹²³])( *\\..*)?");
+
+    /** Deja margen para la carpeta y la extensión incluso con alfabetos de tres bytes. */
+    private static final int MAX_NAME_BYTES = 180;
+
     /** Nombre de archivo propuesto para una ficha, sin caracteres que el sistema no admite. */
     static String fileName(String name, I18n i18n) {
         String text = name == null || name.isBlank() ? i18n.t("report.ficha") : name;
-        String clean = text.replaceAll("[\\\\/:*?\"<>|]", " ").replaceAll("\\s+", " ").trim();
-        return (clean.isEmpty() ? i18n.t("report.ficha") : clean) + ".pdf";
+        String clean = text.replaceAll("[\\\\/:*?\"<>|\\p{Cc}\\p{Cf}]", " ").replaceAll("\\s+", " ").trim();
+        clean = limit(clean).replaceAll("^[. ]+|[. ]+$", "");
+        if (clean.isEmpty()) {
+            clean = i18n.t("report.ficha");
+        }
+        if (RESERVED.matcher(clean).matches()) {
+            clean = "_" + clean;
+        }
+        return clean + ".pdf";
+    }
+
+    /** Recorta por bytes UTF-8 sin partir un carácter. */
+    private static String limit(String name) {
+        int bytes = 0;
+        int end = 0;
+        while (end < name.length()) {
+            int point = name.codePointAt(end);
+            bytes += new String(java.lang.Character.toChars(point)).getBytes(StandardCharsets.UTF_8).length;
+            if (bytes > MAX_NAME_BYTES) {
+                break;
+            }
+            end += java.lang.Character.charCount(point);
+        }
+        return name.substring(0, end);
+    }
+
+    /**
+     * Añade «.pdf» si se escribió un nombre sin extensión. El diálogo no pudo avisar de ese
+     * nombre, así que si ya existe se numera en vez de sobrescribirlo.
+     */
+    static Path pdfPath(Path chosen) {
+        String name = chosen.getFileName().toString();
+        if (name.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+            return chosen;
+        }
+        Path target = chosen.resolveSibling(name + ".pdf");
+        for (int copy = 2; Files.exists(target); copy++) {
+            target = chosen.resolveSibling(name + " (" + copy + ").pdf");
+        }
+        return target;
     }
 
     /** Traduce el género cuando se reconoce. */

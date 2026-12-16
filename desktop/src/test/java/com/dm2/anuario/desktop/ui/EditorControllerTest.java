@@ -187,6 +187,33 @@ final class EditorControllerTest {
     }
 
     @Test
+    void lateSaveResponseDoesNotNavigateOnceTheFormIsGone(FxRobot robot) throws Exception {
+        var release = new java.util.concurrent.CountDownLatch(1);
+        server.on("PATCH /api/v1/characters/luna-lovegood", exchange -> {
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            lastPatchBody.set(FakeApiServer.body(exchange));
+            FakeApiServer.json(exchange, 200, "{\"slug\":\"luna-lovegood\"}");
+        });
+        Character existing = new Character();
+        existing.slug = "luna-lovegood";
+        existing.nombre = "Luna Lovegood";
+        robot.interact(() -> controller.onShown(Route.editor(existing)));
+        robot.clickOn("#saveButton");
+        Scene scene = robot.lookup("#nameField").query().getScene();
+        robot.interact(() -> scene.setRoot(new javafx.scene.layout.StackPane()));
+        release.countDown();
+
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> lastPatchBody.get() != null);
+        Thread.sleep(500);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertNull(openedFicha.get());
+    }
+
+    @Test
     void slugifyNormalizesAccentsPunctuationAndEmpty() {
         assertEquals("alvaro-nuno", EditorController.slugify("Álvaro Ñuño!"));
         assertEquals("personaje", EditorController.slugify("???"));

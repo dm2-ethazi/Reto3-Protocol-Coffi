@@ -90,9 +90,12 @@ public final class AppConfig {
         return token;
     }
 
-    /** Guarda el token sin espacios accidentales; {@code null} se trata como cadena vacía. */
+    /**
+     * Guarda el token; {@code null} se trata como cadena vacía. Se quitan espacios y caracteres
+     * que no caben en una cabecera HTTP: el error de Java repetiría el token en su mensaje.
+     */
     public void token(String value) {
-        this.token = value == null ? "" : value.trim();
+        this.token = value == null ? "" : value.replaceAll("[^\\x21-\\x7E]", "");
     }
 
     /** Idioma activo: uno de los doce códigos soportados. */
