@@ -19,6 +19,8 @@ Las capturas son de la ventana real, tomadas con un arnés que acciona los contr
 
 ## Fallos encontrados
 
+Los fallos 1, 3, 4, 5 y 6 se corrigieron después en el cliente, con pruebas automáticas. La tabla y la lista describen la ejecución sobre `2aa7862`; falta repetir T-11, T-12, T-13 y restaurar sin puente.
+
 1. **Cliente, bloqueante: no se puede iniciar sesión contra la API por HTTP.** Con la URL apuntando a la API (`http://localhost:8000/api/v1`), pulsar «Iniciar» da `HTTP_400`. `ApiClient` usa HTTP/2 por defecto y Uvicorn rechaza el POST con la petición de cambio a HTTP/2. Con `HttpClient.Version.HTTP_1_1` responde 200. [Prueba](T-26/login-java-http.txt)
 2. **Backend: la búsqueda `q=` responde 500.** `GET /api/v1/characters?q=Harry`. Falta `sql/010_busqueda_nombre_propio.sql`, que `sql/README.md` cita y que define `f_busqueda_nombre()`. [Log](backend-incidencias.txt)
 3. **Cliente: ante ese 500 la tabla dice «Sin conexión»** y no muestra el error. [Captura](T-11/alias-error.png)

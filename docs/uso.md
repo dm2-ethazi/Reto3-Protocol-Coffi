@@ -30,7 +30,7 @@ La ficha reúne la identidad, los datos de Hogwarts y la reseña. En **Medios** 
 
 ### Editor
 
-Desde el Anuario, pulsa **Nuevo** para crear una ficha. Para cambiar una existente, ábrela y pulsa **Editar**. Completa los campos obligatorios y guarda. La ficha muestra el distintivo **Editado** donde corresponde y ofrece la restauración de los valores de la fuente si tu cuenta tiene permiso. La baja se confirma desde la ficha. Si ya existe una ficha con el mismo nombre, la nueva se crea aparte: comprueba antes en el Anuario para no duplicarla.
+Desde el Anuario, pulsa **Nuevo** para crear una ficha. Para cambiar una existente, ábrela y pulsa **Editar**. Completa los campos obligatorios y guarda. La ficha muestra el distintivo **Editado** donde corresponde y ofrece la restauración de los valores de la fuente si tu cuenta tiene permiso. La baja se confirma desde la ficha. Si ya existe una ficha con ese nombre, no se crea otra: verás el aviso junto al campo **Nombre**. Al editar, solo se guardan los campos que hayas cambiado.
 
 ![Editor](evidencias/desktop/maquetacion/es-light-editor-1024x700.png)
 

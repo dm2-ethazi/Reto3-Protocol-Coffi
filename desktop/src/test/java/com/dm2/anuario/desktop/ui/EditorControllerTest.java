@@ -93,7 +93,7 @@ final class EditorControllerTest {
     }
 
     @Test
-    void validatesCreatesWithSlugRetryAndEditsExistingCharacter(FxRobot robot) throws Exception {
+    void validatesCreatesShowsDuplicateSlugAndEditsOnlyChanges(FxRobot robot) throws Exception {
         robot.interact(() -> controller.onShown(Route.editor(null)));
 
         // Guardar vacío muestra errores de campos obligatorios
@@ -147,13 +147,23 @@ final class EditorControllerTest {
         robot.clickOn("#saveButton");
         assertEquals(i18n.t("editor.error.place"), errorLabel.getText());
 
-        // Alta correcta con reintento de slug
+        // El slug ya existe: un solo intento y el 409 junto al nombre, sin inventar sufijos.
         robot.interact(() -> {
             placeField.setText("Madrid");
             wandCmField.setText("28,5");
         });
         robot.clickOn("#saveButton");
-        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> "alvaro-nuno-2".equals(openedFicha.get()));
+        Label nameError = robot.lookup("#nameError").queryAs(Label.class);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, nameError::isVisible);
+        assertEquals(i18n.error("SLUG_ALREADY_EXISTS"), nameError.getText());
+        assertEquals(1, postAttempts.get());
+        assertNull(openedFicha.get());
+
+        // Con otro nombre el alta sale adelante.
+        robot.interact(() -> nameField.setText("Álvaro Ñuño Segundo"));
+        robot.clickOn("#saveButton");
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+                () -> "alvaro-nuno-segundo".equals(openedFicha.get()));
         assertEquals(2, postAttempts.get());
 
         // Cancelar en modo alta vuelve al Anuario
@@ -177,10 +187,22 @@ final class EditorControllerTest {
         existing.longitud = -0.1;
         existing.nombreLugar = "Ottery";
 
+        // Guardar sin tocar nada no escribe: vuelve a la ficha.
         robot.interact(() -> controller.onShown(Route.editor(existing)));
+        openedFicha.set(null);
+        robot.clickOn("#saveButton");
+        assertEquals("luna-lovegood", openedFicha.get());
+        assertNull(lastPatchBody.get());
+
+        // Cambiar solo el nombre envía solo el nombre: ni especie, ni género, ni casa, ni alias.
+        robot.interact(() -> {
+            controller.onShown(Route.editor(existing));
+            nameField.setText("Luna Scamander");
+        });
         robot.clickOn("#saveButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> lastPatchBody.get() != null);
-        assertTrue(lastPatchBody.get().contains("Luna Lovegood"));
+        assertEquals(com.dm2.anuario.desktop.api.Json.mapper().readTree("{\"nombre\":\"Luna Scamander\"}"),
+                com.dm2.anuario.desktop.api.Json.mapper().readTree(lastPatchBody.get()));
 
         robot.clickOn("#cancelButton");
         assertEquals("luna-lovegood", openedFicha.get());
@@ -201,7 +223,10 @@ final class EditorControllerTest {
         Character existing = new Character();
         existing.slug = "luna-lovegood";
         existing.nombre = "Luna Lovegood";
-        robot.interact(() -> controller.onShown(Route.editor(existing)));
+        robot.interact(() -> {
+            controller.onShown(Route.editor(existing));
+            robot.lookup("#nameField").queryAs(TextField.class).setText("Luna Scamander");
+        });
         robot.clickOn("#saveButton");
         Scene scene = robot.lookup("#nameField").query().getScene();
         robot.interact(() -> scene.setRoot(new javafx.scene.layout.StackPane()));

@@ -266,6 +266,28 @@ public final class Character {
         return node;
     }
 
+    /**
+     * Cuerpo de una modificación parcial: solo los campos que difieren de {@code antes}. El
+     * servidor marca como editado todo campo que recibe, así que mandar de más protegería datos
+     * de la fuente que nadie ha tocado. Un campo vaciado viaja como {@code null}.
+     */
+    public ObjectNode changesFrom(Character antes) {
+        ObjectNode before = antes.toWriteJson(false);
+        ObjectNode after = toWriteJson(false);
+        ObjectNode changes = after.objectNode();
+        after.fields().forEachRemaining(field -> {
+            if (!field.getValue().equals(before.get(field.getKey()))) {
+                changes.set(field.getKey(), field.getValue());
+            }
+        });
+        before.fieldNames().forEachRemaining(name -> {
+            if (!after.has(name)) {
+                changes.putNull(name);
+            }
+        });
+        return changes;
+    }
+
     /** Añade el campo solo si trae texto: mandar vacío podría borrar un dato sin querer. */
     private static void putIfPresent(ObjectNode node, String field, String value) {
         if (value != null && !value.isBlank()) {
