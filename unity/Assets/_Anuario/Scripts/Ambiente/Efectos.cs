@@ -67,16 +67,22 @@ namespace Anuario.Ambiente
         public static Material MaterialChispas()
         {
             if (material != null) return material;
-            material = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+            material = EfectosGuardados.Cargar<Material>("M_Efecto_Chispas");
+            if (material != null) return material;
+            material = new Material(Anuario.Ambiente.ShadersJuego.Particulas);
             material.SetFloat("_Surface", 1f); material.SetFloat("_Blend", 2f);
             material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
             material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
             material.SetFloat("_ZWrite", 0f);
             material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-            material.SetTexture("_BaseMap", Suave());
-            return material;
+            material.SetTexture("_BaseMap", EfectosGuardados.Asset(Suave(), "T_Efecto_Suave"));
+            return material = EfectosGuardados.Asset(material, "M_Efecto_Chispas");
         }
+
+        /// <summary>Guarda el material de las chispas como asset (menú Anuario > Guardar efectos en los prefabs).</summary>
+        [GuardarMateriales]
+        private static void GuardarMateriales() { material = null; suave = null; MaterialChispas(); }
 
         public static Texture2D Suave()
         {
@@ -96,7 +102,7 @@ namespace Anuario.Ambiente
         /// <summary>Material Lit de URP de un color liso (para piezas hechas con primitivas).</summary>
         public static Material Liso(Color color, float suavidad = 0.3f, float metal = 0f)
         {
-            var sh = Shader.Find("Universal Render Pipeline/Lit");
+            var sh = Anuario.Ambiente.ShadersJuego.Lit;
             var m = new Material(sh);
             m.SetColor("_BaseColor", color);
             m.SetFloat("_Smoothness", suavidad);

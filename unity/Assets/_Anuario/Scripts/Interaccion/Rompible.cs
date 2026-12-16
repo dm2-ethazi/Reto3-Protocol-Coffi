@@ -129,17 +129,19 @@ namespace Anuario.Interaccion
         private static Material MaterialPolvo()
         {
             if (matPolvo != null) return matPolvo;
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            matPolvo = Anuario.Ambiente.EfectosGuardados.Cargar<Material>("M_Rompible_Polvo");
+            if (matPolvo != null) return matPolvo;
+            var shader = Anuario.Ambiente.ShadersJuego.Particulas;
             if (shader == null) shader = Shader.Find("Sprites/Default");
-            matPolvo = new Material(shader);
-            matPolvo.SetFloat("_Surface", 1f);
-            matPolvo.SetFloat("_Blend", 0f);   // alfa
-            matPolvo.SetOverrideTag("RenderType", "Transparent");
-            matPolvo.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            matPolvo.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-            matPolvo.SetInt("_ZWrite", 0);
-            matPolvo.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            matPolvo.renderQueue = (int)RenderQueue.Transparent;
+            var m = new Material(shader);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);   // alfa
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            m.SetInt("_ZWrite", 0);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)RenderQueue.Transparent;
             if (texPolvo == null)
             {
                 const int n = 64;
@@ -155,9 +157,13 @@ namespace Anuario.Interaccion
                     }
                 texPolvo.Apply();
             }
-            matPolvo.SetTexture("_BaseMap", texPolvo);
-            return matPolvo;
+            m.SetTexture("_BaseMap", Anuario.Ambiente.EfectosGuardados.Asset(texPolvo, "T_Rompible_Polvo"));
+            return matPolvo = Anuario.Ambiente.EfectosGuardados.Asset(m, "M_Rompible_Polvo");
         }
+
+        /// <summary>Guarda el material del polvo como asset (menú Anuario > Guardar efectos en los prefabs).</summary>
+        [Anuario.Ambiente.GuardarMateriales]
+        private static void GuardarMateriales() { matPolvo = null; texPolvo = null; MaterialPolvo(); }
     }
 
     /// <summary>Pedazo de roca suelto: rueda con la física y, pasado un rato, se queda quieto, se hunde y desaparece.</summary>

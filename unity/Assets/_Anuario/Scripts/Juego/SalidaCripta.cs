@@ -8,8 +8,10 @@ namespace Anuario.Juego
     /// Salida de la cripta (final del juego). Una losa de piedra (hijo "Losa") tapa el paso hasta que se coge la última página del anuario
     /// perdido con el elfo ya libre: entonces se hunde en el suelo y deja ver la luz de fuera. Al entrar en el volumen
     /// (este objeto, con su caja) la pantalla se funde a blanco y sale el final: tiempo de la partida, jugar otra vez o salir.
+    /// El resplandor del fondo (plano y halos) está guardado en el prefab (hijo "Resplandor_Final", menú Anuario > Guardar
+    /// efectos en los prefabs) y se retoca en el inspector; si no está guardado, se crea al arrancar.
     /// </summary>
-    public class SalidaCripta : MonoBehaviour
+    public class SalidaCripta : MonoBehaviour, Anuario.Ambiente.IEfectoGuardable
     {
         [Header("Losa y volumen")]
         [Tooltip("Tamaño de la caja que detecta al jugador, en metros (x, y, z)")]
@@ -19,7 +21,7 @@ namespace Anuario.Juego
         [Tooltip("Sonido de la losa al hundirse")]
         [SerializeField] private AudioClip sonidoLosa;
         [Header("Luz del final (tapa la pared del fondo del túnel)")]
-        [Tooltip("Metros desde la losa hasta la pared que cierra el túnel")]
+        [Tooltip("Metros desde la losa hasta la pared que cierra el túnel. Cambiar esto o el brillo pide volver a pasar Anuario > Guardar efectos en los prefabs")]
         [SerializeField] private float fondoTunel = 8.7f;
         [Tooltip("Altura del centro del hueco al final de la escalera, en metros (sube 2,8 m)")]
         [SerializeField] private float alturaFondo = 4.6f;
@@ -41,6 +43,7 @@ namespace Anuario.Juego
         private float abierta, fundido, subida;
         private bool abriendo, final;
         private GUIStyle titulo, texto;
+        private const string Contenedor = "Resplandor_Final";
 
         // sin la liberación de Dobby (ir a verle a la sala común) la losa no se abre: es él quien la abre
         private bool Puede => Progreso.ElfoLiberado && Progreso.AnuarioEncontrado && Progreso.UltimaPagina;
@@ -53,7 +56,9 @@ namespace Anuario.Juego
             if (losa != null) losaPos = losa.localPosition;
             luzFuera = GetComponentInChildren<Light>();
             if (luzFuera != null) { luzFuera.intensity = intensidadLuz; luzFuera.range = Mathf.Max(luzFuera.range, 18f); }
-            CrearResplandor();
+            var guardado = transform.Find(Contenedor);
+            if (guardado != null) resplandor = guardado.gameObject;   // el resplandor guardado en el prefab
+            else CrearResplandor();
             var caja = gameObject.AddComponent<BoxCollider>();
             // arriba de la escalera (sube 2,8 m entre 1,2 y 8 m de túnel): antes saltaba a 3 m y casi no se veía la luz
             float suelo = Mathf.Clamp01((finalEn - 1.2f) / 6.8f) * 2.8f;
@@ -112,38 +117,53 @@ namespace Anuario.Juego
         /// Al fondo del túnel no se ve la pared: un plano blanco sin iluminar (más que blanco, para que la niebla no lo apague)
         /// tapa todo el hueco, y delante unos halos aditivos lavan las paredes de los últimos metros. Solo se ve luz.
         /// </summary>
+        public void Guardar()
+        {
+            var viejo = transform.Find(Contenedor);
+            if (viejo != null) DestroyImmediate(viejo.gameObject);
+            CrearResplandor();
+        }
+
+        /// <summary>El collider del plano sobra; en el editor (al guardar) Destroy no vale.</summary>
+        private static void QuitarCollider(GameObject q)
+        {
+            var col = q.GetComponent<Collider>();
+            if (Application.isPlaying) Destroy(col); else DestroyImmediate(col);
+        }
+
         private void CrearResplandor()
         {
-            resplandor = new GameObject("Resplandor_Final");
+            resplandor = new GameObject(Contenedor);
             resplandor.transform.SetParent(transform, false);
 
             // plano opaco que tapa la pared del fondo; más ancho y alto que el túnel (2,6 m): lo que sobra queda tras los muros
             var fondo = GameObject.CreatePrimitive(PrimitiveType.Quad);
             fondo.name = "Fondo_Luz";
-            Destroy(fondo.GetComponent<Collider>());
+            QuitarCollider(fondo);
             fondo.transform.SetParent(resplandor.transform, false);
             fondo.transform.localPosition = new Vector3(0f, alturaFondo, fondoTunel);
             fondo.transform.localScale = new Vector3(4f, 5f, 1f);
-            var mFondo = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = "M_Luz_Final" };
+            var mFondo = new Material(Anuario.Ambiente.ShadersJuego.Unlit) { name = "M_Luz_Final" };
             mFondo.SetColor("_BaseColor", new Color(1f, 0.97f, 0.9f) * brilloFondo);
-            var rf = fondo.GetComponent<Renderer>(); rf.sharedMaterial = mFondo;
+            var rf = fondo.GetComponent<Renderer>(); rf.sharedMaterial = Anuario.Ambiente.EfectosGuardados.Asset(mFondo, "M_Salida_Luz");
             rf.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rf.receiveShadows = false;
 
             // halos aditivos cada vez más grandes hacia la losa: el final del túnel se funde en la luz
-            var mHalo = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")) { name = "M_Halo_Final" };
+            var mHalo = new Material(Anuario.Ambiente.ShadersJuego.Particulas) { name = "M_Halo_Final" };
             mHalo.SetFloat("_Surface", 1f); mHalo.SetFloat("_Blend", 2f);
             mHalo.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
             mHalo.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
             mHalo.SetFloat("_ZWrite", 0f);
             mHalo.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mHalo.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-            mHalo.SetTexture("_BaseMap", Anuario.Ambiente.Efectos.Suave());
+            mHalo.SetTexture("_BaseMap", Anuario.Ambiente.EfectosGuardados.Asset(Anuario.Ambiente.Efectos.Suave(), "T_Efecto_Suave"));
             mHalo.SetColor("_BaseColor", new Color(1f, 0.96f, 0.88f, 1f) * 3f);
+            mHalo = Anuario.Ambiente.EfectosGuardados.Asset(mHalo, "M_Salida_Halo");
             for (int i = 0; i < 4; i++)
             {
                 var h = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 h.name = $"Halo_{i}";
-                Destroy(h.GetComponent<Collider>());
+                QuitarCollider(h);
                 h.transform.SetParent(resplandor.transform, false);
                 float z = fondoTunel - 0.35f - i * 0.8f;
                 h.transform.localPosition = new Vector3(0f, alturaFondo - i * 0.3f, z);   // bajan con la escalera

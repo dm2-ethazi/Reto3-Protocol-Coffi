@@ -322,20 +322,26 @@ namespace Anuario.Magia
         private static Material MatChispa()
         {
             if (matChispa != null) return matChispa;
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            matChispa = Anuario.Ambiente.EfectosGuardados.Cargar<Material>("M_Hechizo_Chispa");
+            if (matChispa != null) return matChispa;
+            var shader = Anuario.Ambiente.ShadersJuego.Particulas;
             if (shader == null) { Debug.LogError("Hechizos: no encuentro el shader 'Universal Render Pipeline/Particles/Unlit'"); shader = Shader.Find("Sprites/Default"); }
-            matChispa = new Material(shader);
-            matChispa.SetFloat("_Surface", 1f);
-            matChispa.SetFloat("_Blend", 2f);   // aditivo
-            matChispa.SetOverrideTag("RenderType", "Transparent");
-            matChispa.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            matChispa.SetInt("_DstBlend", (int)BlendMode.One);
-            matChispa.SetInt("_ZWrite", 0);
-            matChispa.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            matChispa.renderQueue = (int)RenderQueue.Transparent;
-            matChispa.SetTexture("_BaseMap", TexChispa());
-            return matChispa;
+            var m = new Material(shader);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 2f);   // aditivo
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)BlendMode.One);
+            m.SetInt("_ZWrite", 0);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            m.SetTexture("_BaseMap", Anuario.Ambiente.EfectosGuardados.Asset(TexChispa(), "T_Hechizo_Chispa"));
+            return matChispa = Anuario.Ambiente.EfectosGuardados.Asset(m, "M_Hechizo_Chispa");
         }
+
+        /// <summary>Guarda el material de las chispas de los hechizos como asset (menú Anuario > Guardar efectos en los prefabs).</summary>
+        [Anuario.Ambiente.GuardarMateriales]
+        private static void GuardarMateriales() { matChispa = null; texChispa = null; MatChispa(); }
 
         // punto de luz redondo con el centro casi blanco
         private static Texture2D TexChispa()

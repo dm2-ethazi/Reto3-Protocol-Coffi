@@ -12,9 +12,12 @@ namespace Anuario.Interaccion
     ///  2. Con el hechizo Abrir la runa gira y se vuelve dorada (la cerradura cede).
     ///  3. Con el Rayo el sello se rompe y aparece el emblema de Slytherin.
     /// Si el emblema ya se encontró en otra partida guardada, empieza roto.
+    /// La runa (hijo "Runa_Sello") está guardada en el prefab con su material y su textura (menú Anuario > Guardar
+    /// efectos en los prefabs); si no está guardada, se crea al empezar.
     /// </summary>
-    public class Sello : Interactuable
+    public class Sello : Interactuable, Anuario.Ambiente.IEfectoGuardable
     {
+        private const string NombreRuna = "Runa_Sello";
         [Tooltip("Distancia máxima de la varita con Lumos a la que aparece la runa, en metros")]
         [SerializeField] private float distanciaLumos = 4.5f;
         private int estado;                 // 0 oculto, 1 runa visible, 2 abierto, 3 roto
@@ -28,21 +31,47 @@ namespace Anuario.Interaccion
 
         private void Start()
         {
-            if (Progreso.Encontrado(Casa.Slytherin)) { estado = 3; return; }
-            runa = GameObject.CreatePrimitive(PrimitiveType.Quad).transform;
-            Destroy(runa.GetComponent<Collider>());
-            runa.SetParent(transform, false);
-            runa.localPosition = Vector3.up * 0.02f; runa.localRotation = Quaternion.Euler(90f, 0f, 0f); runa.localScale = Vector3.one * 0.7f;
-            var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            mat = new Material(sh);
-            mat.SetFloat("_Surface", 1f); mat.SetFloat("_Blend", 2f);
-            mat.SetOverrideTag("RenderType", "Transparent");
-            mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha); mat.SetInt("_DstBlend", (int)BlendMode.One);
-            mat.SetInt("_ZWrite", 0); mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); mat.renderQueue = (int)RenderQueue.Transparent;
-            mat.SetTexture("_BaseMap", Runa(128));
-            runa.GetComponent<MeshRenderer>().sharedMaterial = mat;
-            runa.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            runa = transform.Find(NombreRuna);
+            if (Progreso.Encontrado(Casa.Slytherin))
+            {
+                estado = 3;
+                if (runa != null) Destroy(runa.gameObject);   // la runa guardada en el prefab sobra
+                runa = null;
+                return;
+            }
+            if (runa == null) runa = CrearRuna();
+            mat = runa.GetComponent<MeshRenderer>().material;   // copia propia: el color cambia en juego sin tocar el asset guardado
             Tenir(new Color(0.3f, 1f, 0.45f, 0f));
+        }
+
+        /// <summary>Monta la runa en el prefab (menú Anuario > Guardar efectos en los prefabs).</summary>
+        public void Guardar()
+        {
+            var vieja = transform.Find(NombreRuna);
+            if (vieja != null) DestroyImmediate(vieja.gameObject);
+            CrearRuna();
+        }
+
+        private Transform CrearRuna()
+        {
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad).transform;
+            q.name = NombreRuna;
+            if (Application.isPlaying) Destroy(q.GetComponent<Collider>()); else DestroyImmediate(q.GetComponent<Collider>());
+            q.SetParent(transform, false);
+            q.localPosition = Vector3.up * 0.02f; q.localRotation = Quaternion.Euler(90f, 0f, 0f); q.localScale = Vector3.one * 0.7f;
+            var sh = Anuario.Ambiente.ShadersJuego.Particulas;
+            var m = new Material(sh);
+            m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 2f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha); m.SetInt("_DstBlend", (int)BlendMode.One);
+            m.SetInt("_ZWrite", 0); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.renderQueue = (int)RenderQueue.Transparent;
+            m.SetTexture("_BaseMap", Anuario.Ambiente.EfectosGuardados.Asset(Runa(128), "T_Sello_Runa"));
+            m.SetColor("_BaseColor", new Color(0.3f, 1f, 0.45f, 0f));
+            m = Anuario.Ambiente.EfectosGuardados.Asset(m, "M_Sello_Runa");
+            var rend = q.GetComponent<MeshRenderer>();
+            rend.sharedMaterial = m;
+            rend.shadowCastingMode = ShadowCastingMode.Off;
+            return q;
         }
 
         private void Tenir(Color c) { if (mat != null) mat.SetColor("_BaseColor", c); }

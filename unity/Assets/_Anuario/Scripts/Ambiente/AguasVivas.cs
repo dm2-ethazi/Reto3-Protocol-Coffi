@@ -8,7 +8,8 @@ namespace Anuario.Ambiente
     /// Convierte en agua de verdad las mallas con material de agua (M_Agua del estanque y M_AguaCharco de los charcos):
     /// material de espejo oscuro con dos capas de ondas que se mueven (normal map generado aquí), y un trigger encima
     /// para que, al pisar o meterse, salgan ondas en la superficie, gotas y el sonido de chapoteo.
-    /// Todo se crea al arrancar; no hace falta tocar la escena.
+    /// Todo se crea al arrancar (las mallas del agua salen de la sala generada, no de un prefab); solo los materiales y
+    /// texturas de las ondas y las gotas se guardan como assets con el menú Anuario > Guardar efectos en los prefabs.
     /// </summary>
     public class AguasVivas : MonoBehaviour
     {
@@ -29,13 +30,11 @@ namespace Anuario.Ambiente
         [SerializeField] private Vector2 velocidadB = new Vector2(-0.013f, 0.016f);
 
         private readonly List<Material> materiales = new List<Material>();
-        private Texture2D olas, anillo, gota;
+        private Texture2D olas;
 
         private void Start()
         {
             olas = NormalOlas(256);
-            anillo = Anillo(64);
-            gota = PuntoSuave(32);
             foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
             {
                 var mat = r.sharedMaterial;
@@ -112,7 +111,7 @@ namespace Anuario.Ambiente
             bc.isTrigger = true;
             bc.size = new Vector3(b.size.x, 1.2f, b.size.z);
             var a = go.AddComponent<AguaViva>();
-            a.Iniciar(b.max.y, charco, chapoteo, anillo, gota);
+            a.Iniciar(b.max.y, charco, chapoteo);
         }
 
         // ------------------------------------------------------------------ texturas generadas
@@ -141,7 +140,7 @@ namespace Anuario.Ambiente
             return tex;
         }
 
-        private static Texture2D Anillo(int n)
+        internal static Texture2D Anillo(int n)
         {
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             for (int y = 0; y < n; y++)
@@ -155,7 +154,7 @@ namespace Anuario.Ambiente
             return tex;
         }
 
-        private static Texture2D PuntoSuave(int n)
+        internal static Texture2D PuntoSuave(int n)
         {
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             for (int y = 0; y < n; y++)
@@ -181,14 +180,49 @@ namespace Anuario.Ambiente
         private float siguiente;
         private Vector3 ultima;
 
-        public void Iniciar(float nivelAgua, bool esCharco, AudioClip chapoteo, Texture2D anillo, Texture2D gota)
+        private static Material matOndas, matGotas;
+
+        public void Iniciar(float nivelAgua, bool esCharco, AudioClip chapoteo)
         {
             nivel = nivelAgua; charco = esCharco; clip = chapoteo;
-            ondas = Sistema("Ondas", anillo, false);
-            gotas = Sistema("Gotas", gota, true);
+            ondas = Sistema("Ondas", false);
+            gotas = Sistema("Gotas", true);
         }
 
-        private ParticleSystem Sistema(string nombre, Texture2D tex, bool sonGotas)
+        /// <summary>Material de las ondas (anillo) o de las gotas: el guardado en Resources/Efectos o, si falta, uno nuevo.</summary>
+        private static Material MaterialParticulas(bool sonGotas)
+        {
+            var guardado = sonGotas ? matGotas : matOndas;
+            if (guardado != null) return guardado;
+            string nombre = sonGotas ? "M_Agua_Gotas" : "M_Agua_Ondas";
+            var mat = EfectosGuardados.Cargar<Material>(nombre);
+            if (mat == null)
+            {
+                var sh = Anuario.Ambiente.ShadersJuego.Particulas;
+                if (sh == null) return null;
+                mat = new Material(sh);
+                mat.SetFloat("_Surface", 1f); mat.SetFloat("_Blend", 0f);
+                mat.SetOverrideTag("RenderType", "Transparent");
+                mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha); mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                mat.SetInt("_ZWrite", 0); mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = (int)RenderQueue.Transparent + 1;
+                var tex = sonGotas ? AguasVivas.PuntoSuave(32) : AguasVivas.Anillo(64);
+                mat.SetTexture("_BaseMap", EfectosGuardados.Asset(tex, sonGotas ? "T_Agua_Gota" : "T_Agua_Anillo"));
+                mat = EfectosGuardados.Asset(mat, nombre);
+            }
+            if (sonGotas) matGotas = mat; else matOndas = mat;
+            return mat;
+        }
+
+        /// <summary>Lo llama el menú Anuario > Guardar efectos en los prefabs: deja las ondas y las gotas como assets.</summary>
+        [GuardarMateriales]
+        private static void GuardarMateriales()
+        {
+            matOndas = matGotas = null;
+            MaterialParticulas(false); MaterialParticulas(true);
+        }
+
+        private ParticleSystem Sistema(string nombre, bool sonGotas)
         {
             var go = new GameObject(nombre); go.transform.SetParent(transform, false);
             var ps = go.AddComponent<ParticleSystem>();
@@ -222,18 +256,8 @@ namespace Anuario.Ambiente
                 main.startSizeMultiplier = charco ? 1.0f : 1.6f;
                 r.alignment = ParticleSystemRenderSpace.World;
             }
-            var sh2 = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (sh2 != null)
-            {
-                var mat = new Material(sh2);
-                mat.SetFloat("_Surface", 1f); mat.SetFloat("_Blend", 0f);
-                mat.SetOverrideTag("RenderType", "Transparent");
-                mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha); mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-                mat.SetInt("_ZWrite", 0); mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                mat.renderQueue = (int)RenderQueue.Transparent + 1;
-                mat.SetTexture("_BaseMap", tex);
-                r.sharedMaterial = mat;
-            }
+            var matSistema = MaterialParticulas(sonGotas);
+            if (matSistema != null) r.sharedMaterial = matSistema;
             r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
             return ps;
         }

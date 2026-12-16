@@ -7,14 +7,16 @@ namespace Anuario.Ambiente
     /// <summary>
     /// Ambiente lúgubre y mágico de la mazmorra: polvo con destellos que flota
     /// alrededor del jugador y un postprocesado propio (bloom para las llamas,
-    /// viñeta y tono neutro oscuro). Todo se crea al arrancar, sin assets extra.
+    /// viñeta y tono neutro oscuro). El polvo está guardado en la escena (hijo "PolvoMagico", menú Anuario > Guardar
+    /// efectos en los prefabs) y se retoca en el inspector; si no está guardado, se crea al arrancar. El postprocesado
+    /// se sigue creando al arrancar con los valores de abajo.
     /// </summary>
-    public class AmbienteMagico : MonoBehaviour
+    public class AmbienteMagico : MonoBehaviour, IEfectoGuardable
     {
         [Header("Polvo mágico")]
         [Tooltip("Objeto alrededor del que flota el polvo. Vacío: la cámara principal")]
         [SerializeField] private Transform seguir;
-        [Tooltip("Máximo de motas de polvo vivas a la vez")]
+        [Tooltip("Máximo de motas de polvo vivas a la vez. Cambiar esto, el volumen o el color pide volver a pasar Anuario > Guardar efectos en los prefabs")]
         [SerializeField] private int maxParticulas = 350;
         [Tooltip("Tamaño de la caja de polvo alrededor del jugador, en metros (x, y, z)")]
         [SerializeField] private Vector3 volumen = new Vector3(14f, 4f, 14f);
@@ -35,11 +37,14 @@ namespace Anuario.Ambiente
         private Transform polvo;
         private Bloom efectoBloom;
         private ColorAdjustments ajusteColor;
+        private const string Contenedor = "PolvoMagico";
 
         private void Start()
         {
             if (seguir == null && Camera.main != null) seguir = Camera.main.transform;
-            CrearPolvo();
+            var guardado = transform.Find(Contenedor);
+            if (guardado != null) polvo = guardado;   // el polvo guardado en la escena
+            else CrearPolvo();
             CrearPostprocesado();
             AlCambiarAjustes();
             Anuario.Juego.AjustesJuego.Cambiado += AlCambiarAjustes;
@@ -60,9 +65,17 @@ namespace Anuario.Ambiente
             if (polvo != null && seguir != null) polvo.position = seguir.position;
         }
 
+        /// <summary>Monta el polvo en el hijo "PolvoMagico" (menú Anuario > Guardar efectos en los prefabs).</summary>
+        public void Guardar()
+        {
+            var viejo = transform.Find(Contenedor);
+            if (viejo != null) DestroyImmediate(viejo.gameObject);
+            CrearPolvo();
+        }
+
         private void CrearPolvo()
         {
-            var go = new GameObject("PolvoMagico");
+            var go = new GameObject(Contenedor);
             go.transform.SetParent(transform, false);
             polvo = go.transform;
 
@@ -101,7 +114,7 @@ namespace Anuario.Ambiente
             alpha.color = grad;
 
             var render = go.GetComponent<ParticleSystemRenderer>();
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            var shader = Anuario.Ambiente.ShadersJuego.Particulas;
             if (shader != null)
             {
                 var mat = new Material(shader);
@@ -113,13 +126,13 @@ namespace Anuario.Ambiente
                 mat.SetInt("_ZWrite", 0);
                 mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
                 mat.renderQueue = (int)RenderQueue.Transparent;
-                mat.SetTexture("_BaseMap", PuntoSuave());
-                render.sharedMaterial = mat;
+                mat.SetTexture("_BaseMap", EfectosGuardados.Asset(PuntoSuave(), "T_Ambiente_Polvo"));
+                render.sharedMaterial = EfectosGuardados.Asset(mat, "M_Ambiente_Polvo");
             }
             render.shadowCastingMode = ShadowCastingMode.Off;
             render.receiveShadows = false;
 
-            ps.Play();
+            if (!EfectosGuardados.Guardando) ps.Play();   // guardado en la escena: arranca solo (Play On Awake)
         }
 
         // Textura redonda y difusa para que cada mota de polvo sea un punto de luz y no un cuadrado.

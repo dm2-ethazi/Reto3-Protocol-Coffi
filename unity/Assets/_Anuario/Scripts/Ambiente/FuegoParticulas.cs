@@ -5,13 +5,14 @@ namespace Anuario.Ambiente
 {
     /// <summary>
     /// Fuego animado con partículas: llamas que suben y se mueven con ruido, chispas y un humo tenue.
-    /// Se crea al arrancar (sin assets extra). Para antorchas, braseros y la chimenea; las velas usan
-    /// el shader Anuario/LlamaVela, que es mucho más barato.
+    /// Para antorchas, braseros y la chimenea; las velas usan el shader Anuario/LlamaVela, que es mucho más barato.
+    /// Las partículas están guardadas en el prefab (hijo "Fuego", menú Anuario > Guardar efectos en los prefabs) y se
+    /// retocan en el inspector. Si no están guardadas, se crean al arrancar con los valores de abajo.
     /// </summary>
-    public class FuegoParticulas : MonoBehaviour
+    public class FuegoParticulas : MonoBehaviour, IEfectoGuardable
     {
         [Header("Llama")]
-        [Tooltip("Escala de las llamas y las chispas (1 = tamaño normal)")]
+        [Tooltip("Escala de las llamas y las chispas (1 = tamaño normal). Cambiarlo, o frío/chispas/humo, pide volver a pasar Anuario > Guardar efectos en los prefabs")]
         [SerializeField] private float tamano = 1f;
         [Tooltip("Fuego frío: llamas azuladas y sin crepitar")]
         [SerializeField] private bool frio = false;
@@ -25,12 +26,11 @@ namespace Anuario.Ambiente
 
         private static Texture2D texLlama, texHumo;
         private static Material matAditivo, matHumo;
+        private const string Contenedor = "Fuego";
 
         private void Start()
         {
-            CrearLlamas();
-            if (chispas) CrearChispas();
-            if (humo) CrearHumo();
+            if (transform.Find(Contenedor) == null) CrearEfecto();   // sin guardar en el prefab: se monta ahora
             if (sonido != null && !frio) CrearSonido();
             foreach (var ps in GetComponentsInChildren<ParticleSystem>()) bases.Add((ps, ps.emission.rateOverTimeMultiplier));
             AjustarCalidad(QualitySettings.GetQualityLevel());
@@ -76,10 +76,28 @@ namespace Anuario.Ambiente
             a.Play();
         }
 
-        private ParticleSystem Nuevo(string nombre, Material mat)
+        /// <summary>Monta las partículas en el hijo "Fuego" (menú Anuario > Guardar efectos en los prefabs).</summary>
+        public void Guardar()
+        {
+            var viejo = transform.Find(Contenedor);
+            if (viejo != null) DestroyImmediate(viejo.gameObject);
+            texLlama = texHumo = null; matAditivo = matHumo = null;   // que se guarden como assets
+            CrearEfecto();
+        }
+
+        private void CrearEfecto()
+        {
+            var c = new GameObject(Contenedor).transform;
+            c.SetParent(transform, false);
+            CrearLlamas(c);
+            if (chispas) CrearChispas(c);
+            if (humo) CrearHumo(c);
+        }
+
+        private static ParticleSystem Nuevo(Transform padre, string nombre, Material mat)
         {
             var go = new GameObject(nombre);
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(padre, false);
             go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);   // el cono emite hacia arriba
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -90,9 +108,9 @@ namespace Anuario.Ambiente
             return ps;
         }
 
-        private void CrearLlamas()
+        private void CrearLlamas(Transform c)
         {
-            var ps = Nuevo("Llamas", MaterialAditivo());
+            var ps = Nuevo(c, "Llamas", MaterialAditivo());
             var main = ps.main;
             main.loop = true;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.8f);
@@ -131,12 +149,12 @@ namespace Anuario.Ambiente
             rot.enabled = true;
             rot.z = new ParticleSystem.MinMaxCurve(-1f, 1f);
 
-            ps.Play();
+            if (!EfectosGuardados.Guardando) ps.Play();   // guardado en el prefab: arranca solo (Play On Awake)
         }
 
-        private void CrearChispas()
+        private void CrearChispas(Transform c)
         {
-            var ps = Nuevo("Chispas", MaterialAditivo());
+            var ps = Nuevo(c, "Chispas", MaterialAditivo());
             var main = ps.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.8f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f * tamano, 1.2f * tamano);
@@ -163,12 +181,12 @@ namespace Anuario.Ambiente
             col.enabled = true;
             col.color = Gradiente(Color.white, Color.white, Color.white, 1f);
 
-            ps.Play();
+            if (!EfectosGuardados.Guardando) ps.Play();   // guardado en el prefab: arranca solo (Play On Awake)
         }
 
-        private void CrearHumo()
+        private void CrearHumo(Transform c)
         {
-            var ps = Nuevo("Humo", MaterialHumo());
+            var ps = Nuevo(c, "Humo", MaterialHumo());
             ps.transform.localPosition = new Vector3(0f, 0.35f * tamano, 0f);
             var main = ps.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, 4f);
@@ -203,7 +221,7 @@ namespace Anuario.Ambiente
             ruido.strength = 0.2f;
             ruido.frequency = 0.6f;
 
-            ps.Play();
+            if (!EfectosGuardados.Guardando) ps.Play();   // guardado en el prefab: arranca solo (Play On Awake)
         }
 
         private static Gradient Gradiente(Color a, Color b, Color c, float alfa)
@@ -218,22 +236,22 @@ namespace Anuario.Ambiente
         private static Material MaterialAditivo()
         {
             if (matAditivo != null) return matAditivo;
-            matAditivo = MaterialParticulas(true);
-            matAditivo.SetTexture("_BaseMap", TexLlama());
-            return matAditivo;
+            var m = MaterialParticulas(true);
+            m.SetTexture("_BaseMap", EfectosGuardados.Asset(TexLlama(), "T_Fuego_Llama"));
+            return matAditivo = EfectosGuardados.Asset(m, "M_Fuego_Llamas");
         }
 
         private static Material MaterialHumo()
         {
             if (matHumo != null) return matHumo;
-            matHumo = MaterialParticulas(false);
-            matHumo.SetTexture("_BaseMap", TexHumo());
-            return matHumo;
+            var m = MaterialParticulas(false);
+            m.SetTexture("_BaseMap", EfectosGuardados.Asset(TexHumo(), "T_Fuego_Humo"));
+            return matHumo = EfectosGuardados.Asset(m, "M_Fuego_Humo");
         }
 
         private static Material MaterialParticulas(bool aditivo)
         {
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            var shader = Anuario.Ambiente.ShadersJuego.Particulas;
             if (shader == null) { Debug.LogError("FuegoParticulas: no encuentro el shader 'Universal Render Pipeline/Particles/Unlit'"); return new Material(Shader.Find("Sprites/Default")); }
             var mat = new Material(shader);
             mat.SetFloat("_Surface", 1f);

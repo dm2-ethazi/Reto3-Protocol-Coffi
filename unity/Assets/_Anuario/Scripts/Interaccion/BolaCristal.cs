@@ -12,8 +12,10 @@ namespace Anuario.Interaccion
     /// un rato lo escondido brilla en azul (llaves en cofres o dormidas, páginas sueltas), las llaves de Ravenclaw se
     /// dejan ver para atraparlas con Abrir y el mapa de la galería marca dónde están. El texto dice qué falta y dónde.
     /// E o Esc para volver. La bola está en lo alto del pedestal (altura y radio en el inspector).
+    /// La niebla, la luz de la visión y los símbolos están guardados en el prefab (hijo "Efecto_Bola" y texturas en
+    /// Resources/Efectos; menú Anuario > Guardar efectos en los prefabs) y se retocan en el inspector.
     /// </summary>
-    public class BolaCristal : InteractuableConFoco
+    public class BolaCristal : InteractuableConFoco, Anuario.Ambiente.IEfectoGuardable
     {
         [Header("Bola")]
         [Tooltip("Centro de la bola sobre la base del prefab, en metros")]
@@ -50,6 +52,7 @@ namespace Anuario.Interaccion
         private Anuario.Juego.Casa? casaSimbolo;
         private static readonly Texture2D[] simbolos = new Texture2D[5];
         private GUIStyle estiloSimbolo;
+        private const string Contenedor = "Efecto_Bola";
 
         public override string Aviso => Idioma.T("E - Mirar la bola de cristal", "E - Look into the crystal ball");
 
@@ -70,26 +73,55 @@ namespace Anuario.Interaccion
         private void Awake()
         {
             CrearVolumen(new Vector3(0f, alturaBola * 0.6f, 0f), new Vector3(1.2f, alturaBola * 1.3f, 1.2f));
-            luzBola = GetComponentInChildren<Light>();
+            if (transform.Find(Contenedor) == null) CrearEfecto();   // sin guardar en el prefab: se monta ahora
+            var cont = transform.Find(Contenedor);
+            // la luz de la bola es la del prefab, no la de la visión (que cuelga del contenedor)
+            foreach (var l in GetComponentsInChildren<Light>(true))
+                if (!l.transform.IsChildOf(cont)) { luzBola = l; break; }
             if (luzBola != null) luzBase = luzBola.intensity;
-
-            var go = new GameObject("Luz_Vision");
-            go.transform.SetParent(transform, false);
-            go.transform.position = Centro;
-            luzExtra = go.AddComponent<Light>();
-            luzExtra.type = LightType.Point; luzExtra.color = colorBrillo; luzExtra.range = 5f;
-            luzExtra.shadows = LightShadows.None; luzExtra.intensity = 0f; luzExtra.enabled = false;
-
-            CrearNiebla();
+            luzExtra = cont.Find("Luz_Vision").GetComponent<Light>();
+            niebla = cont.Find("Niebla_Bola").GetComponent<ParticleSystem>();
             // la imagen del inspector ya no se pone en un quad 3D (quedaba dentro del cristal): el símbolo se dibuja en OnGUI
         }
 
-        private void CrearNiebla()
+        /// <summary>Monta la niebla y la luz de la visión en el hijo "Efecto_Bola" (menú Anuario > Guardar efectos en los prefabs).</summary>
+        public void Guardar()
+        {
+            var viejo = transform.Find(Contenedor);
+            if (viejo != null) DestroyImmediate(viejo.gameObject);
+            matNiebla = null; texSuave = null;   // que se guarden como assets
+            CrearEfecto();
+        }
+
+        /// <summary>Crea las texturas de los símbolos como assets (se llama al guardar los efectos).</summary>
+        [Anuario.Ambiente.GuardarMateriales]
+        private static void GuardarSimbolos()
+        {
+            for (int i = 0; i < simbolos.Length; i++) simbolos[i] = null;
+            for (int i = 0; i < simbolos.Length; i++) Simbolo(i == 4 ? (Anuario.Juego.Casa?)null : (Anuario.Juego.Casa)i);
+        }
+
+        private void CrearEfecto()
+        {
+            var c = new GameObject(Contenedor).transform;
+            c.SetParent(transform, false);
+
+            var go = new GameObject("Luz_Vision");
+            go.transform.SetParent(c, false);
+            go.transform.position = Centro;
+            var luz = go.AddComponent<Light>();
+            luz.type = LightType.Point; luz.color = colorBrillo; luz.range = 5f;
+            luz.shadows = LightShadows.None; luz.intensity = 0f; luz.enabled = false;
+
+            CrearNiebla(c);
+        }
+
+        private void CrearNiebla(Transform padre)
         {
             var go = new GameObject("Niebla_Bola");
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(padre, false);
             go.transform.position = Centro;
-            niebla = go.AddComponent<ParticleSystem>();
+            var niebla = go.AddComponent<ParticleSystem>();
             niebla.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = niebla.main;
             main.loop = true; main.playOnAwake = false;
@@ -112,7 +144,7 @@ namespace Anuario.Interaccion
                       new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.4f), new GradientAlphaKey(0f, 1f) });
             col.color = g;
             var r = go.GetComponent<ParticleSystemRenderer>();
-            r.sharedMaterial = MaterialAditivo(TexturaSuave());
+            r.sharedMaterial = MaterialNiebla();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
@@ -135,8 +167,19 @@ namespace Anuario.Interaccion
             vision.enabled = false;
         }
 
-        private static Material matSuave;
+        private static Material matNiebla;
         private static Texture2D texSuave;
+
+        /// <summary>Material aditivo de la niebla (asset M_Bola_Niebla si está guardado).</summary>
+        private static Material MaterialNiebla()
+        {
+            if (matNiebla != null) return matNiebla;
+            matNiebla = Anuario.Ambiente.EfectosGuardados.Cargar<Material>("M_Bola_Niebla");
+            if (matNiebla != null) return matNiebla;
+            var m = MaterialAditivo(Anuario.Ambiente.EfectosGuardados.Asset(TexturaSuave(), "T_Bola_Niebla"));
+            return matNiebla = Anuario.Ambiente.EfectosGuardados.Asset(m, "M_Bola_Niebla");
+        }
+
         private static Texture2D TexturaSuave()
         {
             if (texSuave != null) return texSuave;
@@ -154,7 +197,7 @@ namespace Anuario.Interaccion
 
         private static Material MaterialAditivo(Texture tex)
         {
-            var m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+            var m = new Material(Anuario.Ambiente.ShadersJuego.Particulas);
             m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 2f);          // transparente, aditivo
             m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
             m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
@@ -268,6 +311,8 @@ namespace Anuario.Interaccion
         {
             int i = casa.HasValue ? (int)casa.Value : 4;
             if (simbolos[i] != null) return simbolos[i];
+            simbolos[i] = Anuario.Ambiente.EfectosGuardados.Cargar<Texture2D>("T_Bola_Simbolo" + i);
+            if (simbolos[i] != null) return simbolos[i];
             const int N = 256;
             var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Simbolo_" + i };
             var px = new Color[N * N];
@@ -303,8 +348,8 @@ namespace Anuario.Interaccion
                     px[y * N + x] = new Color(1f, 1f, 1f, Mathf.Max(linea, brillo));
                 }
             t.SetPixels(px); t.Apply();
-            simbolos[i] = t;
-            return t;
+            simbolos[i] = Anuario.Ambiente.EfectosGuardados.Asset(t, "T_Bola_Simbolo" + i);
+            return simbolos[i];
         }
 
         private static float Segmento(Vector2 p, Vector2 a, Vector2 b)

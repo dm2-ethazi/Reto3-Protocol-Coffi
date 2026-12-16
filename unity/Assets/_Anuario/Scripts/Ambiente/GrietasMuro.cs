@@ -55,15 +55,30 @@ namespace Anuario.Ambiente
             }
         }
 
-        /// <summary>Lit de URP transparente con la textura y el relieve del decal, oscurecido.</summary>
+        /// <summary>
+        /// Lo llama el menú Anuario > Guardar efectos en los prefabs: deja la grieta como asset (Resources/Efectos/M_Grieta_Muro)
+        /// a partir del primer decal Grieta* de la escena abierta. Sin ninguno, no guarda nada.
+        /// </summary>
+        [Anuario.Ambiente.GuardarMateriales]
+        private static void GuardarMateriales()
+        {
+            material = null;
+            foreach (var d in Object.FindObjectsByType<DecalProjector>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (d.name.StartsWith("Grieta") && MaterialGrieta(d.material) != null) return;
+            Debug.LogWarning("GrietasMuro: no hay decals Grieta* en la escena abierta; M_Grieta_Muro no se ha guardado.");
+        }
+
+        /// <summary>Lit de URP transparente con la textura y el relieve del decal, oscurecido. Si está guardado, el de Resources/Efectos.</summary>
         private static Material MaterialGrieta(Material decal)
         {
+            if (material != null) return material;
+            material = Anuario.Ambiente.EfectosGuardados.Cargar<Material>("M_Grieta_Muro");
             if (material != null) return material;
             if (decal == null) return null;
             Texture baseMap = decal.HasProperty("Base_Map") ? decal.GetTexture("Base_Map") : null;
             Texture normal = decal.HasProperty("Normal_Map") ? decal.GetTexture("Normal_Map") : null;
             if (baseMap == null) return null;
-            var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "M_Grieta_Muro" };
+            var m = new Material(Anuario.Ambiente.ShadersJuego.Lit) { name = "M_Grieta_Muro" };
             m.SetTexture("_BaseMap", baseMap);
             m.SetColor("_BaseColor", new Color(0.55f, 0.5f, 0.45f, 1f));
             m.SetFloat("_Smoothness", 0.05f);
@@ -74,8 +89,7 @@ namespace Anuario.Ambiente
             m.SetOverrideTag("RenderType", "Transparent");
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             m.renderQueue = (int)RenderQueue.Transparent - 10;
-            material = m;
-            return m;
+            return material = Anuario.Ambiente.EfectosGuardados.Asset(m, "M_Grieta_Muro");
         }
     }
 }

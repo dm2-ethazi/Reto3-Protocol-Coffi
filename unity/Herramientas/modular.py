@@ -331,7 +331,7 @@ def FBX_IA(n):
     o.ext=(e[0],e[2],e[1]); return o
 for _n in IA_USAR:
     if os.path.exists(BASE+f'/{rutas.carpeta(_n)}/{_n}.obj.meta'): F[_n]=FBX_IA(_n)
-SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','AmbienteMagico','TintePorCasa','ZonaNiebla','NieblaPorZonas','FuegoParticulas','SonidoAmbiente','HazPolvo','Escombros','SombrasPorCalidad','AguasVivas','CortinaTerciopelo','MusicaTension')}
+SC={n:re.search(r'guid: (\w+)',open(BASE+f'/Scripts/Ambiente/{n}.cs.meta').read()).group(1) for n in ('ParpadeoLuz','AmbienteMagico','TintePorCasa','ZonaNiebla','NieblaPorZonas','FuegoParticulas','SonidoAmbiente','Escombros','SombrasPorCalidad','AguasVivas','CortinaTerciopelo','MusicaTension')}
 # sonidos CC0 (Herramientas/sonidos_cc0.py; .wav los cortos y .ogg los largos): referencia a un AudioClip y lista de clips para los campos de los scripts
 AU={os.path.basename(f)[:-9]:re.search(r'guid: (\w+)',open(f).read()).group(1) for f in glob.glob(BASE+'/Audio/*.wav.meta')+glob.glob(BASE+'/Audio/*.ogg.meta')}
 CLIP=lambda n: f'{{fileID: 8300000, guid: {AU[n]}, type: 3}}'
@@ -601,8 +601,6 @@ for zona,z in Z.items():
         GO(f'Grieta_{k}',g['Decorado'],gr['pos'],ry=gr['ry'],static=False,scripts=[(DECAL,{'m_Material':MAT_GRIETA,'m_DrawDistance':30,'m_FadeScale':0.8,
            'm_StartAngleFade':180,'m_EndAngleFade':180,'m_UVScale':'{x: %s, y: 1}'%(1/salas.GRIETAS_DECAL),'m_UVBias':'{x: %s, y: 0}'%(gr['tira']/salas.GRIETAS_DECAL),
            'm_ScaleMode':0,'m_Offset':'{x: 0, y: 0, z: 0.13}','m_Size':'{x: %s, y: %s, z: 0.26}'%(gr['ancho'],gr['alto']),'m_FadeFactor':1,'version':1})])
-    for k,hz in enumerate(z.haces):
-        GO(f'Haz_Grieta_{k}',g['Luces'],hz['pos'],ry=hz['ry'],rx=14,static=False,scripts=[(SC['HazPolvo'],{'largo':4.5,'ancho':hz['ancho'],'alto':hz['alto']})])
     for k,nb in enumerate(z.niebla):
         c=nb['color']
         GO(f'Zona_Niebla_{k}',g['Niebla'],nb['centro'],static=False,scripts=[(SC['ZonaNiebla'],{

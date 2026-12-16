@@ -107,20 +107,26 @@ namespace Anuario.Magia
         internal static Material MatRayo()
         {
             if (matRayo != null) return matRayo;
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            matRayo = Anuario.Ambiente.EfectosGuardados.Cargar<Material>("M_Abrir_Rayo");
+            if (matRayo != null) return matRayo;
+            var shader = Anuario.Ambiente.ShadersJuego.Particulas;
             if (shader == null) { Debug.LogError("RayoAbrir: no encuentro el shader 'Universal Render Pipeline/Particles/Unlit'"); shader = Shader.Find("Sprites/Default"); }
-            matRayo = new Material(shader);
-            matRayo.SetFloat("_Surface", 1f);
-            matRayo.SetFloat("_Blend", 2f);
-            matRayo.SetOverrideTag("RenderType", "Transparent");
-            matRayo.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            matRayo.SetInt("_DstBlend", (int)BlendMode.One);
-            matRayo.SetInt("_ZWrite", 0);
-            matRayo.SetInt("_Cull", (int)CullMode.Off);
-            matRayo.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            matRayo.renderQueue = (int)RenderQueue.Transparent;
-            return matRayo;
+            var m = new Material(shader);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 2f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)BlendMode.One);
+            m.SetInt("_ZWrite", 0);
+            m.SetInt("_Cull", (int)CullMode.Off);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            return matRayo = Anuario.Ambiente.EfectosGuardados.Asset(m, "M_Abrir_Rayo");
         }
+
+        /// <summary>Guarda el material del rayo de Abrir como asset (menú Anuario > Guardar efectos en los prefabs).</summary>
+        [Anuario.Ambiente.GuardarMateriales]
+        private static void GuardarMateriales() { matRayo = null; MatRayo(); }
 
         /// <summary>Círculo mágico: dos anillos, marcas como runas entre ellos y una estrella de seis puntas dentro.</summary>
         internal static Texture2D TexRunas()

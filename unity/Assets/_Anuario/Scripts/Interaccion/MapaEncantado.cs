@@ -90,7 +90,7 @@ namespace Anuario.Interaccion
             q.transform.localScale = Vector3.one;
             var ls = q.transform.lossyScale;
             q.transform.localScale = new Vector3(qw / Mathf.Max(1e-4f, ls.x), qh / Mathf.Max(1e-4f, ls.y), 1f);
-            var m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            var m = new Material(Anuario.Ambiente.ShadersJuego.Unlit);
             m.SetTexture("_BaseMap", fondo); m.SetColor("_BaseColor", new Color(0.8f, 0.74f, 0.64f));
             var qr = q.GetComponent<Renderer>(); qr.sharedMaterial = m; qr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var luz = new GameObject("Luz_Mapa").AddComponent<Light>();
