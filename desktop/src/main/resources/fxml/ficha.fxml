@@ -92,7 +92,7 @@
 
         <!-- Reseña: solo se edita el texto, con su propio botón. -->
         <HBox spacing="8" alignment="CENTER_LEFT">
-            <Label minWidth="-Infinity" text="%ficha.review" styleClass="section-title"/>
+            <Label fx:id="reviewLabel" minWidth="-Infinity" text="%ficha.review" styleClass="section-title"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Button fx:id="reviewButton" text="%ficha.editReview" onAction="#editReview"/>
         </HBox>

@@ -386,7 +386,7 @@ public final class ShellController extends BaseController implements Navigator {
         Ui.accessible(usersButton, i18n.t("home.users"));
         Ui.accessible(helpButton, i18n.t("a11y.help"));
         Ui.tooltip(helpButton, i18n, "tip.help");
-        Ui.accessible(aboutButton, i18n.t("about.header"));
+        Ui.accessible(aboutButton, i18n.t("action.about"));
         Ui.tooltip(aboutButton, i18n, "tip.about");
         statusLabel.setAccessibleRole(AccessibleRole.TEXT);
         statusLabel.setAccessibleText(statusLabel.getText());
