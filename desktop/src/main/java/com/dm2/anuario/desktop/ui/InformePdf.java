@@ -137,6 +137,10 @@ final class InformePdf {
             if (single) {
                 p.putAll(row);
                 p.put("identity", house + "    ·    " + i.role(c.rol));
+                if (c.tieneUbicacion()) {
+                    p.put("mapa", rasterizarMapa(c));
+                    p.put("mapaAlt", MapaEsquematico.alternativa(c, i));
+                }
                 details(c, i).forEach((key, value) -> rows.add(Map.of("label", t(i, key), "value", missing(value, i))));
             } else rows.add(row);
         }
@@ -146,6 +150,36 @@ final class InformePdf {
         print.setName(p.get("title") + " · " + p.get("selection"));
         print.setProperty("net.sf.jasperreports.export.pdf.tag.language", i.language());
         return print;
+    }
+
+    /** Rasteriza polígonos y círculos sin necesitar una escena ni el hilo de JavaFX. */
+    private static BufferedImage rasterizarMapa(Character c) {
+        var imagen = new BufferedImage(752, 392, BufferedImage.TYPE_INT_ARGB);
+        var g = imagen.createGraphics();
+        try {
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.scale(2, 2);
+            g.translate(8, 8);
+            for (var nodo : MapaEsquematico.dibujo(c).group().getChildren()) {
+                var figura = (javafx.scene.shape.Shape) nodo;
+                var color = (javafx.scene.paint.Color) figura.getFill();
+                g.setColor(new java.awt.Color((float) color.getRed(), (float) color.getGreen(), (float) color.getBlue()));
+                if (figura instanceof javafx.scene.shape.Polygon poligono) {
+                    var puntos = poligono.getPoints();
+                    var ruta = new java.awt.geom.Path2D.Double();
+                    ruta.moveTo(puntos.get(0), puntos.get(1));
+                    for (int n = 2; n < puntos.size(); n += 2) ruta.lineTo(puntos.get(n), puntos.get(n + 1));
+                    g.fill(ruta);
+                } else if (figura instanceof javafx.scene.shape.Circle circulo) {
+                    double r = circulo.getRadius();
+                    g.fill(new java.awt.geom.Ellipse2D.Double(circulo.getCenterX() - r,
+                            circulo.getCenterY() - r, 2 * r, 2 * r));
+                }
+            }
+        } finally {
+            g.dispose();
+        }
+        return imagen;
     }
 
     /** Una fila extensible por campo, incluidos los datos de procedencia disponibles. */
@@ -160,9 +194,7 @@ final class InformePdf {
         fields.put("ficha.death", FichaFormat.death(c, i));
         fields.put("ficha.patronus", patronus(c.patronus, i));
         fields.put("ficha.wand", bullets(FichaFormat.wands(c, i)));
-        String location = FichaFormat.location(c);
-        if (location.isBlank() && c.tieneUbicacion()) location = c.latitud + ", " + c.longitud;
-        fields.put("ficha.location", location);
+        fields.put("ficha.location", MapaEsquematico.ubicacion(c, i));
         fields.put("anuario.col.place", bool(c.muggle, i));
         fields.put("ficha.family", bullets(c.familia));
         fields.put("ficha.jobs", bullets(c.puestos));
