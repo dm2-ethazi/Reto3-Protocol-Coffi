@@ -29,6 +29,9 @@ public final class Theme {
     /** Tema activo, para que los diálogos usen la misma hoja que la ventana. */
     private static String current = "light";
 
+    /** Familia de la interfaz para un idioma CJK, si está disponible. */
+    private static String cjkFamily;
+
     /** Tamaño de letra en tanto por ciento. */
     private static int textScale = 100;
 
@@ -43,6 +46,11 @@ public final class Theme {
     public static void configure(int scale, boolean reduce) {
         textScale = scale;
         reduceMotion = reduce;
+    }
+
+    /** Selecciona la familia de la interfaz antes de crear las escenas. */
+    public static void configureLanguage(String language) {
+        cjkFamily = Fonts.cjkFamily(language);
     }
 
     /** Tamaño de letra en tanto por ciento. */
@@ -106,6 +114,13 @@ public final class Theme {
      */
     private static String overrides() {
         StringBuilder css = new StringBuilder();
+        if (cjkFamily != null) {
+            css.append(".root, .dialog-pane, .confirm-root, .review-area, .ficha-cell-value, "
+                    + "#reviewField, #queryDescription, .capas-notice, .capas-cell, "
+                    + ".about-body .label, .help-action, .token-box .password-field .prompt-text, "
+                    + ".password-row .password-field .prompt-text { -fx-font-family: \"")
+                    .append(cjkFamily).append("\"; }\n");
+        }
         if (textScale != 100) {
             Matcher rule = RULE.matcher(baseCss());
             while (rule.find()) {
