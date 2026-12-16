@@ -69,6 +69,9 @@ es la del servicio; con varios workers habría una cuota por worker.
 | GET | `/api/v1/sources/xml/characters[/{slug}]` | Sí | Claves de los documentos, o el XML de uno ([#13](#capa-xml-por-api-y-consultas-q1q6-13)) |
 | POST/PUT/DELETE | `/api/v1/sources/xml/characters[/{slug}]` | Sí | Alta, edición de los seis campos documentales y borrado (Q6) |
 | POST | `/api/v1/sources/xml/query` | Sí | Filas de la consulta Q1–Q6 pedida |
+| GET | `/api/v1/sources/{json,csv,relational}/characters[/{slug}]` | Sí | Capas de solo lectura; cualquier escritura es `409 LAYER_READ_ONLY` |
+| GET | `/api/v1/imports?page=1&size=25` | Sí | Importaciones, la más reciente primero, con `conservados_por_almacen` |
+| POST | `/api/v1/characters/{slug}/restore-source` | Sí | `{campos}` → `{restaurados: {postgres, xml}, omitidos, personaje}` |
 | POST | `/api/v1/persistence/run` | Sí | `202 {run_id, modo}`: verify, reconcile o rebuild ([#15](#mantenimiento-verify-reconcile-y-rebuild-15)) |
 | GET | `/api/v1/persistence/run/{run_id}` | Sí | Estado y resultado de la ejecución |
 | GET | `/openapi.json` | No | Esquema OpenAPI |

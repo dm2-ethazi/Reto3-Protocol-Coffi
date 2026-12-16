@@ -20,6 +20,7 @@ e índices viven en SQL explícito y se aplican con migraciones numeradas.
 | `011_listado_personajes.sql` | el listado y `/houses` usan `f_nombre_propio()`; admite «the» en nombres cortos |
 | `012_topes_listas.sql` | recorta `alias` a tres; familia (5) y puestos (3) se ajustan en BaseX |
 | `013_anuario_usuarios.sql` | añade `personaje.varitas` (texto con todas las varitas) y la tabla `usuario` (contraseña PBKDF2, token fijo, rol admin/basico) |
+| `014_importacion_conservados_almacen.sql` | `importacion.conservados_relational` y `conservados_xml`: desglose de `conservados_por_edicion` (§4.2.2) |
 
 El issue pide «`001_tipos` … `004_casas`», pero `personaje.import_id` tiene FK a `importacion` y
 `medio.slug` a `personaje.slug`: el orden lo manda la dependencia, no la numeración del enunciado.
