@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import com.dm2.anuario.desktop.ui.MapaEsquematico?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
@@ -31,16 +32,8 @@
             <Button fx:id="editButton" text="%action.edit" onAction="#editCharacter" styleClass="primary"/>
         </HBox>
 
-        <!-- Cabecera: retrato, nombre, casa y rol. -->
+        <!-- Cabecera: nombre, casa y rol. -->
         <HBox spacing="20" alignment="TOP_LEFT">
-            <StackPane fx:id="portraitFrame" styleClass="portrait-frame"
-                       prefWidth="176" prefHeight="176" maxWidth="176" maxHeight="176">
-                <ImageView fx:id="portrait" fitWidth="168" fitHeight="168" preserveRatio="true"
-                           accessibleText="%ficha.portraitA11y"/>
-                <!-- Sin retrato el marco se queda y dentro se explica que no hay. -->
-                <Label fx:id="portraitEmpty" text="%ficha.noPortrait" styleClass="portrait-empty-text"
-                       wrapText="true" minHeight="-Infinity" textAlignment="CENTER" maxWidth="140"/>
-            </StackPane>
             <VBox spacing="8" HBox.hgrow="ALWAYS">
                 <Label fx:id="nameLabel" styleClass="ficha-name" wrapText="true" minHeight="-Infinity"/>
                 <HBox spacing="10" alignment="CENTER_LEFT">
@@ -52,21 +45,23 @@
             </VBox>
         </HBox>
 
-        <!-- Datos y vídeo: cada columna gana espacio al ampliar la ventana. -->
+        <Label text="%ficha.media" styleClass="section-title"/>
         <HBox spacing="18" alignment="TOP_LEFT">
-            <VBox spacing="8" HBox.hgrow="ALWAYS">
-                <HBox spacing="8" alignment="CENTER_LEFT">
-                    <Label minWidth="-Infinity" text="%ficha.data" styleClass="section-title"/>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Button fx:id="restoreAllButton" onAction="#restoreAll"
-                            visible="false" managed="false" mnemonicParsing="false"/>
-                </HBox>
-                <VBox fx:id="dataTable" styleClass="ficha-table"/>
+            <VBox spacing="6">
+                <Label text="%ficha.portrait" styleClass="media-title"/>
+                <StackPane fx:id="portraitFrame" styleClass="portrait-frame"
+                           prefWidth="176" prefHeight="176" maxWidth="176" maxHeight="176">
+                    <ImageView fx:id="portrait" fitWidth="168" fitHeight="168" preserveRatio="true"
+                               accessibleText="%ficha.portraitA11y"/>
+                    <!-- Sin retrato el marco se queda y dentro se explica que no hay. -->
+                    <Label fx:id="portraitEmpty" text="%ficha.noPortrait" styleClass="portrait-empty-text"
+                           wrapText="true" minHeight="-Infinity" textAlignment="CENTER" maxWidth="140"/>
+                </StackPane>
             </VBox>
-            <VBox spacing="8" prefWidth="360" minWidth="280" maxWidth="560" HBox.hgrow="ALWAYS">
-                <Label minWidth="-Infinity" text="%ficha.video" styleClass="section-title"/>
+            <VBox spacing="6" minWidth="230" prefWidth="320" maxWidth="480" HBox.hgrow="ALWAYS">
+                <Label text="%ficha.video" styleClass="media-title"/>
                 <StackPane fx:id="videoSlot" styleClass="video-slot"
-                           prefWidth="320" prefHeight="200" minHeight="200" maxHeight="200">
+                           minWidth="0" prefWidth="320" prefHeight="200" minHeight="200" maxHeight="200">
                     <VBox fx:id="videoEmpty" alignment="CENTER" spacing="10" styleClass="video-empty">
                         <Label minWidth="-Infinity" fx:id="videoEmptyIcon" styleClass="video-empty-icon"/>
                         <Label fx:id="videoEmptyLabel" text="%ficha.noVideo" styleClass="video-empty-text"
@@ -84,7 +79,16 @@
                     </StackPane>
                 </StackPane>
             </VBox>
+            <MapaEsquematico fx:id="mapa" minWidth="250" prefWidth="360" maxWidth="480" HBox.hgrow="ALWAYS"/>
         </HBox>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label minWidth="-Infinity" text="%ficha.data" styleClass="section-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="restoreAllButton" onAction="#restoreAll"
+                    visible="false" managed="false" mnemonicParsing="false"/>
+        </HBox>
+        <VBox fx:id="dataTable" styleClass="ficha-table"/>
 
         <!-- Reseña: solo se edita el texto, con su propio botón. -->
         <HBox spacing="8" alignment="CENTER_LEFT">
