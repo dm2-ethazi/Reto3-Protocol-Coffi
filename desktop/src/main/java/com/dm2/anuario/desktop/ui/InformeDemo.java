@@ -17,30 +17,33 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Prueba T-20 sin servidor. Con --preview captura también la escena de JavaFX. */
+/** Prueba T-20 sin servidor. Con --lang=ja genera los casos 1 y 5 en japonés y --preview captura la escena. */
 public final class InformeDemo {
     private static final Path DIR = Path.of("target", "informes-demo");
 
     /** Comprueba el vacío y exporta los tres tamaños reproducibles. */
     public static void main(String[] args) throws Exception {
-        Files.createDirectories(DIR);
-        I18n i = new I18n("es");
+        String lang = List.of(args).stream().filter(a -> a.startsWith("--lang="))
+                .map(a -> a.substring(7)).findFirst().orElse("");
+        I18n i = new I18n(lang.isBlank() ? "es" : lang);
+        Path output = lang.isBlank() ? DIR : DIR.resolve(i.language());
+        Files.createDirectories(output);
         try {
             InformePdf.fill(List.of(), i);
             throw new AssertionError(i.t("report.empty"));
         } catch (IllegalArgumentException expected) {
             System.out.println(expected.getMessage());
         }
-        for (int size : List.of(1, 5, 200)) {
+        for (int size : lang.isBlank() ? List.of(1, 5, 200) : List.of(1, 5)) {
             var rows = new ArrayList<InformePdf.Entry>();
             for (int n = 0; n < size; n++) rows.add(sample(n, size));
             var print = InformePdf.fill(rows, i);
             String base = "informe-" + size;
-            Files.write(DIR.resolve(base + ".pdf"), InformePdf.export(print));
+            Files.write(output.resolve(base + ".pdf"), InformePdf.export(print));
             ImageIO.write((BufferedImage) JasperPrintManager.printPageToImage(print, 0, 1.5f),
-                    "png", DIR.resolve(base + ".png").toFile());
+                    "png", output.resolve(base + ".png").toFile());
             System.out.println(base + " / " + print.getPages().size());
-            if (size == 200 && List.of(args).contains("--preview")) Platform.startup(() -> capture(i, print));
+            if (size == (lang.isBlank() ? 200 : 5) && List.of(args).contains("--preview")) Platform.startup(() -> capture(i, print, output));
         }
     }
 
@@ -86,7 +89,7 @@ public final class InformeDemo {
     }
 
     /** Captura la ventana real cuando termina el primer renderizado. */
-    private static void capture(I18n i, JasperPrint print) {
+    private static void capture(I18n i, JasperPrint print, Path output) {
         Stage stage = VistaPreviaInforme.show(i, new Stage(), print, "demo.pdf");
         var scene = stage.getScene();
         var page = (ImageView) scene.lookup(".image-view");
@@ -98,7 +101,7 @@ public final class InformeDemo {
                 int[] pixels = new int[w * h];
                 shot.getPixelReader().getPixels(0, 0, w, h, PixelFormat.getIntArgbInstance(), pixels, 0, w);
                 result.setRGB(0, 0, w, h, pixels, 0, w);
-                ImageIO.write(result, "png", DIR.resolve("vista-previa.png").toFile());
+                ImageIO.write(result, "png", output.resolve("vista-previa.png").toFile());
             } catch (Exception ex) {
                 throw new IllegalStateException(ex);
             } finally {

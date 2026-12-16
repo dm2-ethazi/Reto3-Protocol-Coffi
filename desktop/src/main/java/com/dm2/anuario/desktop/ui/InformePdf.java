@@ -93,6 +93,7 @@ final class InformePdf {
         var counts = entries.stream().collect(Collectors.groupingBy(
                 e -> i.house(e.person().casa), TreeMap::new, Collectors.counting()));
         Map<String, Object> p = new HashMap<>();
+        p.put(JRParameter.REPORT_LOCALE, Locale.forLanguageTag(i.language()));
         p.put("title", i.t(single ? "report.ficha" : "report.title"));
         p.put("selection", single ? first.nombre : t(i, "pdf.selected", entries.size()));
         p.put("date", i.t("report.subtitle", LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))));

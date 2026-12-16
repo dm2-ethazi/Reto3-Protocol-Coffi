@@ -5,7 +5,12 @@
   name="informe_personaje" pageWidth="595" pageHeight="842" columnWidth="523"
   leftMargin="36" rightMargin="36" topMargin="30" bottomMargin="30" isSummaryWithPageHeaderAndFooter="true">
   <property name="net.sf.jasperreports.export.pdf.tagged" value="true"/>
-  <style name="base" isDefault="true" fontName="Alegreya Sans" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+  <style name="base" isDefault="true" fontName="Alegreya Sans" pdfEncoding="Identity-H" isPdfEmbedded="true">
+    <conditionalStyle>
+      <conditionExpression><![CDATA["ja".equals($P{REPORT_LOCALE}.getLanguage()) || "zh".equals($P{REPORT_LOCALE}.getLanguage())]]></conditionExpression>
+      <style fontName="Noto Sans SC"/>
+    </conditionalStyle>
+  </style>
   <parameter name="title" class="java.lang.String"/>
   <parameter name="selection" class="java.lang.String"/>
   <parameter name="date" class="java.lang.String"/>
@@ -51,7 +56,7 @@
   </background>
   <pageHeader>
     <band height="68" splitType="Stretch">
-      <textField>
+      <textField textAdjust="ScaleFont">
         <reportElement x="0" y="0" width="320" height="31" forecolor="#1E3B2F"><property name="net.sf.jasperreports.export.pdf.tag.h1" value="full"/></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Middle"><font size="23" isBold="true"/></textElement>
         <textFieldExpression><![CDATA[$P{title}]]></textFieldExpression>
