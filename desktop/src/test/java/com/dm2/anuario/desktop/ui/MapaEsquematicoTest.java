@@ -4,7 +4,6 @@ import com.dm2.anuario.desktop.i18n.I18n;
 import com.dm2.anuario.desktop.model.Character;
 import javafx.geometry.Point2D;
 import javafx.scene.Scene;
-import javafx.scene.control.Label;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,9 +46,10 @@ final class MapaEsquematicoTest {
         c.muggle = true;
         robot.interact(() -> mapa.mostrar(c, i));
         assertEquals("Mapa: Edimburgo, 55,95 N, 3,19 O", mapa.getAccessibleText());
+        assertEquals(3, mapa.lookupAll("Circle").size());
         assertTrue(robot.lookup("Lugar muggle: sí").tryQuery().isPresent());
         robot.interact(() -> mapa.mostrar(new Character(), i));
         assertEquals(i.t("map.empty"), mapa.getAccessibleText());
-        assertTrue(mapa.getChildren().stream().allMatch(Label.class::isInstance));
+        assertTrue(mapa.lookupAll("Circle").isEmpty());
     }
 }

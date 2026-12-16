@@ -44,9 +44,6 @@ public final class FichaController extends BaseController implements RoutedScree
     /** Ancho fijo de la columna de etiquetas: todas las filas quedan alineadas. */
     private static final double LABEL_WIDTH = 170;
 
-    /** Alto del hueco de vídeo: no cambia entre «con vídeo» y «sin vídeo». */
-    private static final double VIDEO_HEIGHT = 200;
-
     @FXML private MapaEsquematico mapa;
     @FXML private Label nameLabel;
     @FXML private Label houseLabel;
@@ -127,6 +124,9 @@ public final class FichaController extends BaseController implements RoutedScree
         videoEmptyIcon.setGraphic(Icons.of("play", 30));
         playButton.setGraphic(Icons.of("play"));
         playButton.setAccessibleText(i18n.t("ficha.videoPlay"));
+        portrait.fitWidthProperty().bind(portraitFrame.widthProperty().subtract(12));
+        portrait.fitHeightProperty().bind(portraitFrame.heightProperty().subtract(12));
+        videoView.fitHeightProperty().bind(videoSlot.heightProperty().subtract(4));
         videoView.fitWidthProperty().bind(videoSlot.widthProperty().subtract(4));
         videoSlot.setAccessibleText(i18n.t("ficha.video"));
 

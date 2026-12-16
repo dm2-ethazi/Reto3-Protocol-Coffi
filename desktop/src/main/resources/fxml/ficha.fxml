@@ -47,10 +47,10 @@
 
         <Label text="%ficha.media" styleClass="section-title"/>
         <HBox spacing="18" alignment="TOP_LEFT">
-            <VBox spacing="6">
+            <VBox spacing="6" minWidth="150" prefWidth="200" maxWidth="380" HBox.hgrow="ALWAYS">
                 <Label text="%ficha.portrait" styleClass="media-title"/>
                 <StackPane fx:id="portraitFrame" styleClass="portrait-frame"
-                           prefWidth="176" prefHeight="176" maxWidth="176" maxHeight="176">
+                           minWidth="0" minHeight="0" prefHeight="200" VBox.vgrow="ALWAYS">
                     <ImageView fx:id="portrait" fitWidth="168" fitHeight="168" preserveRatio="true"
                                accessibleText="%ficha.portraitA11y"/>
                     <!-- Sin retrato el marco se queda y dentro se explica que no hay. -->
@@ -58,10 +58,10 @@
                            wrapText="true" minHeight="-Infinity" textAlignment="CENTER" maxWidth="140"/>
                 </StackPane>
             </VBox>
-            <VBox spacing="6" minWidth="230" prefWidth="320" maxWidth="480" HBox.hgrow="ALWAYS">
+            <VBox spacing="6" minWidth="230" prefWidth="350" HBox.hgrow="ALWAYS">
                 <Label text="%ficha.video" styleClass="media-title"/>
                 <StackPane fx:id="videoSlot" styleClass="video-slot"
-                           minWidth="0" prefWidth="320" prefHeight="200" minHeight="200" maxHeight="200">
+                           minWidth="0" prefWidth="320" prefHeight="200" minHeight="0" VBox.vgrow="ALWAYS">
                     <VBox fx:id="videoEmpty" alignment="CENTER" spacing="10" styleClass="video-empty">
                         <Label minWidth="-Infinity" fx:id="videoEmptyIcon" styleClass="video-empty-icon"/>
                         <Label fx:id="videoEmptyLabel" text="%ficha.noVideo" styleClass="video-empty-text"
@@ -79,7 +79,7 @@
                     </StackPane>
                 </StackPane>
             </VBox>
-            <MapaEsquematico fx:id="mapa" minWidth="250" prefWidth="360" maxWidth="480" HBox.hgrow="ALWAYS"/>
+            <MapaEsquematico fx:id="mapa" minWidth="250" prefWidth="380" HBox.hgrow="ALWAYS"/>
         </HBox>
 
         <HBox spacing="8" alignment="CENTER_LEFT">
