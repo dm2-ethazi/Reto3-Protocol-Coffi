@@ -1,0 +1,163 @@
+package com.dm2.anuario.desktop.ui;
+
+import com.dm2.anuario.desktop.api.ApiClient;
+import com.dm2.anuario.desktop.config.AppConfig;
+import com.dm2.anuario.desktop.i18n.I18n;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.StackPane;
+import javafx.stage.Stage;
+import javafx.stage.Window;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.testfx.api.FxRobot;
+import org.testfx.framework.junit5.ApplicationExtension;
+import org.testfx.framework.junit5.Start;
+import org.testfx.util.WaitForAsyncUtils;
+
+import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Pruebas TestFX de {@link ShellController}, {@link AjustesController}, {@link AcercaController}, {@link AyudaController} y {@link ShortcutsOverlay}. */
+@ExtendWith(ApplicationExtension.class)
+final class ShellAndAjustesTest {
+
+    @TempDir
+    Path tempDir;
+
+    private FakeApiServer server;
+    private AppConfig config;
+    private I18n i18n;
+    private ShellController shell;
+    private Stage primaryStage;
+    private final AtomicBoolean loggedOut = new AtomicBoolean();
+
+    @Start
+    void start(Stage stage) throws Exception {
+        Fonts.load();
+        primaryStage = stage;
+        server = new FakeApiServer();
+        server.on("GET /health", exchange -> FakeApiServer.json(exchange, 200, "{\"status\":\"ok\"}"));
+        server.on("GET /api/v1/houses", exchange -> FakeApiServer.json(exchange, 200, "[]"));
+        server.on("GET /api/v1/characters", exchange ->
+                FakeApiServer.json(exchange, 200, "{\"items\":[],\"page\":1,\"size\":25,\"total\":0}"));
+        server.on("GET /api/v1/characters/harry-potter", exchange ->
+                FakeApiServer.json(exchange, 200, "{\"slug\":\"harry-potter\",\"nombre\":\"Harry Potter\"}"));
+        server.on("GET /api/v1/sources/xml/characters", exchange ->
+                FakeApiServer.text(exchange, 200, "application/xml", "<anuario/>"));
+        server.on("GET /api/v1/auth/users", exchange ->
+                FakeApiServer.json(exchange, 200, "[]"));
+
+        config = server.newConfig(tempDir);
+        config.token("tok");
+        config.usuario("albus");
+        config.rol("admin");
+        i18n = new I18n("es");
+        ShortcutsOverlay.install(i18n);
+        ApiClient api = server.newClient(config);
+
+        ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("shell.fxml");
+        shell = (ShellController) loaded.controller();
+        shell.setLogoutAction(() -> loggedOut.set(true));
+
+        Scene scene = new Scene(loaded.root(), 1100, 740);
+        Theme.apply(scene, "light");
+        stage.setScene(scene);
+        stage.show();
+        shell.show(Destination.ANUARIO);
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (server != null) {
+            server.close();
+        }
+    }
+
+    @Test
+    void navigatesScreensOpensModalsAndChangesThemeAndLanguage(FxRobot robot) throws Exception {
+        Label statusLabel = robot.lookup("#statusLabel").queryAs(Label.class);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+                () -> i18n.t("status.connected").equals(statusLabel.getText()));
+
+        // Acerca de y Ayuda
+        robot.clickOn("#aboutButton");
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+                () -> Window.getWindows().stream().filter(Window::isShowing).count() > 1);
+        robot.press(KeyCode.ESCAPE).release(KeyCode.ESCAPE);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+                () -> Window.getWindows().stream().filter(Window::isShowing).count() == 1);
+
+        robot.clickOn("#helpButton");
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+                () -> Window.getWindows().stream().filter(Window::isShowing).count() > 1);
+        robot.press(KeyCode.ESCAPE).release(KeyCode.ESCAPE);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+                () -> Window.getWindows().stream().filter(Window::isShowing).count() == 1);
+
+        // Capa de atajos construida directamente
+        robot.interact(() -> {
+            StackPane layer = ShortcutsOverlay.buildLayer(i18n, 800, 600);
+            assertNotNull(layer);
+        });
+
+        // Navegación Capas, Usuarios, Editor, Ficha, Back
+        robot.clickOn("#layersButton");
+        WaitForAsyncUtils.waitForFxEvents();
+        robot.clickOn("#usersButton");
+        WaitForAsyncUtils.waitForFxEvents();
+
+        robot.interact(() -> {
+            shell.showEditor(null);
+            shell.back();
+            shell.showFicha("harry-potter");
+            shell.back();
+            shell.focusInitial();
+        });
+
+        // Ajustes: cambiar tema, idioma, URL y cancelar / confirmar logout
+        robot.clickOn("#settingsButton");
+        WaitForAsyncUtils.waitForFxEvents();
+
+        ToggleButton darkButton = robot.lookup("#darkButton").queryAs(ToggleButton.class);
+        robot.clickOn(darkButton);
+        assertEquals("dark", config.theme());
+        assertTrue(Theme.isDark());
+
+        @SuppressWarnings("unchecked")
+        ComboBox<String> languageBox = robot.lookup("#languageBox").queryAs(ComboBox.class);
+        robot.interact(() -> languageBox.setValue("en"));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals("en", config.language());
+        assertEquals("en", i18n.language());
+
+        TextField urlField = robot.lookup("#urlField").queryAs(TextField.class);
+        robot.interact(() -> {
+            urlField.setText("http://127.0.0.1:9999/api/v1");
+            robot.lookup("#darkButton").queryAs(ToggleButton.class).requestFocus();
+        });
+
+        // Logout con confirmación
+        robot.clickOn("#logoutButton");
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+                () -> robot.lookup(i18n.t("action.confirm")).tryQuery().isPresent());
+        robot.clickOn(i18n.t("action.confirm"));
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, loggedOut::get);
+
+        // Restaurar tema e idioma
+        robot.interact(() -> {
+            Theme.apply(primaryStage.getScene(), "light");
+            i18n.setLanguage("es");
+        });
+    }
+}
