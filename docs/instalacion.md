@@ -37,7 +37,6 @@ La configuración incluye el token de sesión, por lo que debes mantenerla en tu
 | Síntoma | Qué revisar |
 | --- | --- |
 | La aplicación dice que no puede conectarse | Comprueba la dirección en Ajustes y que el servidor esté en marcha. Para una instalación local, abre `http://127.0.0.1:8000/health`. |
-| Al pulsar **Iniciar** aparece `HTTP_400` | Problema conocido de esta versión cuando la API se sirve directamente por `http`, sin un servidor intermedio. Volver a escribir la contraseña no lo resuelve: avisa al administrador. |
 | El servidor rechaza la sesión | Comprueba que la URL corresponde a tu servidor. Vuelve a iniciar sesión con tu cuenta o sustituye el token si el administrador te ha dado uno nuevo. |
 | Los textos son demasiado pequeños o algún control queda fuera de vista | Maximiza la ventana y ajusta el tamaño de letra en **Ajustes**. En una pantalla HiDPI, revisa también la escala de pantalla del sistema. Inter y Open Sans vienen en el JAR. |
 | El JAR se cierra al abrirlo | Ejecútalo desde una terminal y comprueba la salida de `java -version`. En Linux, ejecútalo desde una sesión de escritorio. |

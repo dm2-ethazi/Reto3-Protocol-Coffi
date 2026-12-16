@@ -1,5 +1,6 @@
 package com.dm2.anuario.desktop.ui;
 
+import com.dm2.anuario.desktop.api.ApiException;
 import com.dm2.anuario.desktop.i18n.I18n;
 import com.dm2.anuario.desktop.model.Character;
 import com.dm2.anuario.desktop.model.CharacterPage;
@@ -747,15 +748,24 @@ public final class AnuarioController extends BaseController implements RoutedScr
     private void failed(Throwable error) {
         busy = false;
         setBusy(false);
-        // Sin conexión no es «ningún resultado»: la tabla lo dice para no confundir.
+        // Un error no es «ningún resultado»: la tabla dice qué ha pasado.
         items.clear();
         page = 1;
         pages = 1;
         total = 0;
         pageLabel.setText(i18n.t("anuario.page", 1, 1));
         totalLabel.setText("—");
-        placeholder(i18n.t("status.offline"));
-        A11y.announce(totalLabel, i18n.t("status.offline"));
+        if (error instanceof ApiException failure && failure.status() == 0) {
+            placeholder(i18n.t("status.offline"));
+            A11y.announce(totalLabel, i18n.t("status.offline"));
+        } else {
+            // Hubo respuesta: se enseña el error del servidor, con icono y texto.
+            Aviso aviso = new Aviso();
+            aviso.setAlignment(javafx.geometry.Pos.CENTER);
+            aviso.setMaxWidth(640);
+            aviso.error(i18n, error);
+            table.setPlaceholder(aviso);
+        }
         Ui.error(i18n, window(), error);
         loadPending();
     }

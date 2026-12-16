@@ -223,6 +223,31 @@ final class AnuarioControllerTest {
     }
 
     @Test
+    void serverErrorShowsCodeAndRequestIdInsteadOfOffline(FxRobot robot) throws Exception {
+        server.on("GET /api/v1/characters", exchange -> FakeApiServer.json(exchange, 500,
+                "{\"code\":\"INTERNAL_ERROR\",\"message\":\"Error interno\",\"request_id\":\"req-500\"}"));
+        TableView<?> table = robot.lookup("#table").queryAs(TableView.class);
+        robot.interact(() -> controller.refresh());
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> table.getPlaceholder() instanceof Aviso);
+
+        var texts = ((Aviso) table.getPlaceholder()).getChildren().stream()
+                .filter(node -> node instanceof javafx.scene.control.Label)
+                .map(node -> ((javafx.scene.control.Label) node).getText())
+                .collect(java.util.stream.Collectors.joining());
+        assertTrue(texts.contains("INTERNAL_ERROR"), texts);
+        assertTrue(texts.contains("Error interno"), texts);
+        assertTrue(texts.contains("req-500"), texts);
+        assertFalse(texts.contains(i18n.t("status.offline")), texts);
+
+        // Sin respuesta, y solo entonces, la tabla dice «Sin conexión».
+        server.close();
+        robot.interact(() -> controller.refresh());
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> table.getPlaceholder()
+                instanceof javafx.scene.control.Label label
+                && label.getText().equals(i18n.t("status.offline")));
+    }
+
+    @Test
     void staticNormalizersForGenderAndPatronus() {
         assertEquals("female", AnuarioController.genderKey("Female (likely)"));
         assertEquals("male", AnuarioController.genderKey("At least one male"));
