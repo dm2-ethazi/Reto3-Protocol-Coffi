@@ -1,7 +1,0 @@
-﻿api-1  | INFO:     172.21.0.1:55304 - "PUT /api/v1/sources/xml/characters/harry-potter HTTP/1.1" 409 Conflict
-api-1  | INFO:     172.21.0.1:45612 - "GET /api/v1/characters?q=AliasOrca HTTP/1.1" 500 Internal Server Error
-api-1  | psycopg.errors.UndefinedFunction: function f_busqueda_nombre(text) does not exist
-api-1  | psycopg.errors.UndefinedFunction: function f_busqueda_nombre(text) does not exist
-api-1  | INFO:     172.21.0.1:56700 - "PUT /api/v1/sources/xml/characters/aceptacion-demo-cofii HTTP/1.1" 200 OK
-api-1  | INFO:     172.21.0.1:50988 - "GET /api/v1/characters?q=AliasOrca HTTP/1.1" 500 Internal Server Error
-api-1  | psycopg.errors.UndefinedFunction: function f_busqueda_nombre(text) does not exist

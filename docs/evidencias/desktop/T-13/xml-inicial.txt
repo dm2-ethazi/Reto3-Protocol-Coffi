@@ -1,9 +1,4 @@
-﻿HTTP/1.1 200 OK
-date: Wed, 16 Dec 2026 12:04:06 GMT
-server: uvicorn
-x-ruta: gryffindor/aceptacion-demo-cofii.xml
-content-length: 169
-content-type: application/xml
-x-request-id: f6b9bece00834455964f4675cf9cfcef
+HTTP/1.1 200 OK
+x-ruta: gryffindor/aceptacion-sin-puente.xml
 
-<personaje slug="aceptacion-demo-cofii" actualizado-en="2026-12-16T12:02:26.879099Z"><nombre>Aceptacion Demo Cofii</nombre><alias>AliasOrca</alias><control/></personaje>
+<personaje slug="aceptacion-sin-puente" actualizado-en="2026-12-16T12:45:54.942330Z"><nombre>Aceptacion Sin Puente</nombre><alias>AliasSinPuente</alias><control/></personaje>
