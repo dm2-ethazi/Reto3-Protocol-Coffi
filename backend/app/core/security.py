@@ -168,11 +168,7 @@ def get_current_client(
         except Exception:
             logger.exception("token_sin_consulta_de_usuarios")
             guardado = None
-        if (
-            guardado is not None
-            and guardado.activo
-            and hmac.compare_digest(token, guardado.token)
-        ):
+        if guardado is not None and guardado.activo and hmac.compare_digest(token, guardado.token):
             return _autorizar(
                 request,
                 ClientIdentity(

@@ -59,9 +59,7 @@ class RepoFalso:
         return len(self.datos)
 
     def contar_admins_activos(self) -> int:
-        return sum(
-            1 for fila in self.datos.values() if fila["rol"] == "admin" and fila["activo"]
-        )
+        return sum(1 for fila in self.datos.values() if fila["rol"] == "admin" and fila["activo"])
 
     def crear(
         self,

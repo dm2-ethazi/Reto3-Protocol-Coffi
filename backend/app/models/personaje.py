@@ -144,6 +144,9 @@ class Personaje(BaseModel):
     row_hash: str
     borrado_en: datetime | None
     campos_editados: list[CampoEditado]
+    #: Marcas del documento XML (`control`). La rellena la ruta HTTP de la ficha; es null
+    #: en los listados o si BaseX no está disponible.
+    campos_editados_xml: list[CampoEditado] | None = None
 
 
 class Casa(BaseModel):

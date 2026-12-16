@@ -13,7 +13,7 @@ import csv
 import io
 import json
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -297,11 +297,16 @@ class ServicioCsv:
     def exportar(self) -> Iterator[str]:
         """CSV de 23 columnas en streaming, sin fichero ni caché en disco (§4.3)."""
 
+        return self.proyectar(self._repo.personajes())
+
+    def proyectar(self, personajes: Iterable[Personaje]) -> Iterator[str]:
+        """Cabecera y una línea por personaje."""
+
         buffer = io.StringIO()
         escritor = csv.writer(buffer, lineterminator=_SALTO)
         escritor.writerow(COLUMNAS_CSV)
         yield buffer.getvalue()
-        for personaje in self._repo.personajes():
+        for personaje in personajes:
             buffer.seek(0)
             buffer.truncate(0)
             escritor.writerow(_celdas(personaje))

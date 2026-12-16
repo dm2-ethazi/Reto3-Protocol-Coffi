@@ -37,6 +37,7 @@ from app.core.errors import (
     PersistenceRunNotFoundError,
     XmlValidationFailedError,
 )
+from app.core.limpieza import vivo_de
 from app.models.documento import CAMPOS_FUENTE_XML, DocumentoPersonaje
 from app.models.persistencia import (
     EstadoRun,
@@ -50,7 +51,6 @@ from app.repositories.anr1 import LectorAnr1, TipoEntrada
 from app.repositories.basex import RepositorioBaseX
 from app.repositories.xml_documento import a_xml, coleccion_de, desde_xml, ruta_documento
 from app.services.snapshots import PATRON_ID, ServicioAnr1, nuevo_id
-from app.services.xml import vivo_de
 
 logger = logging.getLogger("anuario.persistencia")
 

@@ -39,7 +39,7 @@ from app.models.documento import (
     ResultadoNarrativa,
     VistaDocumento,
 )
-from app.models.personaje import Personaje
+from app.models.personaje import CampoEditado, Personaje
 from app.models.trace import LayerTrace
 from app.repositories.anr1 import TipoEntrada
 from app.repositories.basex import RepositorioBaseX
@@ -175,6 +175,71 @@ class ServicioXml:
             raise CharacterNotFoundError(f"No hay ficha documental para '{slug}'")
         ruta, xml = encontrado
         return ruta.split("/", 1)[0], desde_xml(xml)
+
+    def abrir(self, slug: str) -> tuple[str, DocumentoPersonaje] | None:
+        """(ruta, documento) del slug, o None si no tiene ficha documental."""
+
+        encontrado = self._repo.buscar(slug)
+        if encontrado is None:
+            return None
+        ruta, xml = encontrado
+        return ruta, desde_xml(xml)
+
+    def copiar_claves(
+        self, slug: str, *, nombre: str, alias: list[str], casa: str | None, mover: bool
+    ) -> bool:
+        """Lleva al documento el nombre y los alias de PostgreSQL y, si toca, lo mueve.
+
+        Son claves copiadas (§4.4): no llevan marca y `control` no se toca. Devuelve
+        False si no hay ficha documental.
+        """
+
+        abierto = self.abrir(slug)
+        if abierto is None:
+            return False
+        self.restaurar(*abierto, {}, nombre=nombre, alias=alias, casa=casa, mover=mover)
+        return True
+
+    def marcas(self, slug: str) -> list[CampoEditado]:
+        """Campos documentales marcados en `control`, para el distintivo «editado»."""
+
+        abierto = self.abrir(slug)
+        if abierto is None:
+            return []
+        return [
+            CampoEditado(campo=m.nombre, actualizado_en=m.actualizado_en)
+            for m in abierto[1].control
+            if m.editado
+        ]
+
+    def restaurar(
+        self,
+        ruta: str,
+        documento: DocumentoPersonaje,
+        valores: Mapping[str, Any],
+        *,
+        nombre: str,
+        alias: list[str],
+        casa: str | None,
+        mover: bool,
+        ahora: datetime | None = None,
+    ) -> None:
+        """Escribe los valores de fuente, retira sus marcas y, si toca, mueve el documento.
+
+        `nombre` y `alias` son las copias de la fila de PostgreSQL.
+
+        Es una única actualización de BaseX: se aplica entera o no se aplica (§4.2.2).
+        """
+
+        datos = documento.model_dump()
+        datos.update(valores)
+        datos["nombre"] = limpiar_texto(nombre) or documento.slug
+        datos["alias"] = limpiar_lista(alias)
+        datos["control"] = [m.model_dump() for m in documento.control if m.nombre not in valores]
+        datos["actualizado_en"] = ahora or datetime.now(UTC)
+        destino = ruta_documento(coleccion_de(casa), documento.slug) if mover else ruta
+        self._repo.guardar(destino, a_xml(DocumentoPersonaje.model_validate(datos)), ruta)
+        logger.info("xml_reescrito", extra={"slug": documento.slug, "campos": list(valores)})
 
     def borrar(self, slug: str) -> int:
         """Retira el documento del slug, en la colección en la que esté (§3, DELETE)."""

@@ -77,8 +77,7 @@ class RateLimitMiddleware:
                 {
                     "code": "RATE_LIMITED",
                     "message": (
-                        "Demasiadas peticiones seguidas; espera unos segundos y vuelve a "
-                        "intentarlo"
+                        "Demasiadas peticiones seguidas; espera unos segundos y vuelve a intentarlo"
                     ),
                     "request_id": get_request_id(),
                 },

@@ -24,15 +24,13 @@ _POR_NOMBRE: Final[str] = (
 _POR_TOKEN: Final[str] = f"SELECT {_COLUMNAS} FROM usuario WHERE token = %s"
 _LISTAR: Final[str] = f"SELECT {_COLUMNAS} FROM usuario ORDER BY usuario_normalizado"
 _INSERTAR: Final[str] = (
-        " INSERT INTO usuario (usuario, usuario_normalizado, password_hash, token, rol)"
+    " INSERT INTO usuario (usuario, usuario_normalizado, password_hash, token, rol)"
     " VALUES (%(usuario)s::varchar, lower(%(usuario)s::text), %(password_hash)s,"
     " %(token)s, %(rol)s)"
     f" RETURNING {_COLUMNAS}"
 )
 _CONTAR: Final[str] = "SELECT count(*) AS total FROM usuario"
-_CONTAR_ADMINS: Final[str] = (
-    "SELECT count(*) AS total FROM usuario WHERE rol = 'admin' AND activo"
-)
+_CONTAR_ADMINS: Final[str] = "SELECT count(*) AS total FROM usuario WHERE rol = 'admin' AND activo"
 _BORRAR: Final[str] = (
     "DELETE FROM usuario WHERE usuario_normalizado = lower(%s::text) RETURNING usuario"
 )
@@ -79,9 +77,11 @@ class RepositorioUsuarios:
             raise DBIntegrityError() from exc
         finally:
             cursor.close()
-        return [fila for fila in resultado if isinstance(fila, Mapping)] if isinstance(
-            resultado, list
-        ) else []
+        return (
+            [fila for fila in resultado if isinstance(fila, Mapping)]
+            if isinstance(resultado, list)
+            else []
+        )
 
     def por_nombre(self, usuario: str) -> UsuarioGuardado | None:
         """Usuario (y su hash en otra consulta) por nombre, sin distinguir mayúsculas."""
@@ -166,7 +166,7 @@ class RepositorioUsuarios:
             " WHERE usuario_normalizado = lower(%(usuario)s::text)"
             f" RETURNING {_COLUMNAS}"
         )
-        fila = self._fila(consulta, parametros)  # type: ignore[arg-type]
+        fila = self._fila(consulta, parametros)
         return None if fila is None else _usuario(fila)
 
     def borrar(self, usuario: str) -> str | None:
