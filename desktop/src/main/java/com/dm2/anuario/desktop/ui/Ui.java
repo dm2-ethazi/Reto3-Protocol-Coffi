@@ -21,6 +21,7 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
@@ -81,13 +82,7 @@ public final class Ui {
         Parent root = scene.getRoot();
         root.applyCss();
         root.layout();
-        for (Node node : root.lookupAll(".column-header")) {
-            if (node instanceof TableColumnHeader header && header.getTableColumn() != null
-                    && header.lookup(".label") instanceof Label label) {
-                // Reserva espacio para la flecha y el ordinal de ordenación.
-                header.getTableColumn().setMinWidth(Math.ceil(label.prefWidth(-1)) + 36);
-            }
-        }
+        fitTableHeaders(root);
         double frameWidth = Math.max(0, stage.getWidth() - scene.getWidth());
         double frameHeight = Math.max(0, stage.getHeight() - scene.getHeight());
         double minWidth = Math.max(width, Math.ceil(root.minWidth(-1) + frameWidth));
@@ -100,6 +95,17 @@ public final class Ui {
         }
         if (stage.getHeight() < minHeight) {
             stage.setHeight(minHeight);
+        }
+    }
+
+    /** Ajusta las cabeceras después de maquetar la tabla y aplicar el CSS. */
+    static void fitTableHeaders(Parent root) {
+        for (Node node : root.lookupAll(".column-header")) {
+            if (node instanceof TableColumnHeader header && header.getTableColumn() != null
+                    && header.lookup(".label") instanceof Label label) {
+                // Reserva espacio para la flecha y el ordinal de ordenación.
+                header.getTableColumn().setMinWidth(Math.ceil(label.prefWidth(-1)) + 36);
+            }
         }
     }
 
@@ -392,6 +398,14 @@ public final class Ui {
     public static void protectText(Parent root) {
         if (root instanceof ScrollPane scroll && scroll.getContent() instanceof Parent content) {
             protectText(content);
+            return;
+        }
+        if (root instanceof TabPane tabs) {
+            tabs.getTabs().forEach(tab -> {
+                if (tab.getContent() instanceof Parent content) {
+                    protectText(content);
+                }
+            });
             return;
         }
         for (Node node : root.getChildrenUnmodifiable()) {
