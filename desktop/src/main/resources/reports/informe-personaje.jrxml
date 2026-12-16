@@ -22,10 +22,10 @@
   <parameter name="alt" class="java.lang.String"/>
   <parameter name="identity" class="java.lang.String"/>
   <parameter name="name" class="java.lang.String"/>
+  <parameter name="mapa" class="java.awt.Image"/>
+  <parameter name="mapaAlt" class="java.lang.String"/>
   <field name="label" class="java.lang.String"/>
   <field name="value" class="java.lang.String"/>
-  <field name="mapa" class="java.awt.Image"/>
-  <field name="mapaAlt" class="java.lang.String"/>
   <group name="Ficha">
     <groupExpression>$P{name}</groupExpression>
     <groupHeader><band height="116">
@@ -35,13 +35,30 @@
         <imageExpression>$P{photo}</imageExpression>
         <hyperlinkTooltipExpression>$P{alt}</hyperlinkTooltipExpression>
       </image>
+      <image>
+        <reportElement x="327" y="0" width="196" height="102">
+          <printWhenExpression>$P{mapa} != null</printWhenExpression>
+        </reportElement>
+        <imageExpression>$P{mapa}</imageExpression>
+        <hyperlinkTooltipExpression>$P{mapaAlt}</hyperlinkTooltipExpression>
+      </image>
       <textField textAdjust="StretchHeight">
-        <reportElement x="108" y="10" width="415" height="36" forecolor="#1E3B2F"><property name="net.sf.jasperreports.export.pdf.tag.h2" value="full"/></reportElement>
+        <reportElement x="108" y="10" width="415" height="36" forecolor="#1E3B2F"><property name="net.sf.jasperreports.export.pdf.tag.h2" value="full"/><printWhenExpression>$P{mapa} == null</printWhenExpression></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Top"><font size="22" isBold="true"/></textElement>
         <textFieldExpression><![CDATA[$P{name}]]></textFieldExpression>
       </textField>
       <textField textAdjust="StretchHeight">
-        <reportElement positionType="Float" x="108" y="53" width="415" height="35" forecolor="#856538"></reportElement>
+        <reportElement positionType="Float" x="108" y="53" width="415" height="35" forecolor="#856538"><printWhenExpression>$P{mapa} == null</printWhenExpression></reportElement>
+        <textElement textAlignment="Left" verticalAlignment="Top"><font size="14" isBold="true"/></textElement>
+        <textFieldExpression><![CDATA[$P{identity}]]></textFieldExpression>
+      </textField>
+      <textField textAdjust="StretchHeight">
+        <reportElement x="108" y="10" width="211" height="36" forecolor="#1E3B2F"><property name="net.sf.jasperreports.export.pdf.tag.h2" value="full"/><printWhenExpression>$P{mapa} != null</printWhenExpression></reportElement>
+        <textElement textAlignment="Left" verticalAlignment="Top"><font size="22" isBold="true"/></textElement>
+        <textFieldExpression><![CDATA[$P{name}]]></textFieldExpression>
+      </textField>
+      <textField textAdjust="StretchHeight">
+        <reportElement positionType="Float" x="108" y="53" width="211" height="35" forecolor="#856538"><printWhenExpression>$P{mapa} != null</printWhenExpression></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Top"><font size="14" isBold="true"/></textElement>
         <textFieldExpression><![CDATA[$P{identity}]]></textFieldExpression>
       </textField>
@@ -78,7 +95,6 @@
   </pageHeader>
   <detail>
     <band height="24" splitType="Stretch">
-      <printWhenExpression>$F{mapa} == null</printWhenExpression>
       <textField textAdjust="StretchHeight">
         <reportElement x="0" y="3" width="121" height="19" forecolor="#1E3B2F"><property name="net.sf.jasperreports.export.pdf.tag.h2" value="full"/></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Top"><font size="11" isBold="true"/></textElement>
@@ -86,24 +102,6 @@
       </textField>
       <textField textAdjust="StretchHeight">
         <reportElement x="129" y="3" width="394" height="19" forecolor="#1B1B1B"></reportElement>
-        <textElement textAlignment="Left" verticalAlignment="Top"><font size="12" isBold="false"/></textElement>
-        <textFieldExpression><![CDATA[$F{value}]]></textFieldExpression>
-      </textField>
-    </band>
-    <band height="92" splitType="Stretch">
-      <printWhenExpression>$F{mapa} != null</printWhenExpression>
-      <image>
-        <reportElement x="348" y="0" width="175" height="91"/>
-        <imageExpression>$F{mapa}</imageExpression>
-        <hyperlinkTooltipExpression>$F{mapaAlt}</hyperlinkTooltipExpression>
-      </image>
-      <textField textAdjust="StretchHeight">
-        <reportElement x="0" y="3" width="121" height="19" forecolor="#1E3B2F"><property name="net.sf.jasperreports.export.pdf.tag.h2" value="full"/></reportElement>
-        <textElement textAlignment="Left" verticalAlignment="Top"><font size="11" isBold="true"/></textElement>
-        <textFieldExpression><![CDATA[$F{label}]]></textFieldExpression>
-      </textField>
-      <textField textAdjust="StretchHeight">
-        <reportElement x="129" y="3" width="211" height="19" forecolor="#1B1B1B"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Top"><font size="12" isBold="false"/></textElement>
         <textFieldExpression><![CDATA[$F{value}]]></textFieldExpression>
       </textField>

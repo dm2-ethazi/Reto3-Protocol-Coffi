@@ -5,6 +5,7 @@ import com.dm2.anuario.desktop.model.Character;
 import javafx.geometry.Point2D;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
@@ -63,13 +64,16 @@ public final class MapaEsquematico extends VBox {
 
     /** Sustituye también el texto accesible al recargar o perder la ubicación. */
     public void mostrar(Character c, I18n i) {
-        setSpacing(4);
+        setSpacing(6);
         Label titulo = new Label(i.t("map.title"));
         titulo.getStyleClass().add("media-title");
-        getChildren().setAll(titulo);
+        VBox tarjeta = new VBox(4);
+        tarjeta.getStyleClass().add("map-card");
+        setVgrow(tarjeta, Priority.ALWAYS);
+        getChildren().setAll(titulo, tarjeta);
         String lugar = ubicacion(c, i);
         if (c.tieneUbicacion()) {
-            getChildren().add(lienzo(c));
+            tarjeta.getChildren().add(lienzo(c));
             setAccessibleText(alternativa(c, i));
         } else {
             lugar = lugar.isBlank() ? i.t("map.empty") : lugar + " · " + i.t("map.empty");
@@ -78,13 +82,13 @@ public final class MapaEsquematico extends VBox {
         Label texto = new Label(lugar);
         texto.getStyleClass().add("value");
         texto.setWrapText(true);
-        getChildren().add(texto);
+        tarjeta.getChildren().add(texto);
         if (c.tieneUbicacion() || c.muggle != null) {
             String valor = i.t(c.muggle == null ? "ficha.unknown" : c.muggle ? "capas.yes" : "capas.no");
             Label muggle = new Label(i.t("editor.muggle") + ": " + valor);
             muggle.getStyleClass().add("value");
             muggle.setWrapText(true);
-            getChildren().add(muggle);
+            tarjeta.getChildren().add(muggle);
         }
     }
 }

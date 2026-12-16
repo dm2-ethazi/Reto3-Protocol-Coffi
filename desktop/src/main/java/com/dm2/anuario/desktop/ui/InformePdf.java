@@ -137,16 +137,11 @@ final class InformePdf {
             if (single) {
                 p.putAll(row);
                 p.put("identity", house + "    ·    " + i.role(c.rol));
-                details(c, i).forEach((key, value) -> {
-                    Map<String, Object> detalle = new HashMap<>();
-                    detalle.put("label", t(i, key));
-                    detalle.put("value", missing(value, i));
-                    if ("ficha.location".equals(key) && c.tieneUbicacion()) {
-                        detalle.put("mapa", rasterizarMapa(c));
-                        detalle.put("mapaAlt", MapaEsquematico.alternativa(c, i));
-                    }
-                    rows.add(detalle);
-                });
+                if (c.tieneUbicacion()) {
+                    p.put("mapa", rasterizarMapa(c));
+                    p.put("mapaAlt", MapaEsquematico.alternativa(c, i));
+                }
+                details(c, i).forEach((key, value) -> rows.add(Map.of("label", t(i, key), "value", missing(value, i))));
             } else rows.add(row);
         }
         if (!single) rows.sort(Comparator.comparing(row -> row.get("house").toString()));

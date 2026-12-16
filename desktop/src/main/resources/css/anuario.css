@@ -1442,3 +1442,11 @@
 
 /* --- Mapa esquemático --- */
 .media-title { -fx-font-weight: bold; -fx-text-fill: #1E3B2F; }
+.map-card {
+    -fx-padding: 4 10 8;
+    -fx-border-color: #B08D57;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+    -fx-alignment: center-left;
+    -fx-background-color: #FFFCF5;
+}
