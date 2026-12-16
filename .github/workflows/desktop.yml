@@ -39,13 +39,13 @@ jobs:
 
       - name: Subir informe JaCoCo
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: jacoco-report-${{ matrix.os }}
           path: desktop/target/site/jacoco
 
       - name: Subir JAR sombreado
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: anuario-desktop-jar-${{ matrix.os }}
           path: desktop/target/anuario-desktop.jar
