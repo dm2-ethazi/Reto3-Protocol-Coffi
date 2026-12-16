@@ -17,6 +17,13 @@ from app.models.personaje import FichaFuente
 ESTADOS_IMPORTACION: Final[tuple[str, ...]] = ("en_curso", "ok", "error")
 
 
+class ConservadosPorAlmacen(BaseModel):
+    """Valores conservados por edición en cada almacén dueño de la marca (§4.2.2)."""
+
+    relational: int = Field(default=0, ge=0)
+    xml: int = Field(default=0, ge=0)
+
+
 class InformeImportacion(BaseModel):
     """Fila de `importacion` traducida al informe de §4.2 (`fecha`, `páginas`, altas…)."""
 
@@ -28,6 +35,7 @@ class InformeImportacion(BaseModel):
     altas: int = Field(default=0, ge=0)
     actualizaciones: int = Field(default=0, ge=0)
     conservados_por_edicion: int = Field(default=0, ge=0)
+    conservados_por_almacen: ConservadosPorAlmacen = Field(default_factory=ConservadosPorAlmacen)
     descartes: int = Field(default=0, ge=0)
     lapidas: int = Field(default=0, ge=0)
     duracion_ms: int | None = Field(default=None, ge=0)
@@ -35,6 +43,15 @@ class InformeImportacion(BaseModel):
         default=None,
         description="Código estable del fallo (POTTERDB_UNAVAILABLE, INTERRUPTED…)",
     )
+
+
+class PaginaImportaciones(BaseModel):
+    """Listado paginado de `GET /imports`, de la más reciente a la más antigua."""
+
+    items: list[InformeImportacion]
+    page: int
+    size: int
+    total: int
 
 
 class ImportacionIniciada(BaseModel):

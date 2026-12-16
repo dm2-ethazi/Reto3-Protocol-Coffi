@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 
 from app.api.deps import get_app_settings, get_conexion, get_repositorio, get_xml_service
 from app.core.config import Settings
-from app.core.errors import ValidationFailedError
+from app.core.errors import AnuarioError, ValidationFailedError
 from app.core.limpieza import rol as normalizar_rol
 from app.core.security import ClientIdentity, get_current_client
 from app.models.documento import FichaNarrativa
@@ -25,8 +25,11 @@ from app.models.personaje import (
     PersonajeNuevo,
     PersonajePatch,
 )
+from app.models.restauracion import PeticionRestauracion, ResultadoRestauracion
 from app.repositories.conexion import Conexion
 from app.repositories.postgres import RepositorioPostgres
+from app.services.evidencia import FuenteJson
+from app.services.restauracion import ServicioRestauracion
 from app.services.xml import ServicioXml
 
 logger = logging.getLogger("anuario.characters")
@@ -122,7 +125,8 @@ def listar_personajes(
     summary="Ficha completa de un personaje",
     description=(
         "Identidad, casa, rol, varita, alias, medios y ubicación de un slug vivo. "
-        "El `id` interno no se publica; la clave es el slug."
+        "El `id` interno no se publica; la clave es el slug. `campos_editados` son las "
+        "marcas de PostgreSQL y `campos_editados_xml` las del documento (null sin BaseX)."
     ),
     responses={401: _SIN_TOKEN, 404: _NO_ENCONTRADO, 409: _SIN_POSTGRES},
 )
@@ -131,10 +135,11 @@ def detalle_personaje(
     request: Request,
     repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
     settings: Annotated[Settings, Depends(get_app_settings)],
+    xml: Annotated[ServicioXml | None, Depends(get_xml_service)],
 ) -> Personaje:
     """Devuelve la ficha o CHARACTER_NOT_FOUND si no existe (o está borrada)."""
 
-    return _con_urls(repositorio.detalle(slug), request, settings)
+    return _ficha(repositorio.detalle(slug), request, settings, xml)
 
 
 @router.post(
@@ -201,7 +206,7 @@ def crear_personaje(
     conexion.commit()
     response.headers["Location"] = f"/api/v1/characters/{personaje.slug}"
     logger.info("personaje_creado", extra={"slug": personaje.slug, "autor": cliente.name})
-    return _con_urls(personaje, request, settings)
+    return _ficha(personaje, request, settings, xml)
 
 
 @router.patch(
@@ -248,7 +253,52 @@ def modificar_personaje(
         "personaje_modificado",
         extra={"slug": slug, "autor": cliente.name, "campos": list(cambios.model_fields_set)},
     )
-    return _con_urls(personaje, request, settings)
+    return _ficha(personaje, request, settings, xml)
+
+
+@router.post(
+    "/characters/{slug}/restore-source",
+    response_model=ResultadoRestauracion,
+    summary="Devuelve campos editados a su valor de PotterDB",
+    description=(
+        "Borra la marca en el almacén dueño de cada campo (campos_editados o control) y "
+        "aplica el valor de la última importación. Es todo o nada. Los campos pedidos que "
+        "no estaban editados se devuelven en `omitidos`."
+    ),
+    responses={
+        400: {"model": ErrorResponse, "description": "Algún campo no es restaurable"},
+        401: _SIN_TOKEN,
+        404: _NO_ENCONTRADO,
+        409: {
+            "model": ErrorResponse,
+            "description": "SOURCE_NOT_IMPORTED o PostgreSQL sin configurar",
+        },
+        503: {"model": ErrorResponse, "description": "BaseX no está disponible"},
+    },
+)
+def restaurar_fuente(
+    slug: SlugPath,
+    peticion: PeticionRestauracion,
+    request: Request,
+    repositorio: Annotated[RepositorioPostgres, Depends(get_repositorio)],
+    conexion: Annotated[Conexion, Depends(get_conexion)],
+    xml: Annotated[ServicioXml | None, Depends(get_xml_service)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> ResultadoRestauracion:
+    """Confirma PostgreSQL solo si BaseX también ha aceptado su parte."""
+
+    servicio = ServicioRestauracion(repositorio, xml, FuenteJson(settings.potterdb_dir))
+    try:
+        personaje, restaurados, omitidos = servicio.restaurar(slug, peticion.campos)
+    except Exception:
+        conexion.rollback()
+        raise
+    conexion.commit()
+    return ResultadoRestauracion(
+        restaurados=restaurados,
+        omitidos=omitidos,
+        personaje=_ficha(personaje, request, settings, xml),
+    )
 
 
 @router.delete(
@@ -320,6 +370,24 @@ def _con_urls(personaje: Personaje, request: Request, settings: Settings) -> Per
             "video_url": f"{raiz}/video" if personaje.video_ref else None,
         }
     )
+
+
+def _ficha(
+    personaje: Personaje, request: Request, settings: Settings, xml: ServicioXml | None
+) -> Personaje:
+    """Ficha con URLs y las marcas «editado» del XML; BaseX caído no tumba la lectura."""
+
+    marcas = None
+    if xml is not None:
+        try:
+            marcas = xml.marcas(personaje.slug)
+        except AnuarioError as exc:
+            logger.warning(
+                "marcas_xml_no_disponibles",
+                extra={"slug": personaje.slug, "code": exc.code.value},
+            )
+    completa = _con_urls(personaje, request, settings)
+    return completa.model_copy(update={"campos_editados_xml": marcas})
 
 
 def _base_publica(request: Request, settings: Settings) -> str:

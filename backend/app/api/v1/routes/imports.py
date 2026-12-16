@@ -24,7 +24,11 @@ from app.core.errors import ImportNotFoundError
 from app.core.security import get_current_client
 from app.models.csv import InformeCsv, ModoCsv
 from app.models.errors import ErrorResponse
-from app.models.importacion import ImportacionIniciada, InformeImportacion
+from app.models.importacion import (
+    ImportacionIniciada,
+    InformeImportacion,
+    PaginaImportaciones,
+)
 from app.repositories.conexion import Conexion, conectar
 from app.repositories.postgres import RepositorioPostgres
 from app.services.csv import ServicioCsv
@@ -77,6 +81,31 @@ def importar_potterdb(
     tareas.add_task(_en_segundo_plano, settings.database_url or "", servicio, import_id)
     logger.info("importacion_iniciada", extra={"import_id": str(import_id)})
     return ImportacionIniciada(import_id=import_id)
+
+
+@router.get(
+    "/imports",
+    response_model=PaginaImportaciones,
+    summary="Lista las importaciones, la más reciente primero",
+    description="Cada elemento es el mismo informe que devuelve GET /imports/{id}.",
+    responses={
+        401: {"model": ErrorResponse, "description": "Token ausente o inválido"},
+        409: {"model": ErrorResponse, "description": "PostgreSQL sin configurar"},
+    },
+)
+def listar_importaciones(
+    repo: Annotated[RepositorioPostgres, Depends(get_repositorio)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    size: Annotated[int, Query(ge=1, le=100)] = 25,
+) -> PaginaImportaciones:
+    """Listado paginado `{items, page, size, total}` de la tabla `importacion`."""
+
+    return PaginaImportaciones(
+        items=repo.importaciones(limite=size, desde=(page - 1) * size),
+        page=page,
+        size=size,
+        total=repo.contar_importaciones(),
+    )
 
 
 @router.get(
