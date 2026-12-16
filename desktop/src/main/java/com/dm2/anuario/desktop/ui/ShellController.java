@@ -32,6 +32,7 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML private Button helpButton;
     @FXML private Button aboutButton;
     @FXML private Button usersButton;
+    @FXML private Button layersButton;
 
     /** Pila de rutas visitadas para el botón Atrás. */
     private final Deque<Route> history = new ArrayDeque<>();
@@ -62,6 +63,7 @@ public final class ShellController extends BaseController implements Navigator {
         Ui.icon(helpButton, "help");
         Ui.icon(aboutButton, "info");
         Ui.icon(usersButton, "person");
+        Ui.icon(layersButton, "layers");
         applyTexts();
         checkConnection();
         root.sceneProperty().addListener((observable, oldScene, scene) -> {
@@ -117,6 +119,13 @@ public final class ShellController extends BaseController implements Navigator {
         render(Route.usuarios());
     }
 
+    @FXML
+    /** Capas: al venir del menú se descarta el historial. */
+    private void openCapas() {
+        history.clear();
+        render(Route.capas());
+    }
+
     @Override
     /** Navegación por destino; las pantallas con dato se abren con sus propios métodos. */
     public void show(Destination destination) {
@@ -124,6 +133,7 @@ public final class ShellController extends BaseController implements Navigator {
             case ANUARIO -> openAnuario();
             case AJUSTES -> openAjustes();
             case USUARIOS -> openUsuarios();
+            case CAPAS -> openCapas();
             default -> render(current);
         }
     }
@@ -209,6 +219,9 @@ public final class ShellController extends BaseController implements Navigator {
         boolean enUsuarios = route.destination() == Destination.USUARIOS;
         usersButton.setVisible(esAdmin && !enUsuarios);
         usersButton.setManaged(esAdmin && !enUsuarios);
+        boolean enCapas = route.destination() == Destination.CAPAS;
+        layersButton.setVisible(!enCapas);
+        layersButton.setManaged(!enCapas);
         paintStatus();
     }
 
@@ -230,6 +243,8 @@ public final class ShellController extends BaseController implements Navigator {
                 this::openAnuario);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.DIGIT2, KeyCombination.CONTROL_DOWN),
                 this::openAjustes);
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.DIGIT3, KeyCombination.CONTROL_DOWN),
+                this::openCapas);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.COMMA, KeyCombination.CONTROL_DOWN),
                 this::openAjustes);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.B, KeyCombination.CONTROL_DOWN),
@@ -261,6 +276,8 @@ public final class ShellController extends BaseController implements Navigator {
     private void saveCurrent() {
         if (currentController instanceof EditorController editor) {
             editor.save();
+        } else if (currentController instanceof CapasController capas) {
+            capas.save();
         }
     }
 
@@ -289,6 +306,9 @@ public final class ShellController extends BaseController implements Navigator {
         settingsButton.setText(i18n.t("home.settings"));
         usersButton.setText(i18n.t("home.users"));
         aboutButton.setText(i18n.t("action.about"));
+        layersButton.setText(i18n.t("home.layers"));
+        Ui.accessible(layersButton, i18n.t("home.layers"));
+        Ui.tooltip(layersButton, i18n, "tip.navCapas");
         paintStatus();
 
         Ui.tooltip(settingsButton, i18n, "tip.navAjustes");
