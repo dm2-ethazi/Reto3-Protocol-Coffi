@@ -49,8 +49,12 @@ public final class ApiClient {
     /** Registro local opcional; si es nulo se usa la instancia global instalada al arrancar. */
     private final RegistroCliente registro;
 
-    /** Cliente HTTP compartido: reutiliza conexiones y sigue las redirecciones normales. */
+    /**
+     * Cliente HTTP compartido: reutiliza conexiones y sigue las redirecciones normales. Se fija
+     * HTTP/1.1 porque Uvicorn rechaza los POST que piden pasar a HTTP/2 en texto claro.
+     */
     private final HttpClient http = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(CONNECT_TIMEOUT)
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
@@ -104,9 +108,9 @@ public final class ApiClient {
         return Character.from(post("/characters", character.toWriteJson(true)));
     }
 
-    /** {@code PATCH /characters/{slug}} con solo los campos editables de la ficha. */
-    public Character update(Character character) {
-        return Character.from(patch("/characters/" + segment(character.slug), character.toWriteJson(false)));
+    /** {@code PATCH /characters/{slug}}: escribe solo los campos que vienen en {@code cambios}. */
+    public Character update(String slug, ObjectNode cambios) {
+        return Character.from(patch("/characters/" + segment(slug), cambios));
     }
 
     /** {@code DELETE /characters/{slug}}: el servidor deja la lápida y responde 204. */

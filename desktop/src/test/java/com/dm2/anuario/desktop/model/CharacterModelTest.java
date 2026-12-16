@@ -191,4 +191,47 @@ final class CharacterModelTest {
         assertTrue(admin.etiqueta("Admin", "Basico", "Activo", "Inactivo").contains("Admin"));
         assertTrue(basico.etiqueta("Admin", "Basico", "Activo", "Inactivo").contains("Inactivo"));
     }
+    @Test
+    void changesFromSendsOnlyWhatDiffers() {
+        Character antes = new Character();
+        antes.slug = "a";
+        antes.nombre = "A";
+        antes.casa = "Gryffindor";
+        antes.genero = "Male";
+        antes.alias = new java.util.ArrayList<>(List.of("Uno"));
+        antes.latitud = 1.0;
+        antes.longitud = 2.0;
+        assertTrue(antes.copy().changesFrom(antes).isEmpty());
+
+        Character renombrado = antes.copy();
+        renombrado.nombre = "B";
+        ObjectNode cambios = renombrado.changesFrom(antes);
+        assertEquals(1, cambios.size());
+        assertEquals("B", cambios.get("nombre").asText());
+
+        Character vaciado = antes.copy();
+        vaciado.casa = null;
+        vaciado.alias = new java.util.ArrayList<>();
+        vaciado.latitud = null;
+        vaciado.longitud = null;
+        ObjectNode borrados = vaciado.changesFrom(antes);
+        assertEquals(3, borrados.size());
+        assertTrue(borrados.get("casa").isNull());
+        assertTrue(borrados.get("ubicacion").isNull());
+        assertEquals(0, borrados.get("alias").size());
+    }
+
+    @Test
+    void importReportReadsTheSplitByStore() throws Exception {
+        ImportReport api = ImportReport.from(Json.mapper().readTree(
+                "{\"conservados_por_edicion\":5,\"conservados_por_almacen\":{\"relational\":3,\"xml\":2}}"));
+        assertEquals(3L, api.conservadosPostgres());
+        assertEquals(2L, api.conservadosXml());
+        assertEquals(5L, api.conservados());
+
+        ImportReport alias = ImportReport.from(Json.mapper().readTree(
+                "{\"conservados_por_almacen\":{\"postgres\":4,\"xml\":0}}"));
+        assertEquals(4L, alias.conservadosPostgres());
+    }
+
 }

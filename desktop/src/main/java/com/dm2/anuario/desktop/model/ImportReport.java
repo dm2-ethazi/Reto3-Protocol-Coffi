@@ -15,7 +15,10 @@ public record ImportReport(String importId, String estado, String iniciadaEn, St
     public static ImportReport from(JsonNode node) {
         JsonNode kept = node.path("conservados_por_edicion");
         JsonNode split = kept.isObject() ? kept : node.path("conservados_por_almacen");
-        Long postgres = number(split, "postgres");
+        Long postgres = number(split, "relational");
+        if (postgres == null) {
+            postgres = number(split, "postgres");
+        }
         Long xml = number(split, "xml");
         Long total = kept.isNumber() ? Long.valueOf(kept.asLong()) : number(kept, "total");
         if (total == null && (postgres != null || xml != null)) {

@@ -114,7 +114,7 @@ final class ApiClientTest {
         assertEquals("luna-lovegood", client.create(nuevo).slug);
 
         nuevo.slug = "harry-potter";
-        assertEquals("Harry James Potter", client.update(nuevo).nombre);
+        assertEquals("Harry James Potter", client.update("harry-potter", nuevo.toWriteJson(false)).nombre);
         assertEquals("PATCH", lastMethod.get());
 
         assertEquals("postgres", client.trace("harry-potter").path("origen").asText());
@@ -287,6 +287,27 @@ final class ApiClientTest {
         assertThrows(java.util.concurrent.CancellationException.class, () ->
                 client.uploadVideo("ana", file, value -> { throw new java.util.concurrent.CancellationException(); }));
         assertEquals("DELETE /api/v1/uploads/abc ", requests.getLast());
+    }
+
+    @Test
+    void loginTravelsAsPlainHttp11WithoutUpgrade() {
+        var protocol = new AtomicReference<String>();
+        var upgrade = new AtomicReference<String>();
+        server.createContext("/api/v1/auth/token", exchange -> {
+            recordRequest(exchange);
+            protocol.set(exchange.getProtocol());
+            upgrade.set(exchange.getRequestHeaders().getFirst("Upgrade"));
+            respond(exchange, 200, "application/json", "{\"access_token\":\"abc\",\"rol\":\"admin\"}");
+        });
+        server.start();
+
+        JsonNode session = client.login("admin", "clave");
+
+        assertEquals("abc", session.path("access_token").asText());
+        assertEquals("POST", lastMethod.get());
+        assertEquals("HTTP/1.1", protocol.get());
+        // Con HTTP/2 por defecto el POST pide el cambio de protocolo y Uvicorn responde 400.
+        assertNull(upgrade.get());
     }
 
     private void recordRequest(HttpExchange exchange) throws IOException {

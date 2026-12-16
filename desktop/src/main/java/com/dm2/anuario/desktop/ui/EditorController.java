@@ -1,5 +1,6 @@
 package com.dm2.anuario.desktop.ui;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.dm2.anuario.desktop.api.ApiException;
 import com.dm2.anuario.desktop.model.Character;
 import javafx.collections.FXCollections;
@@ -47,9 +48,6 @@ public final class EditorController extends BaseController implements RoutedScre
             "Stag", "Doe", "Otter", "Jack Russell Terrier", "Phoenix", "Cat", "Wolf", "Dog",
             "Hare", "Swan", "Lynx", "Boar", "Fox", "Horse", "Weasel", "Goat");
 
-    /** Intentos al generar el slug: si el nombre ya existe, se prueba con un número detrás. */
-    private static final int MAX_SLUG_ATTEMPTS = 20;
-
     /** Longitud máxima del slug que admite el servidor. */
     private static final int MAX_SLUG_LENGTH = 120;
 
@@ -89,6 +87,9 @@ public final class EditorController extends BaseController implements RoutedScre
 
     /** La vista ya se ha retirado: una respuesta tardía no debe navegar. */
     private boolean left;
+
+    /** Contenido del formulario al abrir una edición. */
+    private Character baseline;
 
     /** {@code true} si estamos dando de alta una ficha nueva. */
     private boolean creating = true;
@@ -313,6 +314,8 @@ public final class EditorController extends BaseController implements RoutedScre
         if (original != null) {
             populate(original);
             loadHouses(original.casa);
+            // Lo que enseña el formulario al abrirse: la referencia para saber qué se ha cambiado.
+            baseline = readForm();
         }
     }
 
@@ -406,12 +409,35 @@ public final class EditorController extends BaseController implements RoutedScre
             focusFirstError();
             return;
         }
-        Character draft = original == null ? new Character() : original.copy();
-        draft.nombre = nameField.getText().trim();
+        Character draft = readForm();
         if (creating) {
             // El slug se genera del nombre: no se enseña ni se pregunta.
             draft.slug = slugify(draft.nombre);
         }
+
+        ObjectNode changes = creating ? null : draft.changesFrom(baseline);
+        if (changes != null && changes.isEmpty()) {
+            nav.showFicha(original.slug);
+            return;
+        }
+
+        if (saveButton.isFocused()) {
+            cancelButton.requestFocus();
+        }
+        saveButton.setDisable(true);
+        saving = true;
+        showError(null);
+        if (creating) {
+            create(draft);
+            return;
+        }
+        Async.run(() -> api.update(draft.slug, changes), saved -> saved(saved, draft), this::saveFailed);
+    }
+
+    /** La ficha de partida con lo que hay ahora en los campos del formulario. */
+    private Character readForm() {
+        Character draft = original == null ? new Character() : original.copy();
+        draft.nombre = nameField.getText() == null ? "" : nameField.getText().trim();
         draft.casa = emptyToNull(houseBox.getValue());
         if (emptyToNull(roleBox.getValue()) != null) {
             draft.rol = roleBox.getValue();
@@ -432,18 +458,7 @@ public final class EditorController extends BaseController implements RoutedScre
         draft.latitud = parseNumber(latField.getText());
         draft.longitud = parseNumber(lonField.getText());
         draft.nombreLugar = emptyToNull(placeField.getText());
-
-        if (saveButton.isFocused()) {
-            cancelButton.requestFocus();
-        }
-        saveButton.setDisable(true);
-        saving = true;
-        showError(null);
-        if (creating) {
-            create(draft, draft.slug, 1);
-            return;
-        }
-        Async.run(() -> api.update(draft), saved -> saved(saved, draft), this::saveFailed);
+        return draft;
     }
 
     /** Fin correcto: solo se abre la ficha si el usuario sigue en este formulario. */
@@ -474,14 +489,15 @@ public final class EditorController extends BaseController implements RoutedScre
                 i18n.t("editor.leave.header"), i18n.t("editor.leave.body"));
     }
 
-    /** Alta con el slug generado; si ese nombre ya existe, se prueba con un número detrás. */
-    private void create(Character draft, String base, int attempt) {
+    /** Alta con el slug del nombre; si ya existe, el 409 se avisa junto al campo. */
+    private void create(Character draft) {
         Async.run(() -> api.create(draft), saved -> saved(saved, draft), error -> {
-            if (error instanceof ApiException apiError
-                    && "SLUG_ALREADY_EXISTS".equals(apiError.code())
-                    && attempt < MAX_SLUG_ATTEMPTS && !left) {
-                draft.slug = base + "-" + (attempt + 1);
-                create(draft, base, attempt + 1);
+            if (!left && error instanceof ApiException apiError
+                    && "SLUG_ALREADY_EXISTS".equals(apiError.code())) {
+                saveFinished();
+                showFieldError(nameError, i18n.error(apiError.code()));
+                focusFirstError();
+                A11y.announce(nameError, nameError.getText());
                 return;
             }
             saveFailed(error);
