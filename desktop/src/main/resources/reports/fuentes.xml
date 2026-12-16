@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Familias incrustadas para los informes del anuario. -->
 <fontFamilies>
-    <fontFamily name="Alegreya Sans">
-        <normal>fonts/AlegreyaSans-Regular.ttf</normal>
-        <bold>fonts/AlegreyaSans-Bold.ttf</bold>
-        <italic>fonts/AlegreyaSans-Italic.ttf</italic>
-        <boldItalic>fonts/AlegreyaSans-BoldItalic.ttf</boldItalic>
+    <fontFamily name="Open Sans">
+        <normal>fonts/opensans/OpenSans-Regular.ttf</normal>
+        <bold>fonts/opensans/OpenSans-Bold.ttf</bold>
+        <italic>fonts/opensans/OpenSans-Italic.ttf</italic>
         <pdfEncoding>Identity-H</pdfEncoding>
         <pdfEmbedded>true</pdfEmbedded>
     </fontFamily>

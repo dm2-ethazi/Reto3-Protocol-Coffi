@@ -1,13 +1,15 @@
 /* Anuario Digital · identidad pergamino (#F5EFE1), tinta (#1B1B1B) y dorado (#B08D57). */
 
-/* Tipografía única de la app: Alegreya Sans va incrustada en /fonts, así que no depende de lo
-   que haya instalado. Los caracteres que la fuente no tiene (chino, japonés) salen de las
-   familias de respaldo del sistema. */
+/* Tipografía base. Theme selecciona la familia CJK para japonés y chino. */
 .root {
-    -fx-font-family: "Alegreya Sans", "Segoe UI", "Noto Sans", "Microsoft YaHei UI",
-            "Yu Gothic UI", "Meiryo UI", "Malgun Gothic", "Arial Unicode MS", "System";
+    -fx-font-family: "Inter";
     -fx-font-size: 14px;
     -fx-text-fill: #1B1B1B;
+}
+
+Text,
+.text {
+    -fx-font-smoothing-type: gray;
 }
 
 .app-root {
@@ -967,7 +969,7 @@
 
 .token-box .password-field .prompt-text,
 .password-row .password-field .prompt-text {
-    -fx-font-family: "Alegreya Sans", "Segoe UI", "Noto Sans", "System";
+    -fx-font-family: "Inter";
     -fx-font-size: 13px;
 }
 
@@ -984,8 +986,7 @@
     -fx-border-radius: 16;
     -fx-border-width: 1;
     -fx-padding: 0 0 4 0;
-    -fx-font-family: "Alegreya Sans", "Segoe UI", "Noto Sans", "Microsoft YaHei UI",
-            "Yu Gothic UI", "Meiryo UI", "Malgun Gothic", "Arial Unicode MS", "System";
+    -fx-font-family: "Inter";
 }
 
 .dialog-pane > .header-panel {
@@ -1039,8 +1040,7 @@
 /* Confirmación: ventana nativa con el contenido a sangre y cuadrado, como Ayuda y Acerca de. */
 .confirm-root {
     -fx-background-color: #FBF7EC;
-    -fx-font-family: "Alegreya Sans", "Segoe UI", "Noto Sans", "Microsoft YaHei UI",
-            "Yu Gothic UI", "Meiryo UI", "Malgun Gothic", "Arial Unicode MS", "System";
+    -fx-font-family: "Inter";
 }
 
 .confirm-header {
@@ -1449,4 +1449,20 @@
     -fx-background-radius: 5;
     -fx-alignment: center-left;
     -fx-background-color: #FFFCF5;
+}
+
+/* --- Tipografía del contrato --- */
+.review-area,
+.ficha-cell-value,
+#reviewField,
+#queryDescription,
+.capas-notice,
+.capas-cell,
+.about-body .label,
+.help-action {
+    -fx-font-family: "Open Sans";
+}
+
+.anuario-table .table-cell#actualizado_en {
+    -fx-padding: 6 4 6 4;
 }
