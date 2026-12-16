@@ -1,0 +1,4 @@
+Modelo: libreria_obra
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: a tall dark oak bookcase completely packed with books: every shelf full from side to side, hundreds of old leather books of varied heights and colors (brown, dark red, dark green, black), no empty space, realistic medieval style, aged and weathered, muted natural colors, front view, single object, game asset, isolated on plain grey background, PBR

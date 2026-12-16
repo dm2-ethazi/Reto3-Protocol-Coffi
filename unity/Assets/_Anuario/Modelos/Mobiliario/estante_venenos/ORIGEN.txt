@@ -1,0 +1,4 @@
+Modelo: estante_venenos
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: a dark wooden apothecary cabinet with shelves of small dusty glass bottles and vials with dark green and murky purple liquids, cork stoppers, paper labels, realistic medieval style, aged and weathered, muted natural colors, front view, single object, game asset, isolated on plain grey background, PBR

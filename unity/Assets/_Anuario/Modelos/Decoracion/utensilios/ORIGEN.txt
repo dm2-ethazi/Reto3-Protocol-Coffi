@@ -1,0 +1,4 @@
+Modelo: utensilios
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: a medieval castle kitchen wall rack: a dark wooden beam with iron hooks holding copper pots, ladles, a cleaver and bundles of dried herbs, wall mounted, realistic medieval style, aged and weathered, muted natural colors, front view, single object, game asset, isolated on plain grey background, PBR

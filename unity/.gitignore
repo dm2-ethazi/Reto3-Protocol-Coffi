@@ -1,0 +1,44 @@
+# Unity (carpetas generadas)
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+# IDE y soluciones generadas
+.vs/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.vsconfig
+
+# Crash reports y builds
+sysinfo.txt
+crashlytics-buildid.txt
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# Modelos descartados (no se suben)
+/_descartes/
+
+# Bridge de Tripo (herramienta local de editor, no se sube)
+/Packages/com.tripo3d.unitybridge/
+
+# Caché de Python de las herramientas
+Herramientas/__pycache__/

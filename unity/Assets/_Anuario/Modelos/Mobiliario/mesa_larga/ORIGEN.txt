@@ -1,0 +1,4 @@
+Modelo: mesa_larga
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: long rustic medieval refectory table made of thick dark oak planks with turned legs and a stretcher, game asset, isolated on plain grey background, PBR

@@ -1,0 +1,4 @@
+Modelo: nota
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: a flat sheet of thick old parchment paper lying on the ground, rectangular, smooth with soft gentle waves, both short ends slightly rolled, intact with no holes and no tears, aged beige color with faded brown handwriting, game asset, isolated on neutral background

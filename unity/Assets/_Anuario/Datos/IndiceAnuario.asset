@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe1d2ba8c80544d280916da8ed85cef1, type: 3}
+  m_Name: IndiceAnuario
+  m_EditorClassIdentifier: 
+  titulo: Anuario de Hogwarts
+  tituloIngles: Hogwarts Yearbook
+  subtitulo: Sala de los Retratos
+  subtituloIngles: Hall of Portraits
+  casas:
+  - nombre: Gryffindor
+    lema: Valor ante la oscuridad
+    lemaIngles: Courage against the dark
+    color: {r: 0.75, g: 0.15, b: 0.1, a: 1}
+    ala: la capilla del norte
+    alaIngles: the north chapel
+    retratos:
+    - Retrato 1 (pendiente)
+    - Retrato 2 (pendiente)
+  - nombre: Hufflepuff
+    lema: Constancia y trabajo
+    lemaIngles: Patience and hard work
+    color: {r: 0.85, g: 0.65, b: 0.15, a: 1}
+    ala: la bodega del este
+    alaIngles: the east cellar
+    retratos:
+    - Retrato 1 (pendiente)
+    - Retrato 2 (pendiente)
+  - nombre: Ravenclaw
+    lema: El saber ilumina
+    lemaIngles: Knowledge lights the way
+    color: {r: 0.2, g: 0.35, b: 0.75, a: 1}
+    ala: la torre del sur
+    alaIngles: the south tower
+    retratos:
+    - Retrato 1 (pendiente)
+    - Retrato 2 (pendiente)
+  - nombre: Slytherin
+    lema: Ambición y astucia
+    lemaIngles: Ambition and cunning
+    color: {r: 0.15, g: 0.55, b: 0.3, a: 1}
+    ala: la cripta del oeste
+    alaIngles: the west crypt
+    retratos:
+    - Retrato 1 (pendiente)
+    - Retrato 2 (pendiente)

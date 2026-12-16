@@ -1,0 +1,4 @@
+Modelo: trono
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: gothic stone throne with tall carved backrest, armrests with lion heads and a red velvet cushion, castle hall, front view, game asset, isolated on plain grey background, PBR

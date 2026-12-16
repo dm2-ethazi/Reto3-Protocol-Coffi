@@ -1,0 +1,3 @@
+Modelo: retrato
+Categoria: Decoracion
+Origen: Hecho por codigo en Herramientas (piezas.py: marco y lienzo; velo.py: cortina), sin recursos de terceros

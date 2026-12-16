@@ -1,0 +1,4 @@
+Modelo: tarros_miel
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: group of old clay and glass honey jars with cloth lids tied with string, honey dipper, game asset, isolated on plain grey background, PBR
