@@ -82,6 +82,18 @@ docker run --rm --network anuario-net \
 docker rm -f anuario-pg && docker network rm anuario-net
 ```
 
+## Volumen de un arranque anterior
+
+PostgreSQL solo lee `POSTGRES_PASSWORD` al crear el volumen. Si `pgdata` es de un arranque
+anterior con otra contraseña, `migrator` termina con `password authentication failed` y la API
+no llega a arrancar. Hay dos salidas:
+
+- poner en `.env` la misma contraseña con la que se creó el volumen, o
+- borrar los volúmenes y empezar de cero: `docker compose down -v`. **Se pierden los datos** de
+  PostgreSQL y BaseX; después hay que volver a importar.
+
+Si el proyecto se levantó con `-p`, hay que repetirlo en el `down`.
+
 ## Cómo probar
 
 ```bash

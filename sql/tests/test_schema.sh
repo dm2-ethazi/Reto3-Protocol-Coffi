@@ -210,6 +210,21 @@ SQL
 check_eq "3 personajes cargados" "3" "$(psql "$DATABASE_URL" -tA -c 'SELECT count(*) FROM personaje')"
 check_eq "3 medios cargados" "3" "$(psql "$DATABASE_URL" -tA -c 'SELECT count(*) FROM medio')"
 
+echo
+echo "== Búsqueda (009 y 010) =="
+sql_uno() { psql "$DATABASE_URL" -tA -c "$1"; }
+check_eq "el nombre propio se normaliza" " harry potter " "$(sql_uno "SELECT f_busqueda_nombre('Harry Pótter')")"
+check_eq "una descripción no es nombre" "" "$(sql_uno "SELECT f_busqueda_nombre('Wizard who met Harry')")"
+check_eq "010 no deshace la regla «the» de la 011" "t" "$(sql_uno "SELECT f_nombre_propio('Beedle the Bard')")"
+check_eq "alias sin la nota de quién lo usa" " harry " "$(sql_uno "SELECT f_busqueda_alias(ARRAY['Harry (by family)'])")"
+check_eq "un alias prestado no cuenta" "" "$(sql_uno "SELECT f_busqueda_alias(ARRAY['Harry Potter (under disguise of Polyjuice)'])")"
+check_eq "se encuentra por nombre" "harry-potter" "$(sql_uno "SELECT slug FROM personaje WHERE f_busqueda_nombre(nombre) LIKE '% harry%'")"
+check_eq "se encuentra por alias" "harry-potter" "$(sql_uno "SELECT slug FROM personaje WHERE f_busqueda_alias(alias) LIKE '% boy%'")"
+for indice in nombre alias; do
+    check_eq "existe el índice de búsqueda por $indice" "1" \
+        "$(sql_uno "SELECT count(*) FROM pg_indexes WHERE indexname = 'personaje_busqueda_${indice}_idx' AND indexdef LIKE '%f_busqueda_${indice}(%'")"
+done
+
 # ---------------------------------------------------------------------------
 # 3. Índices: existencia, método y uso
 # ---------------------------------------------------------------------------
