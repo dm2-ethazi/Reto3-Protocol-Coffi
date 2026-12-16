@@ -78,6 +78,15 @@ public final class FichaController extends BaseController implements RoutedScree
     /** Ficha que se está mostrando; {@code null} mientras no llega del servidor. */
     private Character character;
 
+    /** Última ficha pedida: una respuesta anterior se descarta. */
+    private int request;
+
+    /** Cambia al pintar otra ficha y al salir: retrato, documento y vídeo viejos se descartan. */
+    private int generation;
+
+    /** La vista ya se ha retirado de la escena: no se vuelve a cargar nada. */
+    private boolean left;
+
     /** Reproductor del vídeo del alumno; {@code null} si no hay vídeo o no se puede leer. */
     private MediaPlayer player;
 
@@ -128,7 +137,10 @@ public final class FichaController extends BaseController implements RoutedScree
 
         // Al salir de la pantalla se corta el vídeo: no debe seguir sonando en otra vista.
         videoSlot.sceneProperty().addListener((observable, oldScene, scene) -> {
-            if (scene == null) {
+            left = scene == null;
+            if (left) {
+                request++;
+                generation++;
                 stopVideo();
             }
         });
@@ -156,13 +168,37 @@ public final class FichaController extends BaseController implements RoutedScree
         }
     }
 
-    /** Pide la ficha y desactiva las acciones hasta tener los datos. */
+    /**
+     * Pide la ficha y desactiva las acciones hasta tener los datos. Si falla una recarga, los
+     * datos que ya estaban en pantalla conservan sus acciones.
+     */
     private void load(String slug) {
-        reviewButton.setDisable(true);
-        editButton.setDisable(true);
-        deleteButton.setDisable(true);
-        reportButton.setDisable(true);
-        Async.run(() -> api.character(slug), this::bind, error -> Ui.error(i18n, window(), error));
+        if (left) {
+            return;
+        }
+        setActionsDisabled(true);
+        int current = ++request;
+        Async.run(() -> api.character(slug), value -> {
+            if (current == request) {
+                bind(value);
+            }
+        }, error -> {
+            if (current != request) {
+                return;
+            }
+            if (character != null && slug.equals(character.slug)) {
+                setActionsDisabled(false);
+            }
+            Ui.error(i18n, window(), error);
+        });
+    }
+
+    /** Activa o desactiva a la vez las acciones que necesitan la ficha cargada. */
+    private void setActionsDisabled(boolean disabled) {
+        reviewButton.setDisable(disabled);
+        editButton.setDisable(disabled);
+        deleteButton.setDisable(disabled);
+        reportButton.setDisable(disabled);
     }
 
     /** Vuelca la ficha en la cabecera, la tabla y la reseña, y pide retrato y vídeo. */
@@ -180,10 +216,8 @@ public final class FichaController extends BaseController implements RoutedScree
         A11y.announce(nameLabel, i18n.t("a11y.loaded") + " " + nameLabel.getText()
                 + ", " + houseLabel.getText() + ", " + roleLabel.getText());
 
-        reviewButton.setDisable(false);
-        editButton.setDisable(false);
-        deleteButton.setDisable(false);
-        reportButton.setDisable(false);
+        setActionsDisabled(false);
+        generation++;
         loadPortrait(value);
         loadDocumental(value.slug);
         loadVideo(value);
@@ -191,8 +225,9 @@ public final class FichaController extends BaseController implements RoutedScree
 
     /** Los campos documentales llegan del documento XML y completan la tabla. */
     private void loadDocumental(String slug) {
+        int current = generation;
         Async.run(() -> api.xmlDocument(slug), raw -> {
-            if (character == null || !slug.equals(character.slug)) {
+            if (current != generation) {
                 return;
             }
             DocumentoXml.parse(raw.text(), raw.contentType()).aplicarA(character);
@@ -435,8 +470,12 @@ public final class FichaController extends BaseController implements RoutedScree
         if (!hasPortrait) {
             return;
         }
+        int current = generation;
         Async.run(() -> api.media(value.slug, "retrato"),
                 bytes -> {
+                    if (current != generation) {
+                        return;
+                    }
                     Image image = new Image(new ByteArrayInputStream(bytes));
                     if (image.isError()) {
                         showPortrait(false);
@@ -445,7 +484,11 @@ public final class FichaController extends BaseController implements RoutedScree
                         showPortrait(true);
                     }
                 },
-                error -> showPortrait(false));
+                error -> {
+                    if (current == generation) {
+                        showPortrait(false);
+                    }
+                });
     }
 
     /** El marco se queda siempre; dentro va la foto o el aviso de que no hay retrato. */
@@ -467,32 +510,54 @@ public final class FichaController extends BaseController implements RoutedScree
             return;
         }
         String slug = value.slug;
+        int current = generation;
         Async.run(() -> {
             byte[] bytes = api.media(slug, "video");
             Path file = Files.createTempFile("anuario-video-", ".mp4");
-            Files.write(file, bytes);
+            try {
+                Files.write(file, bytes);
+            } catch (IOException failed) {
+                delete(file);
+                throw failed;
+            }
             return file;
         }, file -> {
-            if (character == null || !slug.equals(character.slug)) {
+            if (current != generation) {
                 delete(file);
                 return;
             }
             videoFile = file;
             startPlayer(file);
-        }, error -> showVideo(false));
+        }, error -> {
+            if (current == generation) {
+                showVideo(false);
+            }
+        });
     }
 
     /** Crea el reproductor; el hueco solo cambia cuando el vídeo ya está listo. */
     private void startPlayer(Path file) {
         try {
-            player = new MediaPlayer(new Media(file.toUri().toString()));
-            player.setOnError(this::videoFailed);
-            player.setOnReady(() -> {
-                showVideo(true);
-                paintPlayButton(player.getStatus());
+            MediaPlayer created = new MediaPlayer(new Media(file.toUri().toString()));
+            player = created;
+            // Cada aviso comprueba que su reproductor sigue siendo el vigente.
+            created.setOnError(() -> {
+                if (created == player) {
+                    videoFailed();
+                }
             });
-            player.statusProperty().addListener((observable, oldStatus, status) -> paintPlayButton(status));
-            videoView.setMediaPlayer(player);
+            created.setOnReady(() -> {
+                if (created == player) {
+                    showVideo(true);
+                    paintPlayButton(created.getStatus());
+                }
+            });
+            created.statusProperty().addListener((observable, oldStatus, status) -> {
+                if (created == player) {
+                    paintPlayButton(status);
+                }
+            });
+            videoView.setMediaPlayer(created);
         } catch (RuntimeException error) {
             videoFailed();
         }
@@ -587,7 +652,8 @@ public final class FichaController extends BaseController implements RoutedScree
         try {
             Files.deleteIfExists(file);
         } catch (IOException ignored) {
-            // Un temporal que no se puede borrar no debe romper la ficha.
+            // Windows puede retenerlo un instante: se reintenta al cerrar la aplicación.
+            file.toFile().deleteOnExit();
         }
     }
 

@@ -66,7 +66,7 @@
         <textElement textAlignment="Right" verticalAlignment="Middle"><font size="10" isBold="false"/></textElement>
         <textFieldExpression><![CDATA[$P{date}]]></textFieldExpression>
       </textField>
-      <textField>
+      <textField textAdjust="ScaleFont">
         <reportElement x="0" y="31" width="523" height="21" forecolor="#856538"></reportElement>
         <textElement textAlignment="Left" verticalAlignment="Middle"><font size="12" isBold="true"/></textElement>
         <textFieldExpression><![CDATA[$P{selection}]]></textFieldExpression>
