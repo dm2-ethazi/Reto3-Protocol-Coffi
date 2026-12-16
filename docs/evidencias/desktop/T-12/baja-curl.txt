@@ -1,0 +1,9 @@
+$ GET /characters/aceptacion-demo-cofii-2 tras la baja desde el escritorio
+HTTP/1.1 404 Not Found
+
+{"code":"CHARACTER_NOT_FOUND","message":"No hay personaje con slug «aceptacion-demo-cofii-2»","request_id":"a9860739817949b9a983a16d57df4fdb"}
+
+
+$ log de la API
+{"timestamp": "2026-12-16T13:14:47+0100", "level": "INFO", "logger": "anuario.request", "message": "http_request", "request_id": "f143843b4c4c4c01926366620a70db78", "method": "DELETE", "path": "/api/v1/characters/aceptacion-demo-cofii-2", "status": 204, "duration_ms": 26.23, "client": "aceptacion-admin"}
+INFO:     172.21.0.1:42048 - "DELETE /api/v1/characters/aceptacion-demo-cofii-2 HTTP/1.1" 204 No Content

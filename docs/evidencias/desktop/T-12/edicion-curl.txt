@@ -1,0 +1,8 @@
+﻿HTTP/1.1 200 OK
+date: Wed, 16 Dec 2026 12:04:06 GMT
+server: uvicorn
+content-length: 1009
+content-type: application/json
+x-request-id: 6fe1c74d7fe54d689c0280368372012e
+
+{"slug":"aceptacion-demo-cofii","potterdb_id":null,"nombre":"Aceptacion Demo Cofii Editado","nombre_original":null,"especie":"Human","genero":null,"casa":"Gryffindor","rol":"alumnado","descripcion":null,"patronus":"Horse","vivo":null,"alias":["AliasOrca"],"varita":null,"varitas":null,"ubicacion":{"latitud":40.41,"longitud":-3.7,"nombre_lugar":"Aula de prueba"},"retrato_ref":null,"video_ref":null,"retrato_url":null,"video_url":null,"video_duracion_s":null,"import_id":null,"actualizado_en":"2026-12-16T13:02:37.470689+01:00","row_hash":"5097e6517a91457f6e4e107b608b34c5473098f0deea1df87e63b64086789117","borrado_en":null,"campos_editados":[{"campo":"nombre","autor":"aceptacion-admin","actualizado_en":null},{"campo":"especie","autor":"aceptacion-admin","actualizado_en":null},{"campo":"casa","autor":"aceptacion-admin","actualizado_en":null},{"campo":"patronus","autor":"aceptacion-admin","actualizado_en":null},{"campo":"alias","autor":"aceptacion-admin","actualizado_en":null}],"campos_editados_xml":[]}

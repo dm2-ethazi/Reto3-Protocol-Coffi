@@ -1,0 +1,9 @@
+﻿HTTP/1.1 200 OK
+date: Wed, 16 Dec 2026 12:07:42 GMT
+server: uvicorn
+x-ruta: gryffindor/aceptacion-demo-cofii.xml
+content-length: 211
+content-type: application/xml
+x-request-id: 58e443ac430d41ecac8cab2f2c2e311b
+
+<personaje slug="aceptacion-demo-cofii" actualizado-en="2026-12-16T12:07:26.110164Z"><nombre>Aceptacion Demo Cofii</nombre><alias>AliasOrca</alias><resena>Resena de aceptacion Orca</resena><control/></personaje>
