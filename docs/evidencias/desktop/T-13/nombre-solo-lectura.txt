@@ -1,8 +1,5 @@
-﻿HTTP/1.1 409 Conflict
-date: Wed, 16 Dec 2026 11:59:26 GMT
-server: uvicorn
-content-length: 187
-content-type: application/json
-x-request-id: 9e9bd83974de4ff285a74388d2b493d1
+$ PUT /sources/xml/characters/aceptacion-sin-puente {"nombre":"Otro"}
+HTTP/1.1 409 Conflict
 
-{"code":"XML_FIELD_READ_ONLY","message":"Campos de solo lectura en la capa XML: nombre. La identidad y la casa se cambian en /characters.","request_id":"9e9bd83974de4ff285a74388d2b493d1"}
+{"code":"XML_FIELD_READ_ONLY","message":"Campos de solo lectura en la capa XML: nombre. La identidad y la casa se cambian en /characters.","request_id":"45601b1a8ed84b1abef1f8e7a1476822"}
+

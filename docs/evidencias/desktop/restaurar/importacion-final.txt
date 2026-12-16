@@ -1,3 +1,0 @@
-HTTP/1.1 200 OK
-
-{"import_id":"d503a357-4f70-4fdd-8787-e73205fa2ca6","estado":"ok","iniciada_en":"2026-12-16T12:58:45.707027+01:00","terminada_en":"2026-12-16T13:12:04.192802+01:00","paginas":56,"altas":1150,"actualizaciones":0,"conservados_por_edicion":0,"conservados_por_almacen":{"relational":0,"xml":0},"descartes":4431,"lapidas":0,"duracion_ms":777979,"error":null}

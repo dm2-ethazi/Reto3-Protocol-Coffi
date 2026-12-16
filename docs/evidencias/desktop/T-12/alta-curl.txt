@@ -1,8 +1,4 @@
-﻿HTTP/1.1 200 OK
-date: Wed, 16 Dec 2026 12:02:31 GMT
-server: uvicorn
-content-length: 1001
-content-type: application/json
-x-request-id: 7612f31e4bbc467e92638589b3f653c3
+$ GET /characters/aceptacion-sin-puente tras el alta
+HTTP/1.1 200 OK
 
-{"slug":"aceptacion-demo-cofii","potterdb_id":null,"nombre":"Aceptacion Demo Cofii","nombre_original":null,"especie":"Human","genero":null,"casa":"Gryffindor","rol":"alumnado","descripcion":null,"patronus":"Horse","vivo":null,"alias":["AliasOrca"],"varita":null,"varitas":null,"ubicacion":{"latitud":40.41,"longitud":-3.7,"nombre_lugar":"Aula de prueba"},"retrato_ref":null,"video_ref":null,"retrato_url":null,"video_url":null,"video_duracion_s":null,"import_id":null,"actualizado_en":"2026-12-16T13:02:26.871221+01:00","row_hash":"5097e6517a91457f6e4e107b608b34c5473098f0deea1df87e63b64086789117","borrado_en":null,"campos_editados":[{"campo":"nombre","autor":"aceptacion-admin","actualizado_en":null},{"campo":"especie","autor":"aceptacion-admin","actualizado_en":null},{"campo":"casa","autor":"aceptacion-admin","actualizado_en":null},{"campo":"patronus","autor":"aceptacion-admin","actualizado_en":null},{"campo":"alias","autor":"aceptacion-admin","actualizado_en":null}],"campos_editados_xml":[]}
+{"slug":"aceptacion-sin-puente","potterdb_id":null,"nombre":"Aceptacion Sin Puente","nombre_original":null,"especie":"Human","genero":null,"casa":"Gryffindor","rol":"alumnado","descripcion":null,"patronus":"Goat","vivo":null,"alias":["AliasSinPuente"],"varita":null,"varitas":null,"ubicacion":null,"retrato_ref":null,"video_ref":null,"retrato_url":null,"video_url":null,"video_duracion_s":null,"import_id":null,"actualizado_en":"2026-12-16T13:45:54.930524+01:00","row_hash":"357c2dde9a0b61d439cb93fb34b20f9e06b04434eef6c87f5851e9bd01b83c27","borrado_en":null,"campos_editados":[{"campo":"nombre","autor":"aceptacion-admin","actualizado_en":null},{"campo":"especie","autor":"aceptacion-admin","actualizado_en":null},{"campo":"casa","autor":"aceptacion-admin","actualizado_en":null},{"campo":"patronus","autor":"aceptacion-admin","actualizado_en":null},{"campo":"alias","autor":"aceptacion-admin","actualizado_en":null}],"campos_editados_xml":[]}
