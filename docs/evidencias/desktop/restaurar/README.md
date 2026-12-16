@@ -1,11 +1,9 @@
 # Restaurar y última importación
 
-**Pasos.** Editar el nombre de un personaje de PotterDB, pulsar «Restaurar» en Nombre y abrir Capas → Última importación.
+**Pasos.** Abrir Aberforth Dumbledore (PotterDB, sin ediciones), cambiar solo el nombre, comprobar con curl, pulsar «Restaurar» en Nombre y abrir Capas → Última importación.
 
-**Esperado.** Distintivo «editado», vuelta al valor de la fuente y desglose de conservados por almacén.
+**Esperado.** Solo `nombre` queda marcado, el género sigue siendo `Male`, vuelve el valor de la fuente y el desglose por almacén sale relleno.
 
-**Obtenido: PARCIAL.**
+**Obtenido: OK.** Tras editar, `campos_editados` solo tiene `nombre` y `genero` es `Male`; tras restaurar, el nombre vuelve y no queda ninguna marca. La última importación muestra 0 en PostgreSQL y 0 en XML, como la API.
 
-- El nombre vuelve a «Aamir Loonat». [Fuente](1-fuente.png) · [Editado](2-editado.png) · [Confirmación](3-confirmacion.png) · [Resumen](4-resumen.png) · [Restaurado](5-restaurado.png) · [curl antes](antes-de-restaurar-curl.txt) · [curl después](despues-curl.txt)
-- Al cambiar solo el nombre quedan marcados como editados también especie, género, casa y alias, así que futuras importaciones los conservarán.
-- Última importación (56 páginas, 1150 altas, 4431 descartes): **«… en PostgreSQL» sale «—»** aunque la API envía `conservados_por_almacen.relational = 0`; `ImportReport` busca la clave `postgres`. [Captura](importacion.png) · [curl](importacion-final.txt) · [Arranque de la importación](importacion-inicio.txt)
+[Fuente](1-fuente.png) · [Editado](2-editado.png) · [Confirmación](3-confirmacion.png) · [Resumen](4-resumen.png) · [Restaurado](5-restaurado.png) · [Importación](importacion.png) · [curl antes](antes-curl.txt) · [curl editado](editado-curl.txt) · [curl restaurado](despues-curl.txt) · [curl de la importación](importacion-curl.txt)
