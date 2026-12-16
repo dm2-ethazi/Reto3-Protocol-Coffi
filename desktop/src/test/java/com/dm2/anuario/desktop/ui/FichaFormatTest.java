@@ -126,4 +126,14 @@ final class FichaFormatTest {
         List<String> legacyWands = FichaFormat.wands(legacy, i18n);
         assertEquals(3, legacyWands.size());
     }
+
+    /** Un intervalo ISO del XML se muestra entero y no se confunde con el lugar. */
+    @Test
+    void intervaloDeFechasNoSeTomaComoLugar() {
+        Character c = new Character();
+        c.nacimiento = "1881-08-16/1881-08-31";
+        assertEquals("16/08/1881 – 31/08/1881", FichaFormat.birth(c));
+        c.nacimiento = "1881-08-16/1881-08-31 · Mould-on-the-Wold";
+        assertEquals("16/08/1881 – 31/08/1881, Mould-on-the-Wold", FichaFormat.birth(c));
+    }
 }

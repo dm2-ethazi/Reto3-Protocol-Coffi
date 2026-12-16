@@ -238,7 +238,7 @@ final class FichaFormat {
 
     private static String cleanPlace(String value) {
         String text = value == null ? "" : value.trim();
-        while (!text.isEmpty() && ",;:-–—".indexOf(text.charAt(0)) >= 0) {
+        while (!text.isEmpty() && ",;:-–—·".indexOf(text.charAt(0)) >= 0) {
             text = text.substring(1).trim();
         }
         return text;
@@ -297,7 +297,24 @@ final class FichaFormat {
             String numeric = numericDate(text);
             return numeric == null ? null : new Parsed(numeric, "");
         }
-        return parseLeadingDate(text);
+        Parsed first = parseLeadingDate(text);
+        return first == null ? null : interval(first);
+    }
+
+    /**
+     * Un intervalo ISO («1881-08-16/1881-08-31») se muestra como «16/08/1881 – 31/08/1881»: la
+     * segunda fecha no se trata como si fuera el lugar.
+     */
+    private static Parsed interval(Parsed first) {
+        String rest = first.rest().trim();
+        if (!rest.startsWith("/")) {
+            return first;
+        }
+        Parsed second = parseLeadingDate(rest.substring(1).trim());
+        if (second == null) {
+            return first;
+        }
+        return new Parsed(first.display() + " – " + second.display(), second.rest());
     }
 
     private static String numericDate(String raw) {
@@ -414,7 +431,7 @@ final class FichaFormat {
 
     private static String rest(String text, int start) {
         String rest = text.substring(start).trim();
-        while (!rest.isEmpty() && ",;:-–—".indexOf(rest.charAt(0)) >= 0) {
+        while (!rest.isEmpty() && ",;:-–—·".indexOf(rest.charAt(0)) >= 0) {
             rest = rest.substring(1).trim();
         }
         return rest;

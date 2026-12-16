@@ -19,10 +19,10 @@ Las capturas son de la ventana real, tomadas con un arnés que acciona los contr
 | [Medios](medios/README.md) | OK | |
 | [Log sin secretos](log-cliente/README.md) | OK | |
 
-## Pendiente
+## Pendiente resuelto después de la pasada
 
-1. **Cliente: un intervalo de fechas se formatea a medias.** Abrir la ficha de Albus Dumbledore o de Aberforth: «Nacimiento» sale como `16/08/1881, /1881-08-31`. El documento XML guarda `1881-08-16/1881-08-31 · …`. [Captura](T-11/ficha.png)
-2. **Backend: el `<nombre>` del XML no sigue al nombre.** Editar el nombre con `PATCH /characters/{slug}` y pedir `GET /sources/xml/characters/{slug}`: el documento conserva el anterior. El contrato describe ese nombre como copia del título. [XML](T-13/xml-final.txt) · [Ficha relacional](T-12/edicion-curl.txt)
+1. **Cliente: intervalo de fechas.** «Nacimiento» salía como `16/08/1881, /1881-08-31`; ahora sale `16/08/1881 – 31/08/1881` (`FichaFormat`, prueba `intervaloDeFechasNoSeTomaComoLugar`). [Captura de antes](T-11/ficha.png)
+2. **Backend: el `<nombre>` del XML no seguía al nombre.** Arreglado en el PR #32 (commit 0b0c2a7): `PATCH /characters/{slug}` con nombre o alias actualiza las copias del XML en la misma petición, y `restore-source` también las refresca. [XML de antes](T-13/xml-final.txt)
 
 ## Corregido desde la primera ejecución
 
