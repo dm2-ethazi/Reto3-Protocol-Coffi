@@ -62,6 +62,11 @@ final class FiltrosDialogTest {
 
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
                 () -> robot.lookup(i18n.t("filters.apply")).tryQuery().isPresent());
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+                () -> robot.lookup(i18n.t("filter.clear")).match(javafx.scene.Node::isVisible)
+                        .tryQuery().map(n -> n.getScene() != null && n.getScene().getWindow().isShowing())
+                        .orElse(false));
+        WaitForAsyncUtils.waitForFxEvents();
 
         // Limpiar todo y luego elegir nuevos valores
         robot.clickOn(i18n.t("filter.clear"));
