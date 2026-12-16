@@ -1,5 +1,11 @@
 # T-13 · Edición XML en BaseX
 
-En Capas se eligió XML y se buscó el slug `aceptacion-demo-cofii`. El selector consulta también `GET /characters?q=...`, que devolvió HTTP 500. Para probar el resto, el programa de captura añadió al selector la ficha obtenida del endpoint de detalle. Se escribió una reseña en el formulario, se guardó y se volvió a abrir el documento.
+**Pasos.** En Capas elegir XML, buscar «Aceptacion Sin», elegir la ficha, ver el documento, escribir una reseña, guardar y volver a pedirlo. Enviar por curl un PUT de `nombre`.
 
-**PARCIAL.** La escritura y relectura devolvieron la reseña. El log de la API registró `xml_editado` para el campo `resena`. El PUT de `nombre` devolvió HTTP 409 y `XML_FIELD_READ_ONLY`. El fallo de búsqueda (HTTP 500) sigue bloqueando la selección de la ficha desde Capas. [Selección bloqueada](busqueda-bloqueada.png) · [Guardado](guardada.png) · [Relectura](relectura.png) · [XML de BaseX](xml-final.txt) · [Log de la API](docker-api.txt) · [PUT de nombre](nombre-solo-lectura.txt)
+**Esperado.** La reseña queda en BaseX y el PUT de `nombre` devuelve `XML_FIELD_READ_ONLY`.
+
+**Obtenido: OK.** La reseña se relee, el log registra `xml_editado` y el PUT de `nombre` devuelve 409 `XML_FIELD_READ_ONLY`.
+
+[Selección](seleccion.png) · [Formulario](formulario.png) · [Guardado](guardada.png) · [Relectura](relectura.png) · [XML antes](xml-inicial.txt) · [XML después](xml-final.txt) · [Log](docker-api.txt) · [PUT de nombre](nombre-solo-lectura.txt)
+
+El `<nombre>` del documento conserva el nombre anterior a la edición de T-12 (ver el [índice](../README.md)).

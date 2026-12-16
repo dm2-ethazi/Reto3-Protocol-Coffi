@@ -1,0 +1,27 @@
+$ GET /characters?q=Harry
+total 1
+Harry James Potter | Gryffindor | alumnado
+
+$ GET /characters?q=Padfoot
+total 1
+Sirius Black III | Gryffindor | alumnado
+
+$ GET /characters?house=Gryffindor&role=profesorado
+total 14
+Albus Percival Wulfric Brian Dumbledore | Gryffindor | profesorado
+Charity Burbage | Gryffindor | profesorado
+David | Gryffindor | profesorado
+Eleazar Fig | Gryffindor | profesorado
+Glanmore Peakes | Gryffindor | profesorado
+Godric Gryffindor | Gryffindor | profesorado
+Matilda Weasley | Gryffindor | profesorado
+Minerva McGonagall | Gryffindor | profesorado
+Neville Longbottom | Gryffindor | profesorado
+Oraclitus Spheer | Gryffindor | profesorado
+Patricia Rakepick | Gryffindor | profesorado
+Remus John Lupin | Gryffindor | profesorado
+Rubeus Hagrid | Gryffindor | profesorado
+Tobias Stump | Gryffindor | profesorado
+
+$ GET /characters/sirius-black  (alias)
+['Padfoot (by Marauders and the trio)', 'Snuffles (by the trio)', 'Stubby Boardman (by The Quibbler)']
