@@ -68,7 +68,7 @@ Las cuentas administradoras pueden consultar las cuentas y gestionar sus permiso
 
 ### Ayuda y atajos
 
-Pulsa F1 para abrir **Ayuda** y Alt para ver el panel de atajos. En el Anuario, Ctrl+B lleva a la búsqueda, Ctrl+N abre el editor si tienes permiso y F5 actualiza los datos. Esc cierra un diálogo o vuelve a la pantalla anterior.
+Pulsa F1 para abrir **Ayuda**. Mantén pulsada Alt y verás la combinación de teclas justo encima de cada botón o campo que la usa (Ctrl+2 en Ajustes, F1 en Ayuda, Ctrl+N en Nuevo, etc.); al soltar Alt desaparecen. En el Anuario, Ctrl+B lleva a la búsqueda, Ctrl+N abre el editor si tienes permiso y F5 actualiza los datos. Esc cierra un diálogo o vuelve a la pantalla anterior.
 
 ![Ayuda](evidencias/desktop/maquetacion/es-light-ayuda-1024x700.png)
 ![Panel de atajos](evidencias/desktop/a11y/light-130-atajos.png)

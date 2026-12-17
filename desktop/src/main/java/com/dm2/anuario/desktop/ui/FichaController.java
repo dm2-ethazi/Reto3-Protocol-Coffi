@@ -592,6 +592,7 @@ public final class FichaController extends BaseController implements RoutedScree
         view.setPreserveRatio(true);
 
         Button close = new Button();
+        close.setId("fullscreenClose");
         close.setGraphic(Icons.of("fullscreenExit", 22));
         close.getStyleClass().add("video-full-close");
         close.setAccessibleText(i18n.t("action.close"));
