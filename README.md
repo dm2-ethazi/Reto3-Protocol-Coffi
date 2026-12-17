@@ -12,7 +12,10 @@ Anuario Digital de Hogwarts — Reto 3 del modelo ETHAZI (DM2).
 
 ## Estructura
 
-`backend/` (API por capas) · `sql/` · `openapi/` · `docker/` · `android/` · `desktop/` · `unity/` · `docs/` · `scripts/` · `data/` · `media/`
+`backend/` (API por capas) · `sql/` · `openapi/` · `docker/` · `relay/` · `android/` · `desktop/` · `unity/` · `docs/` · `scripts/` · `data/` · `media/`
+
+La documentación está indexada en [docs/README.md](docs/README.md): API, SQL, escritorio,
+Android, Unity, Docker, relevo, scripts y evidencias.
 
 ## Ramas
 
@@ -118,5 +121,13 @@ relativa a `data/`. El binario exige el mismo Bearer que el resto de la API.
 
 Las capas están integradas en `develop`: API FastAPI sobre PostgreSQL 16, ficha
 documental en BaseX 11, medios en `data/media`, snapshot ANR1 y relevo público. La CI y
-los hooks están operativos. Lo que falta son los clientes Android, escritorio y Unity,
-que en este repositorio solo tienen su carpeta reservada.
+los hooks están operativos.
+
+Los tres clientes están integrados en `develop` y tienen su propia guía:
+
+- **Escritorio (JavaFX 21):** [desktop/README.md](desktop/README.md), con la arquitectura en
+  [docs/javafx-codigo.md](docs/javafx-codigo.md).
+- **Android (Kotlin + Compose):** [android/README.md](android/README.md).
+- **Unity 6 (La Sala de los Retratos):** [unity/README.md](unity/README.md).
+
+Los pendientes conocidos están en [docs/README.md](docs/README.md#pendientes-conocidos) y en los límites de cada guía.
