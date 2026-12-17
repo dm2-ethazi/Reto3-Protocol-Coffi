@@ -749,6 +749,7 @@ public final class CapasController extends BaseController implements RoutedScree
                 }
                 default -> {
                     TextField field = new TextField("slug".equals(name) ? documentSlug : "");
+                    field.setId("queryParam-" + name);
                     field.setOnAction(event -> runQuery());
                     params.put(name, () -> field.getText().strip());
                     control = field;

@@ -47,10 +47,12 @@ final class ImportacionView extends VBox {
         idLabel.getStyleClass().add("field-label");
         idLabel.setLabelFor(idField);
         idLabel.setMinWidth(USE_PREF_SIZE);
+        idField.setId("importIdField");
         idField.setPromptText(i18n.t("import.idPrompt"));
         idField.setPrefColumnCount(30);
         idField.setOnAction(event -> refresh());
         refreshButton = new Button(i18n.t("action.refresh"));
+        refreshButton.setId("importRefreshButton");
         refreshButton.setMnemonicParsing(false);
         refreshButton.setMinWidth(USE_PREF_SIZE);
         Ui.icon(refreshButton, "refresh");

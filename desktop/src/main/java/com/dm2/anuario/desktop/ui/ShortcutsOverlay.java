@@ -4,34 +4,39 @@ import com.dm2.anuario.desktop.i18n.I18n;
 import javafx.animation.PauseTransition;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.ListChangeListener;
-import javafx.event.Event;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
+import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
+import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.Pane;
 import javafx.stage.Popup;
 import javafx.stage.Window;
 import javafx.util.Duration;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * Capa de atajos: al pulsar Alt sola se muestra, encima de la ventana activa, la lista completa de
- * combinaciones con el mismo contenido y estilo que la pantalla de Ayuda.
+ * Ribbon Tips: al pulsar Alt se muestra la combinación de teclas justo encima del botón o campo
+ * que la usa, como las KeyTips de Office. No abre una ventana de ayuda: son etiquetas pequeñas
+ * colocadas sobre los controles de la ventana activa.
  *
- * <p>Se abre al mantener Alt y se cierra al soltarla, con Esc o pulsando fuera de la lista. Para
- * no dispararse con Alt+F4, Alt+Tab ni Alt+letra, la capa espera unos milisegundos: si entre la
+ * <p>Se abre al mantener Alt y se cierra al soltarla, con Esc o al perder el foco la ventana.
+ * Para no dispararse con Alt+F4, Alt+Tab ni Alt+letra, espera unos milisegundos: si entre la
  * pulsación y la espera llega otra tecla, no se abre.</p>
  *
  * <p>Se instala una vez y escucha todas las ventanas, incluidas las que se crean después (Ajustes,
- * diálogos y la ventana del vídeo a pantalla completa).</p>
+ * diálogos y la ventana del informe).</p>
  */
 public final class ShortcutsOverlay {
 
@@ -42,8 +47,52 @@ public final class ShortcutsOverlay {
     private static final Set<Scene> ATTACHED =
             Collections.newSetFromMap(new IdentityHashMap<>());
 
-    /** Ancho máximo de la lista y margen que deja alrededor. */
-    private static final double PANEL_WIDTH = 600;
+    /** Combinación que se dibuja sobre un control; el selector es el id o la clase del nodo. */
+    private record Tip(String selector, String[] keys) {
+    }
+
+    /**
+     * Controles con atajo y la combinación que se les muestra encima. El mismo selector puede
+     * aparecer en varias pantallas (por ejemplo, un campo de búsqueda con Ctrl+B).
+     */
+    private static final List<Tip> TIPS = List.of(
+            // Shell y portada
+            new Tip("#settingsButton", new String[]{"Ctrl", "2"}),
+            new Tip("#layersButton", new String[]{"Ctrl", "3"}),
+            new Tip("#helpButton", new String[]{"F1"}),
+            new Tip("#loginButton", new String[]{"Enter"}),
+            new Tip("#userField", new String[]{"Enter"}),
+            new Tip("#passwordField", new String[]{"Enter"}),
+            new Tip("#passwordVisible", new String[]{"Enter"}),
+            // Anuario
+            new Tip("#searchField", new String[]{"Ctrl", "B"}),
+            new Tip("#searchField", new String[]{"Enter"}),
+            new Tip("#table", new String[]{"Enter"}),
+            new Tip("#table", new String[]{"Ctrl", "E"}),
+            new Tip("#table", new String[]{"Shift", "F10"}),
+            new Tip("#newButton", new String[]{"Ctrl", "N"}),
+            new Tip("#refreshButton", new String[]{"F5"}),
+            // Ficha, editor, capas y usuarios
+            new Tip("#backButton", new String[]{"Esc"}),
+            new Tip("#editButton", new String[]{"Ctrl", "E"}),
+            new Tip("#saveButton", new String[]{"Ctrl", "S"}),
+            new Tip("#cancelButton", new String[]{"Esc"}),
+            new Tip("#runButton", new String[]{"Ctrl", "Enter"}),
+            new Tip("#viewButton", new String[]{"F5"}),
+            new Tip("#importRefreshButton", new String[]{"F5"}),
+            new Tip("#importIdField", new String[]{"Enter"}),
+            new Tip("#queryParam-texto", new String[]{"Enter"}),
+            new Tip("#queryParam-slug", new String[]{"Enter"}),
+            // Informe y vista previa
+            new Tip("#reportList", new String[]{"Space"}),
+            new Tip("#fullscreenClose", new String[]{"Esc"}),
+            new Tip("#preview-prev", new String[]{"PgUp"}),
+            new Tip("#preview-next", new String[]{"PgDn"}),
+            new Tip("#preview-out", new String[]{"Ctrl", "-"}),
+            new Tip("#preview-in", new String[]{"Ctrl", "+"}),
+            new Tip("#preview-fit", new String[]{"Ctrl", "0"}),
+            new Tip("#preview-print", new String[]{"Ctrl", "P"}),
+            new Tip("#preview-save", new String[]{"Ctrl", "S"}));
 
     /** Textos del idioma activo; es el mismo objeto que cambia Ajustes en caliente. */
     private static I18n i18n;
@@ -119,7 +168,7 @@ public final class ShortcutsOverlay {
         scene.addEventFilter(KeyEvent.KEY_RELEASED, event -> released(event));
     }
 
-    /** Alt sola prepara la capa; otra tecla con Alt la descarta; Esc la cierra. */
+    /** Alt sola prepara las etiquetas; otra tecla con Alt las descarta; Esc las cierra. */
     private static void pressed(Scene scene, KeyEvent event) {
         if (event.getCode() == KeyCode.ALT) {
             if (!altDown) {
@@ -139,7 +188,7 @@ public final class ShortcutsOverlay {
         }
     }
 
-    /** Al soltar Alt se cierra la capa; una pulsación rápida no llega a abrirla. */
+    /** Al soltar Alt se cierran las etiquetas; una pulsación rápida no llega a abrirlas. */
     private static void released(KeyEvent event) {
         if (event.getCode() != KeyCode.ALT) {
             return;
@@ -173,21 +222,31 @@ public final class ShortcutsOverlay {
         }
     }
 
-    /** Abre la capa sobre la ventana de la escena que recibió la tecla. */
+    /** Abre las etiquetas sobre la ventana de la escena que recibió la tecla. */
     private static void show(Scene scene) {
         Window owner = scene.getWindow();
         if (owner == null || isShowing()) {
             return;
         }
+        Pane tips = buildTips(scene, i18n);
+        if (tips.getChildren().isEmpty()) {
+            return;
+        }
+        // Origen de la escena en pantalla: el nodo raíz está en (0, 0) de la escena.
+        Point2D origin = scene.getRoot() != null
+                ? scene.getRoot().localToScreen(0, 0) : new Point2D(owner.getX(), owner.getY());
+        if (origin == null) {
+            return;
+        }
         Popup popup = new Popup();
         popup.setAutoFix(false);
         popup.setAutoHide(true);
-        popup.setHideOnEscape(true);
-        popup.getContent().add(buildLayer(i18n, owner.getWidth(), owner.getHeight()));
-        popup.show(owner, owner.getX(), owner.getY());
+        popup.setHideOnEscape(false);
+        popup.getContent().add(tips);
+        popup.show(owner, origin.getX(), origin.getY());
         layer = popup;
 
-        // Si la ventana deja el foco (otra aplicación, otro diálogo), la capa se va.
+        // Si la ventana deja el foco (otra aplicación, otro diálogo), las etiquetas se van.
         focusListener = (observable, old, focused) -> {
             if (!focused) {
                 hide();
@@ -196,7 +255,7 @@ public final class ShortcutsOverlay {
         owner.focusedProperty().addListener(focusListener);
     }
 
-    /** Cierra la capa y deja de escuchar el foco de su ventana. */
+    /** Cierra las etiquetas y deja de escuchar el foco de su ventana. */
     private static void hide() {
         altDown = false;
         otherKey = false;
@@ -214,48 +273,124 @@ public final class ShortcutsOverlay {
         focusListener = null;
     }
 
-    /** ¿Hay capa a la vista? */
+    /** ¿Hay etiquetas a la vista? */
     private static boolean isShowing() {
         return layer != null && layer.isShowing();
     }
 
     /**
-     * Capa con el fondo suave y la lista centrada; se separa del popup para poder dibujarla en las
-     * comprobaciones sin abrir ventanas.
+     * Capa transparente con una etiqueta por control con atajo, colocada justo encima de él (o
+     * debajo si no cabe arriba). Se separa del popup para poder dibujarla en las comprobaciones.
      *
-     * @param width  ancho de la ventana que queda detrás
-     * @param height alto de la ventana que queda detrás
+     * @param scene  ventana activa cuyos controles se marcan
+     * @param bundle textos del idioma activo
      */
-    static StackPane buildLayer(I18n bundle, double width, double height) {
-        VBox list = new VBox(18, Shortcuts.sections(bundle).toArray(javafx.scene.Node[]::new));
-        ScrollPane scroll = new ScrollPane(list);
-        scroll.setFitToWidth(true);
-        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        scroll.setMaxHeight(Math.max(220, height * 0.72));
-        scroll.getStyleClass().add("shortcuts-scroll");
+    static Pane buildTips(Scene scene, I18n bundle) {
+        double width = Math.max(1, scene.getWidth());
+        double height = Math.max(1, scene.getHeight());
+        Pane canvas = new Pane();
+        canvas.getStyleClass().add("keytip-layer");
+        canvas.setPrefSize(width, height);
+        canvas.setMinSize(width, height);
+        canvas.setMaxSize(width, height);
+        canvas.setMouseTransparent(true);
 
-        Label title = new Label(bundle.t("shortcuts.header"));
-        title.getStyleClass().add("page-title");
-        Label hint = new Label(bundle.t("shortcuts.overlayHint"));
-        hint.getStyleClass().add("muted");
-        VBox heading = new VBox(2, title, hint);
+        // Cada control puede tener varias combinaciones: se muestran juntas en una etiqueta.
+        Map<Node, List<String>> combos = new LinkedHashMap<>();
+        for (Tip tip : TIPS) {
+            // El botón de Ajustes de la portada no tiene Ctrl+2: ese atajo solo existe en el shell.
+            if (tip.selector().equals("#settingsButton") && scene.lookup("#layersButton") == null) {
+                continue;
+            }
+            Node node = scene.lookup(tip.selector());
+            if (boundsOf(node, scene, width, height) == null) {
+                continue;
+            }
+            addCombo(combos, node, combo(bundle, tip.keys()));
+        }
+        // Botones por defecto y de cancelar de diálogos y formularios: Enter y Esc.
+        if (scene.getRoot() != null) {
+            for (Node node : scene.getRoot().lookupAll(".button")) {
+                if (node instanceof Button button && boundsOf(button, scene, width, height) != null) {
+                    if (button.isDefaultButton()) {
+                        addCombo(combos, button, "Enter");
+                    }
+                    if (button.isCancelButton()) {
+                        addCombo(combos, button, bundle.t("shortcuts.key.esc"));
+                    }
+                }
+            }
+        }
+        for (Map.Entry<Node, List<String>> entry : combos.entrySet()) {
+            Node node = entry.getKey();
+            Bounds bounds = boundsOf(node, scene, width, height);
+            if (bounds == null) {
+                continue;
+            }
+            Label badge = new Label(String.join(" · ", entry.getValue()));
+            badge.getStyleClass().add("keytip");
+            badge.setMouseTransparent(true);
+            badge.setStyle("-fx-background-color: #B08D57; -fx-text-fill: #14211B;"
+                    + " -fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 3 8 3 8;"
+                    + " -fx-background-radius: 6; -fx-border-radius: 6;"
+                    + " -fx-border-color: #1E3B2F; -fx-border-width: 1;"
+                    + " -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 6, 0.2, 0, 2);");
+            badge.applyCss();
+            double badgeWidth = badge.prefWidth(-1);
+            double badgeHeight = badge.prefHeight(badgeWidth);
+            double x = bounds.getMinX() + (bounds.getWidth() - badgeWidth) / 2;
+            double y = bounds.getMinY() - badgeHeight - 4;
+            if (y < 4) {
+                y = bounds.getMaxY() + 4;
+            }
+            if (y + badgeHeight > height - 4) {
+                y = Math.max(4, Math.min(height - badgeHeight - 4, bounds.getMinY() + 4));
+            }
+            x = Math.max(4, Math.min(width - badgeWidth - 4, x));
+            badge.setLayoutX(x);
+            badge.setLayoutY(y);
+            canvas.getChildren().add(badge);
+        }
+        return canvas;
+    }
 
-        VBox panel = new VBox(12, heading, scroll);
-        panel.getStyleClass().add("shortcuts-panel");
-        panel.setMaxWidth(PANEL_WIDTH);
-        panel.setPrefWidth(Math.min(PANEL_WIDTH, Math.max(380, width - 140)));
-        panel.setAlignment(Pos.TOP_LEFT);
-        panel.setPadding(new Insets(22, 24, 20, 24));
-        panel.setOnMousePressed(Event::consume);
+    /** Coordenadas del control dentro de la escena, o {@code null} si no se puede marcar. */
+    private static Bounds boundsOf(Node node, Scene scene, double width, double height) {
+        if (node == null || node.getScene() != scene || !node.isVisible()) {
+            return null;
+        }
+        Bounds bounds = node.localToScene(node.getBoundsInLocal());
+        if (bounds.getWidth() < 1 || bounds.getHeight() < 1) {
+            return null;
+        }
+        // Control fuera de la parte visible (por ejemplo, una pestaña oculta o con scroll).
+        if (bounds.getMaxX() < 0 || bounds.getMinX() > width
+                || bounds.getMaxY() < 0 || bounds.getMinY() > height) {
+            return null;
+        }
+        return bounds;
+    }
 
-        StackPane dim = new StackPane(panel);
-        dim.getStyleClass().add("shortcuts-layer");
-        dim.setPrefSize(width, height);
-        dim.setMinSize(width, height);
-        dim.setPadding(new Insets(24));
-        dim.setOnMousePressed(event -> hide());
-        return dim;
+    /** Suma una combinación a un control sin repetirla. */
+    private static void addCombo(Map<Node, List<String>> combos, Node node, String text) {
+        List<String> list = combos.computeIfAbsent(node, key -> new ArrayList<>());
+        if (!list.contains(text)) {
+            list.add(text);
+        }
+    }
+
+    /** Texto de la etiqueta: las teclas del atajo unidas con «+». */
+    private static String combo(I18n bundle, String[] keys) {
+        StringBuilder text = new StringBuilder();
+        for (int index = 0; index < keys.length; index++) {
+            if (index > 0) {
+                text.append('+');
+            }
+            String key = keys[index];
+            String bundleKey = "shortcuts.key." + key.toLowerCase(Locale.ROOT);
+            text.append(bundle.bundle().containsKey(bundleKey) ? bundle.t(bundleKey) : key);
+        }
+        return text.toString();
     }
 
 }

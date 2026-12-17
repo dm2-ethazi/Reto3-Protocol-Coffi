@@ -58,7 +58,7 @@ La auditoría se hizo antes de incorporar Inter, Open Sans y el mapa esquemátic
 - El dorado del anillo sobre pergamino da 2,7:1, por debajo del 3:1 que WCAG pide a un indicador; es el color que fija el contrato.
 - En los campos editables el nombre lo da la etiqueta (`labelFor`), no `accessibleText`: en JavaFX ese texto sustituye al valor escrito y el lector dejaría de leerlo.
 - JavaFX no tiene regiones vivas: los avisos notifican el cambio de texto, pero el lector puede no decirlos si el nodo no tiene el foco.
-- La lista de atajos al mantener Alt tarda ahora 600 ms (antes 110) para que Alt+letra funcione.
+- Las etiquetas de atajo (Ribbon Tips) al mantener Alt tardan ahora 600 ms (antes 110) para que Alt+letra funcione.
 - Esc en el editor sigue descartando el formulario sin preguntar, como antes.
 - Las claves nuevas solo están en `es` y `en`; el resto de idiomas usa el inglés.
 

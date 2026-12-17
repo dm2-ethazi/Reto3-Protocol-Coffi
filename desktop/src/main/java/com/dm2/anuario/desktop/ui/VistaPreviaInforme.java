@@ -99,6 +99,7 @@ final class VistaPreviaInforme {
     private Button button(String key, String symbol, Runnable action) {
         String label = t(i, "pdf." + key);
         var button = new Button(symbol == null ? label : symbol);
+        button.setId("preview-" + key);
         button.setAccessibleText(label);
         button.setTooltip(new Tooltip(label));
         button.setOnAction(e -> action.run());
