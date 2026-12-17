@@ -35,7 +35,7 @@
                 mnemonicParsing="false"/>
         <Button fx:id="deleteButton" text="%action.delete" onAction="#borrar"
                 mnemonicParsing="false"/>
-        <Button text="%action.refresh" onAction="#refresh" mnemonicParsing="false"/>
+        <Button fx:id="refreshButton" text="%action.refresh" onAction="#refresh" mnemonicParsing="false"/>
     </FlowPane>
 
     <ListView fx:id="usersList" styleClass="usuarios-list" VBox.vgrow="ALWAYS"/>

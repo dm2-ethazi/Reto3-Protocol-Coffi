@@ -10,7 +10,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
-import javafx.scene.layout.StackPane;
+import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
@@ -105,17 +105,34 @@ final class ShellAndAjustesTest {
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
                 () -> Window.getWindows().stream().filter(Window::isShowing).count() == 1);
 
-        // Capa de atajos construida directamente
+        // Ribbon Tips: las etiquetas se colocan sobre los controles con atajo
         robot.interact(() -> {
-            StackPane layer = ShortcutsOverlay.buildLayer(i18n, 800, 600);
+            Pane layer = ShortcutsOverlay.buildTips(primaryStage.getScene(), i18n);
             assertNotNull(layer);
+            assertTrue(layer.getChildren().stream()
+                    .anyMatch(node -> node.getStyleClass().contains("keytip")));
         });
+
+        // Mantener Alt abre las etiquetas y soltarla las cierra
+        robot.press(KeyCode.ALT);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () ->
+                Window.getWindows().stream().filter(Window::isShowing).count() > 1);
+        assertTrue(Window.getWindows().stream().filter(Window::isShowing)
+                .anyMatch(window -> window.getScene() != null
+                        && !window.getScene().getRoot().lookupAll(".keytip").isEmpty()));
+        robot.release(KeyCode.ALT);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () ->
+                Window.getWindows().stream().filter(Window::isShowing).count() == 1);
 
         // Navegación Capas, Usuarios, Editor, Ficha, Back
         robot.clickOn("#layersButton");
         WaitForAsyncUtils.waitForFxEvents();
+        assertTip(robot, "F5");
+        assertTip(robot, "Ctrl+Enter");
         robot.clickOn("#usersButton");
         WaitForAsyncUtils.waitForFxEvents();
+        assertTip(robot, "Ctrl+N");
+        assertTip(robot, "F5");
 
         robot.interact(() -> {
             shell.showEditor(null);
@@ -128,6 +145,7 @@ final class ShellAndAjustesTest {
         // Ajustes: cambiar tema, idioma, URL y cancelar / confirmar logout
         robot.clickOn("#settingsButton");
         WaitForAsyncUtils.waitForFxEvents();
+        assertTip(robot, "Esc");
 
         ToggleButton darkButton = robot.lookup("#darkButton").queryAs(ToggleButton.class);
         robot.clickOn(darkButton);
@@ -160,6 +178,16 @@ final class ShellAndAjustesTest {
         robot.clickOn("#logoutButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
                 () -> robot.lookup(i18n.t("action.confirm")).tryQuery().isPresent());
+        robot.interact(() -> {
+            Window dialog = Window.getWindows().stream()
+                    .filter(Window::isShowing).filter(w -> w != primaryStage)
+                    .findFirst().orElse(null);
+            assertNotNull(dialog);
+            Pane layer = ShortcutsOverlay.buildTips(dialog.getScene(), i18n);
+            assertTrue(layer.getChildren().stream()
+                    .filter(Label.class::isInstance).map(Label.class::cast)
+                    .anyMatch(label -> label.getText().contains("Enter")));
+        });
         robot.clickOn(i18n.t("action.confirm"));
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, loggedOut::get);
 
@@ -167,6 +195,17 @@ final class ShellAndAjustesTest {
         robot.interact(() -> {
             Theme.apply(primaryStage.getScene(), "light");
             i18n.setLanguage("es");
+        });
+    }
+
+    /** Comprueba que la escena principal tiene una etiqueta de atajo con ese texto. */
+    private void assertTip(FxRobot robot, String expected) {
+        robot.interact(() -> {
+            Pane layer = ShortcutsOverlay.buildTips(primaryStage.getScene(), i18n);
+            assertTrue(layer.getChildren().stream()
+                            .filter(Label.class::isInstance).map(Label.class::cast)
+                            .anyMatch(label -> label.getText().equals(expected)),
+                    "Falta la etiqueta " + expected);
         });
     }
 }

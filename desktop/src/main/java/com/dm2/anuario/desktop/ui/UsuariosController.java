@@ -46,6 +46,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
     @FXML private Button stateButton;
     @FXML private Button tokenButton;
     @FXML private Button deleteButton;
+    @FXML private Button refreshButton;
     @FXML private Label statusLabel;
 
     @FXML

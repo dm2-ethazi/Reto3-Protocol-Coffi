@@ -75,6 +75,7 @@ final class InformeDialog {
         update.run();
         var visible = new FilteredList<>(FXCollections.observableArrayList(rows));
         var list = new ListView<>(visible);
+        list.setId("reportList");
         list.setAccessibleText(t(i, "pdf.list"));
         list.setPrefSize(530, 300);
         list.getStyleClass().add("report-list");
