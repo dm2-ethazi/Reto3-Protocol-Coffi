@@ -3,7 +3,10 @@
 ## Workflow
 
 `.github/workflows/ci.yml` se ejecuta en cada push a `develop` y `feature/**` y en cada PR a `main`
-o `develop`. El job `detect` mira qué carpetas cambian y solo lanza los jobs afectados:
+o `develop`. El job `detect` mira qué carpetas cambian y solo lanza los jobs afectados.
+
+Hay además un workflow `desktop.yml` que se activa solo con cambios en `desktop/**`: ejecuta
+`mvn -B verify` en Ubuntu y Windows, sube el informe JaCoCo y el JAR sombreado como artefactos.
 
 | Job | Se activa con | Qué hace |
 |---|---|---|
@@ -15,7 +18,7 @@ o `develop`. El job `detect` mira qué carpetas cambian y solo lanza los jobs af
 
 Mientras una carpeta no tenga su fichero de proyecto (`backend/uv.lock`, `desktop/pom.xml` o
 `android/gradlew`), su job se salta y `ci` sigue en verde. Unity no se compila en CI por la licencia:
-sus pruebas se adjuntan a la PR.
+sus pruebas se ejecutan en Unity (Window > General > Test Runner > EditMode) y se adjuntan a la PR.
 
 El check que debe exigirse en la protección de ramas es **`ci`**, no los jobs individuales: así un PR
 que solo toca documentación no queda bloqueado por jobs que no aplican.

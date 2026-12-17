@@ -1,7 +1,8 @@
 # API del Anuario
 
-FastAPI por capas para el Anuario Digital de Hogwarts. En este issue (#1) la API
-expone salud, traza y OpenAPI; las capas de persistencia llegan en #2, #6, #12 y #14.
+FastAPI por capas para el Anuario Digital de Hogwarts. Las capas de persistencia, BaseX,
+CSV, snapshot ANR1, medios y persistencia están implementadas en `app/` y se describen en
+las secciones siguientes.
 
 ## Arranque
 
@@ -76,6 +77,34 @@ es la del servicio; con varios workers habría una cuota por worker.
 | GET | `/api/v1/persistence/run/{run_id}` | Sí | Estado y resultado de la ejecución |
 | GET | `/openapi.json` | No | Esquema OpenAPI |
 | GET | `/docs` | No | Documentación interactiva |
+
+### Personajes, casas y usuarios
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/api/v1/characters?q=&house=&rol=&page=&size=` | Listado paginado; 25 por defecto y 100 como máximo |
+| GET | `/api/v1/characters/{slug}` | Ficha completa con marcas de edición |
+| POST | `/api/v1/characters` | Alta de personaje (`201`); `409 SLUG_ALREADY_EXISTS` si el slug existe |
+| PATCH | `/api/v1/characters/{slug}` | Edita campos de fuente y los marca en `campos_editados` |
+| DELETE | `/api/v1/characters/{slug}` | Baja lógica (lápida) |
+| GET | `/api/v1/houses` | Casas con su recuento |
+| POST | `/api/v1/auth/token` | Canjea usuario y contraseña por token, rol y scopes |
+| GET/POST | `/api/v1/auth/users` | Lista o crea usuarios (permiso `admin`) |
+| PATCH/DELETE | `/api/v1/auth/users/{usuario}` | Cambia contraseña, rol o estado; borra la cuenta (permiso `admin`) |
+| POST | `/api/v1/auth/users/{usuario}/token` | Rota el token fijo del usuario |
+
+### Medios, subidas y capas
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| PUT | `/api/v1/characters/{slug}/portrait` | Sube el retrato (binario JPEG o PNG) |
+| PUT | `/api/v1/characters/{slug}/video` | Publica el vídeo de la sesión abierta |
+| PUT | `/api/v1/characters/{slug}/location` | Escribe el lugar muggle |
+| GET/DELETE | `/api/v1/characters/{slug}/media/{tipo}` | Sirve el medio con `Range`/`ETag` o lo borra |
+| POST/GET/DELETE | `/api/v1/uploads[/{id}]` | Abre, consulta o descarta una subida reanudable |
+| PUT | `/api/v1/uploads/{id}` | Añade un trozo en su desplazamiento |
+| GET/PUT/DELETE | `/api/v1/sources/binary/characters[/{slug}]` | Vista de medios y cierre/borrado de una subida |
+| GET | `/api/v1/sources/{json,csv,relational}/characters[/{slug}]` | Capas de solo lectura paginadas |
 
 ```bash
 curl http://127.0.0.1:8000/health
@@ -270,7 +299,7 @@ Errores: sin conexión, credenciales rechazadas o 5xx → `503 BASEX_UNAVAILABLE
 
 `ficha_desde_potterdb` traduce un recurso `character` de PotterDB (`born`, `died`,
 `family_members`, `jobs`, `titles`, `alias_names`) con la limpieza de §4.2: NFC, trim, vacío a
-NULL y listas sin duplicados. Cuando exista el Normalizador de #8 debería delegar en él.
+NULL y listas sin duplicados, con la misma regla que el normalizador de la importación (#8).
 
 #### Dentro de la importación
 
@@ -669,3 +698,13 @@ El anuario solo importa alumnado y profesorado: el importador asigna el rol con
 (`Acebo, pluma de fénix, 27,9 cm; …`) y `varita` conserva la principal. Las fechas de
 `nacimiento` y `muerte` se guardan en ISO con lugar y edad. `python -m app.cli.purga`
 aplica esa limpieza a los datos existentes y crea cuentas `python -m app.cli.usuarios`.
+
+## Clientes de línea de órdenes
+
+| Comando | Qué hace |
+|---|---|
+| `python -m app.cli.roles --fuente data/raw/potterdb [--aplicar]` | Siembra el rol (`profesorado`, `alumnado`, `resto`) sin pisar ediciones manuales |
+| `python -m app.cli.narrativa ../data/raw/potterdb` | Carga páginas JSON:API guardadas en BaseX |
+| `python -m app.cli.persistencia --verify\|--reconcile\|--rebuild` | Revisa o repara la consistencia entre capas |
+| `python -m app.cli.purga` | Aplica la limpieza de rol, varitas y fechas a los datos existentes |
+| `python -m app.cli.usuarios --usuario <nombre>` | Genera la entrada de `API_USERS` o crea cuentas en la tabla `usuario` |
