@@ -10,6 +10,7 @@ namespace Anuario.Juego
     /// </summary>
     public class Subtitulos : MonoBehaviour
     {
+        /// <summary>Frase en pantalla, con quién la dice y hasta cuándo.</summary>
         private struct Linea { public string quien, texto; public float hasta; public Color color; }
         private static readonly Queue<Linea> cola = new Queue<Linea>();
         private static Subtitulos instancia;
@@ -24,12 +25,14 @@ namespace Anuario.Juego
             cola.Enqueue(new Linea { quien = quien, texto = texto, hasta = duracion, color = color ?? new Color(0.95f, 0.82f, 0.5f) });
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (hay && Time.unscaledTime > actual.hasta) hay = false;
             if (!hay && cola.Count > 0) { actual = cola.Dequeue(); actual.hasta += Time.unscaledTime; hay = true; }
         }
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             if (!hay || !AjustesJuego.Actual.subtitulos) return;

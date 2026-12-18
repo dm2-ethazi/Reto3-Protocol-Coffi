@@ -12,6 +12,7 @@ namespace Anuario.Herramientas
     {
         private const BindingFlags Privado = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
 
+        /// <summary>Muestra el menú de pausa.</summary>
         [MenuItem("Anuario/Vista previa UI/Menú de pausa")]
         public static void Pausa()
         {
@@ -19,6 +20,7 @@ namespace Anuario.Herramientas
             typeof(Anuario.Jugador.MenuPausa).GetMethod("Abrir", Privado)?.Invoke(p, null);
         }
 
+        /// <summary>Empieza una partida desde el menú.</summary>
         [MenuItem("Anuario/Vista previa UI/Empezar partida (sin menú principal)")]
         public static void EmpezarPartida()
         {
@@ -28,6 +30,7 @@ namespace Anuario.Herramientas
 
         [MenuItem("Anuario/Vista previa UI/Leer la nota")] public static void LeerNota() => Usar<Anuario.Interaccion.Nota>();
         [MenuItem("Anuario/Vista previa UI/Abrir el anuario del atril")] public static void AbrirAtril() => Usar<Anuario.Interaccion.Atril>();
+        /// <summary>Muestra una ficha de personaje.</summary>
         [MenuItem("Anuario/Vista previa UI/Ficha de un retrato")]
         public static void Ficha()
         {
@@ -76,6 +79,7 @@ namespace Anuario.Herramientas
         [MenuItem("Anuario/Vista previa UI/Ajustes - Sonido")] public static void A3() => Ajustes(3);
         [MenuItem("Anuario/Vista previa UI/Ajustes - Accesibilidad")] public static void A4() => Ajustes(4);
 
+        /// <summary>Cambia el tipo de mando que se dibuja.</summary>
         [MenuItem("Anuario/Vista previa UI/Ajustes - Controles con otro mando")]
         public static void OtroMando()
         {
@@ -85,6 +89,7 @@ namespace Anuario.Herramientas
             if (campo != null) campo.SetValue(a, ((int)campo.GetValue(a) + 1 + 3) % 3);   // Xbox → PlayStation → Switch
         }
 
+        /// <summary>Abre los ajustes en la pestaña indicada.</summary>
         private static void Ajustes(int pestana)
         {
             var a = Buscar<Anuario.Jugador.MenuAjustes>(); if (a == null) return;

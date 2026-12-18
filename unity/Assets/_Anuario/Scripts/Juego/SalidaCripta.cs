@@ -48,6 +48,7 @@ namespace Anuario.Juego
         // sin la liberación de Dobby (ir a verle a la sala común) la losa no se abre: es él quien la abre
         private bool Puede => Progreso.ElfoLiberado && Progreso.AnuarioEncontrado && Progreso.UltimaPagina;
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             losa = transform.Find("Losa");
@@ -68,6 +69,7 @@ namespace Anuario.Juego
             Progreso.Cambio += Comprobar;
         }
 
+        /// <summary>Libera lo creado y deja de escuchar eventos.</summary>
         private void OnDestroy() => Progreso.Cambio -= Comprobar;
 
         private bool pedida;
@@ -82,6 +84,7 @@ namespace Anuario.Juego
             else AbrirLosa();
         }
 
+        /// <summary>Abre la losa de la salida.</summary>
         private void AbrirLosa()
         {
             abriendo = true;
@@ -89,6 +92,7 @@ namespace Anuario.Juego
             if (sonidoLosa != null && losa != null) AudioSource.PlayClipAtPoint(sonidoLosa, losa.position, 1f);
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (abriendo) { abierta = Mathf.MoveTowards(abierta, 1f, Time.deltaTime / 3f); Colocar(); if (abierta >= 1f) abriendo = false; }
@@ -106,6 +110,7 @@ namespace Anuario.Juego
             }
         }
 
+        /// <summary>Coloca la losa según su avance.</summary>
         private void Colocar()
         {
             if (losa != null) losa.localPosition = losaPos + Vector3.down * hundir * Mathf.SmoothStep(0f, 1f, abierta);
@@ -131,6 +136,7 @@ namespace Anuario.Juego
             if (Application.isPlaying) Destroy(col); else DestroyImmediate(col);
         }
 
+        /// <summary>Crea la luz de la salida.</summary>
         private void CrearResplandor()
         {
             resplandor = new GameObject(Contenedor);
@@ -173,6 +179,7 @@ namespace Anuario.Juego
             }
         }
 
+        /// <summary>Responde cuando algo entra en la zona.</summary>
         private void OnTriggerEnter(Collider otro)
         {
             if (final || abierta < 0.9f || otro.GetComponentInParent<Anuario.Jugador.ControladorPrimeraPersona>() == null) return;
@@ -183,6 +190,7 @@ namespace Anuario.Juego
             jugador.Bloqueado = true; jugador.BloquearCursor(false);
         }
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             if (!final)

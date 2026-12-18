@@ -16,6 +16,7 @@ namespace Anuario.Herramientas
         private const string Modelos = "Assets/_Anuario/Modelos";
         private const string Texturas = "Assets/_Anuario/Texturas";
 
+        /// <summary>Aplica el nivel de detalle a los modelos.</summary>
         [MenuItem("Anuario/Detalle de modelos")]
         public static void Aplicar()
         {

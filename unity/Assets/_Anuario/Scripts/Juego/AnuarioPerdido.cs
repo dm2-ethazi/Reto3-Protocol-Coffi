@@ -23,6 +23,7 @@ namespace Anuario.Juego
 
         private static Material cuero, hojas, oro;
 
+        /// <summary>Crea el libro en la posición indicada.</summary>
         public static LibroAnuario Crear(Transform padre, Vector3 pos, Quaternion rot, float escala)
         {
             if (cuero == null)
@@ -55,6 +56,7 @@ namespace Anuario.Juego
             return l;
         }
 
+        /// <summary>Crea una caja con el material indicado.</summary>
         private static void Caja(Transform padre, Vector3 pos, Vector3 tam, Material m)
         {
             var c = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(c.GetComponent<Collider>());
@@ -62,6 +64,7 @@ namespace Anuario.Juego
             c.GetComponent<Renderer>().sharedMaterial = m;
         }
 
+        /// <summary>Textura con los renglones de las hojas.</summary>
         private static Texture2D Renglones()
         {
             const int N = 128;
@@ -95,6 +98,7 @@ namespace Anuario.Juego
         private Light luz;
         private bool hecho;
 
+        /// <summary>Limpia el estado estático al empezar a jugar.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reiniciar() => enCurso = false;
 
@@ -131,6 +135,7 @@ namespace Anuario.Juego
             a.luz.type = LightType.Point; a.luz.color = new Color(1f, 0.85f, 0.55f); a.luz.range = 2.5f; a.luz.intensity = 0f; a.luz.shadows = LightShadows.None;
         }
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             inicio = transform.position; rotInicio = transform.rotation;
@@ -140,10 +145,13 @@ namespace Anuario.Juego
                                      : Idioma.T("El anuario se cierra solo y se levanta del atril, envuelto en polvo dorado", "The yearbook closes by itself and lifts off the lectern, wrapped in golden dust"));
         }
 
+        /// <summary>Punto delante de la cámara donde se enseña el libro.</summary>
         private Vector3 Delante(Camera cam) =>
             cam.transform.position + cam.transform.forward * 0.55f - cam.transform.up * 0.06f + (esPagina ? Vector3.zero : cam.transform.right * 0.115f);
+        /// <summary>Giro con el que el libro mira a la cámara.</summary>
         private static Quaternion HaciaCamara(Camera cam) => Quaternion.LookRotation(cam.transform.up, -cam.transform.forward);
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             t += Time.deltaTime;

@@ -19,6 +19,7 @@ namespace Anuario.Ambiente
         private float intensidadBase;
         private float semilla;
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             luz = GetComponent<Light>();
@@ -26,6 +27,7 @@ namespace Anuario.Ambiente
             semilla = Random.value * 100f;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             float ruido = Mathf.PerlinNoise(semilla, Time.time * velocidad) - 0.5f;

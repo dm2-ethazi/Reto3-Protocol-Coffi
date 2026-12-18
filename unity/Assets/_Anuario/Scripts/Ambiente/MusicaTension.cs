@@ -28,11 +28,13 @@ namespace Anuario.Ambiente
         private AudioSource sCalma, sTension, sFinal;
         private float vTension, vFinal;
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             sCalma = Pista(calma); sTension = Pista(tension); sFinal = Pista(final);
         }
 
+        /// <summary>Crea una pista en bucle con el sonido indicado.</summary>
         private AudioSource Pista(AudioClip c)
         {
             var a = gameObject.AddComponent<AudioSource>();
@@ -41,6 +43,7 @@ namespace Anuario.Ambiente
             return a;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             float objetivoTension = 0f, objetivoFinal = 0f;

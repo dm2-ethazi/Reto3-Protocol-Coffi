@@ -19,6 +19,7 @@ namespace Anuario.Ambiente
         private int max;
         private float siguiente;
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
@@ -28,20 +29,24 @@ namespace Anuario.Ambiente
             Anuario.Juego.AjustesJuego.Cambiado += AlCambiarAjustes;
         }
 
+        /// <summary>Libera lo creado y deja de escuchar eventos.</summary>
         private void OnDestroy()
         {
             QualitySettings.activeQualityLevelChanged -= AlCambiarCalidad;
             Anuario.Juego.AjustesJuego.Cambiado -= AlCambiarAjustes;
         }
 
+        /// <summary>Responde a un cambio de ajustes.</summary>
         private void AlCambiarAjustes() => AlCambiarCalidad(0, QualitySettings.GetQualityLevel());
 
+        /// <summary>Adapta el resultado al nivel de calidad.</summary>
         private void AlCambiarCalidad(int anterior, int nivel)
         {
             max = Anuario.Juego.AjustesJuego.LucesConSombra;
             siguiente = 0f;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (Time.unscaledTime < siguiente) return;
@@ -65,6 +70,7 @@ namespace Anuario.Ambiente
             }
         }
 
+        /// <summary>Distancia de la cámara al borde de la luz.</summary>
         private float Distancia(int i, Vector3 ojo) => Vector3.Distance(luces[i].transform.position, ojo) - luces[i].range;
     }
 }

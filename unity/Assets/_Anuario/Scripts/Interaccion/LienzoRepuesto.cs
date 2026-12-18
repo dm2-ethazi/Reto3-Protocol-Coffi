@@ -39,6 +39,7 @@ namespace Anuario.Interaccion
             return string.Join(" ", partes);
         }
 
+        /// <summary>Color de la casa para el lienzo.</summary>
         private static Color ColorCasa(string casa)
         {
             switch (casa)
@@ -51,9 +52,11 @@ namespace Anuario.Interaccion
             }
         }
 
+        /// <summary>Letra que representa a la casa.</summary>
         private static string Inicial(string casa) =>
             casa.Length > 0 && char.IsLetter(casa[0]) ? char.ToUpperInvariant(casa[0]).ToString() : "H";
 
+        /// <summary>Pinta el lienzo que sustituye a un retrato que falta.</summary>
         private static Texture2D Pintar(string nombre, string casa)
         {
             Color colorCasa = ColorCasa(casa);

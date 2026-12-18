@@ -51,10 +51,13 @@ namespace Anuario.Ambiente
             go.AddComponent<Apagarse>().Iniciar(intensidad, dura);
         }
 
+        /// <summary>Luz que se apaga poco a poco y desaparece.</summary>
         private class Apagarse : MonoBehaviour
         {
             private float i0, dura, t; private Light l;
+            /// <summary>Fija la intensidad inicial y la duración.</summary>
             public void Iniciar(float intensidad, float d) { i0 = intensidad; dura = Mathf.Max(0.05f, d); l = GetComponent<Light>(); }
+            /// <summary>Actualiza el estado en cada fotograma.</summary>
             private void Update()
             {
                 t += Time.deltaTime;
@@ -84,6 +87,7 @@ namespace Anuario.Ambiente
         [GuardarMateriales]
         private static void GuardarMateriales() { material = null; suave = null; MaterialChispas(); }
 
+        /// <summary>Textura redonda y difuminada para partículas.</summary>
         public static Texture2D Suave()
         {
             if (suave != null) return suave;

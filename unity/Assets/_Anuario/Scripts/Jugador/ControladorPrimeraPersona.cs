@@ -48,12 +48,14 @@ namespace Anuario.Jugador
         /// </summary>
         public bool Bloqueado { get; set; }
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             controlador = GetComponent<CharacterController>();
             if (camara == null && Camera.main != null) camara = Camera.main.transform;
         }
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             BloquearCursor(true);
@@ -61,11 +63,13 @@ namespace Anuario.Jugador
             Anuario.Juego.AjustesJuego.Cambiado += AlCambiarAjustes;
         }
 
+        /// <summary>Libera lo creado y deja de escuchar eventos.</summary>
         private void OnDestroy() => Anuario.Juego.AjustesJuego.Cambiado -= AlCambiarAjustes;
 
         // campo de visión y antialiasing de la cámara del jugador (menú de ajustes)
         private void AlCambiarAjustes() => Anuario.Juego.AjustesJuego.AplicarCamara(camara != null ? camara.GetComponent<Camera>() : Camera.main, Anuario.Juego.AjustesJuego.Actual);
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (Bloqueado) return;
@@ -79,6 +83,7 @@ namespace Anuario.Jugador
             Mover();
         }
 
+        /// <summary>Gira la cámara y el cuerpo.</summary>
         private void Mirar(Vector2 delta)
         {
             var a = Anuario.Juego.AjustesJuego.Actual;
@@ -88,6 +93,7 @@ namespace Anuario.Jugador
             if (camara != null) camara.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
+        /// <summary>Mueve a la persona jugadora y aplica la gravedad.</summary>
         private void Mover()
         {
             Vector2 entrada = Entrada.Mover();
@@ -117,6 +123,7 @@ namespace Anuario.Jugador
             if ((choques & CollisionFlags.Above) != 0 && velocidadVertical > 0f) velocidadVertical = 0f;   // cabeza contra el techo
         }
 
+        /// <summary>Bloquea u oculta el cursor, o lo libera.</summary>
         public void BloquearCursor(bool bloquear)
         {
             cursorBloqueado = bloquear;

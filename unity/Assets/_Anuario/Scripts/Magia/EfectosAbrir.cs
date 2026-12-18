@@ -26,6 +26,7 @@ namespace Anuario.Magia
         private static Material matRayo;
         private static Texture2D texRunas;
 
+        /// <summary>Lanza el rayo que abre y avisa al llegar.</summary>
         public static void Crear(Transform punta, Vector3 destino, Vector3 haciaJugador, Color color, System.Action alAbrir)
         {
             var go = new GameObject("Rayo_Abrir");
@@ -54,6 +55,7 @@ namespace Anuario.Magia
             r.luz.type = LightType.Point; r.luz.color = color; r.luz.range = 3.5f; r.luz.intensity = 0f; r.luz.shadows = LightShadows.None;
         }
 
+        /// <summary>Crea una línea luminosa.</summary>
         private LineRenderer Linea(string nombre, Color color, float ancho0, float ancho1)
         {
             var go = new GameObject(nombre);
@@ -70,6 +72,7 @@ namespace Anuario.Magia
             return l;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             t += Time.deltaTime;
@@ -102,8 +105,10 @@ namespace Anuario.Magia
             if (alAbrir != null && t >= MomentoAbrir) { alAbrir(); alAbrir = null; }
         }
 
+        /// <summary>Libera lo creado y deja de escuchar eventos.</summary>
         private void OnDestroy() { if (matCirculo != null) Destroy(matCirculo); }
 
+        /// <summary>Material compartido del rayo.</summary>
         internal static Material MatRayo()
         {
             if (matRayo != null) return matRayo;
@@ -172,6 +177,7 @@ namespace Anuario.Magia
             return texRunas;
         }
 
+        /// <summary>Intensidad según la distancia al centro de la banda.</summary>
         private static float Banda(float v, float centro, float ancho) => Mathf.Clamp01(1f - Mathf.Abs(v - centro) / ancho);
     }
 
@@ -185,6 +191,7 @@ namespace Anuario.Magia
         private ParticleSystem aro;
         private Transform blanco;
 
+        /// <summary>Crea el resaltado del color indicado.</summary>
         public static ResaltadoAbrir Crear(Color color)
         {
             var go = new GameObject("Resaltado_Abrir");

@@ -10,12 +10,14 @@ namespace Anuario.Jugador
     /// </summary>
     public static class Botones
     {
+        /// <summary>Acciones que tienen un botón dibujado.</summary>
         public enum Accion { Usar, Volver, Lanzar, Siguiente, Anterior, Saltar, Pausa, Aceptar, Mapa }
 
         private static Texture2D circulo, tecla;
         private static GUIStyle letra;
         private static int altoLetra;
 
+        /// <summary>Tecla asignada a la acción.</summary>
         private static string Tecla(Accion a) => a switch
         {
             Accion.Usar => "E", Accion.Volver => "Esc", Accion.Lanzar => Idioma.T("Clic", "Click"), Accion.Siguiente => Idioma.T("Rueda", "Wheel"),
@@ -39,6 +41,7 @@ namespace Anuario.Jugador
             return tex;
         }
 
+        /// <summary>Prepara los estilos para el alto indicado.</summary>
         private static void Preparar(float alto)
         {
             if (circulo == null)

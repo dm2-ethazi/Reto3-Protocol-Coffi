@@ -87,6 +87,7 @@ namespace Anuario.Api
             return string.Join(", ", lista);
         }
 
+        /// <summary>Quita las aclaraciones entre paréntesis.</summary>
         private static string QuitarParentesis(string texto)
         {
             if (string.IsNullOrEmpty(texto)) return string.Empty;

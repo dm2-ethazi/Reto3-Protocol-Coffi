@@ -60,6 +60,7 @@ namespace Anuario.Juego
         public override bool Disponible => !libre && !liberando;
         public bool PuedeAparecer => modelo != null;
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             modelo = transform.childCount > 0 ? transform.GetChild(0) : null;
@@ -77,8 +78,10 @@ namespace Anuario.Juego
             Progreso.Cambio += Comprobar;
         }
 
+        /// <summary>Libera lo creado y deja de escuchar eventos.</summary>
         private void OnDestroy() { Progreso.Cambio -= Comprobar; if (Instancia == this) Instancia = null; }
 
+        /// <summary>Revisa el progreso y actúa si ya toca liberarlo.</summary>
         private void Comprobar()
         {
             for (int i = 0; i < 4; i++) if (!rotas[i] && Progreso.Colocado(Progreso.Orden[i])) Romper(i, true);
@@ -106,6 +109,7 @@ namespace Anuario.Juego
         private readonly Transform[] huesoGrillete = new Transform[4];
         private readonly Vector3[] offGrillete = new Vector3[4];
 
+        /// <summary>Une las partes del modelo a su esqueleto.</summary>
         private void MontarEsqueleto()
         {
             if (modelo == null) return;
@@ -135,6 +139,7 @@ namespace Anuario.Juego
             p.antebrazoI.x -= 100f * aire; p.antebrazoD.x -= 100f * aire;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (enSalida) { EnSalida(); return; }
@@ -186,6 +191,7 @@ namespace Anuario.Juego
             modelo.localScale = new Vector3(escalaModelo.x * lado, escalaModelo.y * aplasta, escalaModelo.z * lado);
         }
 
+        /// <summary>Avance suave de 0 a 1 entre dos instantes.</summary>
         private static float Suave(float a, float b, float t) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
 
         /// <summary>Un salto de duración d que empieza en t0: se agacha, se estira al despegar, sube y se aplasta al caer.</summary>
@@ -210,6 +216,7 @@ namespace Anuario.Juego
             esperando = false; liberando = true; tLib = 0f; frase = 0;
         }
 
+        /// <summary>Muestra una frase de Dobby.</summary>
         private void Decir(string texto) => Subtitulos.Decir("Dobby", texto, 0f, ColorVoz);
 
         /// <summary>
@@ -321,6 +328,7 @@ namespace Anuario.Juego
             Chasquido(p + Vector3.up * alto * 0.5f);
         }
 
+        /// <summary>Coloca al elfo junto a la salida.</summary>
         private void EnSalida()
         {
             tSal += Time.deltaTime;
@@ -391,6 +399,7 @@ namespace Anuario.Juego
             if (esq != null) esq.Aplicar(postura);
         }
 
+        /// <summary>Crea el chasquido de dedos: luz, chispas y sonido.</summary>
         private void Chasquido(Vector3 p)
         {
             if (sonidoDesaparecer != null) AudioSource.PlayClipAtPoint(sonidoDesaparecer, p, 1f);
@@ -486,6 +495,7 @@ namespace Anuario.Juego
             }
         }
 
+        /// <summary>Hace desaparecer al elfo.</summary>
         private void Desaparecer()
         {
             Chasquido(transform.position + Vector3.up * alto * 0.6f);
@@ -502,6 +512,7 @@ namespace Anuario.Juego
             return Quaternion.FromToRotation(Vector3.up, d.sqrMagnitude < 1e-8f ? Vector3.up : d) * Quaternion.Euler(0f, k % 2 == 0 ? 0f : 90f, 0f);
         }
 
+        /// <summary>Crea una de las cadenas.</summary>
         private void CrearCadena(int i)
         {
             var a = transform.TransformPoint(argollas[i]); argollaMundo[i] = a;
@@ -524,6 +535,7 @@ namespace Anuario.Juego
             ar.position = a + Vector3.down * largoEslabon; ar.rotation = transform.rotation; ar.localScale = Vector3.one * escalaEslabon * 1.6f;
         }
 
+        /// <summary>Rompe una cadena, con animación o sin ella.</summary>
         private void Romper(int i, bool animar)
         {
             rotas[i] = true;

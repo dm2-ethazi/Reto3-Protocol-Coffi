@@ -28,6 +28,7 @@ namespace Anuario.Ambiente
         private static Material matAditivo, matHumo;
         private const string Contenedor = "Fuego";
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             if (transform.Find(Contenedor) == null) CrearEfecto();   // sin guardar en el prefab: se monta ahora
@@ -40,13 +41,16 @@ namespace Anuario.Ambiente
 
         private readonly System.Collections.Generic.List<(ParticleSystem ps, float tasa)> bases = new();
 
+        /// <summary>Libera lo creado y deja de escuchar eventos.</summary>
         private void OnDestroy()
         {
             QualitySettings.activeQualityLevelChanged -= AlCambiarCalidad;
             Anuario.Juego.AjustesJuego.Cambiado -= AlCambiarAjustes;
         }
 
+        /// <summary>Responde a un cambio de ajustes.</summary>
         private void AlCambiarAjustes() => AjustarCalidad(QualitySettings.GetQualityLevel());
+        /// <summary>Adapta el resultado al nivel de calidad.</summary>
         private void AlCambiarCalidad(int anterior, int nuevo) => AjustarCalidad(nuevo);
 
         /// <summary>Con efectos medios o bajos (ajustes del juego) menos llamas y chispas, y sin humo.</summary>
@@ -61,6 +65,7 @@ namespace Anuario.Ambiente
             }
         }
 
+        /// <summary>Crea el sonido del fuego.</summary>
         private void CrearSonido()
         {
             var a = gameObject.AddComponent<AudioSource>();
@@ -85,6 +90,7 @@ namespace Anuario.Ambiente
             CrearEfecto();
         }
 
+        /// <summary>Crea llamas, chispas y humo.</summary>
         private void CrearEfecto()
         {
             var c = new GameObject(Contenedor).transform;
@@ -94,6 +100,7 @@ namespace Anuario.Ambiente
             if (humo) CrearHumo(c);
         }
 
+        /// <summary>Sistema de partículas con los ajustes comunes.</summary>
         private static ParticleSystem Nuevo(Transform padre, string nombre, Material mat)
         {
             var go = new GameObject(nombre);
@@ -108,6 +115,7 @@ namespace Anuario.Ambiente
             return ps;
         }
 
+        /// <summary>Crea las llamas.</summary>
         private void CrearLlamas(Transform c)
         {
             var ps = Nuevo(c, "Llamas", MaterialAditivo());
@@ -152,6 +160,7 @@ namespace Anuario.Ambiente
             if (!EfectosGuardados.Guardando) ps.Play();   // guardado en el prefab: arranca solo (Play On Awake)
         }
 
+        /// <summary>Crea las chispas.</summary>
         private void CrearChispas(Transform c)
         {
             var ps = Nuevo(c, "Chispas", MaterialAditivo());
@@ -184,6 +193,7 @@ namespace Anuario.Ambiente
             if (!EfectosGuardados.Guardando) ps.Play();   // guardado en el prefab: arranca solo (Play On Awake)
         }
 
+        /// <summary>Crea el humo.</summary>
         private void CrearHumo(Transform c)
         {
             var ps = Nuevo(c, "Humo", MaterialHumo());
@@ -224,6 +234,7 @@ namespace Anuario.Ambiente
             if (!EfectosGuardados.Guardando) ps.Play();   // guardado en el prefab: arranca solo (Play On Awake)
         }
 
+        /// <summary>Degradado de tres colores con la opacidad indicada.</summary>
         private static Gradient Gradiente(Color a, Color b, Color c, float alfa)
         {
             var g = new Gradient();
@@ -241,6 +252,7 @@ namespace Anuario.Ambiente
             return matAditivo = EfectosGuardados.Asset(m, "M_Fuego_Llamas");
         }
 
+        /// <summary>Material compartido del humo.</summary>
         private static Material MaterialHumo()
         {
             if (matHumo != null) return matHumo;
@@ -249,6 +261,7 @@ namespace Anuario.Ambiente
             return matHumo = EfectosGuardados.Asset(m, "M_Fuego_Humo");
         }
 
+        /// <summary>Material de partículas, con mezcla aditiva o normal.</summary>
         private static Material MaterialParticulas(bool aditivo)
         {
             var shader = Anuario.Ambiente.ShadersJuego.Particulas;
@@ -283,6 +296,7 @@ namespace Anuario.Ambiente
             return texLlama;
         }
 
+        /// <summary>Textura del humo.</summary>
         private static Texture2D TexHumo()
         {
             if (texHumo != null) return texHumo;

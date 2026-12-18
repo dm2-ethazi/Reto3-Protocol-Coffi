@@ -70,6 +70,7 @@ namespace Anuario.Interaccion
             }
         }
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             CrearVolumen(new Vector3(0f, alturaBola * 0.6f, 0f), new Vector3(1.2f, alturaBola * 1.3f, 1.2f));
@@ -101,6 +102,7 @@ namespace Anuario.Interaccion
             for (int i = 0; i < simbolos.Length; i++) Simbolo(i == 4 ? (Anuario.Juego.Casa?)null : (Anuario.Juego.Casa)i);
         }
 
+        /// <summary>Crea el efecto completo de la bola.</summary>
         private void CrearEfecto()
         {
             var c = new GameObject(Contenedor).transform;
@@ -116,6 +118,7 @@ namespace Anuario.Interaccion
             CrearNiebla(c);
         }
 
+        /// <summary>Crea la niebla interior.</summary>
         private void CrearNiebla(Transform padre)
         {
             var go = new GameObject("Niebla_Bola");
@@ -148,6 +151,7 @@ namespace Anuario.Interaccion
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
+        /// <summary>Crea la imagen que aparece dentro de la bola.</summary>
         private void CrearVision()
         {
             if (imagen == null) return;
@@ -180,6 +184,7 @@ namespace Anuario.Interaccion
             return matNiebla = Anuario.Ambiente.EfectosGuardados.Asset(m, "M_Bola_Niebla");
         }
 
+        /// <summary>Textura redonda y difuminada.</summary>
         private static Texture2D TexturaSuave()
         {
             if (texSuave != null) return texSuave;
@@ -195,6 +200,7 @@ namespace Anuario.Interaccion
             return texSuave;
         }
 
+        /// <summary>Material brillante con la textura indicada.</summary>
         private static Material MaterialAditivo(Texture tex)
         {
             var m = new Material(Anuario.Ambiente.ShadersJuego.Particulas);
@@ -271,6 +277,7 @@ namespace Anuario.Interaccion
             if (!Abierto && luzBola != null) luzBola.intensity = luzBase;
         }
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             if (!Abierto || k < 0.05f) return;
@@ -352,6 +359,7 @@ namespace Anuario.Interaccion
             return simbolos[i];
         }
 
+        /// <summary>Distancia de un punto a un segmento.</summary>
         private static float Segmento(Vector2 p, Vector2 a, Vector2 b)
         {
             var ab = b - a; float u = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);

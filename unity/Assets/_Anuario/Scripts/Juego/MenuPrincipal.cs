@@ -31,6 +31,7 @@ namespace Anuario.Juego
         private bool HayPartida => PlayerPrefs.HasKey("Anuario.Progreso.v1") && Progreso.IntroVista;
         private string[] Opciones => new[] { Idioma.T("Continuar", "Continue"), Idioma.T("Nueva partida", "New game"), Idioma.T("Ajustes", "Settings"), Idioma.T("Salir", "Quit") };
 
+        /// <summary>Crea el menú al arrancar.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Crear()
         {
@@ -58,11 +59,13 @@ namespace Anuario.Juego
             SceneManager.sceneLoaded += AlCargarEscena;
         }
 
+        /// <summary>Prepara la escena recién cargada.</summary>
         private static void AlCargarEscena(Scene escena, LoadSceneMode modo)
         {
             if (modo == LoadSceneMode.Single && Time.frameCount > 1) Crear();
         }
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             control = GetComponent<ControladorPrimeraPersona>();
@@ -84,6 +87,7 @@ namespace Anuario.Juego
             t = Random.value * puntos.Length;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (!Activo) return;
@@ -106,6 +110,7 @@ namespace Anuario.Juego
             if (Entrada.Aceptar) Elegir(foco);
         }
 
+        /// <summary>Ejecuta la opción elegida.</summary>
         private void Elegir(int i)
         {
             if (i == 0 && HayPartida) Empezar(false);
@@ -121,6 +126,7 @@ namespace Anuario.Juego
             }
         }
 
+        /// <summary>Empieza una partida nueva o continúa la guardada.</summary>
         private void Empezar(bool nueva)
         {
             Activo = false;
@@ -155,6 +161,7 @@ namespace Anuario.Juego
             GUI.Label(r, t, e);
         }
 
+        /// <summary>Prepara los estilos de texto del menú.</summary>
         private void Estilos()
         {
             int h = Screen.height;
@@ -169,6 +176,7 @@ namespace Anuario.Juego
             EstiloUI.SinRaton(titulo); EstiloUI.SinRaton(subtitulo); EstiloUI.SinRaton(pie);   // que no se iluminen con el ratón
         }
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             if (!Activo || ajustes.Abierto) return;
