@@ -48,6 +48,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
     @FXML private Button deleteButton;
     @FXML private Button refreshButton;
     @FXML private Label statusLabel;
+    @FXML private Label protectedLabel;
 
     @FXML
     /** Pinta textos, iconos y la fábrica de filas. */
@@ -69,6 +70,31 @@ public final class UsuariosController extends BaseController implements RoutedSc
         titleLabel.setLabelFor(usersList);
         usersList.setAccessibleText(i18n.t("usuarios.title"));
         usersList.setAccessibleHelp(i18n.t("usuarios.hint"));
+        protectedLabel.setText(i18n.t("usuarios.protegidoNote"));
+        protectedLabel.setGraphic(Icons.of("lock", 14));
+        protectedLabel.setGraphicTextGap(8);
+        usersList.getSelectionModel().selectedItemProperty()
+                .addListener((observable, anterior, actual) -> actualizarAcciones(actual));
+        actualizarAcciones(null);
+    }
+
+    /**
+     * Desactiva las acciones sobre la cuenta protegida y deja a la vista el motivo: una nota
+     * con candado y el mismo texto como ayuda accesible de cada botón.
+     */
+    private void actualizarAcciones(Usuario seleccion) {
+        boolean protegida = seleccion != null && seleccion.protegido();
+        protectedLabel.setVisible(protegida);
+        protectedLabel.setManaged(protegida);
+        String ayuda = protegida ? i18n.t("usuarios.protegidoNote") : null;
+        for (Button boton : List.of(passwordButton, roleButton, stateButton, tokenButton,
+                deleteButton)) {
+            boton.setDisable(protegida);
+            boton.setAccessibleHelp(ayuda);
+        }
+        if (protegida) {
+            A11y.announce(protectedLabel, protectedLabel.getText());
+        }
     }
 
     @FXML
@@ -85,7 +111,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
         refresh();
     }
 
-    /** Cada fila se muestra como «usuario · rol · estado». */
+    /** Cada fila se muestra como «usuario · rol · estado», con candado y «Protegido» si lo es. */
     private void applyCellFactory() {
         usersList.setCellFactory(list -> new ListCell<>() {
             @Override
@@ -93,6 +119,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
                 super.updateItem(item, empty);
                 if (empty || item == null) {
                     setText(null);
+                    setGraphic(null);
                     setAccessibleText("");
                 } else {
                     setWrapText(true);
@@ -100,7 +127,9 @@ public final class UsuariosController extends BaseController implements RoutedSc
                             i18n.t("usuarios.rolAdmin"),
                             i18n.t("usuarios.rolBasico"),
                             i18n.t("usuarios.activo"),
-                            i18n.t("usuarios.inactivo")));
+                            i18n.t("usuarios.inactivo"),
+                            i18n.t("usuarios.protegido")));
+                    setGraphic(item.protegido() ? Icons.of("lock", 14) : null);
                     setAccessibleText(getText());
                 }
             }
@@ -125,6 +154,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
             }
         }
         usersList.setItems(FXCollections.observableArrayList(usuarios));
+        actualizarAcciones(null);
         status(i18n.t("usuarios.total", usuarios.size()));
     }
 
@@ -155,6 +185,16 @@ public final class UsuariosController extends BaseController implements RoutedSc
         return usuario;
     }
 
+    /** Cuenta seleccionada y editable: si es la protegida, explica por qué no se toca. */
+    private Usuario seleccionadoEditable() {
+        Usuario usuario = seleccionado();
+        if (usuario != null && usuario.protegido()) {
+            Ui.info(i18n, ventana(), i18n.t("usuarios.title"), i18n.t("usuarios.protegidoNote"));
+            return null;
+        }
+        return usuario;
+    }
+
     @FXML
     /** Alta de un usuario con contraseña y rol; también con Ctrl+N. */
     void nuevo() {
@@ -181,7 +221,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
     @FXML
     /** Cambia la contraseña de la cuenta seleccionada. */
     private void cambiarPassword() {
-        Usuario usuario = seleccionado();
+        Usuario usuario = seleccionadoEditable();
         if (usuario == null) {
             return;
         }
@@ -206,7 +246,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
     @FXML
     /** Cambia el rol entre admin y básico. */
     private void cambiarRol() {
-        Usuario usuario = seleccionado();
+        Usuario usuario = seleccionadoEditable();
         if (usuario == null) {
             return;
         }
@@ -237,7 +277,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
     @FXML
     /** Activa o desactiva la cuenta seleccionada. */
     private void cambiarEstado() {
-        Usuario usuario = seleccionado();
+        Usuario usuario = seleccionadoEditable();
         if (usuario == null) {
             return;
         }
@@ -260,7 +300,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
     @FXML
     /** Rota el token fijo y muestra el nuevo para entregarlo. */
     private void rotarToken() {
-        Usuario usuario = seleccionado();
+        Usuario usuario = seleccionadoEditable();
         if (usuario == null) {
             return;
         }
@@ -279,7 +319,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
     @FXML
     /** Borra la cuenta seleccionada tras confirmar. */
     private void borrar() {
-        Usuario usuario = seleccionado();
+        Usuario usuario = seleccionadoEditable();
         if (usuario == null) {
             return;
         }
