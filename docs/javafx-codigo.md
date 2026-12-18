@@ -10,7 +10,7 @@ El paquete raíz es `com.dm2.anuario.desktop`. El [código Java](../desktop/src/
 | --- | --- |
 | Raíz | `Launcher` es el punto de entrada del JAR. `App` gestiona el ciclo de vida de JavaFX y el cambio entre portada y shell. |
 | `api` · servicio | `ApiClient` usa `HttpClient` para autenticación, personajes, fuentes, consultas y medios. `Json` centraliza la configuración de Jackson. `ApiException` transporta el código, mensaje, estado HTTP e identificador de solicitud. |
-| `config` | `AppConfig` conserva la URL de la API, la sesión y las preferencias de idioma, tema, escala y movimiento en `~/.anuario-desktop/config.properties`. |
+| `config` | `AppConfig` guarda el idioma, el tema y el movimiento reducido en `~/.anuario-desktop/config.properties`. La sesión vive solo en memoria y `BuildInfo` lee la dirección de la API, fijada al compilar. |
 | `i18n` | `I18n` carga los diccionarios, interpola parámetros y traduce los códigos de error. |
 | `model` | `Character`, `CharacterPage` y `House` representan el anuario, su paginación y sus casas. `DocumentoXml` adapta la ficha documental, `ImportReport` representa el informe de importación y `Usuario` la cuenta. |
 | `ui` · controladores | `InicioController` controla el acceso. `ShellController` monta el anuario, ficha, editor, capas, ajustes y usuarios con `ViewLoader`. `Route` lleva el destino y, según la pantalla, el slug o el personaje. `CapasController` incorpora `ImportacionView`. |
@@ -45,9 +45,9 @@ classDiagram
 ## Arranque y navegación
 
 1. `Launcher.main` llama a `App.main`, que inicia JavaFX mediante `launch`. `App.start` lee la configuración, crea `I18n` y `ApiClient`, aplica el tema y carga `inicio.fxml`.
-2. `InicioController` valida usuario y contraseña y llama a `ApiClient.login` (`POST /auth/token`). Al recibir la sesión, actualiza la configuración y ejecuta la acción de entrada registrada por `App`. Desde la portada se puede abrir Ajustes.
+2. `InicioController` valida usuario y contraseña y llama a `ApiClient.login` (`POST /auth/token`). Al recibir la sesión, la guarda en memoria y ejecuta la acción de entrada registrada por `App`. Desde la portada se puede abrir Ajustes.
 3. `App` sustituye la raíz de la escena por `shell.fxml` y abre el Anuario. `ShellController` implementa `Navigator`, conserva el historial y entrega el contexto de la ruta a las pantallas que implementan `RoutedScreen`. Por ejemplo, la ficha recibe un slug y el editor puede recibir un personaje existente.
-4. Al cerrar sesión, `App` borra las credenciales de sesión de la configuración y vuelve a la portada.
+4. Al cerrar sesión, `App` la anula en el servidor, la borra de la memoria y vuelve a la portada.
 
 ## Trabajo en segundo plano y errores
 
@@ -152,7 +152,7 @@ java -jar target/anuario-desktop.jar
 mvn -B verify
 ```
 
-Maven Shade construye `target/anuario-desktop.jar` con las dependencias, las plantillas compiladas y los componentes JavaFX para Windows y Linux. La portada arranca sin servidor. Para iniciar sesión y recorrer los datos, usa una API activa y configura su URL si corresponde. El valor inicial es `http://localhost:8000/api/v1`.
+Maven Shade construye `target/anuario-desktop.jar` con las dependencias, las plantillas compiladas y los componentes JavaFX para Windows y Linux. La portada arranca sin servidor. Para iniciar sesión y recorrer los datos, hace falta una API activa. Su dirección se fija al compilar con `-Danuario.api.url`.
 
 `verify` ejecuta JUnit y TestFX con Monocle en modo headless. Hay pruebas con servidor HTTP simulado y comprobaciones de PDF con PDFBox. JaCoCo genera `target/site/jacoco/index.html` y exige un 80 % de cobertura de líneas del módulo. En la revisión `2aa7862` pasaron las 56 pruebas con i18n estricta y el umbral de JaCoCo. [Configuración Maven](../desktop/pom.xml)
 

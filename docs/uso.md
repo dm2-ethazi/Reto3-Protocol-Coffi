@@ -82,6 +82,8 @@ cuentas.
 2. Selecciónala y pulsa **Verificar** para comprobar que está íntegra.
 3. Pulsa **Descargar** y guárdala fuera del servidor.
 
+![Copias de seguridad](evidencias/desktop/final/light-1024-copias.png)
+
 Recuperar una copia se hace en el servidor: está en el [manual de instalación](instalacion.md#7-copias-y-recuperación).
 
 ## Usuarios (administración)
@@ -89,11 +91,13 @@ Recuperar una copia se hace en el servidor: está en el [manual de instalación]
 Crea cuentas, cambia su contraseña o su rol, desactívalas o bórralas. **Cerrar sesiones** expulsa a esa persona de todos sus
 dispositivos. La cuenta con candado solo se puede cambiar en el servidor.
 
-![Usuarios](evidencias/desktop/maquetacion/es-light-usuarios-1024x700.png)
+![Usuarios](evidencias/desktop/final/light-1024-usuarios.png)
 
 ## Ajustes, ayuda y accesibilidad
 
 En **Ajustes** se cambian el idioma (hay doce), el tema claro u oscuro y la reducción de movimiento.
+
+![Ajustes](evidencias/desktop/final/light-1024-ajustes.png)
 
 | Tecla | Qué hace |
 |---|---|
@@ -113,6 +117,8 @@ En **Ajustes** se cambian el idioma (hay doce), el tema claro u oscuro y la redu
 Escribe tu usuario y contraseña. La sesión se mantiene hasta 30 días, aunque cierres la aplicación. Para salir, ve a
 **Ajustes** y pulsa **Cerrar sesión**.
 
+<img src="evidencias/android/01-login.png" alt="Inicio de sesión en Android" width="240"> <img src="evidencias/android/02-anuario-logueado.png" alt="Anuario en Android" width="240">
+
 ## Buscar y abrir una ficha
 
 En **Anuario**, busca por nombre o filtra por casa. Toca una tarjeta para ver su ficha. Desde ahí puedes cambiar la foto, el
@@ -131,6 +137,8 @@ vídeo o el lugar de esa persona; al terminar vuelves a su ficha.
 
 **Si se corta la conexión**, la subida queda pendiente. Pulsa **Continuar subida** y seguirá por donde iba, aunque hayas
 cerrado la aplicación.
+
+<img src="evidencias/android/07-continuar-subida-tras-reinicio.png" alt="Subida pendiente en Android" width="240">
 
 ## Lugar
 

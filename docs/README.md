@@ -37,6 +37,8 @@ evidencias que describe.
 
 | Evidencia | Documento |
 | --- | --- |
+| Prueba integrada del servidor | [docs/evidencias/backend/README.md](evidencias/backend/README.md) |
+| Aceptación de Android | [docs/evidencias/android/README.md](evidencias/android/README.md) |
 | Aceptación del cliente de escritorio | [docs/evidencias/desktop/README.md](evidencias/desktop/README.md) |
 | Accesibilidad del escritorio | [docs/evidencias/desktop-a11y.md](evidencias/desktop-a11y.md) |
 | Lector de pantalla | [docs/evidencias/desktop/a11y/lector-de-pantalla.md](evidencias/desktop/a11y/lector-de-pantalla.md) |

@@ -1,5 +1,7 @@
 # Verificación de maquetación del escritorio
 
+Las capturas de Ajustes se retiraron porque esa pantalla cambió en la versión 1.0. Las actuales, junto a Copias y Usuarios, están en [final](../final).
+
 Se compiló el JAR con Maven y se inició con `java -jar desktop/target/anuario-desktop.jar` usando un perfil aislado sin API. La portada se abrió sin depender del servidor.
 
 Las capturas proceden de escenas JavaFX en Windows, con un perfil temporal y un servidor HTTP local de prueba. El servidor proporcionó cinco personajes, dos cuentas, resultados de consulta, un documento XML y un registro de importación. La selección de informes abrió una vista previa generada por JasperReports a partir de esos personajes.
