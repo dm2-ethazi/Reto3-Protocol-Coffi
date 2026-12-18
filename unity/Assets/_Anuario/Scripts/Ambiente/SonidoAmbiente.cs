@@ -23,6 +23,7 @@ namespace Anuario.Ambiente
         [Tooltip("Reverberación de la sala (Off = sin zona de reverb)")]
         [SerializeField] private AudioReverbPreset reverb = AudioReverbPreset.Off;
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             if (clip != null)

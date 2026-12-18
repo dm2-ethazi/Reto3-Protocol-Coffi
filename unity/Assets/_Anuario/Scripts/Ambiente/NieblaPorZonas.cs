@@ -17,6 +17,7 @@ namespace Anuario.Ambiente
         private float densidadBase;
         private Color colorBase;
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             if (seguir == null && Camera.main != null) seguir = Camera.main.transform;
@@ -26,6 +27,7 @@ namespace Anuario.Ambiente
             colorBase = RenderSettings.fogColor;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (seguir == null) return;
@@ -45,6 +47,7 @@ namespace Anuario.Ambiente
             RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, color, t);
         }
 
+        /// <summary>Se detiene y deja de escuchar eventos.</summary>
         private void OnDisable()
         {
             // deja la niebla como estaba en la escena (importante al salir del modo Play)

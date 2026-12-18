@@ -60,7 +60,9 @@ namespace Anuario.Juego
         /// <summary>Las llaves que aún no se han conseguido (para el mapa de la galería y la bola de cristal).</summary>
         public static readonly List<LlaveAlada> Todas = new List<LlaveAlada>();
 
+        /// <summary>Prueba que hay que superar para alcanzar la llave.</summary>
         public enum Prueba { Rayo, Buscar, Vision, Lumos }
+        /// <summary>Momento en que está la llave.</summary>
         private enum Estado { Escondida, EnCofre, Volando, Cayendo, Volviendo, Caida, Posada, Aturdida }
         private Prueba prueba;
         private float luzEncima;           // Slytherin: segundos con Lumos encima
@@ -88,6 +90,7 @@ namespace Anuario.Juego
         public bool Cogible => estado == Estado.EnCofre || estado == Estado.Posada || estado == Estado.Aturdida
                                || (prueba == Prueba.Vision && estado == Estado.Volando && visibilidad > 0.5f);
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             if (!Progreso.TryCasa(name, out casa)) { enabled = false; return; }
@@ -129,6 +132,7 @@ namespace Anuario.Juego
             if (estado != Estado.Escondida && prueba == Prueba.Buscar) Posarse();
         }
 
+        /// <summary>Se detiene y deja de escuchar eventos.</summary>
         private void OnDisable() { Activas.Remove(this); Todas.Remove(this); }
 
         private T Cercano<T>(float radio) where T : Component
@@ -236,6 +240,7 @@ namespace Anuario.Juego
             return centroZona + new Vector3(Random.Range(-t.x, t.x), Random.Range(-t.y, t.y), Random.Range(-t.z, t.z));
         }
 
+        /// <summary>Elige el siguiente punto de vuelo.</summary>
         private void NuevoDestino(bool huyendo)
         {
             if (!huyendo) { destino = PuntoZona(); return; }
@@ -249,6 +254,7 @@ namespace Anuario.Juego
             if (mejor < 0f) destino = PuntoZona();
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             switch (estado)
@@ -271,6 +277,7 @@ namespace Anuario.Juego
             }
         }
 
+        /// <summary>Mueve la llave hacia su destino.</summary>
         private void Volar()
         {
             float dt = Time.deltaTime;
@@ -334,6 +341,7 @@ namespace Anuario.Juego
             }
         }
 
+        /// <summary>Bate las alas a la frecuencia indicada.</summary>
         private void Batir(float frecuencia)
         {
             if (alaI == null) return;
@@ -342,6 +350,7 @@ namespace Anuario.Juego
             alaD.localRotation = Quaternion.Euler(0f, 0f, a);
         }
 
+        /// <summary>Muestra la llave con el avance indicado, de 0 a 1.</summary>
         private void Mostrar(float k)
         {
             bool ver = k > 0.02f;
@@ -414,6 +423,7 @@ namespace Anuario.Juego
             if (GetComponent<LlaveEnCofre>() == null) gameObject.AddComponent<LlaveEnCofre>().Iniciar(this, casa);
         }
 
+        /// <summary>Busca un lugar libre donde posarse.</summary>
         private Vector3 BuscarPercha()
         {
             var min = centroZona - tamZona * 0.5f; var max = centroZona + tamZona * 0.5f;
@@ -462,6 +472,7 @@ namespace Anuario.Juego
             Progreso.Avisar(Idioma.T($"¡La llave de {casa} cae deslumbrada! Cógela con E antes de que despierte", $"The {casa} key drops dazzled! Grab it with E before it wakes"));
         }
 
+        /// <summary>Actualiza la llave mientras está aturdida.</summary>
         private void Aturdida()
         {
             tCaida += Time.deltaTime;
@@ -520,6 +531,7 @@ namespace Anuario.Juego
             if (jaula == null) Progreso.LlaveDerribada(casa, name);   // sin jaula cuenta ya; con jaula, al llegar a su candado
         }
 
+        /// <summary>Hace caer la llave.</summary>
         private void Caer()
         {
             tCaida += Time.deltaTime;
@@ -558,6 +570,7 @@ namespace Anuario.Juego
             Destroy(gameObject);
         }
 
+        /// <summary>Dibuja una guía al seleccionarlo en el editor.</summary>
         private void OnDrawGizmosSelected()
         {
             Gizmos.color = new Color(1f, 0.8f, 0.3f, 0.4f);
@@ -570,6 +583,7 @@ namespace Anuario.Juego
     public class LlaveEnCofre : Interactuable
     {
         private LlaveAlada llave; private Casa casa;
+        /// <summary>Asocia la llave caída con su casa.</summary>
         public void Iniciar(LlaveAlada l, Casa c) { llave = l; casa = c; }
         public override string Aviso => Idioma.T($"E - Coger la llave de {casa}", $"E - Take the {casa} key");
         public override bool Disponible => llave != null && llave.Cogible;

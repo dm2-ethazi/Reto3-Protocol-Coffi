@@ -63,6 +63,7 @@ namespace Anuario.Api
             Instancia.StartCoroutine(Instancia.Retrato(slug, alRecibir));
         }
 
+        /// <summary>Pide la ficha y avisa del resultado o del fallo.</summary>
         private IEnumerator Ficha(string slug, Action<Personaje> alRecibir, Action<string> alFallar)
         {
             string url = $"{ConfigApi.Url}/api/v1/characters/{UnityWebRequest.EscapeURL(slug)}";
@@ -82,6 +83,7 @@ namespace Anuario.Api
             else alFallar?.Invoke(error ?? IdiomaApi.T("No se pudo leer la ficha.", "Could not read the profile."));
         }
 
+        /// <summary>Pide el retrato y entrega su textura.</summary>
         private IEnumerator Retrato(string slug, Action<Texture2D> alRecibir)
         {
             // 1) copia de disco al momento: sin red el cuadro no se queda vacío
@@ -182,6 +184,7 @@ namespace Anuario.Api
             if (ConfigApi.Configurada) Instancia.StartCoroutine(Instancia.Comprobar());
         }
 
+        /// <summary>Comprueba si la API responde.</summary>
         private IEnumerator Comprobar()
         {
             using (var r = UnityWebRequest.Get(ConfigApi.Url + "/api/v1/characters/harry-potter"))

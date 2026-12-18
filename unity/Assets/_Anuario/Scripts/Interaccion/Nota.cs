@@ -40,10 +40,12 @@ namespace Anuario.Interaccion
         protected override Vector3 PuntoFoco => transform.position;
         protected override Vector3 PosicionCamara => transform.position + Vector3.up * 0.75f - transform.forward * 0.35f;
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake() => CrearVolumen(new Vector3(0f, 0.1f, 0f), new Vector3(0.6f, 0.3f, 0.6f));
         protected override void AlAvanzar(float k) => aparicion = k;
         protected override void AlTerminar() { Progreso.NotaLeida = true; Progreso.Guardar(); }
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             if (!Abierto || aparicion <= 0.01f) return;

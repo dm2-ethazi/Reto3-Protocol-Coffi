@@ -32,6 +32,7 @@ namespace Anuario.Ambiente
         private readonly List<Material> materiales = new List<Material>();
         private Texture2D olas;
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             olas = NormalOlas(256);
@@ -49,6 +50,7 @@ namespace Anuario.Ambiente
             }
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             float t = Time.time;
@@ -78,6 +80,7 @@ namespace Anuario.Ambiente
             }
         }
 
+        /// <summary>Da al material el aspecto de agua en movimiento.</summary>
         private void HacerAgua(Material m, Color c, Vector3 tam, bool charco)
         {
             // opaco: con transparencia parcial el agua salia gris lechosa en este proyecto (probado en Play); un espejo
@@ -100,6 +103,7 @@ namespace Anuario.Ambiente
             m.EnableKeyword("_DETAIL_MULX2");
         }
 
+        /// <summary>Crea la zona que detecta las pisadas en el agua.</summary>
         private void CrearTrigger(MeshRenderer r, bool charco)
         {
             var b = r.bounds;
@@ -140,6 +144,7 @@ namespace Anuario.Ambiente
             return tex;
         }
 
+        /// <summary>Textura de un anillo para las ondas.</summary>
         internal static Texture2D Anillo(int n)
         {
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -154,6 +159,7 @@ namespace Anuario.Ambiente
             return tex;
         }
 
+        /// <summary>Textura de un punto difuminado para las gotas.</summary>
         internal static Texture2D PuntoSuave(int n)
         {
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -182,6 +188,7 @@ namespace Anuario.Ambiente
 
         private static Material matOndas, matGotas;
 
+        /// <summary>Prepara la zona con su nivel de agua y su sonido.</summary>
         public void Iniciar(float nivelAgua, bool esCharco, AudioClip chapoteo)
         {
             nivel = nivelAgua; charco = esCharco; clip = chapoteo;
@@ -222,6 +229,7 @@ namespace Anuario.Ambiente
             MaterialParticulas(false); MaterialParticulas(true);
         }
 
+        /// <summary>Crea las partículas de ondas o de gotas.</summary>
         private ParticleSystem Sistema(string nombre, bool sonGotas)
         {
             var go = new GameObject(nombre); go.transform.SetParent(transform, false);
@@ -262,6 +270,7 @@ namespace Anuario.Ambiente
             return ps;
         }
 
+        /// <summary>Responde cuando algo entra en la zona.</summary>
         private void OnTriggerEnter(Collider c)
         {
             if (c.GetComponent<CharacterController>() == null) return;
@@ -269,6 +278,7 @@ namespace Anuario.Ambiente
             if (!charco) Salpicar(c.transform.position, true);
         }
 
+        /// <summary>Responde mientras algo sigue en la zona.</summary>
         private void OnTriggerStay(Collider c)
         {
             if (c.GetComponent<CharacterController>() == null) return;
@@ -280,6 +290,7 @@ namespace Anuario.Ambiente
             Salpicar(p, false);
         }
 
+        /// <summary>Emite ondas, gotas y sonido en el punto pisado.</summary>
         private void Salpicar(Vector3 p, bool fuerte)
         {
             var q = new Vector3(p.x, nivel + 0.01f, p.z);

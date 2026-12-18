@@ -28,12 +28,14 @@ namespace Anuario.Interaccion
         /// <summary>Verdadero mientras la cámara está acercada a un objeto (retrato, atril, nota...): el HUD de juego se aparta.</summary>
         public static bool MirandoObjeto { get; private set; }
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             control = GetComponent<ControladorPrimeraPersona>();
             camara = Camera.main != null ? Camera.main.transform : GetComponentInChildren<Camera>().transform;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (enFoco != null)
@@ -78,8 +80,10 @@ namespace Anuario.Interaccion
             if (mirado != null) mirado.Enfocado(true);
         }
 
+        /// <summary>Se detiene y deja de escuchar eventos.</summary>
         private void OnDisable() { Mirar(null); MirandoObjeto = false; }
 
+        /// <summary>Deja el control al objeto que se mira de cerca.</summary>
         public void EmpezarFoco(InteractuableConFoco r)
         {
             enFoco = r;
@@ -87,6 +91,7 @@ namespace Anuario.Interaccion
             control.Bloqueado = true;
         }
 
+        /// <summary>Devuelve el control al salir del objeto.</summary>
         public void TerminarFoco(InteractuableConFoco r)
         {
             if (enFoco != r) return;
@@ -95,6 +100,7 @@ namespace Anuario.Interaccion
             control.Bloqueado = false;
         }
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             if (Anuario.Juego.MenuPrincipal.Activo) return;

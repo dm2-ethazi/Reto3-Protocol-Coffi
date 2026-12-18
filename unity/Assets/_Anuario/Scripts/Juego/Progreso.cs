@@ -5,6 +5,7 @@ using Anuario.Interfaz;
 
 namespace Anuario.Juego
 {
+    /// <summary>Casas de Hogwarts, en el orden de las pruebas.</summary>
     public enum Casa { Gryffindor, Hufflepuff, Ravenclaw, Slytherin }
 
     /// <summary>
@@ -35,6 +36,7 @@ namespace Anuario.Juego
 
         public static readonly Casa[] Orden = { Casa.Gryffindor, Casa.Hufflepuff, Casa.Ravenclaw, Casa.Slytherin };
 
+        /// <summary>Lee la partida guardada la primera vez.</summary>
         private static void Cargar()
         {
             if (cargado) return;
@@ -53,6 +55,7 @@ namespace Anuario.Juego
             if (p.Length >= 11) float.TryParse(p[10], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out segundos);
         }
 
+        /// <summary>Guarda la partida.</summary>
         public static void Guardar()
         {
             Cargar();
@@ -60,6 +63,7 @@ namespace Anuario.Juego
             PlayerPrefs.Save();
         }
 
+        /// <summary>Borra la partida.</summary>
         public static void Borrar()
         {
             PlayerPrefs.DeleteKey(Clave); PlayerPrefs.DeleteKey(ClaveLlaves);
@@ -71,9 +75,13 @@ namespace Anuario.Juego
             Cambio?.Invoke();
         }
 
+        /// <summary>Bit que representa a la casa.</summary>
         private static int Bit(Casa c) => 1 << (int)c;
+        /// <summary>Indica si ya se encontró el emblema.</summary>
         public static bool Encontrado(Casa c) { Cargar(); return (encontrados & Bit(c)) != 0; }
+        /// <summary>Indica si el emblema ya está en su sitio.</summary>
         public static bool Colocado(Casa c) { Cargar(); return (colocados & Bit(c)) != 0; }
+        /// <summary>Indica si se lleva el emblema sin colocar.</summary>
         public static bool EnMano(Casa c) => Encontrado(c) && !Colocado(c);
         public static int NumColocados { get { Cargar(); int n = 0; foreach (var c in Orden) if (Colocado(c)) n++; return n; } }
         public static bool Completo => NumColocados == 4;
@@ -84,6 +92,7 @@ namespace Anuario.Juego
         /// <summary>La última página del anuario (la de las firmas de la promoción), en el cofre de las criptas.</summary>
         public static bool UltimaPagina { get { Cargar(); return ultimaPagina; } }
 
+        /// <summary>Anota que se encontró la última página.</summary>
         public static void EncontrarUltimaPagina()
         {
             Cargar();
@@ -93,15 +102,19 @@ namespace Anuario.Juego
             Cambio?.Invoke();
         }
 
+        /// <summary>Envía un aviso a la pantalla.</summary>
         public static void Avisar(string texto) => Aviso?.Invoke(texto);
 
         // ------------------------------------------------------------------ llaves aladas y jaulas
         public static bool JaulaAbierta(Casa c) { Cargar(); return (jaulas & Bit(c)) != 0; }
+        /// <summary>Llaves que hay que conseguir en la casa.</summary>
         public static int LlavesTotal(Casa c) => llavesTotal[(int)c];
+        /// <summary>Llaves ya conseguidas en la casa.</summary>
         public static int LlavesCaidas(Casa c) => llavesCaidas[(int)c];
 
         /// <summary>Cada llave se apunta al arrancar (así cada casa puede tener las que quiera).</summary>
         public static void RegistrarLlave(Casa c) => llavesTotal[(int)c]++;
+        /// <summary>Descuenta una llave que no se pudo colocar.</summary>
         public static void OlvidarLlave(Casa c) => llavesTotal[(int)c] = Mathf.Max(0, llavesTotal[(int)c] - 1);
         /// <summary>Antes de recargar la sala: las llaves se vuelven a apuntar al arrancar y si no se contarían dos veces.</summary>
         public static void OlvidarLlaves()
@@ -110,6 +123,7 @@ namespace Anuario.Juego
             System.Array.Clear(llavesCaidas, 0, llavesCaidas.Length);   // las guardadas se vuelven a contar al arrancar cada llave
         }
 
+        /// <summary>Llaves conseguidas en la partida guardada.</summary>
         private static HashSet<string> Guardadas()
         {
             if (llavesGuardadas != null) return llavesGuardadas;
@@ -126,6 +140,7 @@ namespace Anuario.Juego
 
         /// <summary>Tiempo jugado (lo suma el HUD cada fotograma fuera de menús y pausa).</summary>
         public static float TiempoJugado { get { Cargar(); return segundos; } }
+        /// <summary>Suma tiempo de juego hasta la salida.</summary>
         public static void SumarTiempo(float dt) { Cargar(); if (!escapado) segundos += dt; }
 
         public static void LlaveDerribada(Casa c, string nombre = null)
@@ -150,6 +165,7 @@ namespace Anuario.Juego
             c == Casa.Gryffindor ? Idioma.T("Prueba del valor", "Trial of courage") : c == Casa.Hufflepuff ? Idioma.T("Prueba de la paciencia", "Trial of patience") :
             c == Casa.Ravenclaw ? Idioma.T("Prueba del ingenio", "Trial of wit") : Idioma.T("Prueba de la astucia", "Trial of cunning");
 
+        /// <summary>Pista de la prueba de la casa.</summary>
         public static string PistaPrueba(Casa c) =>
             c == Casa.Gryffindor ? Idioma.T($"las llaves de Gryffindor vuelan y huyen: derríbalas con el Rayo ({Anuario.Jugador.Entrada.TeclaHechizo(0)}). Una está en el cofre tapado por escombros",
                                             $"the Gryffindor keys fly away: shoot them down with the Bolt ({Anuario.Jugador.Entrada.TeclaHechizo(0)}). One is in the chest buried under rubble") :
@@ -167,6 +183,7 @@ namespace Anuario.Juego
         public static bool Vision => Time.time < VisionHasta;
         public static float VisionQueda => Mathf.Max(0f, VisionHasta - Time.time);
 
+        /// <summary>Activa la visión durante los segundos indicados.</summary>
         public static void EmpezarVision(float segundos)
         {
             bool nueva = !Vision;
@@ -193,9 +210,11 @@ namespace Anuario.Juego
                 return Mathf.Max(totalPaginas, enEscena);
             }
         }
+        /// <summary>Indica si ya se encontró la página.</summary>
         public static bool PaginaEncontrada(int n) { Cargar(); return (paginas & (1 << n)) != 0; }
         public static int NumPaginas { get { Cargar(); int c = 0; for (int i = 0; i < 31; i++) if ((paginas & (1 << i)) != 0) c++; return c; } }
 
+        /// <summary>Anota una página encontrada.</summary>
         public static void EncontrarPagina(int n)
         {
             Cargar();
@@ -216,6 +235,7 @@ namespace Anuario.Juego
         /// <summary>El jugador ha ido a la sala común y ha visto la liberación de Dobby: sin esto no se abre la salida.</summary>
         public static bool ElfoLiberado { get { Cargar(); return elfoLiberado; } }
 
+        /// <summary>Anota que el elfo está libre.</summary>
         public static void LiberarElfo()
         {
             Cargar();
@@ -225,6 +245,7 @@ namespace Anuario.Juego
         }
         public static bool Escapado { get { Cargar(); return escapado; } }
 
+        /// <summary>Anota la salida y cierra el tiempo.</summary>
         public static void Escapar()
         {
             Cargar();
@@ -232,6 +253,7 @@ namespace Anuario.Juego
             escapado = true; Guardar(); Cambio?.Invoke();
         }
 
+        /// <summary>Anota que se encontró el emblema.</summary>
         public static void Encontrar(Casa c)
         {
             Cargar();
@@ -269,6 +291,7 @@ namespace Anuario.Juego
             return n;
         }
 
+        /// <summary>Anota que se encontró el anuario.</summary>
         public static void EncontrarAnuario()
         {
             Cargar();
@@ -299,6 +322,7 @@ namespace Anuario.Juego
             return Escapado ? "" : Idioma.T("Escapa de la cripta por la escalera que sube a la luz", "Escape the crypt by the stairs leading up to the light");
         }
 
+        /// <summary>Casa siguiente, o ninguna tras la última.</summary>
         private static Casa? Siguiente(Casa c) => (int)c < 3 ? Orden[(int)c + 1] : (Casa?)null;
 
         /// <summary>
@@ -315,6 +339,7 @@ namespace Anuario.Juego
             return true;
         }
 
+        /// <summary>Convierte un texto en casa; false si no la reconoce.</summary>
         public static bool TryCasa(string texto, out Casa casa)
         {
             foreach (var c in Orden)
@@ -332,6 +357,7 @@ namespace Anuario.Juego
         private string actual; private float hasta;
         private GUIStyle estilo, letra, objetivo;
 
+        /// <summary>Crea el panel de avisos al arrancar.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Crear()
         {
@@ -340,13 +366,18 @@ namespace Anuario.Juego
             go.AddComponent<HudProgreso>();
         }
 
+        /// <summary>Se activa y empieza a escuchar eventos.</summary>
         private void OnEnable() => Progreso.Aviso += Encolar;
+        /// <summary>Se detiene y deja de escuchar eventos.</summary>
         private void OnDisable() => Progreso.Aviso -= Encolar;
+        /// <summary>Guarda la partida al cerrar el juego.</summary>
         private void OnApplicationQuit() => Progreso.Guardar();
+        /// <summary>Pone un aviso en la cola.</summary>
         private void Encolar(string t) => cola.Enqueue(t);
 
         private float guardarEn;
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             // reloj de la partida (sin menú ni pausa); cada 30 s se guarda por si se cierra a lo bruto
@@ -356,6 +387,7 @@ namespace Anuario.Juego
             else if (Time.time > hasta) actual = null;
         }
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             if (MenuPrincipal.Activo || (!Progreso.NotaLeida && !Progreso.IntroVista)) return;

@@ -22,6 +22,7 @@ namespace Anuario.Ambiente
         /// <summary>Universal Render Pipeline/Lit.</summary>
         public static Shader Lit => lit != null ? lit : lit = Cargar("S_LitAgua", "Universal Render Pipeline/Lit");
 
+        /// <summary>Busca el shader por su material y, si falta, por su nombre.</summary>
         private static Shader Cargar(string material, string nombre)
         {
             var m = Resources.Load<Material>("Shaders/" + material);

@@ -39,6 +39,7 @@ namespace Anuario.Interaccion
         // y un poco por encima, mirando el libro como cuando se lee de pie
         protected override Vector3 PosicionCamara => Libro + transform.forward * distanciaFoco * Escala + Vector3.up * 0.55f * Escala;
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             CrearVolumen(new Vector3(0f, 0.7f, 0f), new Vector3(1f, 1.4f, 1f));
@@ -53,6 +54,7 @@ namespace Anuario.Interaccion
         // el anuario de verdad, abierto sobre el atril: con los cuatro emblemas se coge (final del juego)
         private Anuario.Juego.LibroAnuario libro;
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             if (Anuario.Juego.Progreso.AnuarioEncontrado) return;
@@ -104,12 +106,14 @@ namespace Anuario.Interaccion
             giroPagina = Mathf.MoveTowards(giroPagina, 0f, Time.deltaTime * 4f);
         }
 
+        /// <summary>Pasa de página sin salir de los límites.</summary>
         private void Pasar(int d, int paginas)
         {
             int nueva = Mathf.Clamp(pagina + d, 0, paginas - 1);
             if (nueva != pagina) { pagina = nueva; giroPagina = 1f; }
         }
 
+        /// <summary>Prepara los estilos de texto del libro.</summary>
         private void Estilos()
         {
             if (titulo != null) return;
@@ -122,6 +126,7 @@ namespace Anuario.Interaccion
             pie.normal.textColor = new Color(0.35f, 0.25f, 0.15f);
         }
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             if (!Abierto || aparicion <= 0.01f || indice == null) return;
@@ -217,6 +222,7 @@ namespace Anuario.Interaccion
             return lista;
         }
 
+        /// <summary>Pone en mayúscula la primera letra.</summary>
         private static string Mayuscula(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
 
         /// <summary>Una página suelta: si se ha encontrado, el recuerdo que cuenta y su pista; si no, dónde buscarla.</summary>
@@ -287,6 +293,7 @@ namespace Anuario.Interaccion
 
         private GUIStyle nombreRetrato;
 
+        /// <summary>Dibuja una página de retratos en columnas.</summary>
         private void Rejilla(Retrato[] todos, int desde, int hasta, Rect zona, float fw, int filasMax)
         {
             int n = hasta - desde; if (n <= 0) return;

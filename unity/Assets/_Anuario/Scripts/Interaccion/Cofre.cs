@@ -39,6 +39,7 @@ namespace Anuario.Interaccion
         public override string Aviso => Enterrado ? escombros.Aviso : sellado && k < 0.5f ? Idioma.T("Sellado con magia", "Sealed with magic") : (k > 0.5f ? Idioma.T("E - Cerrar cofre", "E - Close chest") : Idioma.T("E - Abrir cofre", "E - Open chest"));
         public override bool Disponible => sentido == 0;   // enterrado también: así se ve el aviso de los escombros
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             sellado = name.Contains("Sellado");
@@ -68,6 +69,7 @@ namespace Anuario.Interaccion
             fuente.spatialBlend = 1f; fuente.minDistance = 1.5f; fuente.maxDistance = 12f; fuente.playOnAwake = false;
         }
 
+        /// <summary>Busca por nombre entre todos los descendientes.</summary>
         private static Transform BuscarHijo(Transform t, string nombre)
         {
             foreach (Transform h in t)
@@ -102,6 +104,7 @@ namespace Anuario.Interaccion
             if (clip != null) { fuente.pitch = Random.Range(0.95f, 1.05f); fuente.PlayOneShot(clip); }
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (sentido == 0) return;

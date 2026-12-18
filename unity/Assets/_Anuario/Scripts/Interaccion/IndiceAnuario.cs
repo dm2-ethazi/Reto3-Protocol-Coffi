@@ -12,6 +12,7 @@ namespace Anuario.Interaccion
     [CreateAssetMenu(menuName = "Anuario/Índice del anuario", fileName = "IndiceAnuario")]
     public class IndiceAnuario : ScriptableObject
     {
+        /// <summary>Personajes de una casa.</summary>
         [System.Serializable]
         public class Casa
         {

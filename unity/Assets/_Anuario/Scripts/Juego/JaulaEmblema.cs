@@ -60,6 +60,7 @@ namespace Anuario.Juego
         /// <summary>Ya ha subido lo bastante para coger el emblema.</summary>
         public bool Abierta => k > 0.7f;
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             Progreso.TryCasa(name, out casa);
@@ -72,8 +73,10 @@ namespace Anuario.Juego
             Progreso.Cambio += Comprobar;
         }
 
+        /// <summary>Libera lo creado y deja de escuchar eventos.</summary>
         private void OnDestroy() => Progreso.Cambio -= Comprobar;
 
+        /// <summary>Abre la jaula si ya se ha superado la prueba.</summary>
         private void Comprobar()
         {
             if (subiendo || k >= 1f || !Progreso.JaulaAbierta(casa)) return;
@@ -147,6 +150,7 @@ namespace Anuario.Juego
             }
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             // un candado por llave (las llaves se apuntan en su Start, que puede ir después del de la jaula)
@@ -182,6 +186,7 @@ namespace Anuario.Juego
             previo[u] -= v * 0.02f;
         }
 
+        /// <summary>Calcula el movimiento de las cadenas.</summary>
         private void Simular(float dt)
         {
             int u = p.Count - 1;
@@ -222,6 +227,7 @@ namespace Anuario.Juego
             }
         }
 
+        /// <summary>Dibuja las cadenas en su posición actual.</summary>
         private void Dibujar()
         {
             int u = p.Count - 1;

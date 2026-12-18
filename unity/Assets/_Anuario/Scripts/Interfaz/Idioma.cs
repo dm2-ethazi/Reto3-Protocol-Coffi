@@ -12,6 +12,7 @@ namespace Anuario.Interfaz
     /// </summary>
     public static class Idioma
     {
+        /// <summary>Idiomas del juego.</summary>
         public enum Lengua { Espanol, Ingles }
 
         /// <summary>Nombres del selector de Ajustes, cada uno en su propio idioma.</summary>

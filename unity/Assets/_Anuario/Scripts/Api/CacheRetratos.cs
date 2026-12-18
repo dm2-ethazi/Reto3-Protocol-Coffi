@@ -224,6 +224,7 @@ namespace Anuario.Api
             catch (Exception e) { Debug.LogWarning($"CacheRetratos: no se pudo guardar el retrato de {slug}: {e.Message}"); }
         }
 
+        /// <summary>Borra el retrato guardado del personaje.</summary>
         public static void Borrar(string slug)
         {
             try

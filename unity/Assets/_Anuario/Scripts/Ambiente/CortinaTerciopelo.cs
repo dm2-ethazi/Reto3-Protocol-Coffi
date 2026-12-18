@@ -58,6 +58,7 @@ namespace Anuario.Ambiente
             set { value = Mathf.Clamp01(value); if (!Mathf.Approximately(value, apertura)) { apertura = value; sucio = true; } }
         }
 
+        /// <summary>Se activa y empieza a escuchar eventos.</summary>
         private void OnEnable()
         {
             Crear();
@@ -66,6 +67,7 @@ namespace Anuario.Ambiente
             RenderPipelineManager.beginCameraRendering += Dibujar;
         }
 
+        /// <summary>Se detiene y deja de escuchar eventos.</summary>
         private void OnDisable()
         {
             RenderPipelineManager.beginCameraRendering -= Dibujar;
@@ -73,8 +75,10 @@ namespace Anuario.Ambiente
             malla = null;
         }
 
+        /// <summary>Rehace el resultado al cambiar valores en el editor.</summary>
         private void OnValidate() { if (isActiveAndEnabled) { Crear(); Deformar(); } }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (malla == null) return;
@@ -87,6 +91,7 @@ namespace Anuario.Ambiente
             if (sucio || !quieto) Deformar();
         }
 
+        /// <summary>Dibuja la cortina en la cámara indicada.</summary>
         private void Dibujar(ScriptableRenderContext contexto, Camera cam)
         {
             if (malla == null || material == null) return;
@@ -98,6 +103,7 @@ namespace Anuario.Ambiente
             Graphics.RenderMesh(rp, malla, 0, transform.localToWorldMatrix);
         }
 
+        /// <summary>Pasa la caja de la cortina a coordenadas de la escena.</summary>
         private Bounds TransformarCaja(Bounds b)
         {
             var c = transform.TransformPoint(b.center);
@@ -162,6 +168,7 @@ namespace Anuario.Ambiente
             return Mathf.Min(w / (Mathf.PI * n) * Mathf.Sqrt((r * r - 1f) * 0.5f), pliegueMaximo);
         }
 
+        /// <summary>Mueve los vértices para formar los pliegues.</summary>
         private void Deformar()
         {
             if (malla == null || vertices == null) return;

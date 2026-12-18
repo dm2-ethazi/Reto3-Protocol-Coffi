@@ -41,6 +41,7 @@ namespace Anuario.Api
             Uri.TryCreate(url, UriKind.Absolute, out var u) && u.UserInfo.Length == 0 &&
             (u.Scheme == Uri.UriSchemeHttps || (u.Scheme == Uri.UriSchemeHttp && u.IsLoopback));
 
+        /// <summary>Lee y descifra la conexión incluida en el juego.</summary>
         private static Conexion Cargar()
         {
             var recurso = Resources.Load<TextAsset>(Recurso);
