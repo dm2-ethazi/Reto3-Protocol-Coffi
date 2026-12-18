@@ -263,4 +263,20 @@
     <string name="patronus_swan">Cisne</string>
     <string name="patronus_lynx">Lince</string>
     <string name="patronus_boar">Jabalí</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Captura para</string>
+    <string name="loading_profile">Cargando la ficha…</string>
+    <string name="loading_portrait">Cargando el retrato…</string>
+    <string name="loading_video">Cargando el vídeo…</string>
+    <string name="loading_characters">Buscando personajes…</string>
+    <string name="opening_camera">Abriendo la cámara…</string>
+    <string name="preparing_photo">Preparando la foto…</string>
+    <string name="preparing_video">Comprobando el vídeo…</string>
+    <string name="saving_location">Guardando la ubicación…</string>
+    <string name="finding_place">Buscando el nombre del lugar…</string>
+    <string name="uploading_portrait">Subiendo el retrato…</string>
+    <string name="finishing_upload">Terminando de guardar…</string>
+    <string name="video_fullscreen">Ver en pantalla completa</string>
+    <string name="video_exit_fullscreen">Salir de pantalla completa</string>
+    <string name="video_position_cd">Posición del vídeo</string>
 </resources>

@@ -253,4 +253,20 @@
     <string name="patronus_swan">Zisnea</string>
     <string name="patronus_lynx">Katamotza</string>
     <string name="patronus_boar">Basurdea</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Pertsonaia</string>
+    <string name="loading_profile">Fitxa kargatzen…</string>
+    <string name="loading_portrait">Erretratua kargatzen…</string>
+    <string name="loading_video">Bideoa kargatzen…</string>
+    <string name="loading_characters">Pertsonaiak bilatzen…</string>
+    <string name="opening_camera">Kamera irekitzen…</string>
+    <string name="preparing_photo">Argazkia prestatzen…</string>
+    <string name="preparing_video">Bideoa egiaztatzen…</string>
+    <string name="saving_location">Kokapena gordetzen…</string>
+    <string name="finding_place">Lekuaren izena bilatzen…</string>
+    <string name="uploading_portrait">Erretratua igotzen…</string>
+    <string name="finishing_upload">Gordetzen amaitzen…</string>
+    <string name="video_fullscreen">Ikusi pantaila osoan</string>
+    <string name="video_exit_fullscreen">Irten pantaila osotik</string>
+    <string name="video_position_cd">Bideoaren posizioa</string>
 </resources>

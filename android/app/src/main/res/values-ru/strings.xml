@@ -271,4 +271,20 @@
     <string name="patronus_swan">Лебедь</string>
     <string name="patronus_lynx">Рысь</string>
     <string name="patronus_boar">Кабан</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Съёмка для</string>
+    <string name="loading_profile">Загрузка карточки…</string>
+    <string name="loading_portrait">Загрузка портрета…</string>
+    <string name="loading_video">Загрузка видео…</string>
+    <string name="loading_characters">Поиск персонажей…</string>
+    <string name="opening_camera">Открываем камеру…</string>
+    <string name="preparing_photo">Подготовка фото…</string>
+    <string name="preparing_video">Проверка видео…</string>
+    <string name="saving_location">Сохраняем место…</string>
+    <string name="finding_place">Ищем название места…</string>
+    <string name="uploading_portrait">Отправка портрета…</string>
+    <string name="finishing_upload">Завершаем сохранение…</string>
+    <string name="video_fullscreen">Открыть на весь экран</string>
+    <string name="video_exit_fullscreen">Выйти из полноэкранного режима</string>
+    <string name="video_position_cd">Позиция видео</string>
 </resources>

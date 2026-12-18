@@ -65,4 +65,34 @@ class AppNavigatorTest {
         assertTrue(nav.depth <= AppNavigator.MAX_BACKSTACK + 1)
         assertEquals(TabId.ANUARIO, nav.activeTab)
     }
+
+    @Test fun captureFromDetailReturnsToTheSameProfile() {
+        for (tab in listOf(TabId.RETRATO, TabId.VIDEO, TabId.GPS)) {
+            // Con la misma pestaña como raíz tampoco se pierde la ficha.
+            val nav = AppNavigator(AppDestination.Tab(tab))
+            nav.openDetail("luna")
+            nav.openCapture(tab, "luna")
+            assertFalse(nav.isRoot)
+            assertEquals(AppDestination.Capture(tab, "luna"), nav.current)
+            nav.back()
+            assertEquals(AppDestination.Detail("luna"), nav.current)
+
+            nav.openCapture(tab, "luna")
+            nav.openDetail("luna") // tras subir o guardar
+            assertEquals(AppDestination.Detail("luna"), nav.current)
+            nav.back()
+            assertTrue(nav.isRoot)
+        }
+    }
+
+    @Test fun captureSurvivesSaveAndRestore() {
+        val nav = AppNavigator()
+        nav.openDetail("raro:a#b%1")
+        nav.openCapture(TabId.VIDEO, "raro:a#b%1")
+        val restored = AppNavigator.decode(nav.encode())
+        assertEquals(AppDestination.Capture(TabId.VIDEO, "raro:a#b%1"), restored.current)
+        restored.back()
+        assertEquals(AppDestination.Detail("raro:a#b%1"), restored.current)
+        assertEquals(AppDestination.Tab(TabId.ANUARIO), AppNavigator.decode("capture:NADA:x").current)
+    }
 }

@@ -253,4 +253,20 @@
     <string name="patronus_swan">Cigno</string>
     <string name="patronus_lynx">Lince</string>
     <string name="patronus_boar">Cinghiale</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Acquisizione per</string>
+    <string name="loading_profile">Caricamento della scheda…</string>
+    <string name="loading_portrait">Caricamento del ritratto…</string>
+    <string name="loading_video">Caricamento del video…</string>
+    <string name="loading_characters">Ricerca dei personaggi…</string>
+    <string name="opening_camera">Apertura della fotocamera…</string>
+    <string name="preparing_photo">Preparazione della foto…</string>
+    <string name="preparing_video">Verifica del video…</string>
+    <string name="saving_location">Salvataggio della posizione…</string>
+    <string name="finding_place">Ricerca del nome del luogo…</string>
+    <string name="uploading_portrait">Invio del ritratto…</string>
+    <string name="finishing_upload">Completamento…</string>
+    <string name="video_fullscreen">Vedi a schermo intero</string>
+    <string name="video_exit_fullscreen">Esci da schermo intero</string>
+    <string name="video_position_cd">Posizione del video</string>
 </resources>

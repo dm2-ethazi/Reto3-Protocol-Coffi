@@ -3,7 +3,6 @@ package com.protocolcoffi.anuario.ui.components
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
 import androidx.compose.ui.platform.LocalDensity
-import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -147,7 +146,6 @@ private fun RowScope.BottomItem(
     )
 
     val config = LocalConfiguration.current
-    val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
     val narrowWithLargeText = config.screenWidthDp < 380 && LocalDensity.current.fontScale >= 1.5f
     val captionLabel = if (narrowWithLargeText) {
         when (tab) {
@@ -171,7 +169,7 @@ private fun RowScope.BottomItem(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(pillColor)
-                .padding(horizontal = if (landscape) 9.dp else 18.dp, vertical = 5.dp),
+                .padding(horizontal = 18.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -194,23 +192,12 @@ private fun RowScope.BottomItem(
         )
     }
 
-    if (landscape) {
-        Row(
-            modifier = itemModifier.padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
-        ) {
-            symbol()
-            caption()
-        }
-    } else {
-        Column(
-            modifier = itemModifier,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
-        ) {
-            symbol()
-            caption()
-        }
+    Column(
+        modifier = itemModifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+    ) {
+        symbol()
+        caption()
     }
 }
