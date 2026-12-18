@@ -6,7 +6,6 @@ import com.dm2.anuario.desktop.model.Character;
 import net.sf.jasperreports.engine.*;
 import net.sf.jasperreports.engine.util.JRLoader;
 import net.sf.jasperreports.engine.data.JRMapCollectionDataSource;
-import net.sf.jasperreports.engine.export.JRPdfExporter;
 import net.sf.jasperreports.export.*;
 
 import javax.imageio.ImageIO;
@@ -244,7 +243,7 @@ final class InformePdf {
     /** Exporta con idioma, título y estructura de lectura. */
     static byte[] export(JasperPrint print) throws JRException {
         var out = new ByteArrayOutputStream();
-        var exporter = new JRPdfExporter();
+        var exporter = new ExportadorPdfAccesible();
         var config = new SimplePdfExporterConfiguration();
         config.setTagged(true);
         config.setTagLanguage(print.getProperty("net.sf.jasperreports.export.pdf.tag.language"));
