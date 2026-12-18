@@ -47,7 +47,7 @@
     <string name="error_network_title">No connection</string>
     <string name="error_network_body">We could not reach the server. Check your internet connection and try again.</string>
     <string name="error_token_title">Access unauthorized</string>
-    <string name="error_token_body">Could not verify access with the server. Check your connection settings.</string>
+    <string name="error_token_body">Your session is no longer valid. Please sign in again.</string>
     <string name="error_rate_limit_title">Too many requests</string>
     <string name="error_rate_limit_body">Please wait %1$d seconds before trying again.</string>
     <string name="error_generic_title">Service unavailable</string>
@@ -162,26 +162,15 @@
     <string name="coords_line">%1$s, %2$s</string>
 
     <!-- Settings -->
-    <string name="settings_section_status">Connection &amp; status</string>
-    <string name="settings_section_advanced">Advanced settings</string>
-    <string name="settings_advanced_subtitle">Only needed if you want to switch servers or update your access key.</string>
-    <string name="settings_advanced_expand">Show advanced settings</string>
-    <string name="settings_advanced_collapse">Hide advanced settings</string>
-    <string name="settings_api_url">Server address</string>
-    <string name="settings_token_new">New access key</string>
-    <string name="settings_token_new_placeholder">Leave empty to keep the key for this server</string>
-    <string name="settings_token_hint">The stored key is protected and never displayed. To connect to a different server, enter a key for that server.</string>
-    <string name="settings_security_active">Secure connection protected</string>
-    <string name="settings_security_missing">Access setup required</string>
+    <string name="settings_section_status">Service status</string>
+    <string name="settings_security_active">Session encrypted on this device</string>
+    <string name="settings_security_missing">Temporary in-memory session</string>
     <string name="settings_language">Language</string>
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_health_btn">Check connection</string>
     <string name="settings_footer_title">Hogwarts Yearbook · Version 1.0</string>
     <string name="settings_footer_data">Data is synced in real time over a secure connection.</string>
-    <string name="settings_saved">Changes saved and connection updated.</string>
-    <string name="settings_save_btn">Save changes</string>
-    <string name="settings_url_invalid">Enter a valid HTTPS address (or local test host).</string>
     <string name="health_checking">Checking server connection…</string>
     <string name="health_ok_title">Service available</string>
     <string name="health_attention_title">Service partially degraded</string>
@@ -224,7 +213,6 @@
     <string name="crop_pan_right">Move image right</string>
     <string name="crop_pan_up">Move image up</string>
     <string name="crop_pan_down">Move image down</string>
-    <string name="settings_key_invalid">Enter a credential without spaces or unsupported characters (up to 256 characters).</string>
     <string name="house_scan_continue">Search more pages</string>
     <plurals name="house_scan_count">
         <item quantity="one">%1$d character found so far</item>
@@ -273,4 +261,29 @@
     <!-- Línea F · Anuario -->
     <string name="refreshing_yearbook">Refreshing the yearbook…</string>
     <string name="loading_more_characters">Loading more characters…</string>
+    <!-- Sesión y reanudación -->
+    <string name="login_title">Sign in</string>
+    <string name="login_subtitle">Sign in with your yearbook account to browse and update profiles.</string>
+    <string name="login_username_label">Username</string>
+    <string name="login_username_placeholder">Enter your username</string>
+    <string name="login_password_label">Password</string>
+    <string name="login_password_placeholder">Enter your password</string>
+    <string name="login_submit_btn">Sign in</string>
+    <string name="login_loading">Signing in…</string>
+    <string name="login_required_field">Complete this field.</string>
+    <string name="login_invalid_credentials">Incorrect username or password.</string>
+    <string name="login_show_password_cd">Show password</string>
+    <string name="login_hide_password_cd">Hide password</string>
+    <string name="session_expired_title">Session expired</string>
+    <string name="session_expired_body">Your session has expired or was closed. Sign in again to continue.</string>
+    <string name="session_expired_preserved">Your session has expired. Sign in again; your pending photo, video or text is preserved.</string>
+    <string name="settings_section_account">Active account</string>
+    <string name="active_account_subtitle">Account: %1$s</string>
+    <string name="account_role_admin">Administrator</string>
+    <string name="account_role_basic">Standard account</string>
+    <string name="logout_btn">Sign out</string>
+    <string name="logout_loading">Signing out…</string>
+    <string name="pending_upload_title">Pending video upload</string>
+    <string name="pending_upload_body">%1$s · %2$d %% uploaded</string>
+    <string name="resume_upload_btn">Resume upload</string>
 </resources>

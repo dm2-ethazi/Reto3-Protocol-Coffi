@@ -13,15 +13,14 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Cifra el token de acceso antes de persistirlo en `SharedPreferences`.
+ * Cifra la sesión activa antes de persistirla en `SharedPreferences`.
  *
  * Usa una clave AES-256-GCM **no exportable** generada dentro de **Android Keystore**
  * (StrongBox cuando está disponible, proveedor de Keystore del sistema en los demás casos).
- * Los datos autenticados adicionales (AAD) vinculan la credencial a la app y a su origen.
+ * Los datos autenticados adicionales (AAD) vinculan la sesión a la app y a su origen.
  */
 object TokenVault {
 
-    private const val PREFIX_V1 = "v1:"
     private const val PREFIX_V2 = "v2:"
 
     private const val KEY_ALIAS_V1 = "anuario_token_aes"
@@ -31,18 +30,21 @@ object TokenVault {
     private const val IV_BYTES = 12
     private const val TAG_BITS = 128
 
-    private fun aadV2(origin: String?): ByteArray {
+    private fun aadV2(origin: String): ByteArray {
         val purpose = "${BuildConfig.APPLICATION_ID}:keystore:v2"
-        return (if (origin == null) purpose else "$purpose|$origin").toByteArray(Charsets.UTF_8)
+        return "$purpose|$origin".toByteArray(Charsets.UTF_8)
     }
 
     private fun openKeyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
     private fun existingKey(alias: String): SecretKey? = openKeyStore().getKey(alias, null) as? SecretKey
 
-    /** Devuelve `v2:<base64(iv||ciphertext)>` o `null` si el Keystore no está disponible. */
+    /**
+     * Cifra [plain] vinculado a [origin] y devuelve un sobre `v2:<base64(iv||ciphertext)>`,
+     * o `null` si el texto está vacío o el Keystore no está disponible.
+     */
     fun encrypt(plain: String, origin: String): String? {
-        if (plain.isEmpty()) return null
+        if (plain.isEmpty() || origin.isEmpty()) return null
         val plainBytes = plain.toByteArray(Charsets.UTF_8)
         return try {
             val cipher = Cipher.getInstance(TRANSFORMATION).apply {
@@ -58,27 +60,33 @@ object TokenVault {
         }
     }
 
-    /** Descifra sobres `v2:` (y `v1:` heredados para migración transparente). */
-    fun decrypt(envelope: String, origin: String? = null): String? {
-        return when {
-            envelope.startsWith(PREFIX_V2) -> decryptInternal(
-                payload = envelope.removePrefix(PREFIX_V2),
-                keyProvider = { existingKey(KEY_ALIAS_V2) },
-                aad = aadV2(origin)
-            )
-            envelope.startsWith(PREFIX_V1) -> decryptInternal(
-                payload = envelope.removePrefix(PREFIX_V1),
-                keyProvider = { if (origin == null) existingKey(KEY_ALIAS_V1) else null },
-                aad = null
-            )
-            else -> null
+    /**
+     * Descifra un sobre `v2:` autenticado para [origin], o devuelve `null` si no coincide el origen
+     * o la clave no es válida.
+     */
+    fun decrypt(envelope: String, origin: String): String? {
+        if (!envelope.startsWith(PREFIX_V2) || origin.isEmpty()) return null
+        return decryptInternal(
+            payload = envelope.removePrefix(PREFIX_V2),
+            keyProvider = { existingKey(KEY_ALIAS_V2) },
+            aad = aadV2(origin)
+        )
+    }
+
+    /** Elimina del Keystore los alias heredados de credenciales antiguas si siguen presentes. */
+    fun deleteLegacyKeys() {
+        runCatching {
+            val ks = openKeyStore()
+            if (ks.containsAlias(KEY_ALIAS_V1)) {
+                ks.deleteEntry(KEY_ALIAS_V1)
+            }
         }
     }
 
     private fun decryptInternal(
         payload: String,
         keyProvider: () -> SecretKey?,
-        aad: ByteArray?
+        aad: ByteArray
     ): String? {
         var raw: ByteArray? = null
         var decrypted: ByteArray? = null
@@ -88,7 +96,7 @@ object TokenVault {
             if (raw.size <= IV_BYTES + TAG_BITS / 8) return null
             val cipher = Cipher.getInstance(TRANSFORMATION).apply {
                 init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, raw, 0, IV_BYTES))
-                if (aad != null) updateAAD(aad)
+                updateAAD(aad)
             }
             decrypted = cipher.doFinal(raw, IV_BYTES, raw.size - IV_BYTES)
             String(decrypted, Charsets.UTF_8)

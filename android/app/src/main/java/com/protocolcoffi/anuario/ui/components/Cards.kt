@@ -190,28 +190,19 @@ fun ErrorPanel(
                 }
             }
             ActionButtonRow(spacing = 8.dp) { buttonModifier ->
-                if (error.isAuthError && onOpenSettings != null) {
-                    PrimaryButton(
+                PrimaryButton(
+                    text = stringResource(R.string.retry),
+                    icon = Icons.Filled.Refresh,
+                    onClick = onRetry,
+                    modifier = buttonModifier
+                )
+                if (onOpenSettings != null && !error.isRateLimitError && !error.isAuthError) {
+                    SecondaryButton(
                         text = stringResource(R.string.open_settings),
                         icon = Icons.Filled.Settings,
                         onClick = onOpenSettings,
                         modifier = buttonModifier
                     )
-                } else {
-                    PrimaryButton(
-                        text = stringResource(R.string.retry),
-                        icon = Icons.Filled.Refresh,
-                        onClick = onRetry,
-                        modifier = buttonModifier
-                    )
-                    if (onOpenSettings != null && !error.isRateLimitError) {
-                        SecondaryButton(
-                            text = stringResource(R.string.open_settings),
-                            icon = Icons.Filled.Settings,
-                            onClick = onOpenSettings,
-                            modifier = buttonModifier
-                        )
-                    }
                 }
             }
         }

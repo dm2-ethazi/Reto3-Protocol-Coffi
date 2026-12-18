@@ -1,9 +1,4 @@
-import java.security.MessageDigest
-import java.security.SecureRandom
 import java.util.Properties
-import javax.crypto.Cipher
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 plugins {
     id("com.android.application")
@@ -11,9 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// La URL y el token de desarrollo NO viven en el repositorio: se leen de local.properties,
-// ignorado por git. Solo debug incluye un arranque de desarrollo ofuscado.
-// Release necesita una credencial introducida en el dispositivo.
+// Propiedades locales no versionadas (ruta al SDK, URL de compilación opcional y firma release).
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -22,115 +15,24 @@ val localProperties = Properties().apply {
 fun String.asBuildConfigString(): String =
     "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+fun resolveProperty(name: String): String =
+    (project.findProperty(name) as? String)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: localProperties.getProperty(name, "").trim()
+
 val appId = "com.protocolcoffi.anuario"
-val rawDevToken = localProperties.getProperty("anuario.token", "").trim()
-val vaultOutputDir = layout.buildDirectory.dir("generated/source/anuarioVault")
+val defaultRelayUrl = "https://coffi-relay.coffi-anuario.workers.dev/api/v1"
+val compiledApiUrl = resolveProperty("anuario.api.url").ifEmpty { defaultRelayUrl }
 
-val generateBootstrapVault by tasks.registering {
-    val digest = MessageDigest.getInstance("SHA-256")
-        .digest("$appId:$rawDevToken".toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
-    inputs.property("tokenDigest", digest)
-    outputs.dir(vaultOutputDir)
-
-    doLast {
-        val outFile = vaultOutputDir.get().asFile
-            .resolve("com/protocolcoffi/anuario/data/BootstrapVault.kt")
-        outFile.parentFile.mkdirs()
-
-        if (rawDevToken.isEmpty()) {
-            outFile.writeText(
-                """
-                package com.protocolcoffi.anuario.data
-
-                internal object BootstrapVault {
-                    fun unseal(packageName: String): String = ""
-                }
-                """.trimIndent()
-            )
-            return@doLast
-        }
-
-        val rng = SecureRandom()
-        val key = ByteArray(32).also { rng.nextBytes(it) }
-        val mask = ByteArray(32).also { rng.nextBytes(it) }
-        val iv = ByteArray(12).also { rng.nextBytes(it) }
-        val aad = "$appId:vault:v2".toByteArray(Charsets.UTF_8)
-
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
-            updateAAD(aad)
-        }
-        val plaintext = rawDevToken.toByteArray(Charsets.UTF_8)
-        val payload = try {
-            cipher.doFinal(plaintext)
-        } finally {
-            plaintext.fill(0)
-        }
-
-        val maskedKey = IntArray(key.size) { i ->
-            ((key[i].toInt() and 0xFF) xor (mask[i].toInt() and 0xFF) xor ((i * 37 + 19) and 0xFF))
-        }
-        val maskInts = IntArray(mask.size) { i -> (mask[i].toInt() and 0xFF) xor ((i * 13 + 7) and 0xFF) }
-        val ivInts = IntArray(iv.size) { i -> (iv[i].toInt() and 0xFF) xor ((i * 29 + 3) and 0xFF) }
-        val payloadInts = IntArray(payload.size) { i ->
-            (payload[i].toInt() and 0xFF) xor (mask[i % mask.size].toInt() and 0xFF)
-        }
-
-        key.fill(0)
-        mask.fill(0)
-        iv.fill(0)
-        payload.fill(0)
-        outFile.writeText(
-            """
-            package com.protocolcoffi.anuario.data
-
-            import java.util.Arrays
-            import javax.crypto.Cipher
-            import javax.crypto.spec.GCMParameterSpec
-            import javax.crypto.spec.SecretKeySpec
-
-            internal object BootstrapVault {
-                private val s0 = intArrayOf(${maskInts.joinToString(",")})
-                private val s1 = intArrayOf(${maskedKey.joinToString(",")})
-                private val s2 = intArrayOf(${ivInts.joinToString(",")})
-                private val s3 = intArrayOf(${payloadInts.joinToString(",")})
-
-                fun unseal(packageName: String): String {
-                    val m = ByteArray(s0.size)
-                    val k = ByteArray(s1.size)
-                    val iv = ByteArray(s2.size)
-                    val ct = ByteArray(s3.size)
-                    var pt: ByteArray? = null
-                    return try {
-                        for (i in s0.indices) m[i] = (s0[i] xor ((i * 13 + 7) and 0xFF)).toByte()
-                        for (i in s1.indices) {
-                            k[i] = (s1[i] xor (m[i].toInt() and 0xFF) xor ((i * 37 + 19) and 0xFF)).toByte()
-                        }
-                        for (i in s2.indices) iv[i] = (s2[i] xor ((i * 29 + 3) and 0xFF)).toByte()
-                        for (i in s3.indices) ct[i] = (s3[i] xor (m[i % m.size].toInt() and 0xFF)).toByte()
-
-                        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-                            init(Cipher.DECRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, iv))
-                            updateAAD("${'$'}packageName:vault:v2".toByteArray(Charsets.UTF_8))
-                        }
-                        pt = cipher.doFinal(ct)
-                        String(pt, Charsets.UTF_8)
-                    } catch (_: Exception) {
-                        ""
-                    } finally {
-                        Arrays.fill(m, 0)
-                        Arrays.fill(k, 0)
-                        Arrays.fill(iv, 0)
-                        Arrays.fill(ct, 0)
-                        pt?.let { Arrays.fill(it, 0) }
-                    }
-                }
-            }
-            """.trimIndent()
-        )
-    }
-}
+val signingStorePath = resolveProperty("anuario.signing.storeFile")
+val signingStorePassword = resolveProperty("anuario.signing.storePassword")
+val signingKeyAlias = resolveProperty("anuario.signing.keyAlias")
+val signingKeyPassword = resolveProperty("anuario.signing.keyPassword")
+val signingStoreFile = signingStorePath.takeIf { it.isNotEmpty() }?.let { rootProject.file(it) }
+val hasReleaseSigning = signingStoreFile != null &&
+    signingStoreFile.isFile &&
+    signingStorePassword.isNotEmpty() &&
+    signingKeyAlias.isNotEmpty() &&
+    signingKeyPassword.isNotEmpty()
 
 android {
     namespace = appId
@@ -146,26 +48,28 @@ android {
             "es", "en", "eu", "ca", "gl", "fr", "de", "it", "pt", "ja", "ru", "zh"
         )
 
-        buildConfigField(
-            "String",
-            "DEFAULT_API_URL",
-            localProperties.getProperty(
-                "anuario.apiUrl",
-                "https://coffi-relay.coffi-anuario.workers.dev/api/v1"
-            ).trim().asBuildConfigString()
-        )
+        buildConfigField("String", "API_URL", compiledApiUrl.asBuildConfigString())
     }
 
-    sourceSets["debug"].java.srcDir(vaultOutputDir)
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = signingStoreFile
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+            }
+        }
+    }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            buildConfigField(
-                "String", "DEFAULT_API_URL",
-                "https://coffi-relay.coffi-anuario.workers.dev/api/v1".asBuildConfigString()
-            )
+            isDebuggable = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -189,12 +93,6 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
-    }
-}
-
-tasks.configureEach {
-    if (name.startsWith("compileDebug") && name.endsWith("Kotlin")) {
-        dependsOn(generateBootstrapVault)
     }
 }
 

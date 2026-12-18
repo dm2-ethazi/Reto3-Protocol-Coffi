@@ -32,9 +32,10 @@ class AnuarioApiTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val server = MockWebServer()
-    private val client = OkHttpClient()
+    private val client = OkHttpClient.Builder().retryOnConnectionFailure(false).build()
     private val api = AnuarioApi(client)
     private lateinit var baseUrl: String
+    private var videoCounter = 0
 
     @Before fun setUp() {
         server.start()
@@ -157,16 +158,176 @@ class AnuarioApiTest {
         assertEquals(4, server.requestCount)
     }
 
-    @Test fun discardsSessionOnChunkFailureAndPreservesOriginalError() = runTest {
+    @Test fun loginSendsRememberTrueAndRedactsPasswordAndUrlOnError() = runTest {
+        respond(
+            """{"token":"$TOKEN","cliente":"hermione","scopes":["read","write"],"rol":"admin","caduca_en":"2027-01-17T00:00:00Z"}"""
+        )
+        val session = api.login(baseUrl, " hermione ", "super-secret-pass", recordar = true)
+        assertEquals(TOKEN, session.token)
+        assertEquals("hermione", session.cliente)
+        assertEquals("admin", session.rol)
+        assertEquals(listOf("read", "write"), session.scopes)
+        assertEquals("2027-01-17T00:00:00Z", session.caducaEn)
+        assertFalse(session.toString().contains(TOKEN))
+
+        val loginReq = request(expectBearer = false)
+        assertEquals("POST", loginReq.method)
+        assertEquals("/api/v1/auth/token", loginReq.path)
+        assertNull(loginReq.getHeader("Authorization"))
+        with(JSONObject(loginReq.body.readUtf8())) {
+            assertEquals("hermione", getString("usuario"))
+            assertEquals("super-secret-pass", getString("password"))
+            assertTrue(getBoolean("recordar"))
+        }
+
+        respond(
+            """{"code":"UNAUTHORIZED","message":"Falló super-secret-pass en $baseUrl","request_id":"auth-1"}""",
+            401
+        )
+        val err = runCatching { api.login(baseUrl, "hermione", "super-secret-pass") }
+            .exceptionOrNull() as ApiException
+        assertEquals(401, err.httpStatus)
+        assertEquals("UNAUTHORIZED", err.code)
+        assertFalse(err.message.contains("super-secret-pass"))
+        assertFalse(err.message.contains("127.0.0.1"))
+        request(expectBearer = false)
+    }
+
+    @Test fun logoutRevokesSessionWithBearer() = runTest {
+        respond("", 204)
+        api.logout(baseUrl)
+        val req = request(expectBearer = true)
+        assertEquals("POST", req.method)
+        assertEquals("/api/v1/auth/logout", req.path)
+    }
+
+    @Test fun retriesChunkWithIncreasingBackoffAndResumesFromServerOffset() = runTest {
+        openSession()
+        // Primer trozo OK
+        respond("""{"subida_id":"session-1","recibido":$CHUNK_BYTES,"total":${CHUNK_BYTES + 19},"completo":false}""")
+        // Segundo trozo falla con 503; luego GET /uploads/session-1 confirma el offset y reintenta con éxito
+        respond("""{"code":"INTERNAL_ERROR","message":"Temporal"}""", 503)
+        respond("""{"subida_id":"session-1","recibido":$CHUNK_BYTES,"total":${CHUNK_BYTES + 19}}""")
+        respond("""{"subida_id":"session-1","recibido":${CHUNK_BYTES + 19},"total":${CHUNK_BYTES + 19},"completo":true}""")
+        respond("""{"duracion_s":12,"sha256":"resumed-sha"}""")
+
+        val delays = mutableListOf<Long>()
+        val opened = mutableListOf<String>()
+        val result = api.uploadVideo(
+            baseUrl = baseUrl,
+            slug = "luna",
+            file = video(CHUNK_BYTES + 19L),
+            onSessionOpened = { id, _ -> opened += id },
+            retryDelaysMs = listOf(10L, 20L, 40L),
+            delayFn = { delays += it }
+        )
+        assertEquals(12, result.duracionS)
+        assertEquals("resumed-sha", result.sha256)
+        assertEquals(listOf("session-1"), opened)
+        assertEquals(listOf(10L), delays)
+
+        assertEquals("POST", request().method)
+        checkChunk(request(), 0, CHUNK_BYTES)
+        checkChunk(request(), CHUNK_BYTES, 19)
+        val probe = request()
+        assertEquals("GET", probe.method)
+        assertEquals("/api/v1/uploads/session-1", probe.path)
+        checkChunk(request(), CHUNK_BYTES, 19)
+        val publish = request()
+        assertEquals("PUT", publish.method)
+        assertEquals("/api/v1/characters/luna/video", publish.path)
+    }
+
+    @Test fun preservesSessionWhenNetworkDropsWithoutSendingDelete() = runTest {
+        openSession()
+        respond("""{"subida_id":"session-1","recibido":$CHUNK_BYTES,"total":${CHUNK_BYTES + 19},"completo":false}""")
+        // Segundo trozo, sondas GET y reintentos fallan por caída de red
+        repeat(6) {
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        }
+
+        val delays = mutableListOf<Long>()
+        val error = runCatching {
+            api.uploadVideo(
+                baseUrl = baseUrl,
+                slug = "luna",
+                file = video(CHUNK_BYTES + 19L),
+                retryDelaysMs = listOf(5L, 10L),
+                delayFn = { delays += it }
+            )
+        }.exceptionOrNull() as ApiException
+
+        assertEquals("NETWORK_UNAVAILABLE", error.code)
+        assertEquals(listOf(5L, 10L), delays)
+        // Nunca se envía DELETE /uploads/session-1 ante cortes de red
+        repeat(server.requestCount) {
+            val req = server.takeRequest(1, TimeUnit.SECONDS)
+            assertNotEquals("DELETE", req?.method)
+        }
+    }
+
+    @Test fun resumesExistingSessionFromServerOffsetAndRestartsOn404() = runTest {
+        // Caso 1: el servidor recuerda la sesión con el primer trozo ya recibido
+        respond("""{"subida_id":"session-1","recibido":$CHUNK_BYTES,"total":${CHUNK_BYTES + 19}}""")
+        respond("""{"subida_id":"session-1","recibido":${CHUNK_BYTES + 19},"total":${CHUNK_BYTES + 19},"completo":true}""")
+        respond("""{"duracion_s":30,"sha256":"sha-ok"}""")
+
+        val file = video(CHUNK_BYTES + 19L)
+        val uploaded = api.uploadVideo(
+            baseUrl = baseUrl,
+            slug = "luna",
+            file = file,
+            existingSubidaId = "session-1",
+            existingChunkSize = CHUNK_BYTES,
+            retryDelaysMs = listOf(5L),
+            delayFn = {}
+        )
+        assertEquals("sha-ok", uploaded.sha256)
+        val statusReq = request()
+        assertEquals("GET", statusReq.method)
+        assertEquals("/api/v1/uploads/session-1", statusReq.path)
+        checkChunk(request(), CHUNK_BYTES, 19)
+        assertEquals("/api/v1/characters/luna/video", request().path)
+
+        // Caso 2: el servidor ya no conoce la sesión (404) → empieza de nuevo con POST /uploads
+        respond("""{"code":"MEDIA_NOT_FOUND","message":"Desconocida"}""", 404)
+        respond("""{"subida_id":"session-2","chunk_size":$CHUNK_BYTES}""", 201)
+        respond("""{"subida_id":"session-2","recibido":17,"total":17,"completo":true}""")
+        respond("""{"duracion_s":5,"sha256":"sha-fresh"}""")
+
+        var reopenedId: String? = null
+        val fresh = api.uploadVideo(
+            baseUrl = baseUrl,
+            slug = "luna",
+            file = video(17),
+            existingSubidaId = "expired-id",
+            existingChunkSize = CHUNK_BYTES,
+            onSessionOpened = { id, _ -> reopenedId = id },
+            retryDelaysMs = listOf(5L),
+            delayFn = {}
+        )
+        assertEquals("sha-fresh", fresh.sha256)
+        assertEquals("session-2", reopenedId)
+        assertEquals("GET", request().method)
+        assertEquals("POST", request().method)
+        val chunkReq = request()
+        assertEquals("PUT", chunkReq.method)
+        assertEquals("/api/v1/uploads/session-2?offset=0", chunkReq.path)
+        assertEquals("PUT", request().method)
+    }
+
+    @Test fun syncsOffsetOnConflictWithoutDiscardingSession() = runTest {
         openSession()
         respond("""{"code":"CONFLICT","message":"Invalid offset","request_id":"chunk-trace"}""", 409)
-        respond("""{"code":"INTERNAL_ERROR"}""", 500)
+        respond("""{"subida_id":"session-1","recibido":0,"total":17}""")
         val error = runCatching { api.uploadVideo(baseUrl, "luna", video(17)) }.exceptionOrNull() as ApiException
         assertEquals(409, error.httpStatus)
         assertEquals("chunk-trace", error.requestId)
         assertEquals("POST", request().method)
         checkChunk(request(), 0, 17)
-        checkDelete(request())
+        val probe = request()
+        assertEquals("GET", probe.method)
+        assertEquals("/api/v1/uploads/session-1", probe.path)
         assertEquals(3, server.requestCount)
     }
 
@@ -320,7 +481,7 @@ class AnuarioApiTest {
 
     private fun openSession() = respond("""{"subida_id":"session-1","chunk_size":$CHUNK_BYTES}""", 201)
 
-    private fun video(size: Long) = folder.newFile("video.mp4").also { file ->
+    private fun video(size: Long) = folder.newFile("video_${++videoCounter}.mp4").also { file ->
         RandomAccessFile(file, "rw").use { it.setLength(size) }
     }
 

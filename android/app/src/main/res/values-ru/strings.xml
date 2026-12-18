@@ -51,7 +51,7 @@
     <string name="error_network_title">Нет подключения</string>
     <string name="error_network_body">Не удалось связаться с сервером. Проверьте подключение к интернету и попробуйте снова.</string>
     <string name="error_token_title">Доступ не разрешён</string>
-    <string name="error_token_body">Не удалось подтвердить доступ на сервере. Проверьте настройки подключения в разделе «Настройки».</string>
+    <string name="error_token_body">Сеанс больше не действителен. Войдите снова.</string>
     <string name="error_rate_limit_title">Слишком много запросов</string>
     <string name="error_rate_limit_body">Подождите %1$d секунд, прежде чем повторить попытку.</string>
     <string name="error_generic_title">Сервис недоступен</string>
@@ -166,26 +166,15 @@
     <string name="coords_line">%1$s, %2$s</string>
 
     <!-- Настройки -->
-    <string name="settings_section_status">Подключение и состояние</string>
-    <string name="settings_section_advanced">Расширенные настройки</string>
-    <string name="settings_advanced_subtitle">Нужны только для смены сервера или обновления ключа доступа.</string>
-    <string name="settings_advanced_expand">Показать расширенные настройки</string>
-    <string name="settings_advanced_collapse">Скрыть расширенные настройки</string>
-    <string name="settings_api_url">Адрес сервера</string>
-    <string name="settings_token_new">Новый ключ доступа</string>
-    <string name="settings_token_new_placeholder">Оставьте пустым, чтобы сохранить ключ этого сервера</string>
-    <string name="settings_token_hint">Сохранённый ключ защищён и никогда не отображается. Если вы смените сервер, введите ключ для него.</string>
-    <string name="settings_security_active">Защищённое соединение активно</string>
-    <string name="settings_security_missing">Требуется настройка доступа</string>
+    <string name="settings_section_status">Состояние сервиса</string>
+    <string name="settings_security_active">Сеанс зашифрован на устройстве</string>
+    <string name="settings_security_missing">Временный сеанс только в памяти</string>
     <string name="settings_language">Язык</string>
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_health_btn">Проверить подключение</string>
     <string name="settings_footer_title">Ежегодник Хогвартса · Версия 1.0</string>
     <string name="settings_footer_data">Данные синхронизируются в реальном времени по защищённому соединению.</string>
-    <string name="settings_saved">Изменения сохранены, подключение обновлено.</string>
-    <string name="settings_save_btn">Сохранить изменения</string>
-    <string name="settings_url_invalid">Введите корректный HTTPS-адрес (или локальный адрес для тестов).</string>
     <string name="health_checking">Проверка подключения к серверу…</string>
     <string name="health_ok_title">Сервис доступен</string>
     <string name="health_attention_title">Сервис работает с перебоями</string>
@@ -230,7 +219,6 @@
     <string name="crop_pan_right">Сдвинуть изображение вправо</string>
     <string name="crop_pan_up">Сдвинуть изображение вверх</string>
     <string name="crop_pan_down">Сдвинуть изображение вниз</string>
-    <string name="settings_key_invalid">Введите ключ без пробелов и недопустимых символов (до 256 символов).</string>
     <string name="house_scan_continue">Искать на следующих страницах</string>
     <plurals name="house_scan_count">
         <item quantity="one">Найдено %1$d персонаж</item>
@@ -281,4 +269,29 @@
     <!-- Línea F · Anuario -->
     <string name="refreshing_yearbook">Обновление ежегодника…</string>
     <string name="loading_more_characters">Загрузка дополнительных персонажей…</string>
+    <!-- Sesión y reanudación -->
+    <string name="login_title">Вход</string>
+    <string name="login_subtitle">Войдите в учётную запись ежегодника для просмотра и обновления карточек.</string>
+    <string name="login_username_label">Имя пользователя</string>
+    <string name="login_username_placeholder">Введите имя пользователя</string>
+    <string name="login_password_label">Пароль</string>
+    <string name="login_password_placeholder">Введите пароль</string>
+    <string name="login_submit_btn">Войти</string>
+    <string name="login_loading">Выполняется вход…</string>
+    <string name="login_required_field">Заполните это поле.</string>
+    <string name="login_invalid_credentials">Неверное имя пользователя или пароль.</string>
+    <string name="login_show_password_cd">Показать пароль</string>
+    <string name="login_hide_password_cd">Скрыть пароль</string>
+    <string name="session_expired_title">Сеанс истёк</string>
+    <string name="session_expired_body">Ваш сеанс истёк или был завершён. Войдите снова, чтобы продолжить.</string>
+    <string name="session_expired_preserved">Сеанс истёк. Войдите снова; несохранённые фото, видео или текст сохранены.</string>
+    <string name="settings_section_account">Активная учётная запись</string>
+    <string name="active_account_subtitle">Аккаунт: %1$s</string>
+    <string name="account_role_admin">Администратор</string>
+    <string name="account_role_basic">Стандартный аккаунт</string>
+    <string name="logout_btn">Выйти</string>
+    <string name="logout_loading">Выход…</string>
+    <string name="pending_upload_title">Незавершённая загрузка видео</string>
+    <string name="pending_upload_body">%1$s · загружено %2$d %%</string>
+    <string name="resume_upload_btn">Продолжить загрузку</string>
 </resources>

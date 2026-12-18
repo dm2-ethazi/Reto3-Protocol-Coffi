@@ -89,6 +89,7 @@ import com.protocolcoffi.anuario.ui.components.SecondaryButton
 import com.protocolcoffi.anuario.ui.components.SectionCard
 import com.protocolcoffi.anuario.ui.components.toFeedback
 import com.protocolcoffi.anuario.ui.state.AppState
+import com.protocolcoffi.anuario.ui.state.GpsDraft
 import com.protocolcoffi.anuario.ui.state.OpOutcome
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
@@ -128,9 +129,12 @@ fun GpsScreen(
     val selectedSlug = lockedSlug ?: state.selectedSlug ?: pickerCharacters.firstOrNull()?.slug
     val personaje = selectedSlug?.let(state::personaje)
 
-    var latText by remember { mutableStateOf("42.846718") }
-    var lonText by remember { mutableStateOf("-2.671635") }
-    var placeName by remember { mutableStateOf("Vitoria-Gasteiz") }
+    val restoredGps = remember(selectedSlug) {
+        state.gpsDraft?.takeIf { it.slug == selectedSlug && it.userEdited }
+    }
+    var latText by remember { mutableStateOf(restoredGps?.latText ?: "42.846718") }
+    var lonText by remember { mutableStateOf(restoredGps?.lonText ?: "-2.671635") }
+    var placeName by remember { mutableStateOf(restoredGps?.placeName ?: "Vitoria-Gasteiz") }
     var followGps by remember { mutableStateOf(false) }
     var hasFix by remember { mutableStateOf(false) }
     val waitingForFix = active && followGps && !hasFix
@@ -139,8 +143,8 @@ fun GpsScreen(
     var requestedCoordinates by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var lastGeocodeTapMs by remember { mutableStateOf(0L) }
     var validateForm by remember { mutableStateOf(false) }
-    var loadedSlug by remember { mutableStateOf<String?>(null) }
-    var userEdited by remember { mutableStateOf(false) }
+    var loadedSlug by remember { mutableStateOf(if (restoredGps != null) selectedSlug else null) }
+    var userEdited by remember { mutableStateOf(restoredGps != null) }
     val geocoding = requestedCoordinates != null
     val rangeError = stringResource(R.string.location_range_error)
     val nameError = stringResource(R.string.location_name_error)
@@ -179,6 +183,7 @@ fun GpsScreen(
         loadedSlug = selectedSlug
         if (slugChanged) {
             userEdited = false
+            vm.saveGpsDraft(null)
             followGps = false
             requestedCoordinates = null
             validateForm = false
@@ -197,12 +202,27 @@ fun GpsScreen(
         }
     }
 
+    LaunchedEffect(selectedSlug, latText, lonText, placeName, userEdited) {
+        if (userEdited) {
+            vm.saveGpsDraft(
+                GpsDraft(
+                    slug = selectedSlug,
+                    latText = latText,
+                    lonText = lonText,
+                    placeName = placeName,
+                    userEdited = true
+                )
+            )
+        }
+    }
+
     val client = remember(context) { LocationServices.getFusedLocationProviderClient(context) }
 
     DisposableEffect(client, lifecycle, locationGranted, followGps, active) {
         var listening = false
         var latestFix = 0L
 
+        /** Copia la ubicación recibida al formulario. */
         fun applyLocation(location: Location?) {
             if (!listening || location == null || location.elapsedRealtimeNanos < latestFix) return
             latestFix = location.elapsedRealtimeNanos
@@ -215,12 +235,14 @@ fun GpsScreen(
             override fun onLocationResult(result: LocationResult) = applyLocation(result.lastLocation)
         }
 
+        /** Deja de pedir la ubicación. */
         fun stop() {
             if (!listening) return
             listening = false
             client.removeLocationUpdates(callback)
         }
 
+        /** Empieza a pedir la ubicación. */
         fun start() {
             val permitted = hasLocationPermission(context)
             locationGranted = permitted
@@ -229,6 +251,7 @@ fun GpsScreen(
             val precise = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
                 PackageManager.PERMISSION_GRANTED
             val priority = if (precise) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
+            /** Avisa de que no hay ubicación disponible. */
             fun unavailable() {
                 if (!listening) return
                 stop()

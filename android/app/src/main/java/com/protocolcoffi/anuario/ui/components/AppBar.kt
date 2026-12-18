@@ -2,8 +2,6 @@ package com.protocolcoffi.anuario.ui.components
 
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
@@ -29,16 +26,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -50,14 +43,13 @@ import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
 import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
-import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
 
 /**
  * Cabecera editorial común de todas las pantallas.
  *
  * Usa un degradado sutil en verde bosque profundo con filete dorado inferior de 1 dp,
- * título en Inter Bold y controles de 48 dp (volver, idioma ES/EN y ajustes).
+ * título en Inter Bold y controles de 48 dp (volver, selector de 12 idiomas y ajustes).
  */
 @Composable
 fun AnuarioTopBar(
@@ -180,38 +172,5 @@ fun AnuarioTopBar(
                     .background(AnuarioColors.Dorado.copy(alpha = 0.55f))
             )
         }
-    }
-}
-
-/**
- * Selector ES/EN en píldora refinada con área táctil garantizada de 48 dp.
- */
-@Composable
-private fun LanguageTagButton(tag: String, onClick: () -> Unit) {
-    val description = stringResource(R.string.action_language)
-    Box(
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(AnuarioRadius.sm))
-            .background(AnuarioColors.VerdeOscuro.copy(alpha = 0.55f))
-            .border(
-                AnuarioStroke.hairline,
-                AnuarioColors.Dorado.copy(alpha = 0.85f),
-                RoundedCornerShape(AnuarioRadius.sm)
-            )
-            .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.sm))
-            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp)
-            .accessibleFieldSemantics(description, stateDescription = tag.uppercase()),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = tag.uppercase(),
-            modifier = Modifier.clearAndSetSemantics {},
-            color = AnuarioColors.Pergamino,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp
-        )
     }
 }

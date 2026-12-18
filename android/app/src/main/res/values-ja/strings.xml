@@ -45,7 +45,7 @@
     <string name="error_network_title">接続がありません</string>
     <string name="error_network_body">サーバーに接続できませんでした。インターネット接続を確認して、もう一度お試しください。</string>
     <string name="error_token_title">アクセスが許可されていません</string>
-    <string name="error_token_body">サーバーでアクセスを確認できませんでした。設定で接続設定を確認してください。</string>
+    <string name="error_token_body">セッションが無効です。もう一度ログインしてください。</string>
     <string name="error_rate_limit_title">リクエストが多すぎます</string>
     <string name="error_rate_limit_body">もう一度お試しになるまで%1$d秒お待ちください。</string>
     <string name="error_generic_title">サービスを利用できません</string>
@@ -160,26 +160,15 @@
     <string name="coords_line">%1$s, %2$s</string>
 
     <!-- 設定 -->
-    <string name="settings_section_status">接続と状態</string>
-    <string name="settings_section_advanced">詳細設定</string>
-    <string name="settings_advanced_subtitle">サーバーを変更する場合やアクセスキーを更新する場合にのみ必要です。</string>
-    <string name="settings_advanced_expand">詳細設定を表示</string>
-    <string name="settings_advanced_collapse">詳細設定を隠す</string>
-    <string name="settings_api_url">サーバーのアドレス</string>
-    <string name="settings_token_new">新しいアクセスキー</string>
-    <string name="settings_token_new_placeholder">このサーバーのキーを保持するには空のままにしてください</string>
-    <string name="settings_token_hint">保存されたキーは保護されており、表示されることはありません。別のサーバーに切り替える場合は、そのサーバーのキーを入力してください。</string>
-    <string name="settings_security_active">安全な接続で保護されています</string>
-    <string name="settings_security_missing">アクセスの設定がまだ必要です</string>
+    <string name="settings_section_status">サービスの状態</string>
+    <string name="settings_security_active">この端末で暗号化されたセッション</string>
+    <string name="settings_security_missing">メモリ内の一時セッション</string>
     <string name="settings_language">言語</string>
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_health_btn">接続を確認</string>
     <string name="settings_footer_title">ホグワーツ年鑑 · バージョン 1.0</string>
     <string name="settings_footer_data">データは安全にリアルタイムで同期されます。</string>
-    <string name="settings_saved">変更を保存し、接続を更新しました。</string>
-    <string name="settings_save_btn">変更を保存</string>
-    <string name="settings_url_invalid">有効なHTTPSアドレス（またはテスト用のローカルアドレス）を入力してください。</string>
     <string name="health_checking">サーバーとの接続を確認中…</string>
     <string name="health_ok_title">サービスを利用できます</string>
     <string name="health_attention_title">一部の機能に障害があります</string>
@@ -221,7 +210,6 @@
     <string name="crop_pan_right">画像を右に移動</string>
     <string name="crop_pan_up">画像を上に移動</string>
     <string name="crop_pan_down">画像を下に移動</string>
-    <string name="settings_key_invalid">空白や使用できない文字を含まないキーを入力してください（256文字以内）。</string>
     <string name="house_scan_continue">さらにページを検索</string>
     <plurals name="house_scan_count">
         <item quantity="other">これまでに見つかったキャラクター：%1$d人</item>
@@ -269,4 +257,29 @@
     <!-- Línea F · Anuario -->
     <string name="refreshing_yearbook">年鑑を更新しています…</string>
     <string name="loading_more_characters">さらにキャラクターを読み込んでいます…</string>
+    <!-- Sesión y reanudación -->
+    <string name="login_title">ログイン</string>
+    <string name="login_subtitle">年鑑アカウントでログインしてプロフィールを閲覧・更新します。</string>
+    <string name="login_username_label">ユーザー名</string>
+    <string name="login_username_placeholder">ユーザー名を入力</string>
+    <string name="login_password_label">パスワード</string>
+    <string name="login_password_placeholder">パスワードを入力</string>
+    <string name="login_submit_btn">ログイン</string>
+    <string name="login_loading">ログイン中…</string>
+    <string name="login_required_field">この項目を入力してください。</string>
+    <string name="login_invalid_credentials">ユーザー名またはパスワードが正しくありません。</string>
+    <string name="login_show_password_cd">パスワードを表示</string>
+    <string name="login_hide_password_cd">パスワードを隠す</string>
+    <string name="session_expired_title">セッションの有効期限切れ</string>
+    <string name="session_expired_body">セッションが期限切れか終了しました。続行するには再ログインしてください。</string>
+    <string name="session_expired_preserved">セッションが切れました。再ログインしてください。保留中の写真・動画・テキストは保持されます。</string>
+    <string name="settings_section_account">ログイン中のアカウント</string>
+    <string name="active_account_subtitle">アカウント: %1$s</string>
+    <string name="account_role_admin">管理者</string>
+    <string name="account_role_basic">標準アカウント</string>
+    <string name="logout_btn">ログアウト</string>
+    <string name="logout_loading">ログアウト中…</string>
+    <string name="pending_upload_title">保留中の動画アップロード</string>
+    <string name="pending_upload_body">%1$s · %2$d %% 完了</string>
+    <string name="resume_upload_btn">アップロードを再開</string>
 </resources>

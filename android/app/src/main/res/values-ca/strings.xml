@@ -44,7 +44,7 @@
     <string name="error_network_title">Sense connexió</string>
     <string name="error_network_body">No ens hem pogut connectar amb el servidor. Comprova la connexió a internet i torna-ho a provar.</string>
     <string name="error_token_title">Accés no autoritzat</string>
-    <string name="error_token_body">No s\'ha pogut validar l\'accés amb el servidor. Revisa la configuració de connexió a Configuració.</string>
+    <string name="error_token_body">La sessió ja no és vàlida. Torna a iniciar sessió.</string>
     <string name="error_rate_limit_title">Massa sol·licituds</string>
     <string name="error_rate_limit_body">Espera %1$d segons abans de tornar-ho a provar.</string>
     <string name="error_generic_title">Servei no disponible</string>
@@ -154,26 +154,15 @@
     <string name="geocoder_empty">No s\'ha trobat cap nom de lloc per a aquestes coordenades.</string>
     <string name="coords_line">%1$s, %2$s</string>
 
-    <string name="settings_section_status">Connexió i estat</string>
-    <string name="settings_section_advanced">Configuració avançada</string>
-    <string name="settings_advanced_subtitle">Només és necessari si vols canviar de servidor o renovar la clau d\'accés.</string>
-    <string name="settings_advanced_expand">Mostrar la configuració avançada</string>
-    <string name="settings_advanced_collapse">Amagar la configuració avançada</string>
-    <string name="settings_api_url">Adreça del servidor</string>
-    <string name="settings_token_new">Nova clau d\'accés</string>
-    <string name="settings_token_new_placeholder">Deixa-la buida per conservar la clau d\'aquest servidor</string>
-    <string name="settings_token_hint">La clau desada està protegida i no es mostra mai. Si canvies de servidor, introdueix una clau per a aquell servidor.</string>
-    <string name="settings_security_active">Connexió segura protegida</string>
-    <string name="settings_security_missing">Accés pendent de configurar</string>
+    <string name="settings_section_status">Estat del servei</string>
+    <string name="settings_security_active">Sessió xifrada en aquest dispositiu</string>
+    <string name="settings_security_missing">Sessió temporal només en memòria</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_health_btn">Comprovar la connexió</string>
     <string name="settings_footer_title">Anuari de Hogwarts · Versió 1.0</string>
     <string name="settings_footer_data">Les dades se sincronitzen en temps real de manera segura.</string>
-    <string name="settings_saved">Canvis desats i connexió actualitzada.</string>
-    <string name="settings_save_btn">Desar canvis</string>
-    <string name="settings_url_invalid">Introdueix una adreça HTTPS vàlida (o local per a proves).</string>
     <string name="health_checking">Comprovant la connexió amb el servidor…</string>
     <string name="health_ok_title">Servei disponible</string>
     <string name="health_attention_title">Servei amb incidències parcials</string>
@@ -215,7 +204,6 @@
     <string name="crop_pan_right">Moure la imatge a la dreta</string>
     <string name="crop_pan_up">Moure la imatge cap amunt</string>
     <string name="crop_pan_down">Moure la imatge cap avall</string>
-    <string name="settings_key_invalid">Introdueix una clau sense espais ni caràcters incompatibles (fins a 256 caràcters).</string>
     <string name="house_scan_continue">Cercar en més pàgines</string>
     <plurals name="house_scan_count">
         <item quantity="one">%1$d personatge trobat fins ara</item>
@@ -263,4 +251,29 @@
     <!-- Línea F · Anuario -->
     <string name="refreshing_yearbook">S’està actualitzant l’anuari…</string>
     <string name="loading_more_characters">S’estan carregant més personatges…</string>
+    <!-- Sesión y reanudación -->
+    <string name="login_title">Inicia sessió</string>
+    <string name="login_subtitle">Accedeix amb el teu compte de l\'anuari per consultar i actualitzar fitxes.</string>
+    <string name="login_username_label">Usuari</string>
+    <string name="login_username_placeholder">Nom d\'usuari</string>
+    <string name="login_password_label">Contrasenya</string>
+    <string name="login_password_placeholder">La teva contrasenya</string>
+    <string name="login_submit_btn">Inicia sessió</string>
+    <string name="login_loading">Iniciant sessió…</string>
+    <string name="login_required_field">Completa aquest camp.</string>
+    <string name="login_invalid_credentials">Usuari o contrasenya incorrectes.</string>
+    <string name="login_show_password_cd">Mostra la contrasenya</string>
+    <string name="login_hide_password_cd">Amaga la contrasenya</string>
+    <string name="session_expired_title">Sessió caducada</string>
+    <string name="session_expired_body">La sessió ha caducat o s\'ha tancat. Torna a iniciar sessió per continuar.</string>
+    <string name="session_expired_preserved">La sessió ha caducat. Inicia sessió de nou; la foto, el vídeo o el text pendents es conserven.</string>
+    <string name="settings_section_account">Compte actiu</string>
+    <string name="active_account_subtitle">Compte: %1$s</string>
+    <string name="account_role_admin">Administració</string>
+    <string name="account_role_basic">Compte estàndard</string>
+    <string name="logout_btn">Tanca la sessió</string>
+    <string name="logout_loading">Tancant la sessió…</string>
+    <string name="pending_upload_title">Pujada de vídeo pendent</string>
+    <string name="pending_upload_body">%1$s · %2$d %% pujat</string>
+    <string name="resume_upload_btn">Continua la pujada</string>
 </resources>

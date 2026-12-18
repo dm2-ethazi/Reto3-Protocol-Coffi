@@ -1,8 +1,5 @@
 package com.protocolcoffi.anuario.ui
 
-import com.protocolcoffi.anuario.ui.components.rememberDetailPlayback
-import androidx.compose.foundation.layout.ime
-import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -18,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -27,9 +25,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,34 +39,84 @@ import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.ui.a11y.rememberReducedMotion
 import com.protocolcoffi.anuario.ui.components.AnuarioTopBar
 import com.protocolcoffi.anuario.ui.components.BottomNav
+import com.protocolcoffi.anuario.ui.components.rememberDetailPlayback
 import com.protocolcoffi.anuario.ui.navigation.AppDestination
 import com.protocolcoffi.anuario.ui.navigation.AppNavigator
 import com.protocolcoffi.anuario.ui.navigation.TabId
 import com.protocolcoffi.anuario.ui.screens.AnuarioScreen
 import com.protocolcoffi.anuario.ui.screens.DetailScreen
 import com.protocolcoffi.anuario.ui.screens.GpsScreen
+import com.protocolcoffi.anuario.ui.screens.LoginScreen
 import com.protocolcoffi.anuario.ui.screens.PortraitScreen
 import com.protocolcoffi.anuario.ui.screens.SettingsScreen
 import com.protocolcoffi.anuario.ui.screens.VideoScreen
+import com.protocolcoffi.anuario.ui.state.OpOutcome
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 
 /**
- * Raíz de la interfaz: cabecera editorial, transición suave entre destinos y barra inferior.
+ * Raíz de la interfaz: puerta de inicio de sesión, cabecera editorial, transición entre
+ * destinos y barra inferior.
  */
 @Composable
 fun AppRoot(vm: AppViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val navigator = rememberSaveable(saver = AppNavigator.StateSaver) { AppNavigator() }
+    var lastLogoutEpoch by rememberSaveable { mutableIntStateOf(0) }
+    val reducedMotion = rememberReducedMotion()
+
+    LaunchedEffect(state.logoutEpoch) {
+        if (state.logoutEpoch != lastLogoutEpoch) {
+            lastLogoutEpoch = state.logoutEpoch
+            navigator.selectTab(TabId.ANUARIO)
+        }
+    }
+
+    if (!state.isAuthenticated) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(AnuarioColors.Pergamino)
+                .imePadding()
+                .navigationBarsPadding()
+        ) {
+            AnuarioTopBar(
+                title = stringResource(R.string.app_name),
+                languageTag = state.language,
+                onBack = null,
+                onSettings = null,
+                onSelectLanguage = vm::setLanguage
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                LoginScreen(
+                    state = state,
+                    onLogin = vm::login,
+                    onClearError = vm::clearLoginError
+                )
+            }
+        }
+        return
+    }
+
     val destination = navigator.current
     val retainedCharacter = navigator.retainedDetailSlug?.let(state::personaje)
-    val playback = rememberDetailPlayback(retainedCharacter, state.authEpoch)
+    val playback = rememberDetailPlayback(
+        personaje = retainedCharacter,
+        authEpoch = state.authEpoch,
+        onUnauthorized = vm::onSessionUnauthorized
+    )
     LaunchedEffect(destination, playback) {
         if (destination !is AppDestination.Detail) playback?.pause()
     }
-    val reducedMotion = rememberReducedMotion()
     val showBottomNav = navigator.isRoot && WindowInsets.ime.getBottom(LocalDensity.current) == 0
 
-    LaunchedEffect(destination) {
+    LaunchedEffect(destination, state.isAuthenticated) {
+        if (!state.isAuthenticated) return@LaunchedEffect
         when (destination) {
             is AppDestination.Detail -> vm.openDetail(destination.slug)
             is AppDestination.Tab -> if (destination.tab != TabId.ANUARIO) vm.ensurePickerCharacters()
@@ -81,6 +132,11 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
         is AppDestination.Detail -> stringResource(R.string.title_detail)
         is AppDestination.Capture -> tabTitle(destination.tab)
         is AppDestination.Tab -> tabTitle(destination.tab)
+    }
+    val accountSubtitle = if (destination == AppDestination.Tab(TabId.ANUARIO)) {
+        state.activeAccount?.let { stringResource(R.string.active_account_subtitle, it) }
+    } else {
+        null
     }
 
     // Con `lockedSlug` la pantalla sale de una ficha: personaje fijo y vuelta a esa misma ficha.
@@ -129,6 +185,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
     ) {
         AnuarioTopBar(
             title = title,
+            subtitle = accountSubtitle,
             languageTag = state.language,
             onBack = if (navigator.isRoot) null else navigator::back,
             onSettings = if (destination is AppDestination.Settings) null else navigator::openSettings,
@@ -179,7 +236,17 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                             onSelect = navigator::openDetail,
                             onClearFilters = vm::clearFilters,
                             onRetry = { vm.loadCharacters() },
-                            onOpenSettings = navigator::openSettings
+                            onOpenSettings = navigator::openSettings,
+                            onResumePendingUpload = {
+                                val pendingSlug = state.pendingVideoUpload?.slug
+                                navigator.selectTab(TabId.VIDEO)
+                                vm.resumeVideoUpload { outcome ->
+                                    if (outcome == OpOutcome.Ok && pendingSlug != null) {
+                                        navigator.openDetail(pendingSlug)
+                                    }
+                                }
+                            },
+                            onDiscardPendingUpload = vm::discardPendingVideoUpload
                         )
 
                         else -> captureScreen(currentDest.tab, null, currentDest)

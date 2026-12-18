@@ -87,6 +87,7 @@ fun CharacterPickerSheet(
     val noneLabel = stringResource(R.string.house_none)
     val scale = LocalDensity.current.fontScale
     val currentSelection = selected?.let { "${it.nombre}, ${it.casa ?: noneLabel}" } ?: emptyLabel
+    /** Cierra el selector con su animación. */
     fun closePicker() {
         open = false
         localQuery = ""

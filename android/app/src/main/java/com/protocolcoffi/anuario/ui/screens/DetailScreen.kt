@@ -633,7 +633,7 @@ private fun AttributePillCell(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 color = AnuarioColors.Tinta,
-                maxLines = 2,
+                maxLines = if (LocalDensity.current.fontScale >= 1.5f) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

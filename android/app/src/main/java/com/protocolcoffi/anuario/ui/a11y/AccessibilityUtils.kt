@@ -28,11 +28,13 @@ import kotlin.math.pow
 
 internal val LocalReducedMotion = staticCompositionLocalOf<Boolean?> { null }
 
+/** Observa la escala de animaciones del sistema para respetar la preferencia de movimiento reducido. */
 @Composable
 fun rememberReducedMotion(): Boolean {
     LocalReducedMotion.current?.let { return it }
     val resolver = LocalContext.current.contentResolver
     val scale = Settings.Global.ANIMATOR_DURATION_SCALE
+    /** Lee el ajuste de animaciones del sistema. */
     fun readSetting() = runCatching {
         Settings.Global.getFloat(resolver, scale, 1f) == 0f
     }.getOrDefault(false)
@@ -53,6 +55,7 @@ fun rememberReducedMotion(): Boolean {
     return reducedMotion
 }
 
+/** Añade un borde de foco visible (teclado o lector de pantalla) al componente. */
 fun Modifier.anuarioFocusBorder(
     shape: Shape,
     focusColor: Color = Color(0xFFB08D57),
@@ -63,6 +66,7 @@ fun Modifier.anuarioFocusBorder(
         .then(if (focused) Modifier.border(width, focusColor, shape) else Modifier)
 }
 
+/** Aplica etiqueta, error y descripción de estado accesibles para TalkBack. */
 fun Modifier.accessibleFieldSemantics(
     label: String,
     error: String? = null,
@@ -75,7 +79,9 @@ fun Modifier.accessibleFieldSemantics(
 
 /** Contraste WCAG 2.1 entre dos colores sRGB opacos. */
 fun contrastRatio(foregroundArgb: Int, backgroundArgb: Int): Double {
+    /** Luminancia del color, según WCAG. */
     fun luminance(argb: Int): Double {
+        /** Valor lineal de un canal de color. */
         fun channel(shift: Int): Double {
             val encoded = ((argb ushr shift) and 0xFF) / 255.0
             return if (encoded <= 0.04045) encoded / 12.92 else ((encoded + 0.055) / 1.055).pow(2.4)

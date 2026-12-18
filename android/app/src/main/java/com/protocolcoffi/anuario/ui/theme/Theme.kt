@@ -60,6 +60,7 @@ object AnuarioColors {
     val Tenue = TintaSecundaria
     val MuyTenue = TintaTerciaria
 
+    /** Color de fondo de la casa. */
     fun casaFondo(casa: String?): Color = when (casa) {
         "Gryffindor" -> Gryffindor
         "Slytherin" -> Slytherin
@@ -68,11 +69,13 @@ object AnuarioColors {
         else -> SinCasa
     }
 
+    /** Color de texto sobre el fondo de la casa. */
     fun casaTexto(casa: String?): Color = when (casa) {
         "Gryffindor", "Slytherin", "Ravenclaw" -> Pergamino
         else -> Tinta
     }
 
+    /** Color del borde de la casa. */
     fun casaBorde(casa: String?): Color = when (casa) {
         "Hufflepuff" -> DoradoOscuro
         "Gryffindor", "Slytherin", "Ravenclaw" -> casaFondo(casa)
@@ -112,6 +115,7 @@ private val AnuarioColorScheme = lightColorScheme(
     outlineVariant = AnuarioColors.BordeTarjeta
 )
 
+/** Colores, letra y formas de la app. */
 @Composable
 fun AnuarioTheme(content: @Composable () -> Unit) {
     val reducedMotion = rememberReducedMotion()

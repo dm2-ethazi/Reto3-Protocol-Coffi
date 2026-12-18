@@ -35,8 +35,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.FiberManualRecord
@@ -91,6 +93,7 @@ import com.protocolcoffi.anuario.ui.components.Feedback
 import com.protocolcoffi.anuario.ui.components.FeedbackCard
 import com.protocolcoffi.anuario.ui.components.LoadingIndicator
 import com.protocolcoffi.anuario.ui.components.OverlayCircleButton
+import com.protocolcoffi.anuario.ui.components.PendingUploadBanner
 import com.protocolcoffi.anuario.ui.components.PermissionPanel
 import com.protocolcoffi.anuario.ui.components.PrimaryButton
 import com.protocolcoffi.anuario.ui.components.SecondaryButton
@@ -103,6 +106,7 @@ import com.protocolcoffi.anuario.ui.components.rememberDeviceRotation
 import com.protocolcoffi.anuario.ui.components.toFeedback
 import com.protocolcoffi.anuario.ui.state.AppState
 import com.protocolcoffi.anuario.ui.state.OpOutcome
+import com.protocolcoffi.anuario.ui.state.VideoDraft
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
@@ -150,7 +154,24 @@ fun VideoScreen(
     var recording by remember { mutableStateOf<Recording?>(null) }
     var recordingActive by remember { mutableStateOf(false) }
     var seconds by remember { mutableIntStateOf(0) }
-    var clip by remember { mutableStateOf<VideoValidator.ValidatedVideo?>(null) }
+    var clip by remember {
+        mutableStateOf(
+            state.videoDraft?.takeIf { draft ->
+                draft.slug == selectedSlug && File(draft.filePath).isFile
+            }?.let { draft ->
+                val file = File(draft.filePath)
+                val mb = draft.sizeBytes / 1_048_576.0
+                val mbLabel = if (mb < 0.1) "<0.1" else String.format(java.util.Locale.US, "%.1f", mb)
+                VideoValidator.ValidatedVideo(
+                    file = file,
+                    durationS = draft.durationS,
+                    bytes = draft.sizeBytes,
+                    megabytes = mbLabel,
+                    displayName = file.name
+                )
+            }
+        )
+    }
     var recordingFile by remember { mutableStateOf<File?>(null) }
     var validationFile by remember { mutableStateOf<File?>(null) }
     var galleryUri by remember { mutableStateOf<Uri?>(null) }
@@ -159,6 +180,7 @@ fun VideoScreen(
     var feedback by remember { mutableStateOf<Feedback?>(null) }
     val uploading = state.uploadingVideo
     val progress = state.videoUploadProgress
+    val pendingUpload = state.pendingVideoUpload
     var playing by remember { mutableStateOf(false) }
     var previousSlug by remember { mutableStateOf(selectedSlug) }
 
@@ -189,6 +211,7 @@ fun VideoScreen(
             galleryUri = null
             playing = false
             seconds = 0
+            vm.clearVideoDraft(deleteFile = true)
             clip?.file?.let(vm::releaseVideoDraft)
             clip = null
             feedback = null
@@ -197,7 +220,7 @@ fun VideoScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            // Si el envío sigue abierto, el ViewModel conserva el archivo hasta que termine.
+            // Si el envío sigue abierto o se conserva como borrador tras un 401, el ViewModel retiene el archivo.
             clip?.file?.let(vm::releaseVideoDraft)
             clip = null
         }
@@ -233,9 +256,20 @@ fun VideoScreen(
         }
     }
 
+    /** Comprueba el vídeo y lo muestra si es válido. */
     fun accept(result: VideoValidator.Result) {
         when (result) {
-            is VideoValidator.Result.Ok -> clip = result.video
+            is VideoValidator.Result.Ok -> {
+                clip = result.video
+                vm.saveVideoDraft(
+                    VideoDraft(
+                        slug = selectedSlug,
+                        filePath = result.video.file.absolutePath,
+                        durationS = result.video.durationS,
+                        sizeBytes = result.video.bytes
+                    )
+                )
+            }
             is VideoValidator.Result.TooLong -> feedback = Feedback(
                 false, context.getString(R.string.video_too_long, result.durationS)
             )
@@ -280,8 +314,9 @@ fun VideoScreen(
     }
 
     val hasClip = clip != null
-    DisposableEffect(cameraGranted, source, lensFacing, lifecycleOwner, active, hasClip, uploading) {
-        if (!active || !cameraGranted || source != VideoSource.RECORD || hasClip || uploading) {
+    val hasPausedUpload = pendingUpload != null && !uploading && !hasClip
+    DisposableEffect(cameraGranted, source, lensFacing, lifecycleOwner, active, hasClip, uploading, hasPausedUpload) {
+        if (!active || !cameraGranted || source != VideoSource.RECORD || hasClip || uploading || hasPausedUpload) {
             onDispose { }
         } else {
             val future = ProcessCameraProvider.getInstance(context)
@@ -341,11 +376,13 @@ fun VideoScreen(
         }
     }
 
+    /** Termina la grabación. */
     fun stopRecording() {
         recordingActive = false
         recording?.stop()
     }
 
+    /** Empieza a grabar. */
     fun startRecording() {
         val capture = videoCapture ?: return
         val dir = File(context.cacheDir, "videos").apply { mkdirs() }
@@ -409,16 +446,17 @@ fun VideoScreen(
         if (!recordingActive) videoCapture?.targetRotation = rotation
     }
 
-    val needsPermission = source == VideoSource.RECORD && !cameraGranted
+    val needsPermission = !hasPausedUpload && source == VideoSource.RECORD && !cameraGranted
     val previewing = clip != null && !recordingActive
     val compactPermission = needsPermission && LocalDensity.current.fontScale >= 1.5f
-    val liveCamera = !previewing && source == VideoSource.RECORD && cameraGranted && active && !uploading
+    val liveCamera = !hasPausedUpload && !previewing && source == VideoSource.RECORD && cameraGranted && active && !uploading
     val opening = liveCamera && videoCapture == null && !preparing
     val pickVideo = {
         galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
     }
     val discardClip = {
         playing = false
+        vm.clearVideoDraft(deleteFile = true)
         clip?.file?.delete()
         clip = null
         seconds = 0
@@ -450,7 +488,7 @@ fun VideoScreen(
             )
         }
 
-        if (!previewing && !uploading && !compactPermission) SegmentedControl(
+        if (!previewing && !uploading && !hasPausedUpload && !compactPermission) SegmentedControl(
             options = listOf(
                 SegmentOption(VideoSource.RECORD, stringResource(R.string.video_tab_record), Icons.Filled.FiberManualRecord),
                 SegmentOption(VideoSource.GALLERY, stringResource(R.string.video_tab_gallery), Icons.Filled.PhotoLibrary)
@@ -465,7 +503,36 @@ fun VideoScreen(
             }
         )
 
-        if (needsPermission) {
+        if (hasPausedUpload) {
+            val paused = checkNotNull(pendingUpload)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                PendingUploadBanner(
+                    pending = paused,
+                    onResume = {
+                        feedback = null
+                        val resumeSlug = paused.slug
+                        vm.resumeVideoUpload { outcome ->
+                            feedback = if (outcome is OpOutcome.Failure && outcome.code == "UPLOAD_CANCELLED") {
+                                Feedback(false, context.getString(R.string.video_upload_cancelled))
+                            } else {
+                                outcome.toFeedback(context, context.getString(R.string.video_success))
+                            }
+                            if (outcome == OpOutcome.Ok) onOpenDetail(resumeSlug)
+                        }
+                    },
+                    onDiscard = {
+                        vm.discardPendingVideoUpload()
+                        feedback = Feedback(false, context.getString(R.string.video_upload_cancelled))
+                    }
+                )
+            }
+        } else if (needsPermission) {
             CappedFontScale(compactPermission) { PermissionPanel(
                 title = stringResource(
                     if (permissionAsked) R.string.permission_denied_title
@@ -761,11 +828,18 @@ fun VideoScreen(
                             val slug = selectedSlug ?: return@PrimaryButton
                             playing = false
                             feedback = null
+                            vm.clearVideoDraft(deleteFile = false)
+                            clip = null
                             vm.uploadVideo(
                                 slug = slug,
-                                file = current.file
+                                file = current.file,
+                                durationS = current.durationS
                             ) { outcome ->
-                                if (clip?.file != current.file) current.file.delete()
+                                if (current.file != vm.activeVideoUploadFile &&
+                                    current.file.absolutePath != vm.state.value.pendingVideoUpload?.filePath
+                                ) {
+                                    current.file.delete()
+                                }
                                 feedback = if (outcome is OpOutcome.Failure && outcome.code == "UPLOAD_CANCELLED") {
                                     Feedback(false, context.getString(R.string.video_upload_cancelled))
                                 } else {

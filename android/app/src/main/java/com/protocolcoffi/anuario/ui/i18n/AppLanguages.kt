@@ -9,6 +9,7 @@ data class AppLanguage(
     val nativeName: String
 )
 
+/** Catálogo de los 12 idiomas soportados por la interfaz y utilidades de normalización. */
 object AppLanguages {
     const val DEFAULT_TAG = "es"
 
@@ -31,6 +32,7 @@ object AppLanguages {
 
     val supportedTags: Set<String> = byCode.keys
 
+    /** Normaliza una etiqueta de idioma a uno de los 12 códigos soportados o `es`. */
     fun normalize(raw: String?): String {
         val primary = raw.orEmpty()
             .trim()
@@ -40,7 +42,9 @@ object AppLanguages {
         return if (primary in supportedTags) primary else DEFAULT_TAG
     }
 
+    /** Devuelve los metadatos del idioma para [tag], cayendo en español si no se reconoce. */
     fun byTag(tag: String?): AppLanguage = byCode[normalize(tag)] ?: all.first()
 
+    /** Detecta el idioma inicial a partir de la configuración regional del sistema. */
     fun systemDefault(): String = normalize(Locale.getDefault().language)
 }
