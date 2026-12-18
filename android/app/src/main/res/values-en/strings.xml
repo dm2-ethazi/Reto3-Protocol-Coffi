@@ -263,4 +263,20 @@
     <string name="patronus_swan">Swan</string>
     <string name="patronus_lynx">Lynx</string>
     <string name="patronus_boar">Boar</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Capturing for</string>
+    <string name="loading_profile">Loading profile…</string>
+    <string name="loading_portrait">Loading portrait…</string>
+    <string name="loading_video">Loading video…</string>
+    <string name="loading_characters">Finding characters…</string>
+    <string name="opening_camera">Opening the camera…</string>
+    <string name="preparing_photo">Preparing the photo…</string>
+    <string name="preparing_video">Checking the video…</string>
+    <string name="saving_location">Saving the location…</string>
+    <string name="finding_place">Looking up the place name…</string>
+    <string name="uploading_portrait">Uploading the portrait…</string>
+    <string name="finishing_upload">Finishing up…</string>
+    <string name="video_fullscreen">View full screen</string>
+    <string name="video_exit_fullscreen">Exit full screen</string>
+    <string name="video_position_cd">Video position</string>
 </resources>

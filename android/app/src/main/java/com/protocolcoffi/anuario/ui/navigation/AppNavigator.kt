@@ -12,11 +12,14 @@ enum class TabId { ANUARIO, RETRATO, VIDEO, GPS }
  * Destino único de la app.
  *
  * La navegación es deliberadamente plana (sin `navigation-compose`): un destino raíz por
- * pestaña y dos pantallas hijas, [Detail] y [Settings].
+ * pestaña y tres pantallas hijas: [Detail], [Capture] y [Settings].
  */
 sealed interface AppDestination {
     data class Tab(val tab: TabId) : AppDestination
     data class Detail(val slug: String) : AppDestination
+
+    /** Retrato, vídeo o GPS abierto desde una ficha: el personaje queda fijo y Atrás vuelve a ella. */
+    data class Capture(val tab: TabId, val slug: String) : AppDestination
     data object Settings : AppDestination
 
     /** Pestaña a la que pertenece este destino (para la barra inferior). */
@@ -46,6 +49,8 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
     }
 
     fun openDetail(slug: String) = open(AppDestination.Detail(slug))
+
+    fun openCapture(tab: TabId, slug: String) = open(AppDestination.Capture(tab, slug))
 
     fun openSettings() = open(AppDestination.Settings)
 
@@ -79,6 +84,7 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
     private fun AppDestination.encodeDestination(): String = when (this) {
         is AppDestination.Tab -> "tab:${tab.name}"
         is AppDestination.Detail -> "detail:${escapeSegment(slug)}"
+        is AppDestination.Capture -> "capture:${tab.name}:${escapeSegment(slug)}"
         AppDestination.Settings -> "settings"
     }
 
@@ -95,6 +101,12 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
             raw.startsWith("detail:") -> {
                 val slug = unescapeSegment(raw.removePrefix("detail:"))
                 if (slug.isEmpty()) null else AppDestination.Detail(slug)
+            }
+            raw.startsWith("capture:") -> {
+                val parts = raw.removePrefix("capture:").split(':', limit = 2)
+                val tab = runCatching { TabId.valueOf(parts[0]) }.getOrNull()
+                val slug = unescapeSegment(parts.getOrElse(1) { "" })
+                if (tab == null || slug.isEmpty()) null else AppDestination.Capture(tab, slug)
             }
             raw == "settings" -> AppDestination.Settings
             raw.startsWith("tab:") -> AppDestination.Tab(

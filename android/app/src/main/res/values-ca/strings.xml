@@ -253,4 +253,20 @@
     <string name="patronus_swan">Cigne</string>
     <string name="patronus_lynx">Linx</string>
     <string name="patronus_boar">Senglar</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Captura per a</string>
+    <string name="loading_profile">Carregant la fitxa…</string>
+    <string name="loading_portrait">Carregant el retrat…</string>
+    <string name="loading_video">Carregant el vídeo…</string>
+    <string name="loading_characters">Cercant personatges…</string>
+    <string name="opening_camera">Obrint la càmera…</string>
+    <string name="preparing_photo">Preparant la foto…</string>
+    <string name="preparing_video">Comprovant el vídeo…</string>
+    <string name="saving_location">Desant la ubicació…</string>
+    <string name="finding_place">Cercant el nom del lloc…</string>
+    <string name="uploading_portrait">Pujant el retrat…</string>
+    <string name="finishing_upload">Acabant de desar…</string>
+    <string name="video_fullscreen">Veure a pantalla completa</string>
+    <string name="video_exit_fullscreen">Surt de la pantalla completa</string>
+    <string name="video_position_cd">Posició del vídeo</string>
 </resources>

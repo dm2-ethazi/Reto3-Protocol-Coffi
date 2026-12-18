@@ -74,6 +74,7 @@ import com.protocolcoffi.anuario.ui.AppViewModel
 import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
 import com.protocolcoffi.anuario.ui.components.ActionButtonRow
 import com.protocolcoffi.anuario.ui.components.AnuarioTextField
+import com.protocolcoffi.anuario.ui.components.CaptureSubject
 import com.protocolcoffi.anuario.ui.components.CharacterPicker
 import com.protocolcoffi.anuario.ui.components.Feedback
 import com.protocolcoffi.anuario.ui.components.FeedbackCard
@@ -115,13 +116,14 @@ fun GpsScreen(
     onOpenDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
     reducedMotion: Boolean = false,
-    active: Boolean = true
+    active: Boolean = true,
+    lockedSlug: String? = null
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val pickerCharacters = state.pickerCharacters.ifEmpty { state.characters }
-    val selectedSlug = state.selectedSlug ?: pickerCharacters.firstOrNull()?.slug
-    val personaje = pickerCharacters.firstOrNull { it.slug == selectedSlug }
+    val selectedSlug = lockedSlug ?: state.selectedSlug ?: pickerCharacters.firstOrNull()?.slug
+    val personaje = selectedSlug?.let(state::personaje)
 
     var latText by remember { mutableStateOf("42.846718") }
     var lonText by remember { mutableStateOf("-2.671635") }
@@ -277,17 +279,21 @@ fun GpsScreen(
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        CharacterPicker(
-            characters = pickerCharacters,
-            onSearchQueryChange = vm::ensurePickerCharacters,
-            loading = state.pickerLoading,
-            selectedSlug = selectedSlug,
-            onSelect = { slug ->
-                vm.selectCharacter(slug)
-                feedback = null
-            },
-            label = stringResource(R.string.select_character)
-        )
+        if (lockedSlug != null) {
+            state.personaje(lockedSlug)?.let { CaptureSubject(it) }
+        } else {
+            CharacterPicker(
+                characters = pickerCharacters,
+                onSearchQueryChange = vm::ensurePickerCharacters,
+                loading = state.pickerLoading,
+                selectedSlug = selectedSlug,
+                onSelect = { slug ->
+                    vm.selectCharacter(slug)
+                    feedback = null
+                },
+                label = stringResource(R.string.select_character)
+            )
+        }
 
         ParchmentMapCard(
             placeName = placeName,
