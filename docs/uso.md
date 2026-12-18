@@ -162,6 +162,8 @@ La partida se guarda sola. **Continuar** la retoma y **Nueva partida** empieza d
 
 Acércate y pulsa **E** (X en Xbox, Cuadrado en PlayStation). Verás su foto, nombre, casa, rol y descripción.
 
+![Ficha de un retrato](evidencias/unity/03-ficha-harry.jpg)
+
 ## Controles
 
 | Acción | Teclado y ratón | Mando (Xbox / PlayStation) |

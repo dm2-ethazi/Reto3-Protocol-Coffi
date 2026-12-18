@@ -13,3 +13,11 @@
 | Registros | No aparecen tokens ni contraseñas |
 | Copia binaria | Se crea, se verifica y se descarga (45 MB con fotos y un vídeo). Una copia dañada se rechaza |
 | Recuperación | En una base vacía, 27 s. El CSV queda idéntico y vuelven las ediciones, el retrato, el vídeo y su póster |
+
+## Ensayo del manual de instalación
+
+El mismo día se clonó el repositorio en una carpeta nueva y se siguió el [manual](../../instalacion.md) paso a paso: configurar, arrancar, importar
+dos veces, asignar roles, hacer una copia y recuperarla en un segundo servidor recién instalado. Las 36 comprobaciones salieron
+bien. [Lista completa](ensayo-instalacion.txt)
+
+Se hizo en un PC que ya tenía Docker, Git y las imágenes base descargadas.

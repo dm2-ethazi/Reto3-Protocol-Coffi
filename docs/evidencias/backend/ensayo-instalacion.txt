@@ -1,0 +1,36 @@
+OK    compose arranca
+OK    salud antes de importar
+OK    sesión obtenida como en la guía
+OK    importación 1
+OK    importación 2
+OK    salud tras importar
+OK    asignar roles
+OK    buscar
+OK    modificar
+OK    404
+OK    CSV simulado
+OK    XML persiste
+OK    consulta libre
+OK    longitud 200
+OK    lugar
+OK    tipo compuesto
+OK    índice GIN
+OK    CHECK
+OK    inyección
+OK    campo desconocido
+OK    sin sesión
+OK    copia
+OK    firma ANR1
+OK    traza
+OK    verificar copia
+OK    se niega con datos
+OK    Q3
+OK    verificar copia (modo correcto)
+OK    copia dañada
+OK    verify detecta
+OK    lo borrado no vuelve
+OK    lo editado sigue
+OK    logs sin la sesión
+OK    comprobar copia en servidor nuevo
+OK    cargar copia en servidor nuevo
+OK    datos recuperados
