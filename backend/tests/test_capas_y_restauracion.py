@@ -445,6 +445,9 @@ def test_la_importacion_termina_con_los_conservados_del_xml() -> None:
     pasos: list[Any] = []
 
     class Repositorio(Repo):
+        def completar_descripcion(self, slug: str, texto: str) -> bool:
+            return False
+
         def upsert(self, ficha: Any, *, import_id: UUID) -> Any:
             from app.models.personaje import ResultadoUpsert
 

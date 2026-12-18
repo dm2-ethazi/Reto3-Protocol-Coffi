@@ -158,14 +158,10 @@ namespace Anuario.Interaccion
             descubierto = FichaPersonaje.EstaDescubierto(slug);
             if (descubierto) { if (cortina != null) cortina.Apertura = 1f; else AlAvanzarVelo(1f); }
             PintarLienzo(Anuario.Interaccion.LienzoRepuesto.Para(slug, null));
-            Anuario.Api.ClienteApi.Reconectar += Cargar;
             Cargar();
         }
 
-        private void OnDestroy() => Anuario.Api.ClienteApi.Reconectar -= Cargar;
-
-        /// <summary>Carga previa: ficha (nombre y casa para el lienzo de repuesto y lo que dice el cuadro) y retrato.
-        /// Se repite si en Ajustes se cambia la conexión.</summary>
+        /// <summary>Carga previa: ficha (nombre y casa para el lienzo de repuesto y lo que dice el cuadro) y retrato.</summary>
         private void Cargar()
         {
             if (this == null || string.IsNullOrWhiteSpace(slug)) return;

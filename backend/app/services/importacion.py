@@ -20,6 +20,7 @@ from app.models.personaje import FichaFuente
 from app.repositories.conexion import Conexion
 from app.repositories.postgres import RepositorioPostgres
 from app.repositories.xml_documento import limpiar_lista, limpiar_texto
+from app.services.descripciones import completar_descripciones
 from app.services.media import ServicioMedios
 from app.services.normalizador import Normalizador
 from app.services.potterdb import ImportadorPotterDb
@@ -108,6 +109,7 @@ class ServicioImportacion:
                 if self._guardar_retrato(ficha, resultado.slug, repo):
                     retratos += 1
             conservados += len(resultado.campos_conservados)
+        descripciones = completar_descripciones(repo)
 
         duracion_ms = int((time.perf_counter() - inicio) * 1000)
         repo.cerrar_importacion(
@@ -130,6 +132,7 @@ class ServicioImportacion:
                 "conservados_por_edicion": conservados,
                 "lapidas": lapidas,
                 "retratos": retratos,
+                "descripciones": descripciones,
                 "duracion_ms": duracion_ms,
             },
         )
