@@ -91,6 +91,7 @@ namespace Anuario.Interaccion
         private static Material MaterialHoja() => matHoja != null ? matHoja : (matHoja = Anuario.Ambiente.Efectos.Liso(new Color(0.78f, 0.68f, 0.5f), 0.15f));
 
         // ------------------------------------------------------------------ una página en cada cofre
+        /// <summary>Reparte las páginas en los cofres al arrancar y cada vez que se carga una escena.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AlCargar()
         {

@@ -69,6 +69,7 @@ namespace Anuario.Interaccion
         private void OnDestroy() => Anuario.Juego.Progreso.Cambio -= AlCambiar;
 
         // al colocar el emblema en el atril, la reja que se desbloquea sube sola
+        /// <summary>Sube sola la reja cuando el progreso la desbloquea.</summary>
         private void AlCambiar()
         {
             bool cerrada = Cerrada;

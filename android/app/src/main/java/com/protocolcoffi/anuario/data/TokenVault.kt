@@ -30,13 +30,16 @@ object TokenVault {
     private const val IV_BYTES = 12
     private const val TAG_BITS = 128
 
+    /** Datos autenticados que atan el cifrado a la aplicación y al servidor de origen. */
     private fun aadV2(origin: String): ByteArray {
         val purpose = "${BuildConfig.APPLICATION_ID}:keystore:v2"
         return "$purpose|$origin".toByteArray(Charsets.UTF_8)
     }
 
+    /** Abre el almacén de claves de Android. */
     private fun openKeyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
+    /** Devuelve la clave guardada con ese alias, si existe. */
     private fun existingKey(alias: String): SecretKey? = openKeyStore().getKey(alias, null) as? SecretKey
 
     /**
@@ -83,6 +86,7 @@ object TokenVault {
         }
     }
 
+    /** Descifra el sobre y comprueba su origen; devuelve `null` si algo no coincide. */
     private fun decryptInternal(
         payload: String,
         keyProvider: () -> SecretKey?,
@@ -108,6 +112,7 @@ object TokenVault {
         }
     }
 
+    /** Recupera la clave de cifrado o la crea, con StrongBox si el dispositivo lo admite. */
     @Synchronized
     private fun secretKeyV2(): SecretKey {
         existingKey(KEY_ALIAS_V2)?.let { return it }
@@ -117,6 +122,7 @@ object TokenVault {
         return generateKey(strongBox = false)
     }
 
+    /** Genera una clave AES no exportable en Android Keystore. */
     private fun generateKey(strongBox: Boolean): SecretKey {
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val spec = KeyGenParameterSpec.Builder(

@@ -82,6 +82,7 @@ fun LoadingScreen(text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** Indicador giratorio, o un icono fijo si se pide reducir el movimiento. */
 @Composable
 private fun Spinner(size: Dp, color: androidx.compose.ui.graphics.Color) {
     if (rememberReducedMotion()) {

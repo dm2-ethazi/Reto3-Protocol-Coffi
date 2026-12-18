@@ -97,6 +97,7 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
 import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
 import java.util.Locale
 
+/** Lugar predefinido con sus coordenadas. */
 private data class MugglePreset(val nombre: String, val lat: Double, val lon: Double)
 
 private val PRESETS = listOf(
@@ -106,6 +107,7 @@ private val PRESETS = listOf(
     MugglePreset("King's Cross · London", 51.53127, -0.126069)
 )
 
+/** Escribe la coordenada con seis decimales y punto, sea cual sea el idioma. */
 private fun coord(value: Double): String = String.format(Locale.US, "%.6f", value)
 
 /**
@@ -597,6 +599,7 @@ fun GpsScreen(
     }
 }
 
+/** Indica si hay permiso de ubicación, precisa o aproximada. */
 private fun hasLocationPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED ||

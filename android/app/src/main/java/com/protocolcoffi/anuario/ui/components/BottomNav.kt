@@ -123,6 +123,7 @@ fun BottomNav(current: TabId, onSelect: (TabId) -> Unit) {
     }
 }
 
+/** Botón de una pestaña de la barra inferior. */
 @Composable
 private fun RowScope.BottomItem(
     tab: TabId,

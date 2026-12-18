@@ -144,6 +144,7 @@ class PendingUploadStore internal constructor(
         }
     }
 
+    /** Lee la subida guardada sin comprobar todavía si su archivo sigue disponible. */
     private fun loadRaw(): PendingVideoUpload? {
         val raw = prefs.getString(KEY_PENDING_VIDEO, null) ?: return null
         val json = runCatching { JSONObject(raw) }.getOrNull() ?: return null
@@ -168,6 +169,7 @@ class PendingUploadStore internal constructor(
         )
     }
 
+    /** Borra el archivo solo si está dentro de la carpeta de subidas pendientes. */
     private fun deleteManagedFile(file: File) {
         runCatching {
             val canonicalDir = pendingDir.canonicalFile

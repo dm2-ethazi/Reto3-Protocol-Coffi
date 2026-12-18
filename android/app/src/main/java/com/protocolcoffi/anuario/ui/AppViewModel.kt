@@ -305,6 +305,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Resultado parcial de la búsqueda «Sin casa» y si quedan páginas por revisar. */
     private data class HouseScan(val page: CharacterPage, val hasMore: Boolean)
 
     /** Busca «Sin casa» en lotes acotados y continúa a petición de la persona usuaria. */
@@ -674,6 +675,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Sube el vídeo por trozos, guarda el avance y lo retoma si se interrumpe. */
     private suspend fun executeResumableVideoUpload(
         initial: PendingVideoUpload,
         onProgress: (Float) -> Unit,
@@ -855,6 +857,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Cierra la sesión local tras un 401 y conserva los borradores de la cuenta. */
     private fun handleUnauthorized() {
         cancelReadJobs()
         discardServerSessionOnCancel = false
@@ -899,6 +902,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Cancela las lecturas en curso. */
     private fun cancelReadJobs() {
         searchJob?.cancel()
         listJob?.cancel()
@@ -907,6 +911,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         healthJob?.cancel()
     }
 
+    /** Vacía los borradores en memoria y, si se pide, borra sus archivos. */
     private fun clearInMemoryDrafts(deleteFiles: Boolean) {
         val current = _state.value
         if (deleteFiles) {
@@ -918,6 +923,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(portraitDraft = null, videoDraft = null, gpsDraft = null) }
     }
 
+    /** Recarga la ficha después de guardar una foto, un vídeo o un lugar. */
     private suspend fun refreshAfterCapture(slug: String) {
         val fetched = try {
             api.getCharacter(apiUrl, slug)
@@ -941,12 +947,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Indica si el servidor ha rechazado la sesión. */
     private fun ApiException.isSessionUnauthorized(): Boolean =
         httpStatus == 401 || code == "UNAUTHORIZED"
 
+    /** Aplica la última versión conocida del retrato para no mostrar el anterior. */
     private fun Personaje.withRetratoVersion(): Personaje =
         retratoVersions[slug]?.let { copy(retratoSha256 = it) } ?: this
 
+    /** Anota hasta cuándo hay que esperar si el servidor limita las peticiones. */
     private fun recordRateLimitIfNeeded(e: ApiException) {
         if (e.httpStatus == 429 || e.code == "RATE_LIMITED") {
             val seconds = (e.retryAfterSeconds ?: 15).coerceIn(2, AnuarioApi.MAX_RATE_LIMIT_SECONDS)
@@ -954,12 +963,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Segundos que faltan para volver a pedir datos, o `null` si ya se puede. */
     private fun remainingRateLimitSeconds(): Int? {
         val diff = rateLimitedUntilMs - nowMs()
         if (diff <= 0L) return null
         return ceil(diff / 1000.0).toInt().coerceAtLeast(1)
     }
 
+    /** Error que se muestra mientras dura el límite de peticiones. */
     private fun rateLimitAppError(seconds: Int) = AppError(
         code = "RATE_LIMITED",
         httpStatus = 429,
@@ -968,14 +979,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         retryAfterSeconds = seconds
     )
 
+    /** Quita los caracteres de control de la búsqueda y limita su longitud. */
     private fun sanitizeQuery(raw: String): String =
         raw.filter { !it.isISOControl() }.take(AnuarioApi.MAX_QUERY_LENGTH)
 
+    /** Reloj monótono en milisegundos: no cambia si se ajusta la hora. */
     private fun nowMs(): Long = System.nanoTime() / 1_000_000L
 
+    /** Convierte el error de la API en el que muestran las pantallas. */
     private fun ApiException.toAppError() =
         AppError(code, httpStatus, requestId, message, retryAfterSeconds)
 
+    /** Convierte el error de la API en el resultado fallido de una operación. */
     private fun ApiException.toOutcome() =
         OpOutcome.Failure(code, httpStatus, requestId, message, retryAfterSeconds)
 

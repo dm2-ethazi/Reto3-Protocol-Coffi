@@ -80,6 +80,7 @@ namespace Anuario.Herramientas
         }
 
         // ------------------------------------------------------------------ apoyos
+        /// <summary>Mide los apoyos de los objetos de la sala e informa de los que flotan o se hunden.</summary>
         [MenuItem("Anuario/Comprobar apoyos")]
         public static void ComprobarApoyos()
         {
@@ -184,6 +185,7 @@ namespace Anuario.Herramientas
             Capturar(b.center + vista * dist + Vector3.up * 0.15f, Quaternion.LookRotation(b.center - (b.center + vista * dist), Vector3.up), ruta, 50f);
         }
 
+        /// <summary>Guarda una captura de la escena desde la posición indicada.</summary>
         private static void Capturar(Vector3 pos, Quaternion rot, string ruta, float fov = 60f, bool luz = false)
         {
             var go = new GameObject("CamaraCaptura") { hideFlags = HideFlags.HideAndDontSave };
@@ -233,6 +235,7 @@ namespace Anuario.Herramientas
         }
 
         // ------------------------------------------------------------------ rendimiento
+        /// <summary>Punto de la sala desde el que se mide el rendimiento o se toma una captura.</summary>
         private class Muestra { public string sala; public Vector3 pos; public float yaw, pitch; public bool fps, captura; }
         private static List<Muestra> muestras;
         private static int paso, esperaHasta, framesFps;

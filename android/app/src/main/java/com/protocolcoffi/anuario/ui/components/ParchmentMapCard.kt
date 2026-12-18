@@ -283,6 +283,7 @@ fun MiniLocationCard(
     }
 }
 
+/** Dibuja el mapa esquemático y el pulso de la ubicación. */
 @Composable
 private fun CartographicCanvas(
     followGps: Boolean,

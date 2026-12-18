@@ -65,6 +65,7 @@ fun Modifier.verticalScrollbar(state: LazyListState): Modifier = drawWithContent
     drawScrollbar(viewport, content, offset)
 }
 
+/** Dibuja la barra de desplazamiento si hay más contenido del que cabe. */
 private fun ContentDrawScope.drawScrollbar(viewport: Float, content: Float, offset: Float) {
     val margin = BAR_MARGIN.toPx()
     val width = BAR_WIDTH.toPx()

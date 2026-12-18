@@ -56,6 +56,7 @@ object VideoValidator {
         unreadable()
     }
 
+    /** Comprueba tamaño, formato y duración del archivo de vídeo. */
     private fun inspect(file: File, displayName: String?): Result {
         if (!file.isFile) return unreadable()
         val bytes = file.length()
@@ -137,6 +138,7 @@ object VideoValidator {
     }
 
 
+    /** Tamaño del contenido elegido, si el proveedor lo informa. */
     private fun queryUriSize(context: Context, uri: Uri): Long? = runCatching {
         if (uri.scheme == "file") {
             return@runCatching uri.path?.let { File(it).takeIf(File::isFile)?.length() }
@@ -159,5 +161,6 @@ object VideoValidator {
         return String.format(Locale.US, "%02d:%02d", elapsed / 60, elapsed % 60)
     }
 
+    /** Resultado común para un vídeo que no se puede leer. */
     private fun unreadable() = Result.Unreadable("No se pudo leer el vídeo")
 }

@@ -150,6 +150,7 @@ namespace Anuario.Magia
             Sonar(sonidoCambio, 0.5f);
         }
 
+        /// <summary>Reproduce un sonido con una ligera variación de tono.</summary>
         private void Sonar(AudioClip clip, float volumen = 1f)
         {
             if (clip == null) return;
@@ -165,6 +166,7 @@ namespace Anuario.Magia
         }
 
         // ---------- Rayo
+        /// <summary>Lanza el hechizo Rayo hacia el punto de mira.</summary>
         private void LanzarRayo()
         {
             Sonar(sonidoRayo);
@@ -255,6 +257,7 @@ namespace Anuario.Magia
         private void Avisar(string texto) { aviso = texto; avisoHasta = Time.time + 1.2f; }
 
         // ---------- efectos
+        /// <summary>Crea el estallido donde impacta el hechizo.</summary>
         private void Estallido(Vector3 p, Color color, bool fuerte)
         {
             var go = new GameObject("Estallido_Hechizo");
@@ -353,6 +356,7 @@ namespace Anuario.Magia
         private static void GuardarMateriales() { matChispa = null; texChispa = null; MatChispa(); }
 
         // punto de luz redondo con el centro casi blanco
+        /// <summary>Devuelve la textura redonda de las chispas.</summary>
         private static Texture2D TexChispa()
         {
             if (texChispa != null) return texChispa;
@@ -370,6 +374,7 @@ namespace Anuario.Magia
         }
 
         // ---------- interfaz: hechizo elegido abajo a la izquierda y un punto de mira
+        /// <summary>Dibuja el hechizo elegido y el punto de mira.</summary>
         private void OnGUI()
         {
             if (!enabled || control.Bloqueado) return;

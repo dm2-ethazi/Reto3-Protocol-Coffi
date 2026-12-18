@@ -178,6 +178,7 @@ class SettingsStore internal constructor(
         activate(apiUrl, "", encrypted = false)
     }
 
+    /** Configura el cliente con la sesión y devuelve su estado. */
     private fun activate(
         url: String,
         token: String,
@@ -223,6 +224,7 @@ class SettingsStore internal constructor(
 
         private val credentialLock = Any()
 
+        /** Copia en memoria de la sesión; su texto nunca muestra el token. */
         private data class MemorySession(
             val origin: String,
             val token: String,
@@ -315,6 +317,7 @@ class SettingsStore internal constructor(
             return false
         }
 
+        /** Extrae el host de una dirección sin esquema, también si es IPv6. */
         private fun extractHostCandidate(rawNoScheme: String): String {
             val authority = rawNoScheme.substringBefore('/')
             return if (authority.startsWith("[")) {
@@ -324,6 +327,7 @@ class SettingsStore internal constructor(
             }
         }
 
+        /** Idioma del sistema si está disponible; si no, el predeterminado. */
         private fun defaultLanguage(): String = AppLanguages.systemDefault()
     }
 }

@@ -179,6 +179,7 @@ class ServicioMedios:
         ejecutar: Callable[[list[str]], subprocess.CompletedProcess[bytes]] | None = None,
         sondear: Callable[[Path], dict[str, Any]] | None = None,
     ) -> None:
+        """Guarda la configuración, el repositorio y las funciones que procesan el vídeo."""
         self._settings = settings
         self._repo = repositorio
         self._ejecutar = ejecutar or _ejecutar

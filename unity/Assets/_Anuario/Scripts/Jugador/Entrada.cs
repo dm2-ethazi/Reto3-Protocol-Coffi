@@ -276,6 +276,7 @@ namespace Anuario.Jugador
         private static bool DeMando(InputAction a) => a.activeControl != null && a.activeControl.device is Gamepad;
 
         // ------------------------------------------------------------------ juego
+        /// <summary>Devuelve la dirección de movimiento de teclado o mando.</summary>
         public static Vector2 Mover()
         {
             if (!Listo()) return Vector2.zero;

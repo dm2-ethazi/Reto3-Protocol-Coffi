@@ -148,8 +148,10 @@ object PortraitProcessor {
         }
     }
 
+    /** Tamaño, orientación y tipo real de la imagen de entrada. */
     private data class InputInfo(val width: Int, val height: Int, val orientation: Int, val mime: String)
 
+    /** Lee los datos de la imagen sin descodificarla entera y rechaza tamaños peligrosos. */
     private fun readInfo(file: File): InputInfo? {
         val mime = detectMime(file.inputStream().use { it.readNBytesCompat(12) }) ?: return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -273,6 +275,7 @@ object PortraitProcessor {
         }
     }
 
+    /** Lee hasta [max] bytes; equivale a `readNBytes`, que no existe en versiones antiguas de Android. */
     private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
         val bytes = ByteArray(max)
         var filled = 0
@@ -284,6 +287,7 @@ object PortraitProcessor {
         return bytes.copyOf(filled)
     }
 
+    /** Matriz que endereza la imagen según su orientación EXIF. */
     private fun exifMatrix(orientation: Int?): Matrix = Matrix().apply {
         when (orientation) {
             ExifInterface.ORIENTATION_ROTATE_90 -> setRotate(90f)

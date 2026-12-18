@@ -181,6 +181,7 @@ class DetailPlayback internal constructor(
         updatePosition()
     }
 
+    /** Indica si la reproducción falló porque la sesión caducó. */
     private fun isHttpUnauthorized(error: PlaybackException): Boolean {
         var cause: Throwable? = error.cause
         var depth = 0
@@ -313,6 +314,7 @@ internal fun FullscreenDetailVideo(playback: DetailPlayback, onDismiss: () -> Un
     }
 }
 
+/** Botón para ampliar el vídeo o volver a su tamaño normal. */
 @Composable
 private fun VideoSizeButton(fullscreen: Boolean, onClick: () -> Unit, modifier: Modifier) {
     Surface(modifier, shape = CircleShape, color = AnuarioColors.Scrim) {
@@ -328,6 +330,7 @@ private fun VideoSizeButton(fullscreen: Boolean, onClick: () -> Unit, modifier: 
     }
 }
 
+/** Imagen del vídeo con el botón de reproducir, el aviso de carga o el error. */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun VideoFrame(playback: DetailPlayback, modifier: Modifier) {
@@ -381,6 +384,7 @@ private fun VideoFrame(playback: DetailPlayback, modifier: Modifier) {
     }
 }
 
+/** Barra para ver y cambiar la posición del vídeo. */
 @Composable
 private fun VideoPosition(playback: DetailPlayback, onDark: Boolean) {
     var scrub by remember(playback) { mutableStateOf<Float?>(null) }

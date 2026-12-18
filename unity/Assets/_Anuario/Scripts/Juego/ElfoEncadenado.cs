@@ -210,6 +210,7 @@ namespace Anuario.Juego
         }
 
         // ------------------------------------------------------------------ liberación (cuando el jugador llega)
+        /// <summary>Inicia la liberación de Dobby.</summary>
         private void EmpezarLiberacion()
         {
             if (liberando) return;

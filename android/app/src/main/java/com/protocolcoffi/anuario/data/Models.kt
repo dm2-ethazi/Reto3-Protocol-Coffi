@@ -165,6 +165,7 @@ internal fun JSONObject.bool(name: String): Boolean? {
     }
 }
 
+/** Devuelve el primer array JSON que exista entre los nombres indicados. */
 private fun JSONObject.firstArray(vararg names: String): JSONArray? =
     names.firstNotNullOfOrNull { if (optJSONArray(it) != null) optJSONArray(it) else null }
 
@@ -185,6 +186,7 @@ private fun parseVarita(json: JSONObject): Varita? {
     else Varita(madera, nucleo, longitud)
 }
 
+/** Lee la ubicación, anidada o con claves planas; es `null` si falta o no es válida. */
 private fun parseUbicacion(json: JSONObject): Ubicacion? {
     val nested = json.optJSONObject("ubicacion_favorita")
         ?: json.optJSONObject("ubicacion")

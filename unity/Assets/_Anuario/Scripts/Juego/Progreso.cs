@@ -143,6 +143,7 @@ namespace Anuario.Juego
         /// <summary>Suma tiempo de juego hasta la salida.</summary>
         public static void SumarTiempo(float dt) { Cargar(); if (!escapado) segundos += dt; }
 
+        /// <summary>Anota una llave derribada y guarda la partida.</summary>
         public static void LlaveDerribada(Casa c, string nombre = null)
         {
             Cargar();

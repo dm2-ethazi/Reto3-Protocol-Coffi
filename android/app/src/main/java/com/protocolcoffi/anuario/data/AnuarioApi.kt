@@ -35,6 +35,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+/** Marca las peticiones que llevan su propia cabecera de autorización. */
 private object ExplicitAuthorization
 
 /**
@@ -80,6 +81,7 @@ internal fun sanitizeErrorMessage(
  */
 object ApiHttp {
 
+    /** Sesión activa en memoria; su texto nunca muestra el token. */
     private data class Session(
         val origin: String?,
         val token: String,
@@ -596,6 +598,7 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
 
     // --- Subida reanudable (§4.7) -----------------------------------------------------
 
+    /** Ejecuta [block] y lo repite tras cada espera de [delaysMs] si el fallo es pasajero. */
     private suspend fun <T> runWithBackoff(
         delaysMs: List<Long>,
         delayFn: suspend (Long) -> Unit,
@@ -614,13 +617,16 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         }
     }
 
+    /** Indica si el error es pasajero (red, 408 o 5xx) y conviene reintentar. */
     private fun isRetryableTransient(error: ApiException): Boolean =
         error.code == "NETWORK_UNAVAILABLE" || error.httpStatus == 408 || error.httpStatus in 500..599
 
+    /** Indica si el servidor ya no conoce la subida y hay que abrir otra. */
     private fun isUnknownUploadSession(error: ApiException): Boolean =
         error.httpStatus == 404 || error.httpStatus == 410 ||
             error.code == "MEDIA_NOT_FOUND" || error.code == "NOT_FOUND"
 
+    /** Abre una subida reanudable con `POST /uploads`. */
     private suspend fun openUpload(
         baseUrl: String,
         slug: String,
@@ -650,6 +656,7 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         )
     }
 
+    /** Consulta cuántos bytes de la subida ha recibido el servidor. */
     private suspend fun getUploadStatusInternal(
         baseUrl: String,
         subidaId: String,
@@ -666,6 +673,7 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         return parseUploadStatus(body, subidaId)
     }
 
+    /** Envía un trozo del vídeo a partir de [offset]. */
     private suspend fun putChunk(
         baseUrl: String,
         subidaId: String,
@@ -686,6 +694,7 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         return parseUploadStatus(body, subidaId)
     }
 
+    /** Descarta en el servidor una subida sin publicar. */
     private suspend fun discardUploadInternal(baseUrl: String, subidaId: String, token: String) {
         execute(
             Request.Builder().url(buildUrl(baseUrl, listOf("uploads", subidaId))).delete().build(),
@@ -694,6 +703,7 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         )
     }
 
+    /** Compone una URL de la API codificando cada segmento de la ruta. */
     private fun buildUrl(
         baseUrl: String,
         segments: List<String>,
@@ -709,12 +719,14 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         }.build().toString()
     }
 
+    /** Rechaza una dirección base no válida antes de enviar nada. */
     private fun requireValidBaseUrl(baseUrl: String) {
         if (baseUrl.isNotBlank() && !SettingsStore.isValidBaseUrl(baseUrl)) {
             throw ApiException("VALIDATION_ERROR", 0, null, "URL base inválida")
         }
     }
 
+    /** Devuelve el identificador limpio o falla si no sirve como segmento de la ruta. */
     private fun requireValidSegment(raw: String): String {
         val value = raw.trim()
         if (!isValidPathSegment(value)) {
@@ -723,6 +735,7 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         return value
     }
 
+    /** Ejecuta la petición, cancelable, y devuelve su JSON o lanza [ApiException]. */
     private suspend fun execute(
         request: Request,
         requireAuth: Boolean = true,
@@ -780,6 +793,7 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         })
     }
 
+    /** Convierte la respuesta en JSON o en un [ApiException] sin datos sensibles. */
     private fun parseResponse(
         response: Response,
         token: String,
@@ -826,6 +840,7 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         }
     }
 
+    /** Lee el cuerpo sin superar el tamaño máximo permitido para una respuesta JSON. */
     private fun readBoundedBody(response: Response): String {
         val body = response.body ?: return ""
         val declared = body.contentLength()
@@ -839,6 +854,7 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         return source.buffer.readUtf8()
     }
 
+    /** Error común cuando no se puede contactar con el servidor. */
     private fun networkError() = ApiException(
         code = "NETWORK_UNAVAILABLE",
         httpStatus = 0,
@@ -846,6 +862,7 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
         message = "Sin conexión con el servidor"
     )
 
+    /** Subida abierta en el servidor y tamaño de trozo que admite. */
     private data class UploadSession(val subidaId: String, val chunkSize: Int)
 
     companion object {

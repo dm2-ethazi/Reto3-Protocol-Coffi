@@ -120,6 +120,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Procedencia del vídeo: cámara o galería. */
 private enum class VideoSource { RECORD, GALLERY }
 
 /** Busca la actividad que contiene este contexto, aunque esté envuelto por el idioma o el tema. */

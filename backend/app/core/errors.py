@@ -154,6 +154,7 @@ class ScopeRequiredError(AnuarioError):
     status_code = 403
 
     def __init__(self, cliente: str, scope: str) -> None:
+        """Explica qué permiso le falta al cliente."""
         super().__init__(f"El token de {cliente} no tiene el permiso '{scope}' para esta operación")
 
 

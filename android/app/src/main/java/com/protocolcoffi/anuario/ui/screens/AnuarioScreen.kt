@@ -508,6 +508,7 @@ private fun CharacterCard(personaje: Personaje, onSelect: () -> Unit) {
     }
 }
 
+/** Etiqueta pequeña con icono, resaltada cuando está activa. */
 @Composable
 private fun StatusMicroPill(
     icon: ImageVector,

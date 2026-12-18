@@ -608,6 +608,7 @@ private fun DetailHeroCard(
     }
 }
 
+/** Celda con el nombre y el valor de un dato de la ficha. */
 @Composable
 private fun AttributePillCell(
     label: String,
@@ -640,6 +641,7 @@ private fun AttributePillCell(
     }
 }
 
+/** Encabezado con icono de un bloque de la ficha. */
 @Composable
 private fun CardSectionHeader(
     icon: ImageVector,

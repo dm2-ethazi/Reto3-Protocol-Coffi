@@ -42,6 +42,7 @@ class AnuarioApplication : Application() {
         )
     }
 
+    /** Borra en segundo plano las capturas de arranques anteriores y las subidas sin dueño. */
     private fun cleanupOrphanMediaCache() {
         val cacheRoot = cacheDir
         val pendingStore = PendingUploadStore(this)

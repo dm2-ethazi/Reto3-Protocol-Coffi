@@ -244,6 +244,7 @@ namespace Anuario.Ambiente
         }
 
         // Material aditivo compartido por todas las llamas (una sola instancia: se agrupan en el dibujado).
+        /// <summary>Devuelve el material aditivo que comparten todas las llamas.</summary>
         private static Material MaterialAditivo()
         {
             if (matAditivo != null) return matAditivo;
@@ -279,6 +280,7 @@ namespace Anuario.Ambiente
         }
 
         // Lengua de fuego: mas ancha abajo, afilada arriba, bordes suaves.
+        /// <summary>Devuelve la textura con forma de lengua de fuego.</summary>
         private static Texture2D TexLlama()
         {
             if (texLlama != null) return texLlama;

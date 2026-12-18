@@ -321,6 +321,7 @@ namespace Anuario.Interfaz
             return new Rect(r.x, r.y, Mathf.Min(r.width, ancho), r.height);
         }
 
+        /// <summary>Dibuja un botón con el estilo del juego e indica si se ha pulsado.</summary>
         public static bool Boton(Rect r, string texto, bool foco = false, float tamano = 0.026f)
         {
             Texturas();

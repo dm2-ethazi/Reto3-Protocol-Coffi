@@ -65,6 +65,7 @@ class RateLimitMiddleware:
         confiar_relevo: bool = False,
         reloj: Callable[[], float] = time.monotonic,
     ) -> None:
+        """Guarda los límites de peticiones y prepara los contadores."""
         self.app = app
         self._confiar_relevo = confiar_relevo
         self._limite = limite
@@ -76,6 +77,7 @@ class RateLimitMiddleware:
         self._ventanas: dict[str, tuple[float, int]] = {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Aplica las cuotas antes de pasar la petición; `/health` queda fuera."""
         if scope["type"] != "http" or scope["path"] == "/health":
             await self.app(scope, receive, send)
             return
@@ -180,11 +182,13 @@ class BodyLimitMiddleware:
         limite: int = 1_048_576,
         limite_media: int = 16_777_216,
     ) -> None:
+        """Guarda los tamaños máximos del cuerpo."""
         self.app = app
         self._limite = limite
         self._limite_media = limite_media
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Rechaza los cuerpos demasiado grandes antes de que lleguen a la ruta."""
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return

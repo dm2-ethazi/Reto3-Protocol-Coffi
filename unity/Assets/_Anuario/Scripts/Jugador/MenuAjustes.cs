@@ -60,6 +60,7 @@ namespace Anuario.Jugador
         private static readonly Color Oro = EstiloUI.Oro, Texto = EstiloUI.Tinta, Apagado = EstiloUI.Apagado;
 
         // ------------------------------------------------------------------ abrir y cerrar
+        /// <summary>Abre los ajustes y guarda la acción que se ejecuta al cerrarlos.</summary>
         public void Abrir(Action cerrado)
         {
             alCerrar = cerrado;
@@ -140,10 +141,12 @@ namespace Anuario.Jugador
         // ------------------------------------------------------------------ opciones
         private static string[] SiNo => new[] { Idioma.T("Desactivado", "Off"), Idioma.T("Activado", "On") };
 
+        /// <summary>Crea una opción que se elige de una lista de valores.</summary>
         private static Opcion Selector(string nombre, string ayuda, string coste, Func<AjustesJuego.Valores, string[]> valores,
             Func<AjustesJuego.Valores, int> leer, Action<AjustesJuego.Valores, int> escribir, bool grafica = false) =>
             new Opcion { nombre = nombre, ayuda = ayuda, coste = coste, valores = valores, leer = leer, escribir = escribir, grafica = grafica };
 
+        /// <summary>Crea una opción que se ajusta con una barra entre un mínimo y un máximo.</summary>
         private static Opcion Barra(string nombre, string ayuda, string coste, float min, float max, Func<float, string> formato,
             Func<AjustesJuego.Valores, float> leer, Action<AjustesJuego.Valores, float> escribir) =>
             new Opcion { nombre = nombre, ayuda = ayuda, coste = coste, min = min, max = max, formato = formato, leerF = leer, escribirF = escribir };

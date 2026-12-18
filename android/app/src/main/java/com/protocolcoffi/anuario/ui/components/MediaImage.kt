@@ -243,6 +243,7 @@ fun PortraitLightboxDialog(
     }
 }
 
+/** Retrato ampliado que se ajusta al espacio disponible. */
 @Composable
 private fun LightboxPortrait(personaje: Personaje, modifier: Modifier) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
@@ -264,6 +265,7 @@ private fun LightboxPortrait(personaje: Personaje, modifier: Modifier) {
     }
 }
 
+/** Nombre y casa que acompañan al retrato ampliado. */
 @Composable
 private fun LightboxCaption(personaje: Personaje, modifier: Modifier) {
     Column(

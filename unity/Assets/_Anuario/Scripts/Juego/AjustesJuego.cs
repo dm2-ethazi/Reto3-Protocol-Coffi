@@ -126,6 +126,7 @@ namespace Anuario.Juego
         }
 
         // ------------------------------------------------------------------ guardar y cargar
+        /// <summary>Carga los ajustes guardados o usa los iniciales.</summary>
         private static void Cargar()
         {
             string json = PlayerPrefs.GetString(Clave, "");

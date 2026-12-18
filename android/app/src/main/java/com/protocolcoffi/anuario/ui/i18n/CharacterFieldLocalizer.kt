@@ -115,6 +115,7 @@ object CharacterFieldLocalizer {
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 
+    /** Quita tildes, mayúsculas y espacios de los extremos para comparar valores. */
     private fun normalizeToken(raw: String?): String {
         val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return ""
         val decomposed = Normalizer.normalize(trimmed, Normalizer.Form.NFD)

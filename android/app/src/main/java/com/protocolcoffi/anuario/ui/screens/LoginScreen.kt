@@ -301,6 +301,7 @@ fun LoginScreen(
     }
 }
 
+/** Aviso de sesión caducada; indica si se conserva contenido sin enviar. */
 @Composable
 private fun SessionExpiredCard(hasPendingContent: Boolean) {
     Surface(
@@ -355,6 +356,7 @@ private fun SessionExpiredCard(hasPendingContent: Boolean) {
     }
 }
 
+/** Busca la actividad que contiene este contexto, aunque esté envuelto. */
 private tailrec fun Context.findLoginActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findLoginActivity()

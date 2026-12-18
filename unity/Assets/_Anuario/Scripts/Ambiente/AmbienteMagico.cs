@@ -140,6 +140,7 @@ namespace Anuario.Ambiente
         }
 
         // Textura redonda y difusa para que cada mota de polvo sea un punto de luz y no un cuadrado.
+        /// <summary>Crea la textura redonda y difusa de las motas de polvo.</summary>
         private static Texture2D PuntoSuave()
         {
             const int n = 32;

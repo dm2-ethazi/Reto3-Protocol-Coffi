@@ -96,6 +96,7 @@ fun HealthLayersPanel(
     }
 }
 
+/** Etiqueta con el nombre y el estado de una capa de datos. */
 @Composable
 private fun LayerStatusChip(capa: CapaEstado) {
     val ok = capa.estado.equals("ok", ignoreCase = true)

@@ -457,6 +457,7 @@ namespace Anuario.Juego
         }
 
         // ------------------------------------------------------------------ Slytherin: deslumbrada con Lumos
+        /// <summary>Deja caer la llave deslumbrada y permite cogerla.</summary>
         private void Aturdir()
         {
             estado = Estado.Aturdida; tCaida = 0f; luzEncima = 0f;

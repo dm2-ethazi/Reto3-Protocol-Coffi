@@ -264,6 +264,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
     }
 }
 
+/** Título de la cabecera para cada pestaña. */
 @Composable
 private fun tabTitle(tab: TabId): String = stringResource(
     when (tab) {

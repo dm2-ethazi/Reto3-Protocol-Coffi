@@ -224,6 +224,7 @@ fun SettingsLanguageDropdown(
     }
 }
 
+/** Lista desplegable con los idiomas disponibles. */
 @Composable
 private fun LanguageOptionsMenu(
     expanded: Boolean,

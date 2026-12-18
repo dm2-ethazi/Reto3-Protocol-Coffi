@@ -125,6 +125,7 @@ namespace Anuario.Interaccion
         }
 
         // colores de las casas (los mismos del indicador de emblemas) para el sello de lacre
+        /// <summary>Devuelve el color de la casa para el sello de lacre.</summary>
         private static Color ColorCasa(string casa)
         {
             switch (TextoFicha.Limpiar(casa).ToLowerInvariant())

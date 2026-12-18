@@ -116,6 +116,7 @@ namespace Anuario.Ambiente
         }
 
         // ------------------------------------------------------------------ malla
+        /// <summary>Crea la malla de la cortina.</summary>
         private void Crear()
         {
             if (malla == null)

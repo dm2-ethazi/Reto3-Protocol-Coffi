@@ -236,6 +236,7 @@ namespace Anuario.Interaccion
         }
 
         // ------------------------------------------------------------------ lo que dice (cambia con la partida)
+        /// <summary>Devuelve el nombre recibido de la API o, si falta, el de repuesto.</summary>
         private string Nombre()
         {
             var p = Anuario.Api.ClienteApi.EnMemoria(slug);

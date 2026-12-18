@@ -65,6 +65,7 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
     /** Abre la pantalla de ajustes. */
     fun openSettings() = open(AppDestination.Settings)
 
+    /** Abre un destino; si ya estaba en la pila, vuelve a él. */
     private fun open(destination: AppDestination) {
         if (destination == current) return
         val existingIndex = backStack.indexOf(destination)
@@ -94,6 +95,7 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
     fun encode(): String =
         (backStack + current).joinToString("#") { it.encodeDestination() }
 
+    /** Convierte el destino en texto para guardarlo. */
     private fun AppDestination.encodeDestination(): String = when (this) {
         is AppDestination.Tab -> "tab:${tab.name}"
         is AppDestination.Detail -> "detail:${escapeSegment(slug)}"
@@ -104,12 +106,15 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
     companion object {
         internal const val MAX_BACKSTACK = 32
 
+        /** Protege los caracteres que separan los destinos guardados. */
         private fun escapeSegment(value: String): String =
             value.replace("%", "%25").replace("#", "%23")
 
+        /** Recupera el texto original de un segmento protegido. */
         private fun unescapeSegment(value: String): String =
             value.replace("%23", "#").replace("%25", "%")
 
+        /** Reconstruye un destino guardado; devuelve `null` si no es válido. */
         private fun decodeDestination(raw: String): AppDestination? = when {
             raw.startsWith("detail:") -> {
                 val slug = unescapeSegment(raw.removePrefix("detail:"))

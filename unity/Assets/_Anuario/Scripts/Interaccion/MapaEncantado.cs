@@ -35,6 +35,7 @@ namespace Anuario.Interaccion
         protected override Vector3 PosicionCamara => centro + frente * Mathf.Clamp(tam * 1.6f, 1.1f, 2.4f);
 
         // ------------------------------------------------------------------ se pone solo en el marco de la galería
+        /// <summary>Coloca el mapa al arrancar y cada vez que se carga una escena.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AlCargar()
         {
@@ -104,6 +105,7 @@ namespace Anuario.Interaccion
         protected override void AlAvanzar(float v) => k = v;
 
         // ------------------------------------------------------------------ plano de la mazmorra
+        /// <summary>Devuelve el módulo de la mazmorra al que pertenece un objeto.</summary>
         private static string ModuloDe(Transform t)
         {
             for (var p = t; p != null; p = p.parent)
@@ -195,6 +197,7 @@ namespace Anuario.Interaccion
         private Vector2 APantalla(Vector3 p) =>
             new Vector2(zona.x + (p.x - mundo.x) / mundo.width * zona.width, zona.yMax - (p.z - mundo.y) / mundo.height * zona.height);
 
+        /// <summary>Dibuja un punto en el mapa, con un texto opcional.</summary>
         private void Punto(Vector3 p, Color c, float tamano, string texto = null)
         {
             var s = APantalla(p);

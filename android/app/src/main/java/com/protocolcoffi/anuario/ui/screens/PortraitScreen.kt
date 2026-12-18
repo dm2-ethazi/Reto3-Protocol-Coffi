@@ -130,7 +130,9 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
 
+/** Foto de origen, con su nombre y su procedencia. */
 private data class PortraitSource(val file: File, val name: String, val origin: String)
+/** Ampliación y desplazamiento del recorte. */
 private data class CropTransform(val zoom: Float, val panX: Float, val panY: Float)
 
 /**

@@ -457,6 +457,7 @@ class Normalizador:
     """Recurso `character` de PotterDB (JSON:API) → `FichaFuente` de PostgreSQL."""
 
     def __init__(self) -> None:
+        """Prepara el registro de slugs usados en esta pasada."""
         #: Slugs ya emitidos en esta pasada, para que no choquen entre sí.
         self._slugs: dict[str, str] = {}
 

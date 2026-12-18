@@ -52,6 +52,7 @@ namespace Anuario.Juego
 
         // AfterSceneLoad solo se llama al arrancar el juego: al recargar la sala (Nueva partida, Jugar otra vez) se
         // vuelve a montar el menú o la intro desde aquí
+        /// <summary>Escucha la carga de escenas desde el arranque del juego.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void EscucharCargas()
         {
