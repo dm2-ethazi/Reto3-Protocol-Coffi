@@ -41,24 +41,33 @@ y no se borran con eso.
 
 ## API del anuario (retratos)
 
-Los retratos piden nombre, foto y ficha de cada alumno a la API. La dirección y el token se buscan en este orden:
+Los retratos piden nombre, foto y ficha de cada alumno a la API. La dirección y el token van
+**cifrados dentro del juego**: no se enseñan, no salen en el registro y no se pueden cambiar.
 
-1. Lo que se haya puesto en el juego en *Ajustes* (tiene prioridad).
-2. Un fichero `api.local.json` junto al `.exe` (o en la carpeta `unity/` en el editor), para cambiarlo sin recompilar.
-3. `Resources/ApiAnuario.json`, que va dentro de la build.
+Para jugar en el editor o generar el juego, crea `unity/api.local.json` (no se sube a Git):
 
-Formato: `{"url": "https://...", "token": "..."}`. **Sin conexión el juego funciona igual**: usa los retratos que
-guardó la última vez o un lienzo de repuesto. *Ajustes* tiene un botón para probar la conexión.
+```json
+{"url": "https://direccion-de-la-api", "token": "token-de-unity"}
+```
+
+También valen las variables `ANUARIO_API_URL` y `ANUARIO_API_TOKEN`. Al pulsar Play o *Build* el editor lo cifra en
+`Resources/ApiSellada.bytes` (`Editor/SelladorApi.cs`); sin conexión válida, la build se detiene.
+
+El cifrado evita leer el token abriendo los archivos, pero el juego necesita descifrarlo, así que alguien con
+conocimientos podría llegar a él. Por eso el token de Unity **solo permite leer**. Si hay sospecha, cámbialo en
+`API_TOKENS` del servidor y genera el juego otra vez.
+
+**Sin conexión el juego funciona igual**: usa los retratos que guardó la última vez o un lienzo de repuesto.
 
 ## Tests
 
 *Window > General > Test Runner > EditMode > Run All*. Están en `Assets/_Anuario/Tests/EditMode` (limpieza de los
-textos que llegan de la API).
+textos que llegan de la API y cifrado de la conexión).
 
 ## Hacer una build
 
 *File > Build Profiles*, plataforma **Windows**, comprueba que `Sala.unity` está en la lista de escenas y pulsa
-*Build*. Si quieres otra API sin recompilar, deja un `api.local.json` junto al `.exe`.
+*Build*. La primera vez tarda bastante por los shaders.
 
 ## Dónde está cada cosa (`Assets/_Anuario`)
 
@@ -70,7 +79,7 @@ textos que llegan de la API).
 | `Scripts/` | El código, por tema (ver abajo). |
 | `Editor/` | Menú **Anuario** del editor. |
 | `Modelos/`, `Texturas/`, `Materiales/`, `Audio/`, `Shaders/` | Recursos (ver [Recursos y créditos](#recursos-y-créditos)). |
-| `Resources/` | Lo que se carga por nombre: controles (`Anuario.inputactions`), API (`ApiAnuario.json`), fuentes, sonidos e iconos de la interfaz. |
+| `Resources/` | Lo que se carga por nombre: controles (`Anuario.inputactions`), conexión cifrada (`ApiSellada.bytes`, generada), fuentes, sonidos e iconos de la interfaz. |
 | `Datos/` | `IndiceAnuario.asset`: el índice del anuario del atril. |
 
 ### Scripts
