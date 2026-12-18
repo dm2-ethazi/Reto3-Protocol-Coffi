@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class UsuariosProtegidoTest {
 
     private static final List<String> ACCIONES = List.of(
-            "#passwordButton", "#roleButton", "#stateButton", "#tokenButton", "#deleteButton");
+            "#passwordButton", "#roleButton", "#stateButton", "#sessionsButton", "#deleteButton");
 
     @TempDir
     Path tempDir;

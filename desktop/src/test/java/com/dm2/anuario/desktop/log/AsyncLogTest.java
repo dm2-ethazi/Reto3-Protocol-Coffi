@@ -37,8 +37,8 @@ final class AsyncLogTest {
 
     @Test
     void asyncRegistraExcepcionesNoControladasYSaltaLasYaRegistradasPorApiClient() throws Exception {
-        AppConfig config = new AppConfig(tempDir.resolve("config.properties"));
-        config.baseUrl("http://127.0.0.1:1/api/v1");
+        AppConfig config = new AppConfig(tempDir.resolve("config.properties"), "http://127.0.0.1:1/api/v1");
+
         RegistroCliente registro = RegistroCliente.instalar(config);
 
         CountDownLatch latch = new CountDownLatch(2);

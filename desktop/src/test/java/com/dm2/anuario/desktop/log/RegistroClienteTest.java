@@ -53,8 +53,8 @@ final class RegistroClienteTest {
     }
 
     @Test
-    void arranqueRegistraInfoConJsonValidoYSoloHost() throws IOException {
-        config.baseUrl("https://usuario:clave@hogwarts.example.org:8443/api/v1?token=secreto");
+    void arranqueRegistraInfoConJsonValidoYSinHost() throws IOException {
+        config = new AppConfig(config.file(), "https://usuario:clave@hogwarts.example.org:8443/api/v1?token=secreto");
         config.language("fr");
 
         RegistroCliente registro = RegistroCliente.instalar(config);
@@ -73,7 +73,7 @@ final class RegistroClienteTest {
         assertEquals("INFO", arranque.get("level").asText());
         assertEquals(RegistroCliente.LOGGER_NAME, arranque.get("logger").asText());
         String msg = arranque.get("msg").asText();
-        assertTrue(msg.contains("hogwarts.example.org"));
+        assertFalse(msg.contains("hogwarts.example.org"));
         assertTrue(msg.contains("idioma=fr"));
         assertFalse(msg.contains("usuario"));
         assertFalse(msg.contains("clave"));
@@ -95,7 +95,7 @@ final class RegistroClienteTest {
         server.start();
 
         int port = server.getAddress().getPort();
-        config.baseUrl("http://127.0.0.1:" + port + "/api/v1");
+        config = new AppConfig(config.file(), "http://127.0.0.1:" + port + "/api/v1");
         RegistroCliente registro = RegistroCliente.instalar(config);
         ApiClient client = new ApiClient(config);
 
@@ -160,7 +160,7 @@ final class RegistroClienteTest {
         server.start();
 
         int port = server.getAddress().getPort();
-        config.baseUrl("http://127.0.0.1:" + port + "/api/v1");
+        config = new AppConfig(config.file(), "http://127.0.0.1:" + port + "/api/v1");
         RegistroCliente registro = RegistroCliente.instalar(config);
         ApiClient client = new ApiClient(config);
 
