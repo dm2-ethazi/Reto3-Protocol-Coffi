@@ -9,29 +9,60 @@ las secciones siguientes.
 ```bash
 cd backend
 uv sync --locked
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
 ```
 
 Copia `.env.example` a `.env` en la raíz del repositorio y cambia los tokens. La API
 lee `.env` desde `backend/` o desde la raíz; `.env` está ignorado por Git.
 
-## Usuarios opcionales (`API_USERS`)
+## Acceso y actualización desde la migración 015
 
-El contrato §2.4 deja fuera las cuentas con registro y contraseña: `API_TOKENS` sigue
-siendo la vía principal. Para quien pida login, `API_USERS` permite un usuario con
-contraseña y su propio token:
+1. Guarda una copia de la base y detén la API con `docker compose stop api`. Conserva
+   los volúmenes y las credenciales de PostgreSQL existentes. Reserva el nombre
+   `coffi_api` para el servicio, sin reutilizar una cuenta existente.
+2. En el `.env` de la raíz, añade `API_DB_PASSWORD` con un valor hexadecimal aleatorio
+   de 32 bytes distinto de `POSTGRES_PASSWORD`. Esta última clave queda en PostgreSQL y el
+   migrador. Revisa `API_SCOPES` porque los clientes omitidos se quedan en lectura.
+   Elimina la variable obsoleta `API_USERS`. Se ignora si aún existe.
+3. En instalaciones nuevas configura `ADMIN_INICIAL_PASSWORD` (mínimo 12 caracteres)
+   o la cuenta protegida. Ejecuta `docker compose up -d --build` en la raíz.
+   El migrador ejecuta `sql/016_permisos.sh`, aplica las migraciones, retira los tokens
+   de usuario anteriores y crea o actualiza el rol de la API. Se conservan las cuentas,
+   sus hashes y los datos. No ejecutes una versión antigua de la API con el esquema nuevo.
+4. Si el log avisa de la clave inicial retirada, ejecuta
+   `docker compose exec api python -m app.cli.usuarios --cambiar admin`. El comando pide
+   la nueva contraseña dos veces sin eco. La clave heredada queda bloqueada incluso
+   antes del cambio. Para crear otra cuenta usa `--crear nombre --rol basico`.
+5. Verifica el acceso y vuelve a iniciar sesión en cada cliente. Puedes retirar
+   `ADMIN_INICIAL_PASSWORD` una vez creada la cuenta. Cambiar esa variable no modifica
+   cuentas existentes.
 
-```bash
-cd backend
-uv run python -m app.cli.usuarios --usuario jairo
-# pega el JSON en API_USERS del .env
-```
+El script de permisos se ejecuta en cada arranque del migrador. Concede lectura del
+catálogo, operaciones de datos en las tablas de aplicación y uso de secuencias.
+Retira `CREATE` de `PUBLIC` en el esquema `public` de esta base dedicada. El rol de
+servicio no administra el esquema ni las migraciones. Fuera de Compose, ejecuta el
+script con `DATABASE_URL` del migrador y `API_DB_PASSWORD`, y usa en la API una
+`DATABASE_URL` de `coffi_api` con esa misma clave.
 
-`POST /api/v1/auth/token` recibe `{"usuario": "jairo", "password": "…"}` y devuelve
-`{token, cliente, scopes}`. La contraseña se guarda como hash PBKDF2-SHA256 y nunca se
-escribe en el log. Si `API_USERS` está vacío, la ruta responde 401 y todo sigue
-funcionando con `API_TOKENS`. El hash lleva `$`: si el `.env` lo lee Docker Compose,
-pon el JSON entre comillas simples (`API_USERS='{…}'`) para que no se interpole.
+### Sesiones y permisos
+
+`POST /api/v1/auth/token` admite `usuario`, `password` y el booleano opcional
+`recordar`. Devuelve `token`, `cliente`, `scopes`, `rol` y `caduca_en`. Usa el token
+como Bearer. Cada inicio crea una sesión distinta de 12 horas (`SESION_HORAS`) o
+30 días con `recordar=true` (`SESION_RECORDAR_DIAS`). PostgreSQL conserva el SHA-256
+del token. Las sesiones caducadas se rechazan en cada petición y se purgan al arrancar
+y al iniciar sesión. Tras un 401 `UNAUTHORIZED`, vuelve a pedir credenciales.
+
+`POST /api/v1/auth/logout` cierra la sesión actual. El rol administrador puede cerrar
+todas las de una cuenta con `DELETE /api/v1/auth/users/{usuario}/sessions`. Ambos
+devuelven 204. Cambiar contraseña, rol o estado también revoca todas las sesiones.
+El alta de una cuenta devuelve solo sus datos públicos. Todas las rutas de copias,
+incluidas las consultas y descargas, requieren permiso `admin`.
+
+`API_TOKENS` identifica clientes fijos. Unity solo lee personajes y sus medios.
+No hay una sala pública. La documentación local se oculta con 404 ante cabeceras
+de reenvío, salvo con `API_DOCS_PUBLICAS=true`. Mantén la escucha en la interfaz local
+y asegúrate de que el relevo añade esas cabeceras.
 
 ## Defensas contra el abuso (`§6.1`)
 
@@ -46,13 +77,19 @@ Dos middlewares en `app/core/defensas.py` cortan el abuso antes de llegar a la l
 | Cuerpo en rutas JSON | 1 MB | `413 PAYLOAD_TOO_LARGE` | `API_MAX_BODY_BYTES` |
 | Cuerpo en rutas de medios | 16 MB | `413 PAYLOAD_TOO_LARGE` | `API_MAX_BODY_MEDIA_BYTES` |
 
-El contador va por cliente autenticado (hash del token) o por IP si no hay token, así que
-un cliente no gasta la cuota de otro. El cliente con token tiene más cuota porque el móvil
-pide un retrato por personaje: 25 por página y varias páginas por minuto. `/health` no gasta cuota, para que el sondeo del
-contenedor no bloquee la API. El cuerpo se comprueba por `Content-Length` y también
-al contar los bytes recibidos, así que un cliente con `chunked` tampoco cuela un cuerpo
-grande. El mapa de contadores está acotado: las ventanas caducadas se purgan y, por
-encima de 20 000 clientes distintos, se vacía.
+Cada Bearer consume cuota por huella y por dirección de conexión, incluso si es
+inválido. El acceso con contraseña tiene su propia cuota por dirección. Uvicorn se
+inicia con `--no-proxy-headers` para impedir que `X-Forwarded-For` suplante al cliente.
+Una misma dirección admite diez veces la cuota de un cliente, porque un aula comparte IP.
+
+Por el relevo todas las conexiones llegan desde el equipo local. Para limitar a cada
+visitante por separado, despliega el Worker de `relay/` y después pon
+`API_CONFIAR_RELEVO=true`. El orden importa: un Worker anterior no descarta la cabecera
+`X-Coffi-IP` y permitiría falsearla. Sin activarlo, quienes entran por el relevo
+comparten cuota. Cuando se alcanzan
+20 000 claves activas se rechazan claves nuevas hasta que se liberen ventanas.
+`/health` queda fuera de las cuotas. Los límites de tamaño también se aplican por
+trozos. Se rechazan los cuerpos JSON con más de 64 niveles.
 
 La cuota es por proceso. El despliegue actual arranca un solo uvicorn, así que la cuota
 es la del servicio; con varios workers habría una cuota por worker.
@@ -61,8 +98,8 @@ es la del servicio; con varios workers habría una cuota por worker.
 
 | Método | Ruta | Token | Respuesta |
 |---|---|---|---|
-| GET | `/health` | No | `{estado, version, capas}`; `xml` consulta BaseX de verdad |
-| POST | `/api/v1/auth/token` | No | Canjea usuario y contraseña de `API_USERS` por su token; vacío = solo `API_TOKENS` |
+| GET | `/health` | No | `{estado, version, capas}`; la versión va vacía y no se publica el motivo de un fallo |
+| POST | `/api/v1/auth/token` | No | Inicia una sesión con caducidad |
 | GET | `/api/v1/characters/{slug}/trace` | Sí | Presencia y checksum por capa |
 | GET | `/api/v1/exports/csv/characters` | Sí | CSV de 23 columnas en streaming ([#9](#csv-de-personajes-9)) |
 | POST | `/api/v1/imports/csv?modo=merge` | Sí | `202 {import_id, altas, actualizaciones, …}`: importa el CSV |
@@ -91,7 +128,8 @@ es la del servicio; con varios workers habría una cuota por worker.
 | POST | `/api/v1/auth/token` | Canjea usuario y contraseña por token, rol y scopes |
 | GET/POST | `/api/v1/auth/users` | Lista o crea usuarios (permiso `admin`) |
 | PATCH/DELETE | `/api/v1/auth/users/{usuario}` | Cambia contraseña, rol o estado; borra la cuenta (permiso `admin`) |
-| POST | `/api/v1/auth/users/{usuario}/token` | Rota el token fijo del usuario |
+| POST | `/api/v1/auth/logout` | Cierra la sesión actual |
+| DELETE | `/api/v1/auth/users/{usuario}/sessions` | Revoca todas las sesiones (admin) |
 
 ### Medios, subidas y capas
 
@@ -113,6 +151,15 @@ curl -H "Authorization: Bearer <token>" \
 ```
 
 ## CSV de personajes (#9)
+
+Para evitar fórmulas en hojas de cálculo, la exportación antepone un apóstrofo
+a textos que empiezan por `=`, `+`, `-` o `@`, incluso tras espacios, y a tabuladores
+o saltos de línea iniciales. También protege un apóstrofo inicial y el texto literal
+`\N`. La importación retira exactamente un prefijo cuando el resto cumple esa regla.
+Así el viaje de ida y vuelta conserva los valores del anuario, incluido un apóstrofo
+original. Los productores externos deben aplicar el mismo escape. Siguen vigentes
+las reglas de normalización de cada campo. Importa las columnas como texto si usas
+una hoja de cálculo y evita volver a guardar el CSV desde ella.
 
 Contrato §4.3 · issue #9. Código: `app/models/csv.py`, `app/services/csv.py`,
 `app/repositories/postgres.py` (bloque «CSV de personajes») y las rutas
@@ -552,8 +599,11 @@ discrepan, manda la base y el snapshot se regenera.
 |---|---|---|
 | `manifest.json` | 0 · manifiesto | Generado al cerrar: id, fecha, versión de la API, fuentes, tablas, nº de entradas, `incluye_medios` y `sha256_conjunto` |
 | `csv/<tabla>.csv` | 1 · CSV | `COPY <tabla> TO STDOUT` de `casa`, `importacion`, `personaje` y `medio` (UTF-8, cabecera, RFC 4180, `\N` para NULL) |
-| `xml/<casa>/<slug>.xml` | 2 · XML | Documentos de la colección `anuario` de BaseX (llega con #12) |
+| `xml/<casa>/<slug>.xml` | 2 · XML | Documentos de la colección `anuario` de BaseX |
 | `media/<…>` | 3 · medio | Ficheros de `data/media`; se omiten con `incluir_medios: false` |
+
+Las cuentas, sus credenciales y las sesiones se gestionan por instalación. Su exclusión evita
+transportar hashes de contraseña y trasladar permisos o reactivar sesiones al recuperar datos.
 
 El CSV por tabla es el formato que acepta `COPY … FROM`, así que restaurar en una base limpia no
 necesita conversión. No es el CSV de 23 columnas de `/exports/csv` (#9), que es para personas.
@@ -628,23 +678,51 @@ dañada nunca devuelve datos parciales. El error nombra la entrada (`La entrada
 3. Cada ruta se resuelve y se confina a ese directorio; se rechazan rutas absolutas, `..`,
    barras invertidas y cualquier enlace simbólico en el camino o en `data/restored`.
 
-La carga de los CSV restaurados en una base limpia (`COPY … FROM` en el orden del manifiesto) y la
-comparación de `row_hash` quedan para la integración con las migraciones.
+### Carga en una instalación vacía
+
+Con Compose usa el servicio `mantenimiento`. Entra con la cuenta propietaria de la base,
+porque la de la API no puede ajustar las secuencias, y no arranca con los demás servicios:
+
+```bash
+docker compose run --rm mantenimiento python -m app.cli.cargar_snapshot <id>
+docker compose run --rm mantenimiento python -m app.cli.cargar_snapshot <id> --aplicar
+```
+
+Sin Compose, ejecuta el CLI desde `backend/` con PostgreSQL migrado, BaseX, `DATA_DIR` y
+una `DATABASE_URL` de la cuenta propietaria.
+Mantén la instancia en mantenimiento durante la carga para impedir escrituras en las capas.
+
+```bash
+python -m app.cli.cargar_snapshot 20261127T080000Z-abcdef
+python -m app.cli.cargar_snapshot /ruta/copia.anr --aplicar
+```
+
+Por defecto el comando verifica el fichero y devuelve su resumen. Con `--aplicar`, exige que
+no haya personajes, documentos XML ni medios. Carga las tablas en el orden del manifiesto con
+COPY y cabecera exacta, sustituye las casas sembradas y ajusta las secuencias en la misma
+transacción. Contrasta dentro de PostgreSQL todas las filas cargadas con las del CSV, incluida
+la columna `row_hash`, sin depender del orden físico ni de la zona horaria. Este campo conserva la huella histórica de los campos de
+fuente y sigue identificando la última importación aunque haya ediciones locales. Los valores
+originales sobrescritos por esas ediciones no se pueden reconstruir desde ANR1 v2.
+
+BaseX valida los XML al guardarlos. Los medios se escriben en las rutas del almacén y sus
+bytes se comparan con el SHA-256 del índice. Un fallo revierte PostgreSQL y elimina los
+ficheros y documentos de la carga. Si se exportó con `incluir_medios: false`, la copia
+contiene los metadatos de medios y la recuperación de sus ficheros requiere otra fuente.
 
 ### API
 
+Todas las rutas de copias requieren permiso de administración.
+
 | Método | Ruta | Respuesta |
 |---|---|---|
-| POST | `/api/v1/snapshots` | `202 {snapshot_id, modo}`; `modo` = `export` o `restore` |
+| POST | `/api/v1/snapshots` | `202 {snapshot_id, modo}` para `export`, `verify` o `restore` |
+| GET | `/api/v1/snapshots` | `{items: [...]}` de más nueva a más antigua |
+| GET | `/api/v1/snapshots/{id}?modo=export\|verify\|restore` | Estado `en_curso`, `ok` o `error` |
+| GET | `/api/v1/snapshots/{id}/file` | Descarga por bloques con `application/octet-stream` y `Content-Length` |
 
-```bash
-curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"modo": "export", "incluir_medios": false}' http://127.0.0.1:8000/api/v1/snapshots
-```
-
-El resultado queda en el log (`anr1_exportado`, `anr1_restaurado`, `anr1_fallo`) y en
-`data/anr1/<id>.<modo>.json` (estado, cliente, fechas, resumen o código de error). El fichero
-`.anr` nunca se sirve por la API pública.
+`verify` y `restore` requieren `snapshot_id`. El estado queda en
+`data/anr1/<id>.<modo>.json` con el cliente, las fechas, el resumen o el código de error.
 
 `GET /characters/{slug}/trace` usa el último snapshot para la capa `anr1`: presente si contiene el
 XML o algún medio del personaje, con el sha256 del XML como checksum.
@@ -655,11 +733,12 @@ XML o algún medio del personaje, con el sha256 del XML como checksum.
 |---|---|---|
 | `BINARY_CORRUPTED` | 422 | Cabecera, índice o entrada que no cuadran; versión desconocida; snapshot truncado |
 | `SNAPSHOT_NOT_FOUND` | 404 | Id con formato inválido o snapshot inexistente |
-| `SNAPSHOT_IN_PROGRESS` | 409 | Ya hay un export o restore en curso |
+| `SNAPSHOT_IN_PROGRESS` | 409 | Ya hay una operación de copia en curso |
 
 ### Pruebas
 
-`tests/test_anr1_formato.py`, `test_snapshots.py` y `test_snapshots_api.py`:
+`tests/test_anr1_formato.py`, `test_snapshots.py`, `test_snapshots_api.py` y
+`test_cargar_snapshot.py`:
 
 - T-03: 100 entradas de ida y vuelta, bytes idénticos y acceso directo a la última por el índice.
 - T-04: un byte alterado da `BINARY_CORRUPTED` con el nombre de la entrada y las demás se siguen
@@ -685,31 +764,26 @@ POSTGRES_TEST_URL=postgresql://anuario:clave@127.0.0.1:5432/anuario uv run pytes
 
 ## Usuarios y contraseñas (app Java de escritorio)
 
-La tabla `usuario` (migración 013) guarda cuentas con contraseña PBKDF2, token fijo y rol
-`admin` o `basico`. El primer arranque sin usuarios crea `admin` / `admln` (cámbiala en
-cuanto puedas). `POST /api/v1/auth/token` devuelve token, rol y scopes; `/api/v1/auth/users`
-(permiso admin) lista, crea, cambia contraseña o rol, activa/desactiva, rota el token y
-borra cuentas. `basico` lee y edita personajes y medios, sin gestión de usuarios ni
-importaciones, snapshots o persistencia. `API_TOKENS` y `API_USERS` siguen funcionando para
-Android, Unity y configuraciones antiguas.
+Las cuentas usan PBKDF2-SHA256. Con la tabla vacía y sin clave inicial ni cuenta
+protegida configurada, la API avisa y arranca sin crear cuentas. El rol `basico`
+lee y edita fichas y medios. El rol `admin` también gestiona cuentas, importaciones,
+persistencia y copias.
 
 ### Administrador protegido
 
 `ADMIN_PROTEGIDO_USUARIO` (por defecto `director`) y `ADMIN_PROTEGIDO_PASSWORD` (mínimo 12
-caracteres) definen una cuenta que nadie puede quitar. Es independiente de `admin` /
-`admln`, cuya clave es pública. En cada arranque, tras crear el `admin` inicial si la tabla
-está vacía, la API crea o repara la cuenta: existe, rol `admin`, activa, `protegido` y con
-esa contraseña. Es idempotente: si la contraseña ya coincide no recalcula el hash y el
-token se conserva. Varios procesos arrancando a la vez se turnan con un cerrojo consultivo.
+caracteres) definen una cuenta que el arranque crea o repara. Si ya está activa,
+tiene rol administrador y la contraseña coincide, sus sesiones se conservan.
+Varios procesos arrancando a la vez se turnan con un cerrojo consultivo.
 
 - Sin contraseña no se crea y se avisa en el log (`admin_protegido_sin_password`); con una
   contraseña de menos de 12 caracteres la API no arranca (el error no muestra el valor).
-- Si ya existía una cuenta normal con ese nombre no se convierte en silencio: se rota su
-  token, se pone la contraseña del `.env` y queda en el log
+- Si ya existía una cuenta normal con ese nombre no se convierte en silencio: se revocan sus
+  sesiones, se pone la contraseña del `.env` y queda en el log
   (`admin_protegido_cuenta_existente_adoptada`).
 - Si cambias el nombre en el `.env`, la anterior deja de estar protegida y se desactiva.
 - Para cambiar la contraseña, edita el `.env` y reinicia la API.
-- `PATCH`, `POST /auth/users/{usuario}/token` y `DELETE` sobre ella responden
+- `PATCH` y `DELETE` sobre ella responden
   `403 USER_PROTECTED`, también si los pide la propia cuenta. `GET /auth/users` y los
   modelos de usuario incluyen `protegido`; `POST /auth/users` no admite ese campo (400).
 - La migración `015` lo refuerza en PostgreSQL: un trigger rechaza UPDATE, DELETE, TRUNCATE
@@ -718,7 +792,7 @@ token se conserva. Varios procesos arrancando a la vez se turnan con un cerrojo 
 
 | Código | HTTP | Cuándo |
 |---|---|---|
-| `USER_PROTECTED` | 403 | `PATCH`, rotar token o `DELETE` sobre la cuenta protegida, también si la pide ella misma |
+| `USER_PROTECTED` | 403 | `PATCH` o `DELETE` sobre la cuenta protegida, también si la pide ella misma |
 
 El anuario solo importa alumnado y profesorado: el importador asigna el rol con
 `clasificar_rol` y descarta el resto. Las varitas se guardan como texto en `varitas`
@@ -734,4 +808,4 @@ aplica esa limpieza a los datos existentes y crea cuentas `python -m app.cli.usu
 | `python -m app.cli.narrativa ../data/raw/potterdb` | Carga páginas JSON:API guardadas en BaseX |
 | `python -m app.cli.persistencia --verify\|--reconcile\|--rebuild` | Revisa o repara la consistencia entre capas |
 | `python -m app.cli.purga` | Aplica la limpieza de rol, varitas y fechas a los datos existentes |
-| `python -m app.cli.usuarios --usuario <nombre>` | Genera la entrada de `API_USERS` o crea cuentas en la tabla `usuario` |
+| `python -m app.cli.usuarios --cambiar <nombre>` | Cambia la contraseña y revoca las sesiones |

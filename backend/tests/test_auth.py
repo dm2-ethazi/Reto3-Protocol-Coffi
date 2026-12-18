@@ -1,3 +1,5 @@
+"""Pruebas de autenticación y permisos."""
+
 from fastapi.testclient import TestClient
 
 from app.core.security import Scope, hash_password, scope_requerido, verificar_password
@@ -35,12 +37,10 @@ def test_trace_accepts_valid_token(client: TestClient, auth_headers: dict[str, s
 
 
 def test_unity_lee(client: TestClient) -> None:
-    """El token de Unity conserva la lectura."""
-
-    response = client.get("/api/v1/characters/harry-potter/trace", headers=UNITY)
-
-    assert response.status_code == 404
-    assert response.json()["code"] == "CHARACTER_NOT_FOUND"
+    """Solo las fichas y los medios llegan hasta la dependencia de datos."""
+    for ruta in ("characters", "characters/harry-potter", "characters/harry-potter/media/video"):
+        assert client.get("/api/v1/" + ruta, headers=UNITY).status_code == 409
+    assert client.get("/api/v1/characters/harry-potter/trace", headers=UNITY).status_code == 403
 
 
 def test_unity_no_escribe(client: TestClient) -> None:
@@ -68,7 +68,7 @@ def test_unity_no_administra(client: TestClient) -> None:
 
 
 def test_desktop_sigue_escribiendo(client: TestClient, auth_headers: dict[str, str]) -> None:
-    """Sin API_SCOPES para 'desktop' conserva todos los permisos: no es 403."""
+    """Con permisos explícitos para desktop puede escribir: no es 403."""
 
     response = client.delete(
         "/api/v1/sources/binary/characters/harry-potter?tipo=video",
@@ -78,17 +78,9 @@ def test_desktop_sigue_escribiendo(client: TestClient, auth_headers: dict[str, s
     assert response.status_code != 403
 
 
-def test_login_devuelve_el_token_y_los_scopes(client: TestClient) -> None:
-    respuesta = client.post("/api/v1/auth/token", json=CREDENCIALES)
-
-    assert respuesta.status_code == 200
-    assert respuesta.json() == {
-        "token": "test-jairo",
-        "cliente": "jairo",
-        "scopes": ["read"],
-        "rol": "basico",
-    }
-    assert "secreto" not in respuesta.text
+def test_login_sin_base_no_canjea_token_fijo(client: TestClient) -> None:
+    """No hay cuentas de entorno."""
+    assert client.post("/api/v1/auth/token", json=CREDENCIALES).status_code == 401
 
 
 def test_login_con_password_incorrecta(client: TestClient) -> None:
@@ -111,34 +103,21 @@ def test_login_con_usuario_desconocido(client: TestClient) -> None:
     assert respuesta.json()["code"] == "UNAUTHORIZED"
 
 
-def test_token_de_usuario_lee(client: TestClient) -> None:
-    """El token emitido vale como Bearer en las rutas de negocio."""
-
-    respuesta = client.get("/api/v1/characters/harry-potter/trace", headers=JAIRO)
-
-    assert respuesta.status_code == 404
-    assert respuesta.json()["code"] == "CHARACTER_NOT_FOUND"
-
-
-def test_token_de_usuario_respeta_sus_scopes(client: TestClient) -> None:
-    respuesta = client.delete(
-        "/api/v1/sources/binary/characters/harry-potter?tipo=video",
-        headers=JAIRO,
-    )
-
-    assert respuesta.status_code == 403
-    assert respuesta.json()["code"] == "FORBIDDEN"
+def test_token_retirado(client: TestClient) -> None:
+    """Los tokens antiguos ya no sirven para leer ni escribir."""
+    for metodo in ("GET", "DELETE"):
+        assert (
+            client.request(metodo, "/api/v1/characters/harry-potter", headers=JAIRO).status_code
+            == 401
+        )
 
 
-def test_api_users_acepta_el_json_del_entorno() -> None:
+def test_api_users_ignorado(monkeypatch) -> None:
+    """La variable antigua no se analiza ni impide arrancar."""
     from app.core.config import Settings
 
-    settings = Settings(
-        api_tokens={},
-        api_users='{"jairo": {"password_hash": "x", "token": "t", "scopes": ["read"]}}',
-    )
-
-    assert settings.api_users["jairo"].scopes == ["read"]
+    monkeypatch.setenv("API_USERS", "obsoleto")
+    assert not hasattr(Settings(), "api_users")
 
 
 def test_hash_y_verificacion_de_password() -> None:

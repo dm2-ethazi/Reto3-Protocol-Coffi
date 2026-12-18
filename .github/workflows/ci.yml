@@ -80,10 +80,27 @@ jobs:
         if: steps.exists.outputs.ok == 'true'
         working-directory: backend
         run: uv run mypy .
+      # Sin esto, las pruebas de medios y de las dos bases se saltan en silencio.
+      - name: FFmpeg, PostgreSQL y BaseX
+        if: steps.exists.outputs.ok == 'true'
+        env:
+          CLAVE: solo-para-el-ci
+          PGPASSWORD: solo-para-el-ci
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          docker build -q -t anuario-basex docker/basex
+          docker run -d -e POSTGRES_PASSWORD="$CLAVE" -e POSTGRES_DB=anuario -p 127.0.0.1:5432:5432 postgres:16-alpine
+          docker run -d -e BASEX_PASSWORD="$CLAVE" -p 127.0.0.1:8984:8984 anuario-basex
+          timeout 90 bash -c 'until psql -h 127.0.0.1 -U postgres -d anuario -c "SELECT 1" >/dev/null 2>&1; do sleep 1; done'
+          timeout 90 bash -c 'until curl -sf -o /dev/null -u "admin:$CLAVE" http://127.0.0.1:8984/rest; do sleep 1; done'
+          DATABASE_URL="postgresql://postgres:$CLAVE@127.0.0.1:5432/anuario" bash sql/apply.sh
       - name: Pruebas y cobertura
         if: steps.exists.outputs.ok == 'true'
         working-directory: backend
-        run: uv run pytest
+        env:
+          POSTGRES_TEST_URL: postgresql://postgres:solo-para-el-ci@127.0.0.1:5432/anuario
+          BASEX_TEST_URL: http://admin:solo-para-el-ci@127.0.0.1:8984
+        run: uv run pytest -rs
 
   desktop:
     name: desktop

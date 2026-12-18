@@ -115,6 +115,7 @@ def _romano(numero: int) -> str:
 
 
 def _mes_numero(nombre: str) -> int | None:
+    """Número del mes por su nombre; None si no se reconoce."""
     return _MESES.get(nombre.casefold())
 
 

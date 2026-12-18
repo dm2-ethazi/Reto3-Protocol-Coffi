@@ -1,16 +1,10 @@
-"""Autenticación y gestión de usuarios (`/auth/token` y `/auth/users`).
-
-- `POST /auth/token` es pública: canjea usuario y contraseña por el token fijo de la
-  cuenta (tabla `usuario`; `API_USERS` sigue valiendo como compatibilidad).
-- `/auth/users` exige un token con permiso admin: listar, crear, cambiar contraseña o
-  rol, activar/desactivar, rotar el token y borrar cuentas.
-"""
+"""Autenticación por sesión y administración de cuentas."""
 
 import logging
 from collections.abc import Iterator
-from typing import Annotated, Any
+from datetime import timedelta
+from typing import Annotated
 
-import psycopg
 from fastapi import APIRouter, Depends, Request, Response, status
 
 from app.api.deps import get_app_settings
@@ -20,19 +14,17 @@ from app.core.security import (
     ClientIdentity,
     Scope,
     get_current_client,
-    verificar_password,
 )
 from app.models.auth import (
     Credenciales,
     TokenEmitido,
     UsuarioCambio,
-    UsuarioCreado,
     UsuarioNuevo,
     UsuarioPublico,
 )
 from app.models.errors import ErrorResponse
 from app.repositories.conexion import Conexion, conectar
-from app.services.usuarios import ServicioUsuarios, rol_de_scopes, scopes_de_rol
+from app.services.usuarios import ServicioUsuarios
 
 logger = logging.getLogger("anuario.auth")
 
@@ -78,54 +70,49 @@ def exigir_admin(
     "/auth/token",
     response_model=TokenEmitido,
     summary="Canjea usuario y contraseña por un token",
-    description=(
-        "Devuelve el token fijo, el rol y los permisos de la cuenta. Primero busca en la "
-        "tabla `usuario`; si no existe, mira `API_USERS` como compatibilidad. La ruta es "
-        "pública porque emite el token; una credencial mala responde 401."
-    ),
     responses={401: {"model": ErrorResponse, "description": "Credenciales incorrectas"}},
 )
 def emitir_token(
     credenciales: Credenciales,
-    request: Request,
     settings: Annotated[Settings, Depends(get_app_settings)],
+    response: Response,
 ) -> TokenEmitido:
-    """Comprueba la contraseña con PBKDF2 y devuelve el token configurado o de la base."""
-
-    nombre = credenciales.usuario.strip()
-    password = credenciales.password.get_secret_value()
-
+    """Emite una sesión independiente con caducidad absoluta."""
     if settings.database_url:
-        conexion: psycopg.Connection[dict[str, Any]] | None = None
+        duracion = (
+            timedelta(days=settings.sesion_recordar_dias)
+            if credenciales.recordar
+            else timedelta(hours=settings.sesion_horas)
+        )
+        conexion = conectar(settings.database_url)
         try:
-            conexion = conectar(settings.database_url)
-            guardado = ServicioUsuarios(conexion).iniciar_sesion(nombre, password)
-        except Exception:
-            logger.exception("login_sin_consulta_de_usuarios")
-            guardado = None
-        finally:
-            if conexion is not None:
-                conexion.close()
-        if guardado is not None:
-            logger.info("token_emitido", extra={"usuario": guardado.usuario, "cliente": "desktop"})
-            return TokenEmitido(
-                token=guardado.token,
-                cliente=guardado.usuario,
-                scopes=scopes_de_rol(guardado.rol),
-                rol=guardado.rol,
+            emitido = ServicioUsuarios(conexion).iniciar_sesion(
+                credenciales.usuario.strip(), credenciales.password.get_secret_value(), duracion
             )
+            if emitido:
+                conexion.commit()
+                response.headers["Cache-Control"] = "no-store"
+                return emitido
+        finally:
+            conexion.close()
+    raise UnauthorizedError("Usuario o contraseña incorrectos")
 
-    usuario = settings.api_users.get(nombre)
-    if usuario is None or not verificar_password(password, usuario.password_hash):
-        raise UnauthorizedError("Usuario o contraseña incorrectos")
-    scopes = frozenset(Scope(scope) for scope in usuario.scopes)
-    logger.info("token_emitido", extra={"usuario": nombre, "cliente": nombre})
-    return TokenEmitido(
-        token=usuario.token.get_secret_value(),
-        cliente=nombre,
-        scopes=list(usuario.scopes),
-        rol=rol_de_scopes(scopes),
-    )
+
+@router.post("/auth/logout", status_code=204)
+def cerrar_sesion(
+    cliente: Annotated[ClientIdentity, Depends(get_current_client)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> Response:
+    """Revoca la sesión usada por esta petición."""
+    if not cliente.sesion_hash or not settings.database_url:
+        raise UnauthorizedError()
+    conexion = conectar(settings.database_url)
+    try:
+        ServicioUsuarios(conexion).cerrar(cliente.sesion_hash)
+        conexion.commit()
+    finally:
+        conexion.close()
+    return Response(status_code=204)
 
 
 @router.get(
@@ -150,11 +137,11 @@ def listar_usuarios(
 @router.post(
     "/auth/users",
     status_code=status.HTTP_201_CREATED,
-    response_model=UsuarioCreado,
+    response_model=UsuarioPublico,
     summary="Crea un usuario con contraseña y rol",
     description=(
         "Solo un token admin. La contraseña debe tener al menos 8 caracteres; el rol es "
-        "`admin` o `basico`. Devuelve el token fijo de la cuenta una vez para entregarla. "
+        "`admin` o `basico`. "
         "No admite `protegido`: la cuenta protegida solo la crea el arranque."
     ),
     responses={
@@ -169,8 +156,8 @@ def crear_usuario(
     _: Annotated[ClientIdentity, Depends(exigir_admin)],
     servicio: Annotated[ServicioUsuarios, Depends(get_servicio_usuarios)],
     conexion: Annotated[Conexion, Depends(get_conexion_auth)],
-) -> UsuarioCreado:
-    """Crea la cuenta, confirma la transacción y devuelve su token fijo."""
+) -> UsuarioPublico:
+    """Crea la cuenta, confirma la transacción y devuelve los datos públicos."""
 
     try:
         creado = servicio.crear(datos)
@@ -223,39 +210,17 @@ def cambiar_usuario(
     return actualizado
 
 
-@router.post(
-    "/auth/users/{usuario}/token",
-    response_model=UsuarioCreado,
-    summary="Rota el token fijo de un usuario",
-    description=(
-        "Solo un token admin. Devuelve la cuenta con el token nuevo en claro. La cuenta "
-        "protegida responde 403 `USER_PROTECTED`."
-    ),
-    responses={
-        401: {"model": ErrorResponse, "description": "Token ausente o inválido"},
-        403: {
-            "model": ErrorResponse,
-            "description": "Hace falta rol admin, o la cuenta es la protegida (USER_PROTECTED)",
-        },
-        404: {"model": ErrorResponse, "description": "El usuario no existe"},
-    },
-)
-def rotar_token(
+@router.delete("/auth/users/{usuario}/sessions", status_code=204)
+def revocar_sesiones(
     usuario: str,
-    cliente: Annotated[ClientIdentity, Depends(exigir_admin)],
+    _: Annotated[ClientIdentity, Depends(exigir_admin)],
     servicio: Annotated[ServicioUsuarios, Depends(get_servicio_usuarios)],
     conexion: Annotated[Conexion, Depends(get_conexion_auth)],
-) -> UsuarioCreado:
-    """Sustituye el token anterior por uno nuevo y lo devuelve."""
-
-    try:
-        renovado = servicio.rotar_token(usuario, actor=cliente.name)
-    except Exception:
-        conexion.rollback()
-        raise
+) -> Response:
+    """Revoca todas las sesiones de la cuenta indicada."""
+    servicio.revocar(usuario)
     conexion.commit()
-    logger.info("usuario_token_rotado", extra={"usuario": renovado.usuario})
-    return renovado
+    return Response(status_code=204)
 
 
 @router.delete(

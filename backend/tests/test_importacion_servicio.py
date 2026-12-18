@@ -52,6 +52,11 @@ class RepositorioFalso:
         self.marcado: UUID | None = None
         self.codigo: str | None = None
 
+    def completar_descripcion(self, slug: str, texto: str) -> bool:
+        """Sin fichas de la sala en estas pruebas: no cambia nada."""
+
+        return False
+
     def upsert(self, ficha: FichaFuente, *, import_id: UUID) -> ResultadoUpsert:
         accion = self._acciones.pop(0) if self._acciones else "alta"
         return ResultadoUpsert(

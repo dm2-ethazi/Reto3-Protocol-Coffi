@@ -35,7 +35,6 @@ class RepoFalso:
             usuario=nombre,
             rol=fila["rol"],
             activo=fila["activo"],
-            token=fila["token"],
             creado_en=AHORA,
             actualizado_en=AHORA,
             protegido=fila.get("protegido", False),
@@ -64,6 +63,9 @@ class RepoFalso:
     def listar(self) -> list[UsuarioGuardado]:
         return [self._guardado(nombre) for nombre in sorted(self.datos)]
 
+    def purgar(self) -> None:
+        """Simula el mantenimiento."""
+
     def contar(self) -> int:
         return len(self.datos)
 
@@ -75,7 +77,6 @@ class RepoFalso:
         *,
         usuario: str,
         password_hash: str,
-        token: str,
         rol: str,
         creado_en: datetime | None = None,
         protegido: bool = False,
@@ -85,7 +86,6 @@ class RepoFalso:
         self.datos[usuario] = {
             "rol": rol,
             "activo": True,
-            "token": token,
             "password_hash": password_hash,
             "protegido": protegido,
         }
@@ -166,22 +166,19 @@ def test_crea_la_cuenta_protegida_admin_y_activa(entorno: Any) -> None:
     assert conexion.cerrada
 
 
-def test_es_idempotente_y_conserva_token_sin_rehacer_el_hash(entorno: Any) -> None:
+def test_es_idempotente_sin_rehacer_el_hash(entorno: Any) -> None:
     repo, _, calculados = entorno
     asegurar_admin_protegido(_settings())
-    token = repo.datos["director"]["token"]
     antes = len(calculados)
 
     assert asegurar_admin_protegido(_settings()) == "sin_cambios"
 
-    assert repo.datos["director"]["token"] == token
     assert len(calculados) == antes
 
 
-def test_repara_rol_estado_y_contrasena_sin_cambiar_el_token(entorno: Any) -> None:
+def test_repara_rol_estado_y_contrasena(entorno: Any) -> None:
     repo, _, _ = entorno
     asegurar_admin_protegido(_settings())
-    token = repo.datos["director"]["token"]
     repo.datos["director"].update(rol="basico", activo=False)
     repo.datos["director"]["password_hash"] = hash_password("otra-clave-cualquiera", iterations=10)
 
@@ -190,7 +187,6 @@ def test_repara_rol_estado_y_contrasena_sin_cambiar_el_token(entorno: Any) -> No
     fila = repo.datos["director"]
     assert fila["rol"] == "admin" and fila["activo"] and fila["protegido"]
     assert verificar_password(PASSWORD, fila["password_hash"])
-    assert fila["token"] == token
 
 
 def test_sin_contrasena_avisa_y_no_crea(entorno: Any, caplog: pytest.LogCaptureFixture) -> None:
@@ -223,14 +219,13 @@ def test_contrasena_vacia_equivale_a_no_configurada() -> None:
     assert Settings(admin_protegido_password="").admin_protegido_password is None
 
 
-def test_nombre_ocupado_por_cuenta_normal_rota_token_y_pone_la_contrasena(
+def test_nombre_ocupado_por_cuenta_normal_y_pone_la_contrasena(
     entorno: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
     repo, _, _ = entorno
     repo.crear(
         usuario="director",
         password_hash=hash_password("la-de-siempre", iterations=10),
-        token="token-viejo",
         rol="basico",
     )
 
@@ -238,7 +233,6 @@ def test_nombre_ocupado_por_cuenta_normal_rota_token_y_pone_la_contrasena(
         assert asegurar_admin_protegido(_settings()) == "adoptada"
 
     fila = repo.datos["director"]
-    assert fila["token"] != "token-viejo"
     assert verificar_password(PASSWORD, fila["password_hash"])
     assert fila["rol"] == "admin" and fila["protegido"]
     assert "admin_protegido_cuenta_existente_adoptada" in caplog.text
@@ -274,7 +268,9 @@ def test_un_fallo_hace_rollback_y_cierra(entorno: Any, monkeypatch: pytest.Monke
 def test_el_inicial_sigue_creandose_solo_con_la_tabla_vacia(entorno: Any) -> None:
     repo, _, _ = entorno
 
-    assert servicio_usuarios.asegurar_admin_inicial(_settings()) is True
+    assert (
+        servicio_usuarios.asegurar_admin_inicial(_settings(admin_inicial_password=PASSWORD)) is True
+    )
     asegurar_admin_protegido(_settings())
     assert sorted(repo.datos) == ["admin", "director"]
     assert servicio_usuarios.asegurar_admin_inicial(_settings()) is False
@@ -288,10 +284,8 @@ def _servicio_con_protegida() -> tuple[ServicioUsuarios, RepoFalso]:
     servicio = ServicioUsuarios(ConexionFalsa())  # type: ignore[arg-type]
     repo = RepoFalso()
     servicio._repo = repo  # type: ignore[assignment]
-    repo.crear(usuario="admin", password_hash="h", token="t-admin", rol="admin")
-    repo.crear(
-        usuario="director", password_hash="h", token="t-director", rol="admin", protegido=True
-    )
+    repo.crear(usuario="admin", password_hash="h", rol="admin")
+    repo.crear(usuario="director", password_hash="h", rol="admin", protegido=True)
     return servicio, repo
 
 
@@ -302,11 +296,9 @@ def test_servicio_rechaza_tocar_la_protegida(actor: str | None) -> None:
     with pytest.raises(UserProtectedError):
         servicio.actualizar("Director", UsuarioCambio(rol="basico"), actor=actor)
     with pytest.raises(UserProtectedError):
-        servicio.rotar_token("director", actor=actor)
-    with pytest.raises(UserProtectedError):
         servicio.borrar("director", actor=actor)
 
-    assert repo.datos["director"]["rol"] == "admin" and repo.datos["director"]["token"]
+    assert repo.datos["director"]["rol"] == "admin"
 
 
 def test_el_listado_incluye_protegido() -> None:
@@ -343,10 +335,10 @@ def test_api_403_en_patch_token_y_delete(api: Any) -> None:
             "/api/v1/auth/users/director", headers=ADMIN, json={"password": "otra-clave-123"}
         )
     )
-    _comprobar_403(client.post("/api/v1/auth/users/director/token", headers=ADMIN))
+    assert client.post("/api/v1/auth/users/director/token", headers=ADMIN).status_code == 404
     _comprobar_403(client.delete("/api/v1/auth/users/director", headers=ADMIN))
 
-    assert repo.datos["director"]["token"] == "t-director" and repo.datos["director"]["activo"]
+    assert repo.datos["director"]["activo"]
 
 
 def test_api_403_tambien_si_lo_pide_la_propia_cuenta(api: Any, monkeypatch: Any) -> None:
@@ -360,7 +352,7 @@ def test_api_403_tambien_si_lo_pide_la_propia_cuenta(api: Any, monkeypatch: Any)
     _comprobar_403(
         client.patch("/api/v1/auth/users/director", headers=propio, json={"rol": "basico"})
     )
-    _comprobar_403(client.post("/api/v1/auth/users/director/token", headers=propio))
+    assert client.post("/api/v1/auth/users/director/token", headers=propio).status_code == 404
     _comprobar_403(client.delete("/api/v1/auth/users/director", headers=propio))
 
 
