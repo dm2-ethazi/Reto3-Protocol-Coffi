@@ -52,6 +52,7 @@ def _texto_antes(valor: object) -> object:
 
 
 def _nombre_antes(valor: object) -> object:
+    """Limpia el nombre antes de validarlo."""
     return limpiar_nombre(valor) if isinstance(valor, str) else valor
 
 
@@ -224,6 +225,7 @@ class PersonajePatch(BaseModel):
     @field_validator("casa")
     @classmethod
     def _casa_conocida(cls, valor: str | None) -> str | None:
+        """Unifica mayúsculas y minúsculas de las casas conocidas."""
         if valor is None:
             return None
         return CASAS.get(valor.casefold(), valor)
@@ -290,12 +292,14 @@ class PersonajeNuevo(BaseModel):
     @field_validator("casa")
     @classmethod
     def _casa_conocida(cls, valor: str | None) -> str | None:
+        """Unifica mayúsculas y minúsculas de las casas conocidas."""
         if valor is None:
             return None
         return CASAS.get(valor.casefold(), valor)
 
     @model_validator(mode="after")
     def _ubicacion_completa(self) -> Self:
+        """Exige un nombre de lugar cuando hay ubicación."""
         if self.ubicacion is not None and not self.ubicacion.nombre_lugar.strip():
             raise ValueError("el nombre del lugar no puede estar vacío")
         return self

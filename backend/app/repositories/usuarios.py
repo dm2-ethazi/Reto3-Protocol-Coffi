@@ -62,6 +62,7 @@ class RepositorioUsuarios:
         self._conexion = conexion
 
     def _fila(self, consulta: str, parametros: Parametros = None) -> Mapping[str, Any] | None:
+        """Ejecuta la consulta, devuelve su primera fila y traduce los errores de la base."""
         cursor = self._conexion.cursor()
         try:
             cursor.execute(consulta, parametros)
@@ -75,6 +76,7 @@ class RepositorioUsuarios:
         return resultado if isinstance(resultado, Mapping) else None
 
     def _filas(self, consulta: str, parametros: Parametros = None) -> list[Mapping[str, Any]]:
+        """Ejecuta la consulta, devuelve todas sus filas y traduce los errores de la base."""
         cursor = self._conexion.cursor()
         try:
             cursor.execute(consulta, parametros)

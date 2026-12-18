@@ -373,6 +373,7 @@ def _varita(attributes: Mapping[str, Any]) -> Varita | None:
         return None
 
     def _puntos(candidato: tuple[Varita, bool]) -> tuple[int, bool]:
+        """Puntúa una varita por sus datos conocidos y prefiere la definitiva."""
         varita, temporal = candidato
         datos = sum(
             valor is not None for valor in (varita.madera, varita.nucleo, varita.longitud_cm)
@@ -397,6 +398,7 @@ def _varitas_de(attributes: Mapping[str, Any]) -> list[Varita]:
     vistos: set[tuple[str | None, str | None, float | None]] = set()
 
     def _anadir(varita: Varita | None) -> None:
+        """Añade la varita si tiene datos y no está repetida."""
         if varita is None or varita == Varita():
             return
         clave = (varita.madera, varita.nucleo, varita.longitud_cm)

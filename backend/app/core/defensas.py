@@ -228,6 +228,7 @@ class BodyLimitMiddleware:
         enviado = False
 
         async def reproducir() -> Message:
+            """Entrega una vez el cuerpo ya leído y después sigue con el canal original."""
             nonlocal enviado
             if enviado:
                 return await receive()
@@ -237,10 +238,12 @@ class BodyLimitMiddleware:
         await self.app(scope, reproducir, send)
 
     def _tope(self, ruta: str) -> int:
+        """Límite de bytes de la ruta: los medios admiten más."""
         return self._limite_media if any(parte in ruta for parte in RUTAS_MEDIA) else self._limite
 
     @staticmethod
     def _largo_declarado(scope: Scope) -> int | None:
+        """Content-Length de la petición; None si falta o no es un número."""
         for nombre, valor in scope.get("headers", []):
             if nombre == b"content-length":
                 try:
@@ -251,6 +254,7 @@ class BodyLimitMiddleware:
 
     @staticmethod
     async def _rechazar(scope: Scope, receive: Receive, send: Send) -> None:
+        """Responde 413 con el formato de error común."""
         respuesta = JSONResponse(
             {
                 "code": "PAYLOAD_TOO_LARGE",

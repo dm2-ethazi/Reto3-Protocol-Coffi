@@ -115,6 +115,16 @@ def test_carga_y_limpieza_si_falla_commit(tmp_path: Path, destino: SimpleNamespa
     assert destino.basex.guardar.call_args.args[0] == "gryffindor/harry.xml"
 
 
+@pytest.mark.parametrize("nombre", ["retrato.jpg", "video.mp4", "video-poster.jpg"])
+def test_recupera_todos_los_medios_publicados(
+    nombre: str, tmp_path: Path, destino: SimpleNamespace
+) -> None:
+    """La API publica tres ficheros por personaje y la copia los recupera todos."""
+    ruta = _copia(tmp_path / "copia.anr", medio=f"media/harry/{nombre}")
+    carga.cargar_snapshot(destino.settings, ruta, aplicar=True)
+    assert (destino.settings.media_dir / "harry" / nombre).read_bytes() == b"foto"
+
+
 def test_rechaza_fila_distinta_despues_de_copy(tmp_path: Path, destino: SimpleNamespace) -> None:
     """La comprobación de filas ocurre dentro de la transacción y antes de escribir XML."""
     destino.cursor.copy.return_value.__enter__.return_value.__iter__.return_value = [b"id\n2\n"]

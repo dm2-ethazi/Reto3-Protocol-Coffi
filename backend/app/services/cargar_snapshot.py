@@ -21,7 +21,7 @@ from app.services.snapshots import TABLAS, resumen_snapshot
 
 logger = logging.getLogger(__name__)
 _CSV = sql.SQL(r" (FORMAT csv, HEADER {}, NULL '\N', ENCODING 'UTF8')")
-_MEDIA = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*/(?:retrato\.jpg|video\.mp4)")
+_MEDIA = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*/(?:retrato\.jpg|video\.mp4|video-poster\.jpg)")
 _BORRAR_XML = "declare variable $ruta external; db:delete('anuario', $ruta)"
 
 

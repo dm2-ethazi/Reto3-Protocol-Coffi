@@ -135,6 +135,7 @@ def _sondear(ffprobe: str, ruta: Path) -> dict[str, Any]:
 
 
 def _numero(valor: Any) -> float | None:
+    """Convierte a número; None si el valor no lo es."""
     try:
         return float(valor)
     except (TypeError, ValueError):
@@ -482,6 +483,7 @@ class ServicioMedios:
     # -- auxiliares ----------------------------------------------------------
 
     def _carpeta_personaje(self, slug: str) -> Path:
+        """Carpeta de medios del personaje, sin enlaces que salgan de ella."""
         if not re.fullmatch(SLUG_PATTERN, slug):
             raise ValidationFailedError("Slug no válido")
         carpeta = self._settings.data_dir.resolve() / "media" / slug
@@ -491,6 +493,7 @@ class ServicioMedios:
         return carpeta
 
     def _ruta_subida(self, subida_id: str) -> Path:
+        """Ruta de una subida por trozos, sin enlaces que salgan de ella."""
         if not PATRON_SUBIDA.fullmatch(subida_id):
             raise ValidationFailedError("Identificador de subida no válido")
         carpeta = self._settings.data_dir.resolve() / "uploads" / subida_id
@@ -502,12 +505,14 @@ class ServicioMedios:
         return carpeta
 
     def _carpeta_sesion(self, subida_id: str) -> Path:
+        """Carpeta de una subida abierta; 404 si ya se cerró."""
         carpeta = self._ruta_subida(subida_id)
         if not carpeta.is_dir():
             raise MediaNotFoundError("La subida no existe o ya se cerró")
         return carpeta
 
     def _meta(self, carpeta: Path) -> dict[str, Any]:
+        """Metadatos de la subida; error si no se pueden leer."""
         try:
             datos = json.loads((carpeta / "meta.json").read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:

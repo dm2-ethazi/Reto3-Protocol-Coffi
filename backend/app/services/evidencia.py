@@ -25,6 +25,7 @@ class FuenteJson:
         self._directorio = directorio
 
     def _indice(self) -> dict[int, Mapping[str, str]]:
+        """Índice de páginas descargadas; error si aún no se ha importado."""
         try:
             datos = json.loads((self._directorio / INDICE).read_text(encoding="utf-8"))
             return {int(numero): meta for numero, meta in datos["paginas"].items()}

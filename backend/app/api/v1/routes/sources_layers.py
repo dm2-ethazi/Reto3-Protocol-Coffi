@@ -154,10 +154,12 @@ def ver_fila(slug: SlugPath, repo: Repo) -> FilaRelacional:
 
 
 def _respuesta_csv(lineas: Iterable[str]) -> StreamingResponse:
+    """Envía las líneas CSV en flujo, en UTF-8."""
     return StreamingResponse(lineas, media_type="text/csv; charset=utf-8")
 
 
 def _fila(repo: RepositorioPostgres, slug: str) -> Personaje:
+    """La fila del personaje, o 404 si no existe."""
     fila = repo.fila_personaje(slug)
     if fila is None:
         raise CharacterNotFoundError(f"No hay fila con slug «{slug}»")
@@ -165,10 +167,12 @@ def _fila(repo: RepositorioPostgres, slug: str) -> Personaje:
 
 
 def _relacional(personaje: Personaje) -> FilaRelacional:
+    """Pasa la ficha al modelo de la capa relacional."""
     return FilaRelacional.model_validate({**personaje.model_dump(), "id": personaje.id})
 
 
 def _solo_lectura() -> None:
+    """Rechaza cualquier escritura en las capas json, csv y relational."""
     raise LayerReadOnlyError("Las capas json, csv y relational son de solo lectura")
 
 
