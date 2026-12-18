@@ -1,0 +1,33 @@
+flowchart LR
+  E["👤 Persona usuaria<br/>del escritorio"]
+  AD["👤 Administración"]
+  subgraph S["Escritorio JavaFX"]
+    L(["Iniciar sesión"])
+    B(["Buscar y filtrar"])
+    F(["Ver ficha"])
+    G(["Crear, editar o borrar"])
+    V(["Validar datos"])
+    I(["Generar informe PDF"])
+    PV(["Ver vista previa"])
+    K(["Consultar capas"])
+    Q(["Ejecutar Q1–Q6"])
+    R(["Editar ficha XML"])
+    BK(["Crear copia binaria"])
+    VC(["Verificar copia"])
+    U(["Gestionar cuentas"])
+  end
+  E --- L
+  E --- B
+  E --- G
+  E --- I
+  B -. "«extend»" .-> F
+  F -. "«include»" .-> L
+  G -. "«include»" .-> V
+  I -. "«include»" .-> PV
+  AD -->|"especializa"| E
+  AD --- K
+  AD --- BK
+  AD --- U
+  Q -. "«extend»" .-> K
+  R -. "«extend»" .-> K
+  VC -. "«extend»" .-> BK

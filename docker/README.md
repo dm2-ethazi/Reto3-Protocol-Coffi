@@ -45,7 +45,7 @@ Docker. En el Compose raíz el puerto no se publica y la API usa
 ## Variables
 
 El detalle está en `.env.example`: `POSTGRES_PASSWORD`, `DATABASE_URL`, `BASEX_URL`,
-`BASEX_USER`, `BASEX_PASSWORD`, `API_TOKENS`, `API_SCOPES`, `API_USERS`,
+`BASEX_USER`, `BASEX_PASSWORD`, `API_TOKENS`, `API_SCOPES`, `API_DB_PASSWORD`,
 `PUBLIC_BASE_URL`, `POTTERDB_URL`, `DATA_DIR`, `LOG_LEVEL` y `LOG_DIR`.
 
 Las migraciones y su orden están en [sql/README.md](../sql/README.md). El acceso público

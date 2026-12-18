@@ -1,0 +1,1670 @@
+{
+  "info": {
+    "name": "Anuario Digital de Hogwarts",
+    "description": "Ejecuta primero la petición de /auth/token: guarda la sesión sola.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "servidor",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "usuario",
+      "value": "admin"
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "autenticación",
+      "item": [
+        {
+          "name": "Canjea usuario y contraseña por un token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Emite una sesión independiente con caducidad absoluta.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/auth/token",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "token"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"{{usuario}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cerrar Sesion",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Revoca la sesión usada por esta petición.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/auth/logout",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Lista los usuarios con contraseña",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Solo un token admin. No devuelve contraseñas ni tokens.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/auth/users",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "users"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Crea un usuario con contraseña y rol",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Solo un token admin. La contraseña debe tener al menos 8 caracteres; el rol es `admin` o `basico`. No admite `protegido`: la cuenta protegida solo la crea el arranque.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/auth/users",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "users"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"texto\",\n  \"password\": \"texto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cambia contraseña, rol o estado de un usuario",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "description": "Solo un token admin. Acepta `password` (mínimo 8), `rol` y `activo`. No deja quedarse sin ningún administrador activo. La cuenta protegida responde 403 `USER_PROTECTED`, también si la pide ella misma.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/auth/users/:usuario",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "users",
+                ":usuario"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "usuario",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"texto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Borra un usuario",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "description": "Solo un token admin. No permite borrar al último administrador activo. La cuenta protegida responde 403 `USER_PROTECTED`.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/auth/users/:usuario",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "users",
+                ":usuario"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "usuario",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Revocar Sesiones",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "description": "Revoca todas las sesiones de la cuenta indicada.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/auth/users/:usuario/sessions",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "users",
+                ":usuario",
+                "sessions"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "usuario",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "capa binary",
+      "item": [
+        {
+          "name": "Medios publicados de toda la capa binaria",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Metadatos (ruta, MIME, sha256, dimensiones) de cada medio en data/media.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/binary/characters",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "binary",
+                "characters"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Medios de un personaje",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Retrato y vídeo del personaje con sus metadatos; los bytes no se incluyen.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/binary/characters/:slug",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "binary",
+                "characters",
+                ":slug"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Publica una subida ya recibida",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "description": "Cierra la sesión abierta con POST /uploads y escribe el medio en data/media. La escritura binaria no cambia ningún campo de fuente del personaje.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/binary/characters/:slug",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "binary",
+                "characters",
+                ":slug"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subida_id\": \"texto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Retira un medio",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "description": "Borra la fila de `medio` y sus ficheros, siempre dentro de data/media.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/binary/characters/:slug?tipo=retrato",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "binary",
+                "characters",
+                ":slug"
+              ],
+              "query": [
+                {
+                  "key": "tipo",
+                  "value": "retrato",
+                  "disabled": false
+                }
+              ],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "capa csv",
+      "item": [
+        {
+          "name": "Proyección CSV de 23 columnas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "La misma proyección que la exportación, sin adjunto.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/csv/characters",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "csv",
+                "characters"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Cabecera y fila CSV de un personaje",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "404 si no hay fila con ese slug.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/csv/characters/:slug",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "csv",
+                "characters",
+                ":slug"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "capa json",
+      "item": [
+        {
+          "name": "Evidencia JSON de PotterDB, paginada",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Recursos en el orden de las páginas guardadas.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/json/characters",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "json",
+                "characters"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Evidencia JSON de un personaje",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "El slug local puede llevar sufijo: si hay fila, manda su `potterdb_id`.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/json/characters/:slug",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "json",
+                "characters",
+                ":slug"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "capa relational",
+      "item": [
+        {
+          "name": "Filas de la tabla personaje, paginadas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Todas las filas por slug, lápidas incluidas.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/relational/characters",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "relational",
+                "characters"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Fila de un personaje con sus tipos compuestos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "404 si no hay fila con ese slug.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/relational/characters/:slug",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "relational",
+                "characters",
+                ":slug"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "capa xml",
+      "item": [
+        {
+          "name": "Documentos de la colección anuario",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "(slug, colección, potterdb_id, ruta) de cada documento, por ruta.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/xml/characters",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "xml",
+                "characters"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Crea la ficha documental de un personaje",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Para un personaje vivo de PostgreSQL que aún no tiene documento. Nombre, alias, casa y potterdb_id se copian de su fila; los campos de fuente enviados se marcan.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/xml/characters",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "xml",
+                "characters"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"texto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Documento XML de un personaje",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "El documento tal y como está guardado en BaseX, con la ruta en X-Ruta.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/xml/characters/:slug",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "xml",
+                "characters",
+                ":slug"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Modifica los campos documentales de un personaje",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "description": "Acepta resena, nacimiento, muerte, familia, puestos y titulos (PUT parcial). Cada campo de fuente escrito queda marcado en control en la misma actualización; la reseña no se marca. Cambiar la muerte recalcula `vivo` en PostgreSQL.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/xml/characters/:slug",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "xml",
+                "characters",
+                ":slug"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resena\": \"texto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Borra la ficha documental (Q6)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "description": "Retira el documento de BaseX y comprueba que ya no está. La fila de PostgreSQL no se toca, salvo `vivo`, que vuelve a desconocido si se derivaba de la muerte.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/xml/characters/:slug",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "xml",
+                "characters",
+                ":slug"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ejecuta una consulta del catálogo Q1–Q6",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Nunca XQuery libre: {query, variables}. Q1 casa · Q2 texto · Q3 sin parámetros · Q4 slug, campo y valor (listas como array JSON o separadas por «|») · Q5 slug · Q6 slug. Fuera del catálogo, sin parámetros o con parámetros de más: 400 QUERY_NOT_ALLOWED.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/sources/xml/query",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sources",
+                "xml",
+                "query"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"texto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "exports",
+      "item": [
+        {
+          "name": "Exporta los personajes en CSV de 23 columnas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Proyecta la tabla personaje desde PostgreSQL en streaming: UTF-8 sin BOM, RFC 4180, coma, JSON para arrays y tipos compuestos y \\N para NULL.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/exports/csv/characters",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "exports",
+                "csv",
+                "characters"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "imports",
+      "item": [
+        {
+          "name": "Lista las importaciones, la más reciente primero",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Cada elemento es el mismo informe que devuelve GET /imports/{id}.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/imports",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "imports"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Inicia la importación de PotterDB",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Devuelve el `import_id` con el que consultar el estado. El trabajo corre en segundo plano: páginas con su sha256, normalización, upsert por `potterdb_id`.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/imports",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "imports"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Estado y contadores de una importación",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Fecha, páginas, altas, actualizaciones, descartes y lápidas de la pasada. Si falló, `error` lleva el código estable (POTTERDB_UNAVAILABLE, INTERRUPTED…).",
+            "url": {
+              "raw": "{{servidor}}/api/v1/imports/:import_id",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "imports",
+                ":import_id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "import_id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Importa personajes desde un CSV de 23 columnas",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Valida fila a fila y revierte todo si una falla. `merge` respeta las marcas de campos_editados; `empty` vacía la tabla antes; `dry-run` no confirma nada.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/imports/csv",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "imports",
+                "csv"
+              ],
+              "query": [
+                {
+                  "key": "modo",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "file",
+              "file": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "medios",
+      "item": [
+        {
+          "name": "Sube el retrato de un personaje",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "description": "JPEG, PNG o WebP de hasta 8 MB y 2048 px de lado. Se comprueba el contenido real, se reescala en el servidor y se publica en data/media con sha256. Acepta el cuerpo binario directo o multipart/form-data.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/characters/:slug/portrait",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "characters",
+                ":slug",
+                "portrait"
+              ],
+              "query": [
+                {
+                  "key": "origen",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Publica el vídeo de presentación",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "description": "MP4 de hasta 60 s y 200 MB. Con una sesión de POST /uploads ya subida se envía {\"subida_id\"}; también admite el fichero entero. Se valida con ffprobe, se transcodifica a H.264/AAC y se sirve con Range y ETag.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/characters/:slug/video",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "characters",
+                ":slug",
+                "video"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Escribe el lugar muggle del personaje",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "description": "Q4: sustituye TIPO_UBICACION completo; fuera de rango devuelve 400.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/characters/:slug/location",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "characters",
+                ":slug",
+                "location"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitud\": 1.0,\n  \"longitud\": 1.0,\n  \"nombre_lugar\": \"texto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Sirve un medio con Range y ETag",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Bytes desde data/media. El ETag es el sha256 publicado; Range permite que Unity empiece a reproducir el vídeo antes de descargarlo entero.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/characters/:slug/media/:tipo",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "characters",
+                ":slug",
+                "media",
+                ":tipo"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                },
+                {
+                  "key": "tipo",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Borra el retrato o el vídeo del personaje",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "description": "Retira la fila de `medio`, sus ficheros de data/media y la referencia de la ficha. 404 MEDIA_NOT_FOUND si el personaje no tiene ese medio.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/characters/:slug/media/:tipo",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "characters",
+                ":slug",
+                "media",
+                ":tipo"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                },
+                {
+                  "key": "tipo",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Abre una subida reanudable de 5 MB por trozo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "201 {subida_id, chunk_size}. Los trozos se envían con PUT /uploads/{subida_id}?offset=N; el vídeo se cierra con PUT /characters/{slug}/video y {\"subida_id\"}.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/uploads",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "uploads"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"texto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado de una subida",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Bytes recibidos y total declarado: permite reanudar desde el último trozo.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/uploads/:subida_id",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "uploads",
+                ":subida_id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "subida_id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Añade un trozo en su desplazamiento",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "description": "Cuerpo binario del trozo (5 MB). `offset` debe ser exactamente lo ya recibido; un hueco devuelve 400 para que el cliente reanude desde GET /uploads/{id}.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/uploads/:subida_id",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "uploads",
+                ":subida_id"
+              ],
+              "query": [
+                {
+                  "key": "offset",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "subida_id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Descarta una subida a medias",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "description": "Descarta la sesión y sus trozos temporales; 404 si la sesión no existe.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/uploads/:subida_id",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "uploads",
+                ":subida_id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "subida_id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "persistencia",
+      "item": [
+        {
+          "name": "Lanza verify, reconcile o rebuild",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "verify compara filas, documentos, ficheros y el último snapshot y solo informa; reconcile crea el documento mínimo que falta, rellena huellas de medios y recalcula vivo sin pisar nada; rebuild regenera el snapshot ANR1 con un índice nuevo.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/persistence/run",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "persistence",
+                "run"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"modo\": \"verify\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado y resultado de una ejecución",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "en_curso, ok (con el informe) o error (con el código).",
+            "url": {
+              "raw": "{{servidor}}/api/v1/persistence/run/:run_id",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "persistence",
+                "run",
+                ":run_id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "run_id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "personajes",
+      "item": [
+        {
+          "name": "Lista personajes paginados con filtros",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Filtra por texto, casa y rol. Solo devuelve fichas con nombre propio; el `id` interno no se publica. `q` busca por palabra o prefijo de palabra en el nombre propio y en los alias, sin distinguir mayúsculas ni tildes, con los símbolos como separadores y sin coincidir con trozos de otra palabra, con nombres descriptivos de la fuente ni con alias prestados; ordena primero el nombre exacto y después el prefijo. Devuelve {items, page, size, total}; page empieza en 1, size va de 1 a 100 y vale 25 por defecto (§3).",
+            "url": {
+              "raw": "{{servidor}}/api/v1/characters",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "characters"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "house",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Da de alta un personaje",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "201 con Location; 409 SLUG_ALREADY_EXISTS si el slug existe. Los campos de fuente enviados quedan marcados como editados para que una reimportación no los pise.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/characters",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "characters"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"texto\",\n  \"nombre\": \"texto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ficha completa de un personaje",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Identidad, casa, rol, varita, alias, medios y ubicación de un slug vivo. El `id` interno no se publica; la clave es el slug. `campos_editados` son las marcas de PostgreSQL y `campos_editados_xml` las del documento (null sin BaseX).",
+            "url": {
+              "raw": "{{servidor}}/api/v1/characters/:slug",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "characters",
+                ":slug"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Modifica los campos de fuente de un personaje",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "description": "200 con la ficha actualizada; 404 si no existe. Cada columna escrita se añade a campos_editados en la misma sentencia (§4.2.2). En la misma petición el documento XML copia el nombre y los alias nuevos y, si cambia la casa, se mueve a su colección (§4.4).",
+            "url": {
+              "raw": "{{servidor}}/api/v1/characters/:slug",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "characters",
+                ":slug"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"texto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Borra un personaje (lápida)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "description": "Escribe borrado_en, retira su documento de BaseX y elimina retrato y vídeo. Una reimportación no resucita un personaje borrado (§4.2.1).",
+            "url": {
+              "raw": "{{servidor}}/api/v1/characters/:slug",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "characters",
+                ":slug"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Devuelve campos editados a su valor de PotterDB",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Borra la marca en el almacén dueño de cada campo (campos_editados o control) y aplica el valor de la última importación. Es todo o nada. Los campos pedidos que no estaban editados se devuelven en `omitidos`.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/characters/:slug/restore-source",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "characters",
+                ":slug",
+                "restore-source"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campos\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Casas con su número de personajes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Las cuatro casas y cuántos personajes vivos tiene cada una (§4.3).",
+            "url": {
+              "raw": "{{servidor}}/api/v1/houses",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "houses"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Traza de un personaje por capa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Devuelve presencia, checksum y tamaño en PostgreSQL, BaseX y ANR1. Las capas aún no construidas aparecen como ausentes.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/characters/:slug/trace",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "characters",
+                ":slug",
+                "trace"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "salud",
+      "item": [
+        {
+          "name": "Estado de la API y de sus capas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Ruta pública; no requiere token.",
+            "url": {
+              "raw": "{{servidor}}/health",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "health"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "snapshots",
+      "item": [
+        {
+          "name": "Listar Snapshots",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Lista las exportaciones y sus metadatos de más nueva a más antigua.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/snapshots",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "snapshots"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Exporta, verifica o restaura el snapshot ANR1 v2",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "export empaqueta CSV por tabla, XML y medios (o sin medios) con CRC32 y sha256; verify comprueba la integridad; restore verifica el snapshot entero y lo extrae en data/restored/<id>.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/snapshots",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "snapshots"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"modo\": \"export\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Consultar Snapshot",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Consulta el estado de una operación para una copia.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/snapshots/:snapshot_id",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "snapshots",
+                ":snapshot_id"
+              ],
+              "query": [
+                {
+                  "key": "modo",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "snapshot_id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Descargar Snapshot",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Envía la copia publicada por bloques y con su longitud.",
+            "url": {
+              "raw": "{{servidor}}/api/v1/snapshots/:snapshot_id/file",
+              "host": [
+                "{{servidor}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "snapshots",
+                ":snapshot_id",
+                "file"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "snapshot_id",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

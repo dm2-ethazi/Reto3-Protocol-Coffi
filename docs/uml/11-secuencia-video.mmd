@@ -1,0 +1,31 @@
+sequenceDiagram
+  autonumber
+  actor U as Persona usuaria
+  participant A as App Android
+  participant API as API
+  participant F as ffprobe / ffmpeg
+  participant M as data/media
+  participant DB as PostgreSQL
+  U->>A: graba (máximo 60 s)
+  A->>A: comprueba duración y tamaño
+  A->>API: POST /uploads
+  API-->>A: subida_id, chunk_size
+  loop trozos de 5 MB
+    A->>API: PUT /uploads/{id}?offset=n
+    API-->>A: recibido
+  end
+  opt se corta la red
+    A->>API: GET /uploads/{id}
+    API-->>A: bytes recibidos
+    A->>API: continúa desde ese punto
+  end
+  A->>API: PUT /characters/{slug}/video
+  API->>F: mide la duración real
+  alt más de 60 s
+    API-->>A: 422 VIDEO_TOO_LONG
+  else válido
+    API->>F: convierte a H.264/AAC
+    API->>M: temporal y renombrado
+    API->>DB: ruta, sha256 y duración
+    API-->>A: 200
+  end

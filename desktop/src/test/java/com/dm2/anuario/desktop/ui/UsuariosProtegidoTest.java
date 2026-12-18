@@ -19,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.testfx.api.FxRobot;
 import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.framework.junit5.Start;
+import org.testfx.util.NodeQueryUtils;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.nio.file.Path;
@@ -141,13 +142,13 @@ final class UsuariosProtegidoTest {
 
         robot.clickOn("#stateButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.confirm")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.confirm")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.confirm"));
 
         String esperado = i18n.t("error.USER_PROTECTED");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(esperado).tryQuery().isPresent());
-        assertTrue(robot.lookup(esperado).tryQuery().isPresent());
+                () -> robot.lookup(esperado).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
+        assertTrue(robot.lookup(esperado).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.close"));
     }
 

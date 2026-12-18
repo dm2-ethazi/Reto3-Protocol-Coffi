@@ -20,6 +20,7 @@ import org.testfx.api.FxRobot;
 import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.framework.junit5.Start;
 import org.testfx.util.NodeQueryUtils;
+import org.testfx.util.NodeQueryUtils;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.nio.file.Path;
@@ -118,13 +119,13 @@ final class UsuariosAndInformeDialogTest {
         // Sin selección avisa
         robot.clickOn("#passwordButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.close")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.close")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.close"));
 
         // Alta de usuario
         robot.clickOn("#newButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.save")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.save")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         TextField userInput = robot.lookup(".dialog-pane .text-field").queryAs(TextField.class);
         PasswordField pwInput = robot.lookup(".dialog-pane .password-field").queryAs(PasswordField.class);
         robot.interact(() -> {
@@ -133,7 +134,7 @@ final class UsuariosAndInformeDialogTest {
         });
         robot.clickOn(i18n.t("action.save"));
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> userCreated.get() && robot.lookup(i18n.t("action.close")).tryQuery().isPresent());
+                () -> userCreated.get() && robot.lookup(i18n.t("action.close")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.close"));
 
         // Seleccionar filch y cambiar estado, contraseña, cerrar sesiones, borrar
@@ -141,43 +142,43 @@ final class UsuariosAndInformeDialogTest {
 
         robot.clickOn("#stateButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.confirm")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.confirm")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.confirm"));
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.close")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.close")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.close"));
 
         robot.clickOn("#passwordButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.confirm")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.confirm")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.confirm"));
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(".confirm-body .password-field").tryQuery().isPresent());
+                () -> robot.lookup(".confirm-body .password-field").match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         PasswordField newPw = robot.lookup(".confirm-body .password-field").queryAs(PasswordField.class);
         robot.interact(() -> newPw.setText("nueva123"));
         robot.clickOn(i18n.t("action.save"));
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.close")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.close")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.close"));
 
         robot.clickOn("#sessionsButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.confirm")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.confirm")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.confirm"));
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.close")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.close")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.close"));
 
         robot.clickOn("#deleteButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.confirm")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.confirm")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.confirm"));
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, userDeleted::get);
 
         // InformeDialog: abrir, marcar todo y lanzar vista previa
         robot.interact(() -> InformeDialog.show(i18n, stage, api, List.of()));
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(InformePdf.t(i18n, "pdf.all")).tryQuery().isPresent());
+                () -> robot.lookup(InformePdf.t(i18n, "pdf.all")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         clickCuandoSeVea(robot, InformePdf.t(i18n, "pdf.none"));
         clickCuandoSeVea(robot, InformePdf.t(i18n, "pdf.all"));
         clickCuandoSeVea(robot, InformePdf.t(i18n, "pdf.preview"));

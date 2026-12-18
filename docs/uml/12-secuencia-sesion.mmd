@@ -1,0 +1,22 @@
+sequenceDiagram
+  autonumber
+  actor U as Persona usuaria
+  participant C as Escritorio o Android
+  participant API as API
+  participant DB as PostgreSQL
+  U->>C: usuario y contraseña
+  C->>API: POST /auth/token
+  API->>DB: hash PBKDF2 de la cuenta
+  alt credenciales incorrectas
+    API-->>C: 401 (mismo mensaje exista o no la cuenta)
+  else correctas
+    API->>API: genera un token aleatorio
+    API->>DB: guarda solo su sha256 y la caducidad
+    API-->>C: token, rol y caducidad
+  end
+  C->>API: petición con Bearer
+  API->>DB: busca el sha256 vigente
+  API-->>C: respuesta según los permisos del rol
+  U->>C: cerrar sesión
+  C->>API: POST /auth/logout
+  API->>DB: borra la sesión

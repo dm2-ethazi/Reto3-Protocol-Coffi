@@ -45,28 +45,20 @@ El agente arranca con la sesión de Windows (carpeta Inicio, igual que el resto)
 reconecta solo. `scripts/tunel-coffi.ps1` sigue disponible para redes que permitan
 el 7844.
 
-### Tokens de la API
+### Acceso
 
-Cada cliente usa su propio token de `API_TOKENS` en el `.env`, siempre en la
-cabecera `Authorization: Bearer <token>`. Se comprueban con
-`bash scripts/probar-token.sh` (local y URL pública).
+En el escritorio y en Android se entra con una cuenta. El servidor entrega una sesión que caduca a las 12 horas, o a los 30
+días si se elige recordarla, y solo guarda su huella. No hay ningún token dentro de esas aplicaciones.
 
-`API_SCOPES` decide qué puede hacer cada token: `read` (consultas), `write` (altas,
-cambios, subidas y borrados de medios) y `admin` (importaciones, snapshots y
-`/persistence/run`). Un cliente que no aparezca conserva los tres. Unity solo tiene
-`read`: si intenta escribir recibe `403 FORBIDDEN`.
-
-`API_USERS` es opcional y está vacío por defecto. Si se configura, `POST
-/api/v1/auth/token` canjea usuario y contraseña por el token de ese usuario y sus
-permisos. Los tokens por cliente siguen funcionando sin este paso. El contrato §2.4
-deja fuera las cuentas con registro y contraseña: es una extensión, no un requisito.
+El juego lleva un token cifrado que únicamente permite leer personajes y medios. Se define en `API_TOKENS` y
+`API_SCOPES` del `.env`. Un cliente que no aparezca en `API_SCOPES` solo puede leer.
 
 Dos avisos que se confunden con «token inválido»:
 
 - **403 con `Error 1010`**: no es el token; Cloudflare bloquea las peticiones sin
   `User-Agent`. Basta con enviar uno (`-A 'MiCliente/1.0'` en `curl`).
-- **401 `UNAUTHORIZED`**: el token no llega, va con espacios/saltos de línea o no
-  es el del `.env`. La cabecera debe ser exactamente `Bearer ` + el token configurado.
+- **401 `UNAUTHORIZED`**: la sesión ha caducado o el token va con espacios o saltos de
+  línea. La cabecera debe ser exactamente `Bearer ` + el token.
 
 ## Búsqueda y roles
 
@@ -95,9 +87,8 @@ propio. `GET /characters` no publica el `id` interno: el cliente usa `slug`. El 
 
 Cada listado se pagina con `page` y `size` (`{items, page, size, total}`), **25 por
 defecto y 100 como máximo**; `size=101` o más responde `400 VALIDATION_ERROR`. Una
-petición nunca devuelve el catálogo entero (~4 100 personajes con nombre propio; 5 500
-fichas en la capa relacional): para recorrerlo se piden las páginas con `page=1..N`, con
-`N = ceil(total / size)`.
+petición nunca devuelve el catálogo entero (unas 1 150 fichas de alumnado y profesorado):
+para recorrerlo se piden las páginas con `page=1..N`, con `N = ceil(total / size)`.
 
 `rol` es un campo propio de la aplicación: la importación de PotterDB nunca lo escribe
 (contrato §4.2.2). Para que el anuario tenga alumnado y profesorado hay una siembra
@@ -119,15 +110,12 @@ relativa a `data/`. El binario exige el mismo Bearer que el resto de la API.
 
 ## Estado
 
-Las capas están integradas en `develop`: API FastAPI sobre PostgreSQL 16, ficha
-documental en BaseX 11, medios en `data/media`, snapshot ANR1 y relevo público. La CI y
-los hooks están operativos.
+Todo está integrado en `develop`: API, PostgreSQL 16, BaseX 11, medios, copias ANR1, relevo público y los tres clientes.
 
-Los tres clientes están integrados en `develop` y tienen su propia guía:
-
-- **Escritorio (JavaFX 21):** [desktop/README.md](desktop/README.md), con la arquitectura en
-  [docs/javafx-codigo.md](docs/javafx-codigo.md).
-- **Android (Kotlin + Compose):** [android/README.md](android/README.md).
-- **Unity 6 (La Sala de los Retratos):** [unity/README.md](unity/README.md).
-
-Los pendientes conocidos están en [docs/README.md](docs/README.md#pendientes-conocidos) y en los límites de cada guía.
+| Quiero… | Documento |
+|---|---|
+| Instalarlo | [Manual de instalación](docs/instalacion.md) |
+| Usarlo | [Manual de uso](docs/uso.md) |
+| Entender cómo funciona | [Persistencia](docs/persistencia.md), [decisiones](docs/decisiones.md) y [diagramas UML](docs/uml/README.md) |
+| Ver las pruebas | [Evidencias](docs/README.md#evidencias) |
+| Trabajar en un cliente | [Escritorio](desktop/README.md), [Android](android/README.md) o [Unity](unity/README.md) |

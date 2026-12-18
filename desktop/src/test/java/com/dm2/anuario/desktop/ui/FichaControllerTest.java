@@ -20,6 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.testfx.api.FxRobot;
 import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.framework.junit5.Start;
+import org.testfx.util.NodeQueryUtils;
 import org.testfx.util.WaitForAsyncUtils;
 
 import javax.imageio.ImageIO;
@@ -253,7 +254,7 @@ final class FichaControllerTest {
                 FakeApiServer.json(exchange, 500, "{\"code\":\"UNKNOWN\"}"));
         robot.interact(() -> controller.refresh());
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.close")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.close")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.close"));
 
         assertEquals("Harry Potter", nameLabel.getText());
@@ -311,10 +312,10 @@ final class FichaControllerTest {
         // Restaurar todos los campos editados
         robot.clickOn("#restoreAllButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.confirm")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.confirm")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.confirm"));
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> restoreBody.get() != null && robot.lookup(i18n.t("action.close")).tryQuery().isPresent());
+                () -> restoreBody.get() != null && robot.lookup(i18n.t("action.close")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.close"));
 
         // Editar reseña (asegurando que el botón sea visible en el ScrollPane)
@@ -323,12 +324,12 @@ final class FichaControllerTest {
         WaitForAsyncUtils.waitForFxEvents();
         robot.clickOn("#reviewButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.save")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.save")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         TextArea modalArea = robot.lookup(".dialog-pane .text-area").queryAs(TextArea.class);
         robot.interact(() -> modalArea.setText("Nueva reseña"));
         robot.clickOn(i18n.t("action.save"));
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> updatedReview.get() != null && robot.lookup(i18n.t("action.close")).tryQuery().isPresent());
+                () -> updatedReview.get() != null && robot.lookup(i18n.t("action.close")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.close"));
         assertEquals("Nueva reseña", reviewArea.getText());
 
@@ -343,7 +344,7 @@ final class FichaControllerTest {
         // Borrar personaje
         robot.clickOn("#deleteButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.confirm")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.confirm")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.confirm"));
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> deleted.get() && navigated.get() == Destination.ANUARIO);
     }

@@ -1,0 +1,59 @@
+classDiagram
+  direction LR
+  class Personaje {
+    +slug : text
+    +potterdb_id : text
+    +nombre : text
+    +rol : varchar
+    +descripcion : text
+    +vivo : boolean
+    +alias : text[]
+    +campos_editados : jsonb
+    +row_hash : text
+    +borrado_en : timestamptz
+  }
+  class TIPO_VARITA {
+    <<tipo compuesto>>
+    +madera : varchar(60)
+    +nucleo : varchar(60)
+    +longitud_cm : numeric(4,1)
+  }
+  class TIPO_UBICACION {
+    <<tipo compuesto>>
+    +latitud : numeric(9,6)
+    +longitud : numeric(9,6)
+    +nombre_lugar : varchar(100)
+  }
+  class Casa {
+    +nombre : varchar(20)
+  }
+  class Importacion {
+    +id : uuid
+    +altas : int
+    +actualizaciones : int
+    +estado : text
+  }
+  class Medio {
+    +tipo : retrato o video
+    +mime : text
+    +bytes : bigint
+    +sha256 : text
+    +duracion_s : smallint
+    +origen : camara o galeria
+  }
+  class DocumentoPersonaje {
+    <<XML en BaseX>>
+    +nacimiento : Linea
+    +muerte : Linea
+    +familia : miembro[]
+    +puestos : lista
+    +titulos : lista
+    +resena : texto
+    +control : marcas
+  }
+  Casa "0..1" <-- "0..*" Personaje : pertenece a
+  Personaje *-- "0..1" TIPO_VARITA : varita
+  Personaje *-- "0..1" TIPO_UBICACION : ubicacion
+  Personaje *-- "0..2" Medio : slug
+  Importacion "0..1" <-- "0..*" Personaje : import_id
+  Personaje "1" -- "0..1" DocumentoPersonaje : mismo slug

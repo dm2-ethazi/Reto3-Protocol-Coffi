@@ -1,0 +1,36 @@
+sequenceDiagram
+  autonumber
+  actor Admin as Administración
+  participant R as Ruta /imports
+  participant S as ServicioImportacion
+  participant P as PotterDB
+  participant E as data/raw
+  participant DB as PostgreSQL
+  participant X as BaseX
+  Admin->>R: POST /imports
+  R->>DB: reserva la importación (solo una en curso)
+  alt ya hay una en curso
+    R-->>Admin: 409 IMPORT_IN_PROGRESS
+  else
+    R-->>Admin: 202 import_id
+    loop cada página
+      S->>P: GET /characters (10 s, 3 reintentos)
+      P-->>S: JSON
+      S->>E: página cruda + sha256
+      S->>S: normaliza y descarta
+    end
+    rect rgb(240, 240, 240)
+      Note over S,DB: una transacción
+      loop cada ficha
+        S->>DB: alta o actualización por potterdb_id
+        Note right of DB: respeta campos editados y lápidas
+      end
+      S->>DB: COMMIT
+    end
+    loop cada personaje
+      S->>X: documento validado con XSD
+    end
+    S->>DB: estado = ok
+  end
+  Admin->>R: GET /imports/{id}
+  R-->>Admin: altas, actualizaciones y descartes

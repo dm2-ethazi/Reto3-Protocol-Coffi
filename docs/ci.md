@@ -10,7 +10,7 @@ Hay además un workflow `desktop.yml` que se activa solo con cambios en `desktop
 
 | Job | Se activa con | Qué hace |
 |---|---|---|
-| `backend` | `backend/**` o `sql/**` | `uv sync --locked`, Ruff, formato, mypy y pytest |
+| `backend` | `backend/**` o `sql/**` | `uv sync --locked`, Ruff, formato, mypy y pytest con FFmpeg, PostgreSQL y BaseX reales |
 | `desktop` | `desktop/**` | `mvn -B verify` con JDK 21 |
 | `android` | `android/**` | lint, pruebas unitarias y `assembleDebug` |
 | `docs` | `docs/**` o `README.md` | comprueba que los enlaces locales existen |

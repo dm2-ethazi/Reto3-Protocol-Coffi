@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Comprueba los tokens de cliente contra la API local y la URL pública.
 #
-#   bash scripts/probar-token.sh              # los tres tokens de .env
+#   bash scripts/probar-token.sh              # los tokens de .env
 #   bash scripts/probar-token.sh <token>      # uno concreto
 #
 # Ojo: Cloudflare devuelve 403 "Error 1010" si la petición no lleva User-Agent
