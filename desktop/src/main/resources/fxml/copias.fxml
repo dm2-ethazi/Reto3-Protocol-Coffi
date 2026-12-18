@@ -27,7 +27,7 @@
 
     <!-- Acciones: crear (con o sin medios) arriba; verificar y descargar actúan sobre la fila elegida. -->
     <FlowPane hgap="12" vgap="8" alignment="CENTER_LEFT">
-        <CheckBox fx:id="mediaBox" text="%copias.includeMedia" mnemonicParsing="false"/>
+        <CheckBox fx:id="mediaBox" selected="true" text="%copias.includeMedia" mnemonicParsing="false"/>
         <Button fx:id="createButton" text="%copias.create" onAction="#crear" styleClass="primary"
                 mnemonicParsing="false"/>
         <Button fx:id="verifyButton" text="%copias.verify" onAction="#verificar" mnemonicParsing="false"/>
