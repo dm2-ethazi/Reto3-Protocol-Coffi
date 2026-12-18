@@ -119,8 +119,8 @@ public final class FichaController extends BaseController implements RoutedScree
     /** Ventana a pantalla completa del vídeo; {@code null} si está cerrada. */
     private Stage fullStage;
 
-    @FXML
     /** Prepara iconos y textos accesibles; los datos se piden en {@link #onShown}. */
+    @FXML
     private void initialize() {
         Ui.icon(editButton, "edit");
         Ui.icon(reportButton, "download");
@@ -180,8 +180,8 @@ public final class FichaController extends BaseController implements RoutedScree
         });
     }
 
-    @Override
     /** Abre la ficha del slug de la ruta; sin slug (o inválido) vuelve atrás. */
+    @Override
     public void onShown(Route route) {
         if (route.slug() == null || route.slug().isBlank()) {
             nav.back();
@@ -194,8 +194,8 @@ public final class FichaController extends BaseController implements RoutedScree
         load(route.slug());
     }
 
-    @Override
     /** F5 vuelve a pedir la ficha del personaje que ya está en pantalla. */
+    @Override
     public void refresh() {
         if (character != null) {
             load(character.slug);
@@ -359,8 +359,8 @@ public final class FichaController extends BaseController implements RoutedScree
         return bar;
     }
 
-    @FXML
     /** Restaura de una sola vez todos los campos editados. */
+    @FXML
     private void restoreAll() {
         if (character != null) {
             restore(editedFields());
@@ -945,8 +945,8 @@ public final class FichaController extends BaseController implements RoutedScree
         }
     }
 
-    @FXML
     /** La reseña es el único campo escribible de la capa documental: se guarda por la ruta XML. */
+    @FXML
     private void editReview() {
         if (character == null) {
             return;
@@ -965,8 +965,8 @@ public final class FichaController extends BaseController implements RoutedScree
         if (character != null) InformeDialog.preview(i18n, window(), api, List.of(character), true);
     }
 
-    @FXML
     /** Borrar la ficha tras confirmar; el servidor deja la lápida y se vuelve al anuario. */
+    @FXML
     private void deleteCharacter() {
         if (character == null) {
             return;
@@ -987,8 +987,8 @@ public final class FichaController extends BaseController implements RoutedScree
         });
     }
 
-    @FXML
     /** Volver a la pantalla anterior del historial. */
+    @FXML
     private void goBack() {
         nav.back();
     }

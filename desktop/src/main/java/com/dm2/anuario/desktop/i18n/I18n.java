@@ -111,16 +111,19 @@ public final class I18n {
 
         private final ResourceBundle own;
 
+        /** Combina el idioma activo con los textos de respaldo en inglés. */
         Fallback(ResourceBundle own, ResourceBundle english) {
             this.own = own;
             setParent(english);
         }
 
+        /** Busca la clave primero en el idioma activo. */
         @Override
         protected Object handleGetObject(String key) {
             return own.containsKey(key) ? own.getObject(key) : null;
         }
 
+        /** Enumera las claves de ambos catálogos sin duplicarlas. */
         @Override
         public java.util.Enumeration<String> getKeys() {
             java.util.Set<String> keys = new java.util.LinkedHashSet<>(own.keySet());
@@ -128,6 +131,7 @@ public final class I18n {
             return java.util.Collections.enumeration(keys);
         }
 
+        /** Devuelve la localidad del catálogo activo. */
         @Override
         public Locale getLocale() {
             return own.getLocale();

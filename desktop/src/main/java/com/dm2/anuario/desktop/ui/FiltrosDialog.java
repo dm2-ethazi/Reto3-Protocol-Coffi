@@ -87,6 +87,7 @@ final class FiltrosDialog {
     /** Lo elegido, o {@code null} si se cancela. */
     private Choice result;
 
+    /** Construye el diálogo con las opciones y filtros actuales. */
     FiltrosDialog(I18n i18n, Window owner,
                   Map<AnuarioController.FilterType, List<Option>> options,
                   Map<AnuarioController.FilterType, String> current,

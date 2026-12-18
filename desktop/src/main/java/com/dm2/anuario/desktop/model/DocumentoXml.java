@@ -30,6 +30,7 @@ public final class DocumentoXml {
     public static final List<String> CAMPOS =
             List.of("nacimiento", "muerte", "familia", "puestos", "titulos", "resena");
 
+    /** Inicializa el documento vacío. */
     private DocumentoXml() {
     }
 
@@ -38,6 +39,7 @@ public final class DocumentoXml {
                             List<String> puestos, List<String> titulos, String resena,
                             Set<String> editados) {
 
+        /** Aplica los datos documentales a un personaje. */
         public void aplicarA(Character character) {
             character.nacimiento = nacimiento;
             character.muerte = muerte;
@@ -53,10 +55,12 @@ public final class DocumentoXml {
         }
     }
 
+    /** Comprueba si faltan todos los campos documentales. */
     public static Documento vacio() {
         return new Documento(null, null, List.of(), List.of(), List.of(), null, Set.of());
     }
 
+    /** Elige el lector adecuado según el tipo y el contenido de la respuesta. */
     public static Documento parse(String body, String contentType) {
         if (body == null || body.isBlank()) {
             return vacio();
@@ -69,6 +73,7 @@ public final class DocumentoXml {
 
     // --- Vista JSON ---------------------------------------------------------------------
 
+    /** Lee los campos del documento representado como JSON. */
     private static Documento fromJson(String body) {
         JsonNode root;
         try {
@@ -98,12 +103,14 @@ public final class DocumentoXml {
                 text(root, "resena"), marks(root, Set.of()));
     }
 
+    /** Combina las marcas explícitas con las encontradas en los campos. */
     private static Set<String> marks(JsonNode node, Set<String> base) {
         Set<String> marked = new LinkedHashSet<>(base);
         collectMarks(node, marked);
         return marked;
     }
 
+    /** Recorre el documento para recoger los campos marcados. */
     private static void collectMarks(JsonNode node, Set<String> marked) {
         if (node == null || node.isNull()) {
             return;
@@ -121,6 +128,7 @@ public final class DocumentoXml {
         }
     }
 
+    /** Lee el texto de un campo JSON. */
     private static String text(JsonNode node, String field) {
         JsonNode value = node.get(field);
         if (value == null || value.isNull()) {
@@ -133,6 +141,7 @@ public final class DocumentoXml {
         return null;
     }
 
+    /** Lee una lista de valores JSON. */
     private static List<String> list(JsonNode node, String field) {
         JsonNode value = node.get(field);
         if (value == null || value.isNull()) {
@@ -152,6 +161,7 @@ public final class DocumentoXml {
 
     // --- Vista XML ----------------------------------------------------------------------
 
+    /** Lee los campos documentales de la fuente XML. */
     private static Documento fromXml(String body) {
         Document document;
         try {
@@ -174,6 +184,7 @@ public final class DocumentoXml {
                 text(root, "resena"), marks(root));
     }
 
+    /** Recupera el texto del primer elemento XML pertinente. */
     private static String text(Element root, String field) {
         List<Element> found = elements(root, field);
         if (found.isEmpty()) {
@@ -183,6 +194,7 @@ public final class DocumentoXml {
         return text == null || text.isBlank() ? null : text.trim();
     }
 
+    /** Recupera los valores de una lista XML. */
     private static List<String> list(Element root, String field) {
         List<String> values = new ArrayList<>();
         for (Element element : elements(root, field)) {
@@ -226,6 +238,7 @@ public final class DocumentoXml {
         return marked;
     }
 
+    /** Busca elementos XML compatibles con el nombre documental. */
     private static List<Element> elements(Element root, String name) {
         List<Element> found = new ArrayList<>();
         NodeList nodes = root.getElementsByTagNameNS("*", name);
@@ -240,6 +253,7 @@ public final class DocumentoXml {
         return found;
     }
 
+    /** Divide el texto en valores individuales. */
     private static List<String> split(String text) {
         List<String> values = new ArrayList<>();
         if (text == null || text.isBlank()) {

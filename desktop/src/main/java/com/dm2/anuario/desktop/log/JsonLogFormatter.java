@@ -67,6 +67,7 @@ public final class JsonLogFormatter extends Formatter {
         return json.toString();
     }
 
+    /** Extrae el mensaje con los parámetros del registro. */
     private String extractMessage(LogRecord record) {
         String raw = record.getMessage();
         if (raw == null) {
@@ -79,6 +80,7 @@ public final class JsonLogFormatter extends Formatter {
         return formatMessage(record);
     }
 
+    /** Recupera los detalles estructurados asociados al evento. */
     private static DetallesLog extractDetalles(LogRecord record) {
         Object[] params = record.getParameters();
         if (params == null) {
@@ -92,6 +94,7 @@ public final class JsonLogFormatter extends Formatter {
         return null;
     }
 
+    /** Escribe la excepción saneada en la salida JSON. */
     private static void appendException(StringBuilder json, Throwable thrown, Collection<String> tokens) {
         json.append(",\"exception\":{");
         appendStringField(json, "class", thrown.getClass().getName(), false);
@@ -108,6 +111,7 @@ public final class JsonLogFormatter extends Formatter {
         json.append("]}");
     }
 
+    /** Recorre las líneas de la traza y oculta los valores sensibles. */
     private static List<String> collectStackLines(Throwable thrown, Collection<String> tokens) {
         List<String> lines = new ArrayList<>(MAX_STACK_LINES);
         Throwable current = thrown;
@@ -129,14 +133,17 @@ public final class JsonLogFormatter extends Formatter {
         return lines;
     }
 
+    /** Limpia el texto antes de escribirlo. */
     private static String sanitize(String value, Collection<String> tokens) {
         return value == null ? "" : FiltroSecretos.limpiar(value, tokens);
     }
 
+    /** Comprueba si hay texto distinto de espacios. */
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
     }
 
+    /** Añade un campo JSON de texto con el separador indicado. */
     private static void appendStringField(StringBuilder json, String key, String value, boolean comma) {
         if (comma) {
             json.append(',');
@@ -146,6 +153,7 @@ public final class JsonLogFormatter extends Formatter {
         appendQuoted(json, value);
     }
 
+    /** Añade un campo numérico al JSON. */
     private static void appendNumberField(StringBuilder json, String key, Number value) {
         json.append(',');
         appendQuoted(json, key);
