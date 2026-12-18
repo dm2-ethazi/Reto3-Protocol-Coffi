@@ -140,7 +140,7 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML
     /** Usuarios: solo para rol admin; al venir del menú se descarta el historial. */
     private void openUsuarios() {
-        if (!"admin".equalsIgnoreCase(config.rol()) || !canLeave()) {
+        if (!esAdmin() || !canLeave()) {
             return;
         }
         history.clear();
@@ -148,13 +148,18 @@ public final class ShellController extends BaseController implements Navigator {
     }
 
     @FXML
-    /** Capas: al venir del menú se descarta el historial. */
+    /** Capas: solo para rol admin; al venir del menú se descarta el historial. */
     private void openCapas() {
-        if (!canLeave()) {
+        if (!esAdmin() || !canLeave()) {
             return;
         }
         history.clear();
         render(Route.capas());
+    }
+
+    /** ¿La cuenta activa tiene rol admin? */
+    private boolean esAdmin() {
+        return "admin".equalsIgnoreCase(config.rol());
     }
 
     @Override
@@ -255,13 +260,13 @@ public final class ShellController extends BaseController implements Navigator {
         boolean enAjustes = route.destination() == Destination.AJUSTES;
         settingsButton.setVisible(!enAjustes);
         settingsButton.setManaged(!enAjustes);
-        boolean esAdmin = "admin".equalsIgnoreCase(config.rol());
+        boolean admin = esAdmin();
         boolean enUsuarios = route.destination() == Destination.USUARIOS;
-        usersButton.setVisible(esAdmin && !enUsuarios);
-        usersButton.setManaged(esAdmin && !enUsuarios);
+        usersButton.setVisible(admin && !enUsuarios);
+        usersButton.setManaged(admin && !enUsuarios);
         boolean enCapas = route.destination() == Destination.CAPAS;
-        layersButton.setVisible(!enCapas);
-        layersButton.setManaged(!enCapas);
+        layersButton.setVisible(admin && !enCapas);
+        layersButton.setManaged(admin && !enCapas);
         paintStatus();
         onLayoutChanged.run();
         Platform.runLater(this::focusInitial);

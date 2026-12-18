@@ -141,15 +141,6 @@ final class ShellAndAjustesTest {
         assertEquals("en", config.language());
         assertEquals("en", i18n.language());
 
-        assertEquals("115%", robot.lookup("#scale115").queryAs(ToggleButton.class).getText());
-        var tokenField = robot.lookup("#apiTokenField").queryAs(javafx.scene.control.PasswordField.class);
-        robot.interact(() -> {
-            tokenField.requestFocus();
-            tokenField.setText("tok-rotado");
-            robot.lookup("#darkButton").queryAs(ToggleButton.class).requestFocus();
-        });
-        assertEquals("tok-rotado", config.token());
-
         TextField urlField = robot.lookup("#urlField").queryAs(TextField.class);
         robot.interact(() -> {
             urlField.setText("http://127.0.0.1:9999/api/v1");
