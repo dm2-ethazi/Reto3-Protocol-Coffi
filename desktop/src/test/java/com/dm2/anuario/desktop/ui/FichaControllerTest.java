@@ -7,7 +7,10 @@ import com.dm2.anuario.desktop.model.Character;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
+import javafx.scene.media.MediaView;
 import javafx.scene.image.ImageView;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
@@ -28,6 +31,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -64,6 +68,7 @@ final class FichaControllerTest {
         server.on("GET /api/v1/characters/harry-potter", exchange -> FakeApiServer.json(exchange, 200, """
                 {
                   "slug": "harry-potter",
+                  "import_id": "00000000-0000-4000-8000-000000000001",
                   "nombre": "Harry Potter",
                   "nombre_original": "Harry James Potter",
                   "casa": "Gryffindor",
@@ -129,6 +134,113 @@ final class FichaControllerTest {
         if (server != null) {
             server.close();
         }
+    }
+
+    /** La recarga fallida conserva incluso la misma instancia de imagen. */
+    @Test
+    void failedPortraitRefreshKeepsImageAndRetriesOnce(FxRobot robot) throws Exception {
+        ImageView portrait = robot.lookup("#portrait").queryAs(ImageView.class);
+        robot.interact(() -> controller.onShown(Route.ficha("harry-potter")));
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> portrait.getImage() != null);
+        var original = portrait.getImage();
+        AtomicInteger attempts = new AtomicInteger();
+        server.on("GET /api/v1/characters/harry-potter/media/retrato", exchange -> {
+            attempts.incrementAndGet();
+            FakeApiServer.json(exchange, 503, "{}");
+        });
+        robot.interact(controller::refresh);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> attempts.get() == 2);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertSame(original, portrait.getImage());
+        assertTrue(portrait.isVisible());
+    }
+
+    /** Al cambiar de ruta los dos huecos pasan inmediatamente al estado de carga. */
+    @Test
+    void switchingClearsPortraitBeforeResponse(FxRobot robot) throws Exception {
+        ImageView portrait = robot.lookup("#portrait").queryAs(ImageView.class);
+        robot.interact(() -> controller.onShown(Route.ficha("harry-potter")));
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> portrait.getImage() != null);
+        server.on("GET /api/v1/characters/ana", exchange -> FakeApiServer.json(exchange, 200,
+                "{\"slug\":\"ana\"}"));
+        robot.interact(() -> {
+            controller.onShown(Route.ficha("ana"));
+            assertNull(portrait.getImage());
+            for (String id : List.of("#portraitEmpty", "#videoEmptyLabel")) {
+                Label label = (Label) portrait.getScene().lookup(id);
+                assertTrue(label.isVisible());
+                assertInstanceOf(ProgressIndicator.class, label.getGraphic());
+                assertEquals(label.getText(), label.getAccessibleText());
+            }
+        });
+        Label empty = robot.lookup("#portraitEmpty").queryAs(Label.class);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> i18n.t("ficha.noPortrait").equals(empty.getText()));
+        assertNull(portrait.getImage());
+    }
+
+    /** Un fallo de descarga ofrece otro intento en vez de indicar que falta el vídeo. */
+    @Test
+    void videoErrorAllowsRetry(FxRobot robot) throws Exception {
+        AtomicInteger attempts = new AtomicInteger();
+        server.on("GET /api/v1/characters/ana", exchange -> FakeApiServer.json(exchange, 200,
+                "{\"slug\":\"ana\",\"video_ref\":\"v.mp4\"}"));
+        server.on("GET /api/v1/characters/ana/media/video", exchange -> {
+            attempts.incrementAndGet();
+            FakeApiServer.json(exchange, 404, "{}");
+        });
+        Button retry = robot.lookup("#retryVideoButton").queryAs(Button.class);
+        robot.interact(() -> controller.onShown(Route.ficha("ana")));
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, retry::isVisible);
+        assertEquals(i18n.t("ficha.videoError"), robot.lookup("#videoEmptyLabel").queryAs(Label.class).getText());
+        robot.interact(retry::fire);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> attempts.get() == 2 && retry.isVisible());
+    }
+
+    /** Al reincorporar la misma vista se vuelven a pedir ambos medios. */
+    @Test
+    void reattachingSceneReloadsBothMedia(FxRobot robot) throws Exception {
+        AtomicInteger portraits = new AtomicInteger();
+        AtomicInteger videos = new AtomicInteger();
+        String route = "GET /api/v1/characters/ana";
+        server.on(route, exchange -> FakeApiServer.json(exchange, 200,
+                "{\"slug\":\"ana\",\"video_ref\":\"v.mp4\",\"retrato_ref\":\"p.jpg\"}"));
+        server.on(route + "/media/retrato", exchange -> {
+            portraits.incrementAndGet();
+            FakeApiServer.json(exchange, 404, "{}");
+        });
+        server.on(route + "/media/video", exchange -> {
+            videos.incrementAndGet();
+            FakeApiServer.json(exchange, 404, "{}");
+        });
+        robot.interact(() -> controller.onShown(Route.ficha("ana")));
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> portraits.get() == 1 && videos.get() == 1);
+        Scene scene = robot.lookup("#portrait").query().getScene();
+        robot.interact(() -> {
+            var root = scene.getRoot();
+            scene.setRoot(new javafx.scene.layout.StackPane());
+            scene.setRoot(root);
+        });
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> portraits.get() == 2 && videos.get() == 2);
+    }
+
+    /** Monocle no decodifica vídeo. La vista se traslada sin reasignar su reproductor. */
+    @Test
+    void fullscreenReturnsSameViewWithoutChangingPlayer(FxRobot robot) {
+        MediaView view = robot.lookup("#videoView").queryAs(MediaView.class);
+        var parent = view.getParent();
+        AtomicInteger changes = new AtomicInteger();
+        AtomicInteger closed = new AtomicInteger();
+        robot.interact(() -> {
+            view.mediaPlayerProperty().addListener(obs -> changes.incrementAndGet());
+            for (int i = 0; i < 10; i++) {
+                controller.showFullscreen(new Slider(), new Label(), closed::incrementAndGet);
+                assertNotSame(parent, view.getParent());
+                ((Button) view.getScene().lookup("#fullscreenClose")).fire();
+                assertSame(parent, view.getParent());
+            }
+        });
+        assertEquals(10, closed.get());
+        assertEquals(0, changes.get());
     }
 
     @Test
