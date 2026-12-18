@@ -154,7 +154,7 @@ fun TokenSecurityBadge(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(AnuarioRadius.sm),
         color = if (protected) AnuarioColors.VerdeFondo else AnuarioColors.AvisoFondo,
         border = BorderStroke(
             AnuarioStroke.hairline,
