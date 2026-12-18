@@ -41,8 +41,8 @@ def test_health_is_public(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["estado"] == "degraded"
-    assert body == {"estado": "degraded", "version": ""}
-    body = build_health(client.app.state.settings).model_dump()
+    assert body["version"] == ""
+    assert all(capa["detalle"] is None for capa in body["capas"].values())
     assert set(body["capas"]) == {"json", "csv", "xml", "binary", "relational"}
     assert body["capas"]["binary"]["estado"] == BINARIA
     assert all(

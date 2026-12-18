@@ -141,6 +141,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limite_anonimo=resolved.api_rate_limit_anonymous,
         limite_auth=resolved.api_rate_limit_auth_requests,
         ventana_s=resolved.api_rate_limit_window_s,
+        confiar_relevo=resolved.api_confiar_relevo,
     )
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)

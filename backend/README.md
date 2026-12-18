@@ -80,7 +80,13 @@ Dos middlewares en `app/core/defensas.py` cortan el abuso antes de llegar a la l
 Cada Bearer consume cuota por huella y por dirección de conexión, incluso si es
 inválido. El acceso con contraseña tiene su propia cuota por dirección. Uvicorn se
 inicia con `--no-proxy-headers` para impedir que `X-Forwarded-For` suplante al cliente.
-Las conexiones que llegan por el mismo relevo comparten cuota. Cuando se alcanzan
+Una misma dirección admite diez veces la cuota de un cliente, porque un aula comparte IP.
+
+Por el relevo todas las conexiones llegan desde el equipo local. Para limitar a cada
+visitante por separado, despliega el Worker de `relay/` y después pon
+`API_CONFIAR_RELEVO=true`. El orden importa: un Worker anterior no descarta la cabecera
+`X-Coffi-IP` y permitiría falsearla. Sin activarlo, quienes entran por el relevo
+comparten cuota. Cuando se alcanzan
 20 000 claves activas se rechazan claves nuevas hasta que se liberen ventanas.
 `/health` queda fuera de las cuotas. Los límites de tamaño también se aplican por
 trozos. Se rechazan los cuerpos JSON con más de 64 niveles.
@@ -92,7 +98,7 @@ es la del servicio; con varios workers habría una cuota por worker.
 
 | Método | Ruta | Token | Respuesta |
 |---|---|---|---|
-| GET | `/health` | No | `{estado, version}` con versión vacía por compatibilidad |
+| GET | `/health` | No | `{estado, version, capas}`; la versión va vacía y no se publica el motivo de un fallo |
 | POST | `/api/v1/auth/token` | No | Inicia una sesión con caducidad |
 | GET | `/api/v1/characters/{slug}/trace` | Sí | Presencia y checksum por capa |
 | GET | `/api/v1/exports/csv/characters` | Sí | CSV de 23 columnas en streaming ([#9](#csv-de-personajes-9)) |
@@ -674,7 +680,16 @@ dañada nunca devuelve datos parciales. El error nombra la entrada (`La entrada
 
 ### Carga en una instalación vacía
 
-Ejecuta el CLI desde `backend/` con PostgreSQL migrado, BaseX y `DATA_DIR` configurados.
+Con Compose usa el servicio `mantenimiento`. Entra con la cuenta propietaria de la base,
+porque la de la API no puede ajustar las secuencias, y no arranca con los demás servicios:
+
+```bash
+docker compose run --rm mantenimiento python -m app.cli.cargar_snapshot <id>
+docker compose run --rm mantenimiento python -m app.cli.cargar_snapshot <id> --aplicar
+```
+
+Sin Compose, ejecuta el CLI desde `backend/` con PostgreSQL migrado, BaseX, `DATA_DIR` y
+una `DATABASE_URL` de la cuenta propietaria.
 Mantén la instancia en mantenimiento durante la carga para impedir escrituras en las capas.
 
 ```bash

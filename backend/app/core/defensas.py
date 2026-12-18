@@ -6,6 +6,7 @@ El tamaño se verifica por ruta y se limita el anidamiento de los cuerpos JSON.
 """
 
 import hashlib
+import ipaddress
 import time
 from collections.abc import Callable
 
@@ -16,6 +17,10 @@ from app.core.context import get_request_id
 
 #: El cuerpo de video llega por trozos de 5 MB: 16 MB da aire a un retrato de 8 MB y a
 #: una cabecera multipart, sin abrir la puerta a un cuerpo gigante.
+#: IP del visitante según nuestro Worker; este descarta la que envíe el propio visitante.
+CABECERA_IP_RELEVO = b"x-coffi-ip"
+#: Un aula entera comparte IP pública, así que la cuota conjunta es mayor que la de un cliente.
+CLIENTES_POR_IP = 10
 RUTAS_MEDIA = ("/media", "/portrait", "/video", "/uploads")
 
 
@@ -57,9 +62,11 @@ class RateLimitMiddleware:
         limite_auth: int = 10,
         ventana_s: float = 60.0,
         max_claves: int = 20_000,
+        confiar_relevo: bool = False,
         reloj: Callable[[], float] = time.monotonic,
     ) -> None:
         self.app = app
+        self._confiar_relevo = confiar_relevo
         self._limite = limite
         self._limite_anonimo = limite if limite_anonimo is None else limite_anonimo
         self._limite_auth = limite_auth
@@ -82,8 +89,9 @@ class RateLimitMiddleware:
         permitido, espera = self._consumir(clave, limite)
         if permitido and autenticado:
             # La cabecera aún no se ha verificado. Rotarla no renueva el presupuesto de la IP.
-            ip, _ = self._clave(scope, True)
-            permitido, espera = self._consumir("bearer:" + ip, self._limite)
+            permitido, espera = self._consumir(
+                "bearer:" + self._ip(scope), self._limite * CLIENTES_POR_IP
+            )
         if not permitido:
             respuesta = JSONResponse(
                 {
@@ -114,8 +122,20 @@ class RateLimitMiddleware:
                     token = valor.removeprefix(b"Bearer ").strip()
                     if token:
                         return "token:" + hashlib.sha256(token).hexdigest()[:32], True
+        return ("auth:" if es_auth else "ip:") + self._ip(scope), False
+
+    def _ip(self, scope: Scope) -> str:
+        """IP del visitante: la del relevo si se confía en él; si no, la de la conexión."""
+
+        if self._confiar_relevo:
+            valores = [v for n, v in scope.get("headers", []) if n == CABECERA_IP_RELEVO]
+            if len(valores) == 1:
+                try:
+                    return str(ipaddress.ip_address(valores[0].decode("ascii")))
+                except ValueError:
+                    pass
         cliente = scope.get("client")
-        return ("auth:" if es_auth else "ip:") + (cliente[0] if cliente else "desconocida"), False
+        return cliente[0] if cliente else "desconocida"
 
     def _consumir(self, clave: str, limite: int) -> tuple[bool, int]:
         """Suma una petición al cubo y dice si pasa; la espera va en segundos."""

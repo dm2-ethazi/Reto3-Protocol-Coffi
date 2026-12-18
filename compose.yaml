@@ -76,6 +76,7 @@ services:
       SESION_HORAS: ${SESION_HORAS:-12}
       SESION_RECORDAR_DIAS: ${SESION_RECORDAR_DIAS:-30}
       API_DOCS_PUBLICAS: ${API_DOCS_PUBLICAS:-false}
+      API_CONFIAR_RELEVO: ${API_CONFIAR_RELEVO:-false}
       ADMIN_PROTEGIDO_USUARIO: ${ADMIN_PROTEGIDO_USUARIO:-director}
       ADMIN_PROTEGIDO_PASSWORD: ${ADMIN_PROTEGIDO_PASSWORD:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
@@ -89,6 +90,18 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     restart: unless-stopped
+
+  # Carga una copia en una instalación vacía. No arranca con los demás servicios:
+  #   docker compose run --rm mantenimiento python -m app.cli.cargar_snapshot <id> --aplicar
+  # Usa la cuenta propietaria porque la de la API no puede ajustar las secuencias.
+  mantenimiento:
+    extends:
+      service: api
+    profiles: ["mantenimiento"]
+    command: ["python", "-m", "app.cli.cargar_snapshot", "--help"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-anuario}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-anuario}
+    restart: "no"
 
 volumes:
   pgdata:

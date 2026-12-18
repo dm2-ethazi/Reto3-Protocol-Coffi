@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     sesion_horas: int = Field(default=12, ge=1, le=8760)
     sesion_recordar_dias: int = Field(default=30, ge=1, le=365)
     api_docs_publicas: bool = False
+    #: Usa la IP que envía nuestro Worker. Solo es fiable si la API escucha en 127.0.0.1
+    #: y el Worker desplegado descarta la cabecera que mande el visitante.
+    api_confiar_relevo: bool = False
     #: Administrador protegido (migración 015): nombre y contraseña del `.env`. Sin
     #: contraseña no se crea y la API arranca igual; con menos de 12 caracteres no arranca.
     admin_protegido_usuario: str = "director"
