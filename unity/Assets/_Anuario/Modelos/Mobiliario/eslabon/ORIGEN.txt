@@ -1,0 +1,3 @@
+Modelo: eslabon
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)

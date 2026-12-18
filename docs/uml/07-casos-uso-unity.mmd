@@ -1,0 +1,20 @@
+flowchart LR
+  J["👤 Jugador/a"]
+  A["⚙️ API del anuario"]
+  subgraph S["Unity · La Sala de los Retratos"]
+    M(["Recorrer la sala"])
+    D(["Enfocar un retrato"])
+    AV(["Ver aviso de interacción"])
+    F(["Abrir ficha"])
+    P(["Pedir datos del personaje"])
+    X(["Cerrar ficha y seguir"])
+    R(["Usar retrato guardado"])
+  end
+  J --- M
+  J --- F
+  M -. "«include»" .-> D
+  AV -. "«extend»" .-> D
+  F -. "«include»" .-> P
+  X -. "«extend»" .-> F
+  R -. "«extend» sin conexión" .-> P
+  P --- A

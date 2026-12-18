@@ -1,0 +1,4 @@
+Modelo: cascotes_a
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: a low pile of broken stone rubble from a collapsed vault: chunks of grey limestone blocks, gravel, dust and a few cracked bricks, flat bottom, realistic medieval style, aged and weathered, muted natural colors, front view, single object, game asset, isolated on plain grey background, PBR

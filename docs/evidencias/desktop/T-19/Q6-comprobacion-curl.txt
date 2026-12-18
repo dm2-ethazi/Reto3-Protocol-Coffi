@@ -1,0 +1,4 @@
+$ GET /sources/xml/characters/aceptacion-demo-cofii tras Q6
+HTTP/1.1 404 Not Found
+
+{"code":"CHARACTER_NOT_FOUND","message":"No hay ficha documental para 'aceptacion-demo-cofii'","request_id":"0480904f41ee485c9bc70b467c9df14a"}

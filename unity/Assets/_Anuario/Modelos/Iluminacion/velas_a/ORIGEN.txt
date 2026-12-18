@@ -1,0 +1,4 @@
+Modelo: velas_a
+Categoria: Iluminacion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: group of seven melted white wax candles of different heights on a small iron tray, dripping wax, unlit, game asset, isolated on plain grey background, PBR

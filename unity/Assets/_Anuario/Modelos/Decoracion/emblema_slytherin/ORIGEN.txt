@@ -1,0 +1,4 @@
+Modelo: emblema_slytherin
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: a small heraldic shield-shaped badge with a coiled serpent in raised relief, green enamel and silver metal rim, front view, realistic medieval fantasy style, aged and weathered, muted natural colors, single object, game asset, isolated on plain grey background, PBR

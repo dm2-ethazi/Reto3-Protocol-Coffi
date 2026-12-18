@@ -1,0 +1,4 @@
+Modelo: altar
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: ancient carved stone altar table with relief serpents, old candles and a ritual bowl on top, dungeon crypt, game asset, isolated on plain grey background, PBR

@@ -1,0 +1,4 @@
+Modelo: armero
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: medieval wooden weapon rack holding swords, spears and a round shield, iron fittings, front view, game asset, isolated on plain grey background, PBR

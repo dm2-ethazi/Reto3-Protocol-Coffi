@@ -1,0 +1,4 @@
+﻿Modelo: raices_escaneo
+Categoria: Decoracion
+Origen: Sketchfab, 'Tree Roots' de Andre.Zakhya (https://sketchfab.com/3d-models/tree-roots-cb3a7847f11444679196ca156972bb0b), licencia CC-BY 4.0.
+Escaneo de raices de secuoya (Sequoia National Park). Malla reducida a 30.000 caras y textura a 2048 con blender_trellis.py; el normal map se saca del brillo de la textura.

@@ -1,0 +1,23 @@
+flowchart TB
+  I((" ")) --> A["Descargar página de PotterDB"]
+  A --> B["Guardar JSON crudo con sha256"]
+  B --> C["Limpiar: nulos, espacios, Unicode y alias"]
+  C --> D{"¿Es un personaje<br/>de Hogwarts?"}
+  D -- no --> X["Contar como descarte"] --> F((("fin")))
+  D -- sí --> E{"¿Ya existe?"}
+  E -- "no" --> G["Alta"]
+  E -- "borrado" --> H["Conservar la lápida"] --> F
+  E -- "sí" --> J["Actualizar lo no editado"]
+  G --> K["PostgreSQL: identidad, varita, alias y ubicación"]
+  J --> K
+  K --> L["BaseX: ficha documental XML"]
+  K --> M["data/media: retrato"]
+  L --> N["API REST"]
+  M --> N
+  K --> N
+  N --> O["Escritorio, Android y Unity"]
+  K --> P["CSV al pedirlo"]
+  L --> Q["Copia binaria ANR1"]
+  M --> Q
+  K --> Q
+  O --> F

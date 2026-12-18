@@ -1,0 +1,241 @@
+fileFormatVersion: 2
+guid: b1da72db649c4db3bcbcb2ad2a7505c6
+ModelImporter:
+  serializedVersion: 22200
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Agua
+    second: {fileID: 2100000, guid: 61f662ce90924622b18ebaff7875faff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AguaCharco
+    second: {fileID: 2100000, guid: 4073a26063334c92bd7f4f022a4b137b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Boveda
+    second: {fileID: 2100000, guid: 13b5165428254131ad64506a73402e57, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Brasa
+    second: {fileID: 2100000, guid: 88274facb01f4084a62717b2c52879e2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Cera
+    second: {fileID: 2100000, guid: 24018a4866e74c0c8e2560d782b995e1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Cristal
+    second: {fileID: 2100000, guid: 243f41432e7a43f5a6b5fe700f5897f9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Grieta
+    second: {fileID: 2100000, guid: 2a75db21f4cf43959d57e3db0d17aace, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: GrietaLuz
+    second: {fileID: 2100000, guid: 432412d95a804200a97bf68da12ed464, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Hierro
+    second: {fileID: 2100000, guid: c04db801c5bc47fdad44dc5bb34c801e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Hoja
+    second: {fileID: 2100000, guid: b98fc1572fb74b4d9f28f75a5eb30a60, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Hollin
+    second: {fileID: 2100000, guid: 1e71edd505544bae8b86a39af27e1e47, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Hongo
+    second: {fileID: 2100000, guid: 69e7e4d9611c4ab487cf7421ddcdae92, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Hueso
+    second: {fileID: 2100000, guid: 0d160183ee214331be594de1ca39b1de, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Ladrillo
+    second: {fileID: 2100000, guid: e4881f8cd7db4db7b61acc5a76cd1327, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Laton
+    second: {fileID: 2100000, guid: 7e569d5334944e5d83d7b53320a1d9fa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Lienzo
+    second: {fileID: 2100000, guid: b655e5e0c3bd462b9d5b0d14001020bb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Llama
+    second: {fileID: 2100000, guid: a2c2ef87bd4c450fb2025a99529d9331, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: LlamaFria
+    second: {fileID: 2100000, guid: 72ee8ef29be2454285893bad3a8da398, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: LlamaVela
+    second: {fileID: 2100000, guid: 8dc69360067344ed95549cdfa8a3dbff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Lomos
+    second: {fileID: 2100000, guid: 00afd3db36b3493282ca2f83b4bd3e7f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Losa
+    second: {fileID: 2100000, guid: 179519c4d08042d5986942f4733eaa4a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Madera
+    second: {fileID: 2100000, guid: 9ea4dc9c70a341c596014e23457c3072, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Miel
+    second: {fileID: 2100000, guid: 65d4d6b686d84124b84d352787026e57, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Paginas
+    second: {fileID: 2100000, guid: dfc659b4c6af4ba7aacfa38144c6e713, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Pergamino
+    second: {fileID: 2100000, guid: 480d72843a88406fb13faeadb7647ca0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Piedra
+    second: {fileID: 2100000, guid: 7fabc2032d9a4154ac4258300b46cca9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PiedraOscura
+    second: {fileID: 2100000, guid: f6e3184940104710a959b3a549a641dc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Pocion
+    second: {fileID: 2100000, guid: d28bdae6826842b2b13945e1a90698e1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PocionTenue
+    second: {fileID: 2100000, guid: 4768424f7a0947fd9a1dab8336bb8304, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Raiz
+    second: {fileID: 2100000, guid: cbe20b4e6bed4c63bad9a62d92f6a1eb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Roca
+    second: {fileID: 2100000, guid: a5215545bb1b4579bcbbc3fc4270dcd4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Sillar
+    second: {fileID: 2100000, guid: 68237dd4bc244db5843a954cc9438af4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Suciedad
+    second: {fileID: 2100000, guid: b132bb2ce1d24ae08b274d43d17b0eea, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Tapiz
+    second: {fileID: 2100000, guid: 4bd72b2252e04befae09b09b0e61498d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Tela
+    second: {fileID: 2100000, guid: 778e5fce4a8045f79459c1068405018e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Terciopelo
+    second: {fileID: 2100000, guid: 2f64437beb7948189d72cea69d67d31d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Terracota
+    second: {fileID: 2100000, guid: 0b2ebafed19c4ede815f10ebada1a9f6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Tierra
+    second: {fileID: 2100000, guid: c9112ba822da4de8b7f521e57c81bc3f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TierraPatio
+    second: {fileID: 2100000, guid: 95e13ed07eda4ab1ac9320843062719d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: VidrioBola
+    second: {fileID: 2100000, guid: d32551d1204c47db86915b8b3f379f21, type: 2}
+  materials:
+    materialImportMode: 1
+    materialName: 1
+    materialSearch: 1
+    materialLocation: 1
+  animations:
+    importAnimation: 0
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 1
+    useSRGBMaterialColor: 1
+    importVisibility: 0
+    importBlendShapes: 0
+    importCameras: 0
+    importLights: 0
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    useFileScale: 1
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+  importAnimation: 0
+  animationType: 0
+  userData:
+  assetBundleName:
+  assetBundleVariant:

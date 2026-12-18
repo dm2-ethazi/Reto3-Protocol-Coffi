@@ -1,0 +1,28 @@
+flowchart TB
+  D["«component»<br/>Escritorio JavaFX"]
+  A["«component»<br/>App Android"]
+  U["«component»<br/>Juego Unity"]
+  subgraph B["«component» Backend"]
+    R["«component»<br/>Rutas<br/>app/api/v1/routes"]
+    C["«component»<br/>Núcleo: permisos, errores,<br/>límites y logs · app/core"]
+    S["«component»<br/>Servicios<br/>app/services"]
+    P["«component»<br/>Repositorios<br/>app/repositories"]
+  end
+  I(("API REST<br/>/api/v1"))
+  PG[("PostgreSQL")]
+  BX[("BaseX")]
+  M[/"data/media"/]
+  N[/"Copias ANR1"/]
+  X["PotterDB"]
+  D -. requiere .-> I
+  A -. requiere .-> I
+  U -. requiere .-> I
+  I --- R
+  R --> C
+  R --> S
+  S --> P
+  P --> PG
+  P --> BX
+  S --> M
+  P --> N
+  S --> X

@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<ScrollPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.dm2.anuario.desktop.ui.EditorController"
+            fitToWidth="true" styleClass="screen-scroll" hbarPolicy="NEVER">
+    <StackPane alignment="TOP_CENTER">
+        <VBox spacing="14" styleClass="screen" maxWidth="1260">
+            <padding>
+                <Insets top="20" right="20" bottom="24" left="20"/>
+            </padding>
+
+            <Label minWidth="-Infinity" fx:id="formTitle" styleClass="page-title"/>
+            <Label fx:id="errorLabel" styleClass="error-text" wrapText="true" minHeight="-Infinity"/>
+
+            <GridPane hgap="14" vgap="10" styleClass="editor-form">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="-Infinity"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                    <ColumnConstraints minWidth="-Infinity"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                </columnConstraints>
+
+                <Label minWidth="-Infinity" fx:id="nameLabel" text="%editor.name" styleClass="field-label" userData="nameField"
+                       GridPane.columnIndex="0" GridPane.rowIndex="0" GridPane.valignment="TOP"/>
+                <VBox styleClass="field-stack" spacing="4" maxWidth="Infinity"
+                      GridPane.columnIndex="1" GridPane.rowIndex="0" GridPane.columnSpan="3" GridPane.valignment="TOP">
+                    <TextField fx:id="nameField"/>
+                    <Label fx:id="nameError" styleClass="field-error" wrapText="true" minHeight="-Infinity" visible="false" managed="false"/>
+                </VBox>
+
+                <Label minWidth="-Infinity" fx:id="houseLabel" text="%editor.house" styleClass="field-label" userData="houseBox"
+                       GridPane.columnIndex="0" GridPane.rowIndex="1" GridPane.valignment="TOP"/>
+                <ComboBox fx:id="houseBox" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="1"
+                          GridPane.valignment="TOP"/>
+                <Label minWidth="-Infinity" fx:id="roleLabel" text="%editor.role" styleClass="field-label" userData="roleBox"
+                       GridPane.columnIndex="2" GridPane.rowIndex="1" GridPane.valignment="TOP"/>
+                <VBox styleClass="field-stack" spacing="4" maxWidth="Infinity"
+                      GridPane.columnIndex="3" GridPane.rowIndex="1" GridPane.valignment="TOP">
+                    <ComboBox fx:id="roleBox" maxWidth="Infinity"/>
+                    <Label fx:id="roleError" styleClass="field-error" wrapText="true" minHeight="-Infinity" visible="false" managed="false"/>
+                </VBox>
+
+                <Label minWidth="-Infinity" fx:id="speciesLabel" text="%ficha.species" styleClass="field-label" userData="speciesBox"
+                       GridPane.columnIndex="0" GridPane.rowIndex="2" GridPane.valignment="TOP"/>
+                <VBox styleClass="field-stack" spacing="4" maxWidth="Infinity"
+                      GridPane.columnIndex="1" GridPane.rowIndex="2" GridPane.valignment="TOP">
+                    <ComboBox fx:id="speciesBox" maxWidth="Infinity"/>
+                    <Label fx:id="speciesError" styleClass="field-error" wrapText="true" minHeight="-Infinity" visible="false" managed="false"/>
+                </VBox>
+                <Label minWidth="-Infinity" fx:id="genderLabel" text="%ficha.gender" styleClass="field-label" userData="genderBox"
+                       GridPane.columnIndex="2" GridPane.rowIndex="2" GridPane.valignment="TOP"/>
+                <ComboBox fx:id="genderBox" maxWidth="Infinity" GridPane.columnIndex="3" GridPane.rowIndex="2"
+                          GridPane.valignment="TOP"/>
+
+                <Label minWidth="-Infinity" fx:id="patronusLabel" text="%ficha.patronus" styleClass="field-label" userData="patronusBox"
+                       GridPane.columnIndex="0" GridPane.rowIndex="3" GridPane.valignment="TOP"/>
+                <VBox styleClass="field-stack" spacing="4" maxWidth="Infinity"
+                      GridPane.columnIndex="1" GridPane.rowIndex="3" GridPane.valignment="TOP">
+                    <ComboBox fx:id="patronusBox" maxWidth="Infinity"/>
+                    <Label fx:id="patronusError" styleClass="field-error" wrapText="true" minHeight="-Infinity" visible="false" managed="false"/>
+                </VBox>
+
+                <Label minWidth="-Infinity" fx:id="aliasLabel" text="%ficha.alias" styleClass="field-label" userData="aliasField"
+                       GridPane.columnIndex="0" GridPane.rowIndex="4" GridPane.valignment="TOP"/>
+                <TextField fx:id="aliasField" promptText="%editor.aliasPrompt" GridPane.columnIndex="1" GridPane.rowIndex="4"
+                           GridPane.columnSpan="3" GridPane.valignment="TOP"/>
+            </GridPane>
+
+            <Label minWidth="-Infinity" text="%ficha.wand" styleClass="section-title"/>
+            <GridPane hgap="14" vgap="10">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="-Infinity"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                    <ColumnConstraints minWidth="-Infinity"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                </columnConstraints>
+                <Label minWidth="-Infinity" fx:id="wandWoodLabel" text="%editor.wandWood" styleClass="field-label" userData="wandWoodField"
+                       GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                <TextField fx:id="wandWoodField" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                <Label minWidth="-Infinity" fx:id="wandCoreLabel" text="%editor.wandCore" styleClass="field-label" userData="wandCoreField"
+                       GridPane.columnIndex="2" GridPane.rowIndex="0"/>
+                <TextField fx:id="wandCoreField" GridPane.columnIndex="3" GridPane.rowIndex="0"/>
+                <Label minWidth="-Infinity" fx:id="wandCmLabel" text="%editor.wandCm" styleClass="field-label" userData="wandCmField"
+                       GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                <TextField fx:id="wandCmField" promptText="28,5" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+            </GridPane>
+
+            <Label minWidth="-Infinity" text="%ficha.location" styleClass="section-title"/>
+            <GridPane hgap="14" vgap="10">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="-Infinity"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                    <ColumnConstraints minWidth="-Infinity"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                </columnConstraints>
+                <Label minWidth="-Infinity" fx:id="latLabel" text="%editor.lat" styleClass="field-label" userData="latField"
+                       GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                <TextField fx:id="latField" promptText="40,4167" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                <Label minWidth="-Infinity" fx:id="lonLabel" text="%editor.lon" styleClass="field-label" userData="lonField"
+                       GridPane.columnIndex="2" GridPane.rowIndex="0"/>
+                <TextField fx:id="lonField" promptText="-3,7038" GridPane.columnIndex="3" GridPane.rowIndex="0"/>
+                <Label minWidth="-Infinity" fx:id="placeLabel" text="%editor.place" styleClass="field-label" userData="placeField"
+                       GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                <TextField fx:id="placeField" promptText="%editor.placePrompt" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+            </GridPane>
+
+            <HBox spacing="10">
+                <Button fx:id="saveButton" text="%action.save" onAction="#save" styleClass="primary"/>
+                <Button fx:id="cancelButton" text="%action.cancel" onAction="#cancel"/>
+            </HBox>
+        </VBox>
+    </StackPane>
+</ScrollPane>

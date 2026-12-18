@@ -1,0 +1,848 @@
+/* Tema oscuro: tinta de noche (#1B2340) con texto pergamino y el mismo dorado. */
+
+.app-root,
+.content,
+.screen,
+.screen-scroll,
+.screen-scroll > .viewport {
+    -fx-background-color: #161A24;
+}
+
+.root {
+    -fx-text-fill: #F2EDE3;
+}
+
+/* Modena pinta las etiquetas con -fx-text-background-color, que sale oscura: aquí el texto
+   por defecto es claro y las clases de más abajo ajustan los casos concretos. */
+.value {
+    -fx-text-fill: #F2EDE3;
+}
+
+.check-box {
+    -fx-text-fill: #F2EDE3;
+}
+
+.statusbar .label {
+    -fx-text-fill: #D8CFBA;
+}
+
+.topbar {
+    -fx-background-color: #1B2340;
+    -fx-border-color: transparent transparent #2C3550 transparent;
+}
+
+.screen-title {
+    -fx-text-fill: #E9E1CF;
+}
+
+.app-brand-title {
+    -fx-text-fill: #E9E1CF;
+}
+
+.app-brand-sub {
+    -fx-text-fill: #A9A08C;
+}
+
+.api-chip {
+    -fx-background-color: #2C3550;
+    -fx-text-fill: #D8CFBA;
+}
+
+.statusbar {
+    -fx-background-color: #1B2340;
+    -fx-border-color: #2C3550 transparent transparent transparent;
+    -fx-text-fill: #D8CFBA;
+}
+
+.muted {
+    -fx-text-fill: #A9A08C;
+}
+
+.field-label {
+    -fx-text-fill: #C9BFA8;
+}
+
+.page-title,
+.section-title {
+    -fx-text-fill: #EFE6D2;
+}
+
+.ficha-name {
+    -fx-text-fill: #F7F2E7;
+}
+
+.ficha-role {
+    -fx-text-fill: #C9BFA8;
+}
+
+.button {
+    -fx-background-color: #232C44;
+    -fx-text-fill: #F2EDE3;
+    -fx-border-color: #3A4460;
+}
+
+.button:hover {
+    -fx-background-color: #2C3550;
+}
+
+.button.primary {
+    -fx-background-color: #B08D57;
+    -fx-text-fill: #161A24;
+    -fx-border-color: #B08D57;
+}
+
+.button.primary:hover {
+    -fx-background-color: #C6A36C;
+}
+
+.button.danger {
+    -fx-text-fill: #F0B4B4;
+    -fx-border-color: #6A4A4A;
+}
+
+/* Ficha: tabla de datos, botón de volver y hueco del vídeo. */
+.ficha-table {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #2C3550;
+}
+
+.ficha-table-head {
+    -fx-background-color: #232C44;
+}
+
+.ficha-head-label,
+.ficha-head-value {
+    -fx-text-fill: #EFE6D2;
+}
+
+.ficha-row {
+    -fx-border-color: transparent transparent #2C3550 transparent;
+}
+
+.ficha-row-alt {
+    -fx-background-color: #1F2637;
+}
+
+.ficha-cell-label {
+    -fx-text-fill: #C9BFA8;
+}
+
+.ficha-cell-value {
+    -fx-text-fill: #F2EDE3;
+}
+
+.ficha-edited {
+    -fx-text-fill: #C9BFA8;
+}
+
+.back-button {
+    -fx-background-color: #264C3B;
+    -fx-border-color: #B08D57;
+}
+
+.back-button:hover {
+    -fx-background-color: #2F5C48;
+}
+
+.back-button .icon {
+    -fx-fill: #FFFDF7;
+}
+
+.video-slot {
+    -fx-background-color: #0F131C;
+    -fx-border-color: #B08D57;
+}
+
+.portrait-empty-text {
+    -fx-text-fill: #4A4234;
+}
+
+.video-empty-text {
+    -fx-text-fill: #D8CFBA;
+}
+
+.video-play {
+    -fx-background-color: #B08D57;
+    -fx-border-color: transparent;
+}
+
+.video-play:hover {
+    -fx-background-color: #C6A36C;
+}
+
+.video-play .icon {
+    -fx-fill: #161A24;
+}
+
+.search-clear {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.search-clear:hover {
+    -fx-background-color: rgba(233, 225, 207, 0.14);
+}
+
+.search-clear .icon {
+    -fx-fill: #C9BFA8;
+}
+
+.text-field,
+.password-field,
+.text-area,
+.combo-box,
+.date-picker {
+    -fx-background-color: #1F2637;
+    -fx-text-fill: #F2EDE3;
+    -fx-border-color: #3A4460;
+}
+
+.date-picker .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-prompt-text-fill: #A9A08C;
+}
+
+.date-picker .arrow-button {
+    -fx-background-color: transparent;
+}
+
+.text-area .content,
+.review-area .content,
+.code-area .content,
+.vars-area .content {
+    -fx-background-color: #1F2637;
+}
+
+.text-area,
+.text-area .text,
+.review-area,
+.review-area .text,
+.code-area,
+.code-area .text,
+.vars-area,
+.vars-area .text {
+    -fx-text-fill: #EDE6D6;
+    -fx-fill: #EDE6D6;
+}
+
+/* Texto guía de los campos vacíos: claro, porque sobre el azul de noche el gris casi no se lee. */
+.text-field {
+    -fx-text-fill: #F2EDE3;
+    -fx-prompt-text-fill: #A9A08C;
+}
+
+.combo-box .list-cell {
+    -fx-background-color: #1F2637;
+    -fx-text-fill: #F2EDE3;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: #1F2637;
+}
+
+.anuario-table {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #2C3550;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #2C3550;
+}
+
+.table-view .filler,
+.table-view .column-header-background .filler {
+    -fx-background-color: #2C3550;
+}
+
+.table-row-cell {
+    -fx-background-color: #1B2130;
+    -fx-border-color: transparent transparent #3A4460 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.table-cell {
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: #1F2637;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #6E5B38;
+}
+
+.table-cell,
+.table-row-cell:selected .text {
+    -fx-text-fill: #F2EDE3;
+    -fx-fill: #F2EDE3;
+}
+
+.error-text {
+    -fx-text-fill: #F0B4B4;
+}
+
+.field-error {
+    -fx-text-fill: #F0B4B4;
+}
+
+/* Iconos y ayudas en el tema oscuro. */
+.icon {
+    -fx-fill: #F2EDE3;
+}
+
+.nav-button .icon {
+    -fx-fill: #D9CEB4;
+}
+
+.button.primary .icon {
+    -fx-fill: #161A24;
+}
+
+.button.danger .icon {
+    -fx-fill: #F0B4B4;
+}
+
+/* Botones solo-icono sin fondo circular también en el tema oscuro. */
+.icon-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.icon-button:hover {
+    -fx-background-color: rgba(233, 225, 207, 0.12);
+}
+
+.icon-button .icon {
+    -fx-fill: #E9E1CF;
+}
+
+/* Lupa y actualizar: el mismo dorado de la paleta, que se separa bien de la noche. */
+.action-button {
+    -fx-background-color: #B08D57;
+    -fx-border-color: #B08D57;
+}
+
+.action-button:hover {
+    -fx-background-color: #C6A36C;
+    -fx-border-color: #C6A36C;
+}
+
+.action-button:focused {
+    -fx-border-color: #F5EFE1;
+    -fx-border-width: 2;
+}
+
+.action-button .icon {
+    -fx-fill: #14120C;
+}
+
+.tooltip.app-tooltip {
+    -fx-background-color: #2C3550;
+    -fx-text-fill: #F2EDE3;
+}
+
+.tooltip.app-tooltip .label {
+    -fx-text-fill: #F2EDE3;
+}
+
+.table-view .placeholder .label {
+    -fx-text-fill: #A9A08C;
+}
+
+.table-view:focused {
+    -fx-border-color: #B08D57;
+    -fx-border-width: 2;
+}
+
+/* Barras de desplazamiento del tema oscuro: sin el gris claro de Modena. */
+.scroll-bar:vertical,
+.scroll-bar:horizontal {
+    -fx-background-color: #1B2130;
+}
+
+.scroll-bar .track {
+    -fx-background-color: #1B2130;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: #3A4460;
+    -fx-background-radius: 6;
+}
+
+.scroll-bar .thumb:hover {
+    -fx-background-color: #4A5470;
+}
+
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-background-color: #6E7A96;
+}
+
+/* Tarjetas de capas en tinta de noche. */
+.panel {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #2C3550;
+}
+
+.panel .code-area,
+.panel .code-area .content {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.panel .code-area:focused {
+    -fx-border-color: #B08D57;
+}
+
+/* Portada en tinta de noche. */
+.home-brand {
+    -fx-text-fill: #EFE6D2;
+}
+
+.home-sub {
+    -fx-text-fill: #A9A08C;
+}
+
+.home-card {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #3A4460;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 26, 0.18, 0, 10);
+}
+
+.home-card:hover {
+    -fx-background-color: #232C44;
+    -fx-border-color: #B08D57;
+}
+
+.home-card-icon {
+    -fx-background-color: #B08D57;
+}
+
+.home-card-icon .icon {
+    -fx-fill: #161A24;
+}
+
+.home-card-title {
+    -fx-text-fill: #F7F2E7;
+}
+
+.home-card-text {
+    -fx-text-fill: #C9BFA8;
+}
+
+.home-settings {
+    -fx-text-fill: #D8CFBA;
+    -fx-border-color: #3A4460;
+}
+
+.home-settings:hover {
+    -fx-background-color: #232C44;
+}
+
+.home-settings .icon {
+    -fx-fill: #D8CFBA;
+}
+
+.home-version {
+    -fx-text-fill: #8A836F;
+}
+
+/* Login y diálogos en tinta de noche. */
+.home-root {
+    -fx-background-color: linear-gradient(to bottom right, #0E1118, #1B2340);
+}
+
+/* Panel partido: sin borde ni sombra de ventana, también de noche. */
+.login-sheet {
+    -fx-border-color: transparent;
+    -fx-effect: null;
+}
+
+/* El panel del escudo sigue en verde, un punto más oscuro que en el tema claro. */
+.login-crest-panel {
+    -fx-background-color: linear-gradient(to bottom, #22402F, #142A20);
+}
+
+.login-brand {
+    -fx-text-fill: #F7F2E7;
+}
+
+.login-brand-sub {
+    -fx-text-fill: #C9B98F;
+}
+
+/* El formulario pasa a azul tinta; los campos siguen claros para no perder contraste. */
+.login-form-panel {
+    -fx-background-color: #1C2334;
+}
+
+.login-title {
+    -fx-text-fill: #F7F2E7;
+}
+
+.login-sub {
+    -fx-text-fill: #C9BFA8;
+}
+
+.login-form-panel .field-label {
+    -fx-text-fill: #E9E1CF;
+}
+
+.login-error {
+    -fx-text-fill: #FFC2C2;
+}
+
+.login-form-panel .login-button {
+    -fx-background-color: #B08D57;
+    -fx-text-fill: #14211B;
+    -fx-border-color: #B08D57;
+}
+
+.login-form-panel .login-button:hover {
+    -fx-background-color: #C6A36C;
+    -fx-border-color: #C6A36C;
+}
+
+.login-form-panel .login-button .icon {
+    -fx-fill: #14211B;
+}
+
+.login-form-panel .text-field,
+.login-form-panel .password-field {
+    -fx-background-color: #1F2637;
+    -fx-text-fill: #F2EDE3;
+    -fx-prompt-text-fill: #A9A08C;
+    -fx-border-color: #4A5470;
+}
+
+.combo-box .arrow,
+.combo-box-base .arrow {
+    -fx-background-color: #D8CFBA;
+}
+
+.dialog-pane {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #3A4460;
+}
+
+.dialog-pane > .header-panel {
+    -fx-background-color: #2C3550;
+}
+
+.dialog-pane .label {
+    -fx-text-fill: #F2EDE3;
+}
+
+.dialog-pane .muted {
+    -fx-text-fill: #A9A08C;
+}
+
+.dialog-pane .button.primary {
+    -fx-background-color: #B08D57;
+    -fx-text-fill: #161A24;
+    -fx-border-color: #B08D57;
+}
+
+.dialog-pane .button.primary:hover {
+    -fx-background-color: #C6A36C;
+}
+
+.confirm-root {
+    -fx-background-color: #1B2130;
+}
+
+.confirm-header {
+    -fx-background-color: #2C3550;
+}
+
+/* --- Índice de casas (1C) ----------------------------------------------------- */
+
+/* El índice conserva el verde del lomo del libro también en el tema oscuro. */
+.house-index {
+    -fx-background-color: #1E3B2F;
+    -fx-border-color: #B08D57;
+}
+
+/* --- Ajustes con vista previa (2C) -------------------------------------------- */
+
+.settings-card,
+.preview-panel {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #2C3550;
+}
+
+.preview-card {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #2C3550;
+}
+
+.preview-row {
+    -fx-border-color: transparent transparent #262E42 transparent;
+}
+
+.preview-row-alt {
+    -fx-background-color: #1F2637;
+}
+
+.preview-cell {
+    -fx-text-fill: #F2EDE3;
+}
+
+.segmented .toggle-button {
+    -fx-background-color: #232C44;
+    -fx-text-fill: #F2EDE3;
+    -fx-border-color: #3A4460;
+}
+
+.segmented .toggle-button:hover {
+    -fx-background-color: #2C3550;
+}
+
+.segmented .toggle-button:selected {
+    -fx-background-color: #B08D57;
+    -fx-text-fill: #161A24;
+    -fx-border-color: #B08D57;
+}
+
+/* --- Acerca de (3A) ----------------------------------------------------------- */
+
+.about-root,
+.about-scroll,
+.about-scroll > .viewport,
+.about-body,
+.ajustes-root {
+    -fx-background-color: #161A24;
+}
+
+.login-forgot {
+    -fx-text-fill: #A9A08C;
+}
+
+.about-tagline {
+    -fx-text-fill: #F2EDE3;
+}
+
+.help-list {
+    -fx-text-fill: #F2EDE3;
+}
+
+/* --- Ventana de filtros ------------------------------------------------------- */
+
+/* Lista de grupos dentro de la ventana de filtros. */
+.filters-scroll,
+.filters-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.filters-scroll .scroll-bar:vertical {
+    -fx-background-color: transparent;
+}
+
+/* Calendario del filtro: el mes y los días siguen el tema oscuro. */
+.date-picker-popup {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #3A4460;
+}
+
+.date-picker-popup > .month-year-pane {
+    -fx-background-color: #2C3550;
+}
+
+.date-picker-popup > * > .spinner > .label,
+.date-picker-popup > * > .spinner .button .left-arrow,
+.date-picker-popup > * > .spinner .button .right-arrow {
+    -fx-text-fill: #F2EDE3;
+    -fx-fill: #F2EDE3;
+}
+
+.date-picker-popup .day-name-cell,
+.date-picker-popup .week-number-cell {
+    -fx-text-fill: #C9BFA8;
+}
+
+.date-picker-popup .day-cell {
+    -fx-background-color: #1B2130;
+    -fx-text-fill: #F2EDE3;
+}
+
+.date-picker-popup .day-cell:hover {
+    -fx-background-color: #2C3550;
+}
+
+.date-picker-popup .day-cell:selected {
+    -fx-background-color: #B08D57;
+    -fx-text-fill: #161A24;
+}
+
+.date-picker-popup .day-cell:disabled {
+    -fx-text-fill: #6E7A96;
+}
+
+.date-picker-popup .today {
+    -fx-border-color: #B08D57;
+}
+
+/* --- Chips de filtro, tarjetas de ayuda y campos con icono ------------------- */
+
+.filters-footer {
+    -fx-border-color: #3A4460 transparent transparent transparent;
+}
+
+.chip {
+    -fx-background-color: #232B3D;
+    -fx-border-color: #4A5570;
+    -fx-text-fill: #E9E1CF;
+}
+
+.chip:hover {
+    -fx-background-color: #2C3651;
+}
+
+.chip:selected {
+    -fx-background-color: #B08D57;
+    -fx-border-color: #B08D57;
+    -fx-text-fill: #161A24;
+}
+
+.field-icon .icon {
+    -fx-fill: #C9B98F;
+}
+
+.help-card {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #38405A;
+}
+
+.keycap {
+    -fx-background-color: #232B3D;
+    -fx-border-color: #4A5570;
+    -fx-text-fill: #E9E1CF;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 2, 0, 0, 1);
+}
+
+.help-plus {
+    -fx-text-fill: #C9B98F;
+}
+
+.help-action {
+    -fx-text-fill: #E9E1CF;
+}
+
+/* --- Capa de atajos (Alt) ----------------------------------------------------- */
+
+.shortcuts-layer {
+    -fx-background-color: rgba(0, 0, 0, 0.55);
+}
+
+.shortcuts-panel {
+    -fx-background-color: #1B2130;
+    -fx-border-color: #3A4460;
+}
+
+.shortcuts-scroll,
+.shortcuts-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+/* --- D capas --- */
+.capas-tabs .tab { -fx-background-color: #232B3D; }
+.capas-tabs .tab:selected { -fx-background-color: #B08D57; }
+.capas-tabs .tab .tab-label { -fx-text-fill: #E9E1CF; }
+.capas-tabs .tab:selected .tab-label { -fx-text-fill: #1B1B1B; }
+.capas-notice { -fx-text-fill: #E9E1CF; -fx-background-color: #232B3D; }
+.capas-notice .icon, .aviso .icon { -fx-fill: #C9B98F; }
+.capas-cell { -fx-fill: #E9E1CF; }
+.aviso .label { -fx-text-fill: #E9E1CF; }
+.aviso .progress-indicator { -fx-progress-color: #C9B98F; }
+.aviso-error { -fx-border-color: #F0A0A0; }
+.aviso-error .label { -fx-text-fill: #F0A0A0; }
+.aviso-error .icon { -fx-fill: #F0A0A0; }
+.ficha-edited .icon { -fx-fill: #C9B98F; }
+
+/* --- Línea B --- */
+.dialog-text-scroll,
+.dialog-text-scroll > .viewport {
+    -fx-background-color: #1B2130;
+}
+
+.report-preview,
+.report-preview > .viewport,
+.report-list,
+.usuarios-list {
+    -fx-background-color: #161A24;
+}
+
+.report-list .list-cell,
+.usuarios-list .list-cell {
+    -fx-background-color: #1B2130;
+    -fx-text-fill: #F1EBDD;
+}
+
+.report-list .list-cell:odd,
+.usuarios-list .list-cell:odd {
+    -fx-background-color: #222A3C;
+}
+
+.report-list .list-cell:selected,
+.usuarios-list .list-cell:selected {
+    -fx-background-color: #3A4864;
+}
+
+.app-dialog .menu-button {
+    -fx-background-color: #222A3C;
+}
+
+.app-dialog .menu-button .label {
+    -fx-text-fill: #F1EBDD;
+}
+
+.report-toolbar {
+    -fx-background-color: #1B2130;
+}
+
+.report-toolbar .label {
+    -fx-text-fill: #F1EBDD;
+}
+
+/* --- C accesibilidad --- */
+.root {
+    -a11y-row: #232B3D;
+    -a11y-row-selected: #6E5B38;
+    -a11y-row-text: #F2EDE3;
+}
+
+.root .error-text .icon,
+.root .field-error .icon {
+    -fx-fill: #F0B4B4;
+}
+
+.root .login-error .icon {
+    -fx-fill: #FFC2C2;
+}
+
+/* --- Mapa esquemático --- */
+.media-title { -fx-font-weight: bold; -fx-text-fill: #F5EFE1; }
+.map-card { -fx-background-color: #20283B; }
+
+/* --- Administrador protegido --- */
+.usuarios-protegido-note {
+    -fx-text-fill: #D9B77A;
+}
+
+.usuarios-protegido-note .icon,
+.usuarios-list .list-cell .icon {
+    -fx-fill: #D9B77A;
+}
+
+/* --- Ficha multimedia --- */
+.video-controls .label {
+    -fx-text-fill: #F5EFE1;
+}

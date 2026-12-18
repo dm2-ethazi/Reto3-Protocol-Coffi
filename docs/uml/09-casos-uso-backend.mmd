@@ -1,0 +1,25 @@
+flowchart LR
+  AD["👤 Administración"]
+  CL["⚙️ Cliente"]
+  P["⚙️ PotterDB"]
+  subgraph S["Backend"]
+    I(["CU-10 Importar"])
+    N(["Normalizar y descartar"])
+    X(["Guardar documento XML"])
+    SN(["CU-13 Exportar copia ANR1"])
+    VE(["Verificar CRC32 y sha256"])
+    CG(["Cargar en base vacía"])
+    VR(["CU-11 Verificar coherencia"])
+    RC(["Reconciliar lo ausente"])
+    TR(["CU-12 Consultar traza y salud"])
+  end
+  AD --- I
+  AD --- SN
+  AD --- CG
+  AD --- VR
+  CL --- TR
+  P --- I
+  I -. "«include»" .-> N
+  I -. "«include»" .-> X
+  CG -. "«include»" .-> VE
+  RC -. "«extend»" .-> VR

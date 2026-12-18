@@ -1,0 +1,4 @@
+Modelo: sillon
+Categoria: Mobiliario
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: a cozy old wingback armchair upholstered in worn dark red leather with brass studs, wooden feet, realistic medieval style, aged and weathered, muted natural colors, front view, single object, game asset, isolated on plain grey background, PBR

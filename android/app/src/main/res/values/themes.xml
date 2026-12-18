@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.Anuario" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/verde_profundo</item>
+        <item name="colorPrimaryDark">@color/verde_profundo</item>
+        <item name="colorAccent">@color/dorado</item>
+        <item name="android:windowBackground">@color/pergamino</item>
+        <item name="android:statusBarColor">@color/verde_profundo</item>
+        <item name="android:navigationBarColor">@color/pergamino_tarjeta</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <!-- API 27+; en Android 8.0 la barra se queda con iconos claros. -->
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+    </style>
+</resources>

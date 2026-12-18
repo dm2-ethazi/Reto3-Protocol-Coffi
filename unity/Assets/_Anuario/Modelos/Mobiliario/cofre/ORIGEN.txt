@@ -1,0 +1,3 @@
+Modelo: cofre
+Categoria: Mobiliario
+Origen: Sketchfab (ver CREDITOS.txt)

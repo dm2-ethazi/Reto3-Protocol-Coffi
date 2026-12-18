@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hogwarts-Jahrbuch</string>
+
+    <!-- Navigation -->
+    <string name="tab_anuario">Jahrbuch</string>
+    <string name="tab_retrato">Porträt</string>
+    <string name="tab_video">Video</string>
+    <string name="tab_gps">GPS</string>
+    <string name="title_anuario">Hogwarts-Jahrbuch</string>
+    <string name="title_detail">Charakterprofil</string>
+    <string name="title_retrato">Muggel-Selbstporträt</string>
+    <string name="title_video">Magisches Video</string>
+    <string name="title_gps">Muggelort</string>
+    <string name="title_settings">Einstellungen</string>
+    <string name="action_back">Zurück</string>
+    <string name="action_settings">Einstellungen öffnen</string>
+    <string name="action_language">Sprache der Oberfläche ändern</string>
+    <string name="language_short">DE</string>
+
+    <!-- Jahrbuch -->
+    <string name="search_hint">Nach Namen oder Spitznamen suchen…</string>
+    <string name="search_clear">Suche löschen</string>
+    <string name="filter_houses">Nach Haus filtern</string>
+    <string name="house_all">Alle</string>
+    <string name="house_none">Kein Haus</string>
+    <string name="house_filter_cd">Nach %1$s filtern</string>
+    <plurals name="results_count">
+        <item quantity="one">%1$d von %2$d Charakter</item>
+        <item quantity="other">%1$d von %2$d Charakteren</item>
+    </plurals>
+    <string name="empty_title">Keine Treffer im Jahrbuch</string>
+    <string name="empty_body">Versuche, den Hausfilter zu entfernen oder nach einem anderen Namen oder Spitznamen zu suchen.</string>
+    <string name="clear_filters">Filter löschen</string>
+    <string name="loading_label">Jahrbuch wird geladen…</string>
+    <plurals name="load_more">
+        <item quantity="one">Mehr laden (%1$d verbleibend)</item>
+        <item quantity="other">Mehr laden (%1$d verbleibend)</item>
+    </plurals>
+    <string name="meta_portrait">Porträt</string>
+    <string name="meta_no_data">—</string>
+    <string name="meta_video_seconds">%1$d s</string>
+    <string name="character_open_cd">Profil von %1$s öffnen</string>
+    <string name="character_portrait_cd">Porträt von %1$s</string>
+
+    <!-- Benutzerfreundliche Fehlermeldungen -->
+    <string name="error_network_title">Keine Verbindung</string>
+    <string name="error_network_body">Wir konnten den Server nicht erreichen. Prüfe deine Internetverbindung und versuche es erneut.</string>
+    <string name="error_token_title">Zugriff nicht autorisiert</string>
+    <string name="error_token_body">Ihre Sitzung ist nicht mehr gültig. Bitte melden Sie sich erneut an.</string>
+    <string name="error_rate_limit_title">Zu viele Anfragen</string>
+    <string name="error_rate_limit_body">Bitte warte %1$d Sekunden, bevor du es erneut versuchst.</string>
+    <string name="error_generic_title">Dienst nicht verfügbar</string>
+    <string name="error_generic_body">Beim Server ist vorübergehend ein Problem aufgetreten. Deine lokalen Änderungen sind nicht verloren gegangen.</string>
+    <string name="error_support_ref">Referenz: %1$s</string>
+    <string name="error_file_too_large">Die Datei überschreitet die maximal zulässige Größe.</string>
+    <string name="error_unsupported_media">Das Dateiformat wird nicht unterstützt.</string>
+    <string name="error_validation_generic">Bitte prüfe die eingegebenen Angaben und versuche es erneut.</string>
+    <string name="error_not_found">Der angeforderte Eintrag wurde nicht gefunden.</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="open_settings">Einstellungen öffnen</string>
+    <string name="open_app_settings">Systemeinstellungen öffnen</string>
+    <string name="upload_offline">Keine Verbindung. Die Aufnahme bleibt für einen späteren erneuten Versuch erhalten.</string>
+    <string name="upload_in_progress">Es läuft bereits eine Übertragung. Bitte warte, bis sie abgeschlossen ist.</string>
+    <string name="uploading">Wird hochgeladen…</string>
+
+    <!-- Profil -->
+    <string name="alive">Lebendig</string>
+    <string name="deceased">Verstorben</string>
+    <string name="quick_actions">Aufnehmen &amp; aktualisieren</string>
+    <string name="update_portrait">Selbstporträt</string>
+    <string name="record_video">Video ≤ 60 s</string>
+    <string name="set_location">GPS-Ort</string>
+    <string name="description_label">Beschreibung</string>
+    <string name="dossier_label">Magische Akte</string>
+    <string name="aliases_label">Bekannte Spitznamen</string>
+    <string name="species_label">Spezies</string>
+    <string name="gender_label">Geschlecht</string>
+    <string name="patronus_label">Patronus</string>
+    <string name="wand_label">Zauberstab</string>
+    <string name="no_wand">Kein Zauberstab hinterlegt</string>
+    <string name="location_label">Lieblingsort der Muggel</string>
+    <string name="no_location">Noch kein Muggelort zugewiesen.</string>
+    <string name="video_card_title">Magisches Vorstellungsvideo</string>
+    <string name="no_video">Noch kein Vorstellungsvideo hochgeladen (max. 60 s).</string>
+    <string name="play_video">Video abspielen</string>
+    <string name="pause_video">Video pausieren</string>
+    <string name="portrait_zoom_cd">Porträt von %1$s vergrößern</string>
+
+    <!-- Selbstporträt -->
+    <string name="select_character">Zielcharakter</string>
+    <string name="camera_tab">Kamera</string>
+    <string name="gallery_tab">Galerie</string>
+    <string name="capture_btn">Foto aufnehmen</string>
+    <string name="pick_gallery_btn">Foto auswählen</string>
+    <string name="retake_btn">Neu aufnehmen</string>
+    <string name="flip_camera_cd">Kamera wechseln</string>
+    <string name="switch_camera_short">Wechseln</string>
+    <string name="camera_front_tag">Frontkamera · 1:1</string>
+    <string name="camera_back_tag">Rückkamera · 1:1</string>
+    <string name="upload_portrait_btn">Porträt senden</string>
+    <string name="crop_label">Ausschnitt 1:1</string>
+    <string name="crop_gesture_hint">Mit zwei Fingern zoomen und ziehen, um den Ausschnitt festzulegen</string>
+    <string name="crop_zoom_in_cd">Bild vergrößern</string>
+    <string name="crop_zoom_out_cd">Bild verkleinern</string>
+    <string name="crop_reset_cd">Ausschnitt zentrieren</string>
+    <string name="preview_tag">AUSSCHNITT 1:1</string>
+    <string name="camera_tag">1:1</string>
+    <string name="portrait_empty">Wähle ein Bild aus der Galerie, um es quadratisch zuzuschneiden.</string>
+    <string name="portrait_hint">Richte das Gesicht in den goldenen Hilfslinien aus.</string>
+    <string name="permission_camera_title">Kameraberechtigung erforderlich</string>
+    <string name="permission_camera_body">Wird nur benötigt, um das Selbstporträt live aufzunehmen.</string>
+    <string name="permission_denied_title">Kameraberechtigung verweigert</string>
+    <string name="permission_denied_body">Die App läuft weiterhin ohne Probleme. Du kannst die Berechtigung aktivieren oder ein Foto aus der Galerie wählen.</string>
+    <string name="grant_permission">Berechtigung erteilen</string>
+    <string name="use_gallery">Galerie verwenden</string>
+    <string name="portrait_file_summary">%1$s · %2$d × %3$d px · %4$s MB</string>
+    <string name="portrait_success">Selbstporträt hochgeladen und im Charakterprofil sichtbar.</string>
+    <string name="portrait_too_small">Auflösung zu niedrig (%1$d px). Die Mindestgröße beträgt 512 px.</string>
+    <string name="portrait_too_large">Das Bild ist %1$s MB groß; maximal erlaubt sind 8 MB.</string>
+    <string name="portrait_unsupported">Format nicht unterstützt. Verwende ein JPEG- oder PNG-Bild.</string>
+    <string name="camera_error_generic">Die Kamera konnte nicht gestartet werden. Prüfe die Berechtigungen oder wähle ein Foto aus der Galerie.</string>
+
+    <!-- Video -->
+    <string name="video_tab_record">Aufnehmen</string>
+    <string name="video_tab_gallery">Galerie</string>
+    <string name="pick_video_btn">Video auswählen</string>
+    <string name="start_recording">Video aufnehmen</string>
+    <string name="stop_recording">Stoppen</string>
+    <string name="cancel_upload">Upload abbrechen</string>
+    <string name="upload_video_btn">Video hochladen</string>
+    <string name="video_empty">Tippe auf „Video aufnehmen“ oder wähle einen Clip bis 60 s.</string>
+    <string name="video_meta">%1$d s · %2$s MB</string>
+    <string name="video_too_long">Das Video dauert %1$d s; maximal erlaubt sind 60 s.</string>
+    <string name="video_too_large">Das Video ist %1$s MB groß und überschreitet das Limit von 200 MB.</string>
+    <string name="video_success">Video im Charakterprofil veröffentlicht.</string>
+    <string name="video_uploading">Upload wird vorbereitet…</string>
+    <string name="upload_progress">Video wird hochgeladen… %1$d %%</string>
+    <string name="permission_mic_body">Du kannst ohne Ton aufnehmen oder den Mikrofonzugriff aktivieren.</string>
+    <string name="video_playback_error">Das Video konnte gerade nicht abgespielt werden. Bitte versuche es erneut.</string>
+
+    <!-- GPS -->
+    <string name="gps_rules">Gib gültige Koordinaten ein oder nutze das GPS, um sie automatisch zu ermitteln.</string>
+    <string name="latitude_label">Breitengrad</string>
+    <string name="longitude_label">Längengrad</string>
+    <string name="place_name_label">Name des Muggelorts</string>
+    <string name="place_name_hint">z. B. Vitoria-Gasteiz oder Puente de Bizkaia</string>
+    <string name="suggest_geocoder">Namen vorschlagen</string>
+    <string name="suggesting_geocoder">Ort wird gesucht…</string>
+    <string name="save_location_btn">Ort speichern</string>
+    <string name="gps_source">GPS</string>
+    <string name="gps_waiting">Warte auf GPS-Signal…</string>
+    <string name="gps_live_short">Live-GPS</string>
+    <string name="gps_presets">Ausgewählte Orte</string>
+    <string name="gps_coords_section">Koordinaten &amp; Name</string>
+    <string name="location_success">Muggelort gespeichert und im Charakterprofil sichtbar.</string>
+    <string name="location_range_error">Gib einen Breitengrad zwischen -90 und 90 und einen Längengrad zwischen -180 und 180 ein.</string>
+    <string name="location_name_error">Der Ortsname muss zwischen 3 und 100 Zeichen lang sein.</string>
+    <string name="permission_location_title">Standortberechtigung erforderlich</string>
+    <string name="permission_location_body">Das GPS ist nur aktiv, während du es hier nutzt; ohne Berechtigung kannst du Koordinaten eingeben oder einen Ort auswählen.</string>
+    <string name="geocoder_empty">Für diese Koordinaten wurde kein Ortsname gefunden.</string>
+    <string name="coords_line">%1$s, %2$s</string>
+
+    <!-- Einstellungen -->
+    <string name="settings_section_status">Dienststatus</string>
+    <string name="settings_security_active">Sitzung auf diesem Gerät verschlüsselt</string>
+    <string name="settings_security_missing">Temporäre Sitzung im Arbeitsspeicher</string>
+    <string name="settings_language">Sprache</string>
+    <string name="settings_lang_es">Español</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_health_btn">Verbindung prüfen</string>
+    <string name="settings_footer_title">Hogwarts-Jahrbuch · Version 1.0</string>
+    <string name="settings_footer_data">Die Daten werden in Echtzeit sicher synchronisiert.</string>
+    <string name="health_checking">Verbindung zum Server wird geprüft…</string>
+    <string name="health_ok_title">Dienst verfügbar</string>
+    <string name="health_attention_title">Dienst mit kleineren Problemen</string>
+    <string name="health_fail">Der Server konnte nicht erreicht werden. Prüfe deine Internetverbindung.</string>
+    <string name="health_layer_ok">Betriebsbereit</string>
+    <string name="health_layer_issue">Problem</string>
+    <string name="health_layer_json">Katalog</string>
+    <string name="health_layer_csv">Einträge</string>
+    <string name="health_layer_xml">Profile</string>
+    <string name="health_layer_binary">Medien</string>
+    <string name="health_layer_relational">Datenbank</string>
+
+    <!-- Bedienungshilfen & Zustände -->
+    <string name="no_portrait_cd">Kein Porträt</string>
+    <string name="no_video_cd">Kein Video</string>
+    <string name="video_available_cd">Video verfügbar</string>
+    <plurals name="video_duration_cd">
+        <item quantity="one">Video, %1$d Sekunde</item>
+        <item quantity="other">Video, %1$d Sekunden</item>
+    </plurals>
+    <string name="location_available_cd">Muggelort: %1$s</string>
+    <string name="no_location_cd">Kein Muggelort</string>
+    <string name="gps_inactive_cd">GPS pausiert</string>
+    <string name="gps_start_cd">Live-GPS starten</string>
+    <string name="gps_stop_cd">Live-GPS pausieren</string>
+    <string name="gps_map_cd">%1$s. Breitengrad %2$s. Längengrad %3$s. %4$s</string>
+    <string name="gps_unavailable">Der GPS-Standort konnte nicht ermittelt werden.</string>
+    <string name="portrait_read_error">Das Bild konnte nicht verarbeitet werden.</string>
+    <string name="video_read_error">Das Video konnte nicht gelesen werden.</string>
+    <string name="video_record_error">Das Video konnte nicht aufgenommen werden.</string>
+    <string name="video_upload_cancelled">Upload abgebrochen.</string>
+    <string name="media_completed_cd">Verfügbar</string>
+    <string name="video_camera_permission_body">Die Kamera wird verwendet, um das Vorstellungsvideo aufzunehmen. Du kannst auch einen Clip aus der Galerie wählen.</string>
+    <string name="gps_manual_cd">Manueller Standort</string>
+    <string name="close_portrait_cd">Porträt schließen</string>
+    <string name="tab_anuario_compact">Index</string>
+    <string name="tab_retrato_compact">Foto</string>
+    <string name="portrait_input_too_large">Wähle ein Originalbild mit höchstens 50 MB.</string>
+    <string name="crop_pan_left">Bild nach links verschieben</string>
+    <string name="crop_pan_right">Bild nach rechts verschieben</string>
+    <string name="crop_pan_up">Bild nach oben verschieben</string>
+    <string name="crop_pan_down">Bild nach unten verschieben</string>
+    <string name="house_scan_continue">Weitere Seiten durchsuchen</string>
+    <plurals name="house_scan_count">
+        <item quantity="one">%1$d Charakter bisher gefunden</item>
+        <item quantity="other">%1$d Charaktere bisher gefunden</item>
+    </plurals>
+
+    <!-- Sprachauswahl & dynamische Felder -->
+    <string name="language_dropdown_cd">Sprache auswählen</string>
+    <string name="language_selected_cd">%1$s, ausgewählt</string>
+    <string name="role_staff">Lehrkräfte</string>
+    <string name="role_student">Schüler</string>
+    <string name="role_other">Sonstige</string>
+    <string name="gender_male">Männlich</string>
+    <string name="gender_female">Weiblich</string>
+    <string name="wand_wood_label">Holz</string>
+    <string name="wand_core_label">Kern</string>
+    <string name="wand_length_label">Länge</string>
+    <string name="patronus_stag">Hirsch</string>
+    <string name="patronus_doe">Hirschkuh</string>
+    <string name="patronus_otter">Otter</string>
+    <string name="patronus_terrier">Terrier</string>
+    <string name="patronus_phoenix">Phönix</string>
+    <string name="patronus_cat">Katze</string>
+    <string name="patronus_wolf">Wolf</string>
+    <string name="patronus_dog">Hund</string>
+    <string name="patronus_hare">Hase</string>
+    <string name="patronus_swan">Schwan</string>
+    <string name="patronus_lynx">Luchs</string>
+    <string name="patronus_boar">Eber</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Aufnahme für</string>
+    <string name="loading_profile">Profil wird geladen…</string>
+    <string name="loading_portrait">Porträt wird geladen…</string>
+    <string name="loading_video">Video wird geladen…</string>
+    <string name="loading_characters">Figuren werden gesucht…</string>
+    <string name="opening_camera">Kamera wird geöffnet…</string>
+    <string name="preparing_photo">Foto wird vorbereitet…</string>
+    <string name="preparing_video">Video wird geprüft…</string>
+    <string name="saving_location">Standort wird gespeichert…</string>
+    <string name="finding_place">Ortsname wird gesucht…</string>
+    <string name="uploading_portrait">Porträt wird hochgeladen…</string>
+    <string name="finishing_upload">Wird abgeschlossen…</string>
+    <string name="video_fullscreen">Im Vollbild ansehen</string>
+    <string name="video_exit_fullscreen">Vollbild beenden</string>
+    <string name="video_position_cd">Videoposition</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">Jahrbuch wird aktualisiert…</string>
+    <string name="loading_more_characters">Weitere Figuren werden geladen…</string>
+    <!-- Sesión y reanudación -->
+    <string name="login_title">Anmelden</string>
+    <string name="login_subtitle">Melden Sie sich mit Ihrem Jahrbuch-Konto an, um Einträge anzusehen und zu bearbeiten.</string>
+    <string name="login_username_label">Benutzername</string>
+    <string name="login_username_placeholder">Ihr Benutzername</string>
+    <string name="login_password_label">Passwort</string>
+    <string name="login_password_placeholder">Ihr Passwort</string>
+    <string name="login_submit_btn">Anmelden</string>
+    <string name="login_loading">Anmeldung läuft…</string>
+    <string name="login_required_field">Bitte füllen Sie dieses Feld aus.</string>
+    <string name="login_invalid_credentials">Benutzername oder Passwort ist falsch.</string>
+    <string name="login_show_password_cd">Passwort anzeigen</string>
+    <string name="login_hide_password_cd">Passwort verbergen</string>
+    <string name="session_expired_title">Sitzung abgelaufen</string>
+    <string name="session_expired_body">Ihre Sitzung ist abgelaufen oder wurde beendet. Melden Sie sich erneut an.</string>
+    <string name="session_expired_preserved">Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an; ausstehende Fotos, Videos oder Texte bleiben erhalten.</string>
+    <string name="settings_section_account">Aktives Konto</string>
+    <string name="active_account_subtitle">Konto: %1$s</string>
+    <string name="account_role_admin">Verwaltung</string>
+    <string name="account_role_basic">Standardkonto</string>
+    <string name="logout_btn">Abmelden</string>
+    <string name="logout_loading">Abmeldung läuft…</string>
+    <string name="pending_upload_title">Ausstehender Video-Upload</string>
+    <string name="pending_upload_body">%1$s · %2$d %% hochgeladen</string>
+    <string name="resume_upload_btn">Upload fortsetzen</string>
+</resources>

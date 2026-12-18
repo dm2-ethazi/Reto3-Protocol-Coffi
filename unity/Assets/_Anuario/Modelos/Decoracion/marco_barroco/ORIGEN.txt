@@ -1,0 +1,4 @@
+﻿Modelo: marco_barroco
+Categoria: Decoracion
+Origen: Sketchfab, 'Fancy Picture Frame 02 4k' de mohamedhussien (https://sketchfab.com/3d-models/da2233e783d747ae8a87d52358e46465), licencia CC-BY 4.0.
+Sin el lienzo del original; malla a 24.000 caras y texturas a 2048 con blender_trellis.py.

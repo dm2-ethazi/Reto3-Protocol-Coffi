@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.dm2.anuario.desktop.ui.UsuariosController"
+      spacing="14">
+    <padding>
+        <Insets top="20" right="20" bottom="24" left="20"/>
+    </padding>
+
+    <HBox alignment="CENTER_LEFT" spacing="8">
+        <Button fx:id="backButton" text="%ajustes.back" onAction="#goBack" styleClass="back-button"
+                mnemonicParsing="false"/>
+    </HBox>
+    <Label minWidth="-Infinity" fx:id="titleLabel" text="%usuarios.title" styleClass="section-title"/>
+    <Label fx:id="hintLabel" styleClass="muted" text="%usuarios.hint" wrapText="true" minHeight="-Infinity"/>
+
+    <FlowPane hgap="10" vgap="8">
+        <Button fx:id="newButton" text="%usuarios.new" onAction="#nuevo" styleClass="primary"
+                mnemonicParsing="false"/>
+        <Button fx:id="passwordButton" text="%usuarios.password" onAction="#cambiarPassword"
+                mnemonicParsing="false"/>
+        <Button fx:id="roleButton" text="%usuarios.role" onAction="#cambiarRol"
+                mnemonicParsing="false"/>
+        <Button fx:id="stateButton" text="%usuarios.state" onAction="#cambiarEstado"
+                mnemonicParsing="false"/>
+        <Button fx:id="sessionsButton" text="%usuarios.sessions" onAction="#cerrarSesiones"
+                mnemonicParsing="false"/>
+        <Button fx:id="deleteButton" text="%action.delete" onAction="#borrar"
+                mnemonicParsing="false"/>
+        <Button fx:id="refreshButton" text="%action.refresh" onAction="#refresh" mnemonicParsing="false"/>
+    </FlowPane>
+
+    <Label fx:id="protectedLabel" styleClass="usuarios-protegido-note" wrapText="true"
+           minHeight="-Infinity" visible="false" managed="false"/>
+
+    <ListView fx:id="usersList" styleClass="usuarios-list" VBox.vgrow="ALWAYS"/>
+
+    <Label fx:id="statusLabel" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+</VBox>

@@ -1,0 +1,8 @@
+﻿HTTP/1.1 200 OK
+date: Wed, 16 Dec 2026 11:58:29 GMT
+server: uvicorn
+content-length: 290
+content-type: application/json
+x-request-id: 606dc52a6583422c8f7b539bf85bb5d7
+
+{"estado":"degraded","version":"0.1.0","capas":{"json":{"estado":"not_configured","detalle":"Sin evidencia de PotterDB importada"},"csv":{"estado":"ok","detalle":null},"xml":{"estado":"ok","detalle":null},"binary":{"estado":"ok","detalle":null},"relational":{"estado":"ok","detalle":null}}}

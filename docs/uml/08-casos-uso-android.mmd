@@ -1,0 +1,29 @@
+flowchart LR
+  U["👤 Persona usuaria<br/>de Android"]
+  A["⚙️ API del anuario"]
+  subgraph S["App Android"]
+    L(["Iniciar sesión"])
+    C(["Buscar y filtrar por casa"])
+    F(["Ver ficha"])
+    R(["Enviar autorretrato"])
+    V(["Enviar vídeo"])
+    G(["Guardar lugar muggle"])
+    PM(["Pedir permiso"])
+    T(["Comprobar 60 s"])
+    K(["Continuar subida cortada"])
+  end
+  U --- L
+  U --- C
+  U --- R
+  U --- V
+  U --- G
+  F -. "«extend»" .-> C
+  R -. "«include»" .-> PM
+  V -. "«include»" .-> PM
+  G -. "«include»" .-> PM
+  V -. "«include»" .-> T
+  K -. "«extend»" .-> V
+  C --- A
+  R --- A
+  V --- A
+  G --- A

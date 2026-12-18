@@ -1,0 +1,4 @@
+Modelo: velas_c
+Categoria: Iluminacion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: three small melted wax candles on a brass dish, unlit, game asset, isolated on plain grey background, PBR

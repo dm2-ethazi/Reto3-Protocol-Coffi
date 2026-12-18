@@ -1,0 +1,4 @@
+﻿Modelo: elfo
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: elfo domestico original joven, palido, ropa de lino, grilletes (elfo_d)

@@ -1,0 +1,30 @@
+flowchart LR
+  subgraph PC["«device» PC de escritorio (Windows o Linux)"]
+    JAR["«artifact»<br/>anuario-desktop.jar<br/>JavaFX 21"]
+    EXE["«artifact»<br/>Anuario.exe<br/>Unity 6"]
+  end
+  subgraph MOV["«device» Móvil Android"]
+    APK["«artifact»<br/>app Android<br/>Kotlin + Compose"]
+  end
+  CF["«node» Cloudflare Worker<br/>relevo HTTPS"]
+  subgraph SRV["«device» Servidor del equipo"]
+    AG["«artifact»<br/>agente del relevo"]
+    subgraph DC["«execution environment» Docker Compose · red anuario-net"]
+      API["«container» api<br/>FastAPI · Python 3.12<br/>127.0.0.1:8000"]
+      MIG["«container» migrator<br/>migraciones de sql/"]
+      DB[("«container» db<br/>PostgreSQL 16")]
+      BX[("«container» basex<br/>BaseX 11")]
+    end
+    FS[/"«folder» data/<br/>media · raw · anr1 · logs"/]
+  end
+  POT["«external» PotterDB<br/>API JSON"]
+  JAR -->|"HTTPS · JSON"| CF
+  EXE -->|"HTTPS · solo lectura"| CF
+  APK -->|"HTTPS · JSON y trozos"| CF
+  AG -->|"WebSocket saliente :443"| CF
+  AG -->|"HTTP local"| API
+  API -->|"SQL :5432"| DB
+  API -->|"XQuery por REST :8984"| BX
+  API -->|"lee y escribe"| FS
+  API -->|"HTTPS"| POT
+  MIG -->|"SQL"| DB

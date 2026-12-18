@@ -1,0 +1,18 @@
+Sonidos de la Sala: grabaciones con licencia CC0 (dominio público; no exigen atribución, pero se citan igual).
+Los monta Herramientas/sonidos_cc0.py a partir de los paquetes descargados en unity/_descargas_sonidos (no se suben).
+
+Kenney (https://kenney.nl, CC0)
+- RPG Audio: metalLatch, creak1-3, metalClick -> Cofre_Abrir, Cofre_Cerrar, Reja_Subir, Hechizo_Abrir
+- Impact Sounds: impactWood_heavy, impactMetal_light/medium/heavy, impactMining, impactGlass_light -> Cofre_Cerrar, Reja_Subir, Reja_Golpe, Hechizo_Impacto
+- Interface Sounds: glass_002 -> Hechizo_Cambio; glass_001 -> Resources/Sonidos/Retrato_Campanilla
+
+OpenGameArt (https://opengameart.org, CC0)
+- "Magic Spell SFX" de JaggedStone: Hechizo_Rayo, Hechizo_Impacto, Hechizo_Lumos, Hechizo_Apagar, Hechizo_Abrir
+- "Fireplace sound loop" de PagDev: Fuego_Bucle  (https://opengameart.org/content/fireplace-sound-loop)
+- "40 CC0 water / splash / slime SFX" de rubberduck: Chapoteo, Goteo_Bucle
+- "Loopable dungeon ambience" de JaggedStone: Viento_Cripta
+- "Dark Cavern Ambient" de Paul Wortmann: Viento_Galeria
+- "Mysterious Orchestral Theme" de nihilocrat: Musica_Calma
+- "Mysterious" de nene: Musica_Tension
+- "Fantasy Orchestral Theme" de Joth: Musica_Final
+- "Voices of Madness" de eugeneloza: Resources/Sonidos/Murmullos (voces de los retratos)  (https://opengameart.org/content/voices-of-madness)

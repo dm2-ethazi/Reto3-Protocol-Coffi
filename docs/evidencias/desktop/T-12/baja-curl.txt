@@ -1,0 +1,8 @@
+$ GET /characters/aceptacion-sin-puente tras la baja
+HTTP/1.1 404 Not Found
+
+{"code":"CHARACTER_NOT_FOUND","message":"No hay personaje con slug «aceptacion-sin-puente»","request_id":"d43f6acc5fa14a70b673e519fb1de27d"}
+
+
+$ log de la API
+INFO:     172.21.0.1:56494 - "DELETE /api/v1/characters/aceptacion-sin-puente HTTP/1.1" 204 No Content

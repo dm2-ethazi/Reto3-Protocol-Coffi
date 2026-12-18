@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Ficha documental de un personaje (contrato §4.4 y §4.2.2, issue #12).
+
+  Un documento por personaje en anuario/<casa>/<slug>.xml. La casa es la colección,
+  no un campo: el repositorio comprueba que la ruta es una de las cinco conocidas.
+  El documento guarda solo lo que PostgreSQL no guarda (nacimiento, muerte, familia,
+  puestos, títulos y reseña) más dos claves copiadas para consultar (nombre y alias)
+  y el elemento control con la marca de los campos documentales editados.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <xs:simpleType name="Slug">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[a-z0-9]+(-[a-z0-9]+)*"/>
+      <xs:maxLength value="120"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- potterdb_id es text en PostgreSQL: un identificador sin espacios, no se exige UUID. -->
+  <xs:simpleType name="IdFuente">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\S+"/>
+      <xs:maxLength value="100"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Uuid">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Texto de una línea, sin espacios al principio ni al final (NFC y trim). -->
+  <xs:simpleType name="Linea">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\S(.*\S)?"/>
+      <xs:maxLength value="500"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Resena">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+      <xs:maxLength value="4000"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Campos documentales de fuente que pueden llevar marca; la reseña nunca la lleva. -->
+  <xs:simpleType name="CampoDocumental">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="nacimiento"/>
+      <xs:enumeration value="muerte"/>
+      <xs:enumeration value="familia"/>
+      <xs:enumeration value="puestos"/>
+      <xs:enumeration value="titulos"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:element name="personaje">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="nombre" type="Linea"/>
+        <xs:element name="alias" type="Linea" minOccurs="0" maxOccurs="3"/>
+        <xs:element name="nacimiento" type="Linea" minOccurs="0"/>
+        <xs:element name="muerte" type="Linea" minOccurs="0"/>
+        <xs:element name="familia" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="miembro" type="Linea" maxOccurs="5"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="puestos" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="puesto" type="Linea" maxOccurs="3"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="titulos" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="titulo" type="Linea" maxOccurs="200"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="resena" type="Resena" minOccurs="0"/>
+        <xs:element name="control">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="campo" minOccurs="0" maxOccurs="5">
+                <xs:complexType>
+                  <xs:attribute name="nombre" type="CampoDocumental" use="required"/>
+                  <xs:attribute name="editado" type="xs:boolean" use="required"/>
+                  <xs:attribute name="actualizado_en" type="xs:dateTime" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+          <xs:unique name="campoUnico">
+            <xs:selector xpath="campo"/>
+            <xs:field xpath="@nombre"/>
+          </xs:unique>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="slug" type="Slug" use="required"/>
+      <xs:attribute name="potterdb-id" type="IdFuente"/>
+      <xs:attribute name="import-id" type="Uuid"/>
+      <xs:attribute name="actualizado-en" type="xs:dateTime" use="required"/>
+    </xs:complexType>
+    <xs:unique name="aliasUnico">
+      <xs:selector xpath="alias"/>
+      <xs:field xpath="."/>
+    </xs:unique>
+  </xs:element>
+</xs:schema>

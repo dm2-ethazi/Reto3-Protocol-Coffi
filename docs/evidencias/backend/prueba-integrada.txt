@@ -1,0 +1,88 @@
+arranque 21 s
+OK    salud con capas, sin versión ni detalles
+OK    acceso con la clave inicial
+OK    la clave antigua no entra
+OK    la base no guarda el token
+OK    cuenta de la API sin privilegios
+OK    coffi_api no puede: copy personaje to program 'i
+OK    coffi_api no puede: create table x(a int)
+OK    coffi_api no puede: drop table personaje
+OK    coffi_api no puede: truncate personaje
+OK    coffi_api no puede: alter table personaje add z
+OK    coffi_api no puede: create function f() returns
+OK    importación
+altas 1150 conservados {'relational': 0, 'xml': 0}
+OK    repetir no duplica
+OK    Unity lee
+OK    Unity rechazado GET /snapshots
+OK    Unity rechazado GET /auth/users
+OK    Unity rechazado GET /exports/csv/characters
+OK    Unity rechazado POST /imports
+OK    Unity rechazado PATCH /characters/harry-potter
+OK    Unity rechazado DELETE /characters/harry-potter
+OK    Unity rechazado DELETE /auth/users/admin/sessions
+OK    Unity rechazado POST /persistence/run
+OK    Unity rechazado GET /characters/../auth/users
+OK    Unity rechazado GET /characters/..%2fauth%2fusers
+OK    token sin permisos asignados solo lee
+OK    sin token 401 /characters
+OK    sin token 401 /snapshots
+OK    sin token 401 /auth/users
+OK    sin token 401 /sources/xml/characters
+OK    sin token 401 /imports
+OK    alta de cuenta sin token en la respuesta
+OK    cuenta básica rechazada GET /snapshots
+OK    cuenta básica rechazada GET /auth/users
+OK    cuenta básica rechazada POST /snapshots
+OK    cuenta básica rechazada PATCH /auth/users/basica
+OK    búsqueda inocua ' OR 1=1 --
+OK    búsqueda inocua %'; DROP TABLE persona
+OK    búsqueda inocua \
+OK    búsqueda inocua {"$ne":1}
+OK    búsqueda inocua %00
+OK    búsqueda inocua ") or true() or ("
+OK    ruta o filtro inocuo /characters?sort=nombre;drop%20table%20p
+OK    ruta o filtro inocuo /characters?house=x'%20or%201=1
+OK    ruta o filtro inocuo /characters/x'%20or%20'1'='1
+OK    ruta o filtro inocuo /snapshots/..%2f..%2f.env/file
+OK    ruta o filtro inocuo /snapshots/%2e%2e/file
+OK    ruta o filtro inocuo /characters/..%2f..%2f.env/media/retrato
+OK    XQuery fuera del catálogo Q1; db:drop(
+OK    XQuery fuera del catálogo Q9
+OK    XQuery fuera del catálogo Q1
+OK    campos internos no asignables
+OK    XXE rechazado
+OK    JSON profundo
+OK    retrato falso
+OK    T-17 LOCATION_OUT_OF_RANGE
+OK    documentación oculta por el relevo
+OK    documentación oculta por el relevo
+OK    documentación en local
+OK    siguen todos los personajes
+OK    editar
+OK    ubicación
+OK    subir retrato
+OK    subir vídeo
+OK    descripciones de la sala
+OK    verify
+incidencias {}
+OK    exportar copia
+OK    verificar copia
+OK    descargar copia
+bytes 45188637
+OK    no carga sobre datos existentes
+OK    cerrar sesiones de otra cuenta
+OK    cerrar sesión
+OK    fuerza bruta frenada aunque se finja la IP
+OK    logs sin secretos
+OK    copia dañada rechazada
+OK    cargar copia en base vacía
+carga 27 s
+OK    CSV idéntico tras cargar
+OK    verify igual que en el origen
+OK    ficha editada recuperada
+OK    retrato recuperado
+OK    vídeo recuperado
+OK    póster recuperado
+OK    alta tras cargar (secuencias)
+FALLOS: ninguno

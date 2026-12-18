@@ -1,0 +1,4 @@
+Modelo: urnas
+Categoria: Decoracion
+Origen: TRELLIS.2 en la IA local del equipo (Herramientas/modelos_trellis.py, exportado con blender_trellis.py)
+Texto usado para generarlo: a group of three ancient clay funerary urns of different sizes with lids, cracked and dusty, crypt, realistic medieval style, aged and weathered, muted natural colors, front view, single object, game asset, isolated on plain grey background, PBR

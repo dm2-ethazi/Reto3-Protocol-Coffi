@@ -1,0 +1,285 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ホグワーツ年鑑</string>
+
+    <!-- ナビゲーション -->
+    <string name="tab_anuario">年鑑</string>
+    <string name="tab_retrato">ポートレート</string>
+    <string name="tab_video">ビデオ</string>
+    <string name="tab_gps">GPS</string>
+    <string name="title_anuario">ホグワーツ年鑑</string>
+    <string name="title_detail">キャラクター名簿</string>
+    <string name="title_retrato">マグル自画像</string>
+    <string name="title_video">魔法のビデオ</string>
+    <string name="title_gps">マグルの場所</string>
+    <string name="title_settings">設定</string>
+    <string name="action_back">戻る</string>
+    <string name="action_settings">設定を開く</string>
+    <string name="action_language">表示言語を変更</string>
+    <string name="language_short">JA</string>
+
+    <!-- 年鑑 -->
+    <string name="search_hint">名前またはあだ名で検索…</string>
+    <string name="search_clear">検索をクリア</string>
+    <string name="filter_houses">寮で絞り込む</string>
+    <string name="house_all">すべて</string>
+    <string name="house_none">寮なし</string>
+    <string name="house_filter_cd">%1$sで絞り込む</string>
+    <plurals name="results_count">
+        <item quantity="other">%2$d人中%1$d人</item>
+    </plurals>
+    <string name="empty_title">年鑑に一致する項目がありません</string>
+    <string name="empty_body">寮の絞り込みを解除するか、別の名前やあだ名で検索してください。</string>
+    <string name="clear_filters">絞り込みをクリア</string>
+    <string name="loading_label">年鑑を読み込み中…</string>
+    <plurals name="load_more">
+        <item quantity="other">さらに読み込む（残り%1$d件）</item>
+    </plurals>
+    <string name="meta_portrait">ポートレート</string>
+    <string name="meta_no_data">—</string>
+    <string name="meta_video_seconds">%1$d秒</string>
+    <string name="character_open_cd">%1$sの名簿を開く</string>
+    <string name="character_portrait_cd">%1$sのポートレート</string>
+
+    <!-- ユーザー向けの分かりやすいエラー -->
+    <string name="error_network_title">接続がありません</string>
+    <string name="error_network_body">サーバーに接続できませんでした。インターネット接続を確認して、もう一度お試しください。</string>
+    <string name="error_token_title">アクセスが許可されていません</string>
+    <string name="error_token_body">セッションが無効です。もう一度ログインしてください。</string>
+    <string name="error_rate_limit_title">リクエストが多すぎます</string>
+    <string name="error_rate_limit_body">もう一度お試しになるまで%1$d秒お待ちください。</string>
+    <string name="error_generic_title">サービスを利用できません</string>
+    <string name="error_generic_body">サーバーで一時的な問題が発生しました。ローカルの変更は失われていません。</string>
+    <string name="error_support_ref">参照番号：%1$s</string>
+    <string name="error_file_too_large">ファイルが最大サイズを超えています。</string>
+    <string name="error_unsupported_media">このファイル形式には対応していません。</string>
+    <string name="error_validation_generic">入力内容を確認して、もう一度お試しください。</string>
+    <string name="error_not_found">要求された項目が見つかりませんでした。</string>
+    <string name="retry">再試行</string>
+    <string name="open_settings">設定を開く</string>
+    <string name="open_app_settings">端末の設定を開く</string>
+    <string name="upload_offline">接続がありません。撮影した内容は後で再試行できるよう保持されています。</string>
+    <string name="upload_in_progress">すでにアップロード中です。完了するまでお待ちください。</string>
+    <string name="uploading">アップロード中…</string>
+
+    <!-- 名簿 -->
+    <string name="alive">存命</string>
+    <string name="deceased">故人</string>
+    <string name="quick_actions">撮影して更新</string>
+    <string name="update_portrait">自画像</string>
+    <string name="record_video">ビデオ（60秒以内）</string>
+    <string name="set_location">GPSの場所</string>
+    <string name="description_label">説明</string>
+    <string name="dossier_label">魔法の記録</string>
+    <string name="aliases_label">知られているあだ名</string>
+    <string name="species_label">種族</string>
+    <string name="gender_label">性別</string>
+    <string name="patronus_label">守護霊</string>
+    <string name="wand_label">杖</string>
+    <string name="no_wand">杖の登録はありません</string>
+    <string name="location_label">お気に入りのマグルの場所</string>
+    <string name="no_location">マグルの場所はまだ登録されていません。</string>
+    <string name="video_card_title">魔法の自己紹介ビデオ</string>
+    <string name="no_video">自己紹介ビデオはまだありません（最長60秒）。</string>
+    <string name="play_video">ビデオを再生</string>
+    <string name="pause_video">ビデオを一時停止</string>
+    <string name="portrait_zoom_cd">%1$sのポートレートを拡大</string>
+
+    <!-- 自画像 -->
+    <string name="select_character">対象のキャラクター</string>
+    <string name="camera_tab">カメラ</string>
+    <string name="gallery_tab">ギャラリー</string>
+    <string name="capture_btn">写真を撮る</string>
+    <string name="pick_gallery_btn">写真を選ぶ</string>
+    <string name="retake_btn">撮り直す</string>
+    <string name="flip_camera_cd">カメラを切り替える</string>
+    <string name="switch_camera_short">切替</string>
+    <string name="camera_front_tag">フロントカメラ · 1:1</string>
+    <string name="camera_back_tag">背面カメラ · 1:1</string>
+    <string name="upload_portrait_btn">ポートレートを送信</string>
+    <string name="crop_label">1:1の切り抜き</string>
+    <string name="crop_gesture_hint">ピンチで拡大し、ドラッグして構図を調整します</string>
+    <string name="crop_zoom_in_cd">画像を拡大</string>
+    <string name="crop_zoom_out_cd">画像を縮小</string>
+    <string name="crop_reset_cd">構図を中央に戻す</string>
+    <string name="preview_tag">1:1 切り抜き</string>
+    <string name="camera_tag">1:1</string>
+    <string name="portrait_empty">ギャラリーから画像を選び、正方形に切り抜いてください。</string>
+    <string name="portrait_hint">顔を金色のガイドに合わせてください。</string>
+    <string name="permission_camera_title">カメラの許可が必要です</string>
+    <string name="permission_camera_body">自画像をその場で撮影するときのみ使用します。</string>
+    <string name="permission_denied_title">カメラの許可が拒否されました</string>
+    <string name="permission_denied_body">アプリは引き続き問題なく使えます。許可を有効にするか、ギャラリーから写真を選んでください。</string>
+    <string name="grant_permission">許可する</string>
+    <string name="use_gallery">ギャラリーを使う</string>
+    <string name="portrait_file_summary">%1$s · %2$d × %3$d px · %4$s MB</string>
+    <string name="portrait_success">自画像を送信しました。キャラクター名簿に表示されます。</string>
+    <string name="portrait_too_small">解像度が不足しています（%1$d px）。最小サイズは512 pxです。</string>
+    <string name="portrait_too_large">画像は%1$s MBで、最大容量の8 MBを超えています。</string>
+    <string name="portrait_unsupported">対応していない形式です。JPEGまたはPNGの画像を使用してください。</string>
+    <string name="camera_error_generic">カメラを起動できませんでした。許可を確認するか、ギャラリーから写真を選んでください。</string>
+
+    <!-- ビデオ -->
+    <string name="video_tab_record">撮影</string>
+    <string name="video_tab_gallery">ギャラリー</string>
+    <string name="pick_video_btn">ビデオを選ぶ</string>
+    <string name="start_recording">ビデオを撮影</string>
+    <string name="stop_recording">停止</string>
+    <string name="cancel_upload">アップロードをキャンセル</string>
+    <string name="upload_video_btn">ビデオをアップロード</string>
+    <string name="video_empty">「ビデオを撮影」を押すか、60秒以内のクリップを選んでください。</string>
+    <string name="video_meta">%1$d秒 · %2$s MB</string>
+    <string name="video_too_long">ビデオは%1$d秒で、上限は60秒です。</string>
+    <string name="video_too_large">ビデオは%1$s MBで、200 MBの上限を超えています。</string>
+    <string name="video_success">ビデオをキャラクター名簿に公開しました。</string>
+    <string name="video_uploading">送信の準備中…</string>
+    <string name="upload_progress">ビデオをアップロード中… %1$d %%</string>
+    <string name="permission_mic_body">音声なしで撮影するか、マイクへのアクセスを許可してください。</string>
+    <string name="video_playback_error">現在ビデオを再生できません。もう一度お試しください。</string>
+
+    <!-- GPS -->
+    <string name="gps_rules">有効な座標を入力するか、GPSを使って自動入力してください。</string>
+    <string name="latitude_label">緯度</string>
+    <string name="longitude_label">経度</string>
+    <string name="place_name_label">マグルの場所の名前</string>
+    <string name="place_name_hint">例：ビトリアまたはビスカヤ橋</string>
+    <string name="suggest_geocoder">名前を提案</string>
+    <string name="suggesting_geocoder">場所を検索中…</string>
+    <string name="save_location_btn">場所を保存</string>
+    <string name="gps_source">GPS</string>
+    <string name="gps_waiting">GPS信号を待機中…</string>
+    <string name="gps_live_short">ライブGPS</string>
+    <string name="gps_presets">おすすめの場所</string>
+    <string name="gps_coords_section">座標と名前</string>
+    <string name="location_success">マグルの場所を保存しました。キャラクター名簿に表示されます。</string>
+    <string name="location_range_error">緯度は-90から90、経度は-180から180で入力してください。</string>
+    <string name="location_name_error">場所の名前は3文字以上100文字以内で入力してください。</string>
+    <string name="permission_location_title">位置情報の許可が必要です</string>
+    <string name="permission_location_body">GPSはここで使用している間のみ有効になります。許可がない場合は座標を入力するか、場所を選んでください。</string>
+    <string name="geocoder_empty">この座標に該当する場所の名前は見つかりませんでした。</string>
+    <string name="coords_line">%1$s, %2$s</string>
+
+    <!-- 設定 -->
+    <string name="settings_section_status">サービスの状態</string>
+    <string name="settings_security_active">この端末で暗号化されたセッション</string>
+    <string name="settings_security_missing">メモリ内の一時セッション</string>
+    <string name="settings_language">言語</string>
+    <string name="settings_lang_es">Español</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_health_btn">接続を確認</string>
+    <string name="settings_footer_title">ホグワーツ年鑑 · バージョン 1.0</string>
+    <string name="settings_footer_data">データは安全にリアルタイムで同期されます。</string>
+    <string name="health_checking">サーバーとの接続を確認中…</string>
+    <string name="health_ok_title">サービスを利用できます</string>
+    <string name="health_attention_title">一部の機能に障害があります</string>
+    <string name="health_fail">サーバーに接続できませんでした。インターネット接続を確認してください。</string>
+    <string name="health_layer_ok">正常</string>
+    <string name="health_layer_issue">障害</string>
+    <string name="health_layer_json">カタログ</string>
+    <string name="health_layer_csv">記録</string>
+    <string name="health_layer_xml">名簿</string>
+    <string name="health_layer_binary">メディア</string>
+    <string name="health_layer_relational">データベース</string>
+
+    <!-- アクセシビリティと状態 -->
+    <string name="no_portrait_cd">ポートレートなし</string>
+    <string name="no_video_cd">ビデオなし</string>
+    <string name="video_available_cd">ビデオあり</string>
+    <plurals name="video_duration_cd">
+        <item quantity="other">%1$d秒のビデオ</item>
+    </plurals>
+    <string name="location_available_cd">マグルの場所：%1$s</string>
+    <string name="no_location_cd">マグルの場所なし</string>
+    <string name="gps_inactive_cd">GPS停止中</string>
+    <string name="gps_start_cd">ライブGPSを開始</string>
+    <string name="gps_stop_cd">ライブGPSを一時停止</string>
+    <string name="gps_map_cd">%1$s。緯度 %2$s。経度 %3$s。%4$s</string>
+    <string name="gps_unavailable">GPSの位置情報を取得できませんでした。</string>
+    <string name="portrait_read_error">画像を処理できませんでした。</string>
+    <string name="video_read_error">ビデオを読み込めませんでした。</string>
+    <string name="video_record_error">ビデオを撮影できませんでした。</string>
+    <string name="video_upload_cancelled">アップロードをキャンセルしました。</string>
+    <string name="media_completed_cd">利用可能</string>
+    <string name="video_camera_permission_body">カメラは自己紹介ビデオの撮影に使用します。ギャラリーからクリップを選ぶこともできます。</string>
+    <string name="gps_manual_cd">手動の位置情報</string>
+    <string name="close_portrait_cd">ポートレートを閉じる</string>
+    <string name="tab_anuario_compact">索引</string>
+    <string name="tab_retrato_compact">写真</string>
+    <string name="portrait_input_too_large">50 MB以下の元画像を選んでください。</string>
+    <string name="crop_pan_left">画像を左に移動</string>
+    <string name="crop_pan_right">画像を右に移動</string>
+    <string name="crop_pan_up">画像を上に移動</string>
+    <string name="crop_pan_down">画像を下に移動</string>
+    <string name="house_scan_continue">さらにページを検索</string>
+    <plurals name="house_scan_count">
+        <item quantity="other">これまでに見つかったキャラクター：%1$d人</item>
+    </plurals>
+
+    <!-- 言語選択と動的フィールド -->
+    <string name="language_dropdown_cd">言語を選択</string>
+    <string name="language_selected_cd">%1$s、選択済み</string>
+    <string name="role_staff">教職員</string>
+    <string name="role_student">生徒</string>
+    <string name="role_other">その他</string>
+    <string name="gender_male">男性</string>
+    <string name="gender_female">女性</string>
+    <string name="wand_wood_label">木材</string>
+    <string name="wand_core_label">芯</string>
+    <string name="wand_length_label">長さ</string>
+    <string name="patronus_stag">雄鹿</string>
+    <string name="patronus_doe">雌鹿</string>
+    <string name="patronus_otter">カワウソ</string>
+    <string name="patronus_terrier">テリア</string>
+    <string name="patronus_phoenix">不死鳥</string>
+    <string name="patronus_cat">猫</string>
+    <string name="patronus_wolf">狼</string>
+    <string name="patronus_dog">犬</string>
+    <string name="patronus_hare">野ウサギ</string>
+    <string name="patronus_swan">白鳥</string>
+    <string name="patronus_lynx">オオヤマネコ</string>
+    <string name="patronus_boar">イノシシ</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">撮影対象</string>
+    <string name="loading_profile">プロフィールを読み込み中…</string>
+    <string name="loading_portrait">肖像を読み込み中…</string>
+    <string name="loading_video">動画を読み込み中…</string>
+    <string name="loading_characters">登場人物を検索中…</string>
+    <string name="opening_camera">カメラを起動中…</string>
+    <string name="preparing_photo">写真を準備中…</string>
+    <string name="preparing_video">動画を確認中…</string>
+    <string name="saving_location">位置情報を保存中…</string>
+    <string name="finding_place">地名を検索中…</string>
+    <string name="uploading_portrait">肖像を送信中…</string>
+    <string name="finishing_upload">保存を完了しています…</string>
+    <string name="video_fullscreen">全画面で見る</string>
+    <string name="video_exit_fullscreen">全画面を終了</string>
+    <string name="video_position_cd">動画の再生位置</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">年鑑を更新しています…</string>
+    <string name="loading_more_characters">さらにキャラクターを読み込んでいます…</string>
+    <!-- Sesión y reanudación -->
+    <string name="login_title">ログイン</string>
+    <string name="login_subtitle">年鑑アカウントでログインしてプロフィールを閲覧・更新します。</string>
+    <string name="login_username_label">ユーザー名</string>
+    <string name="login_username_placeholder">ユーザー名を入力</string>
+    <string name="login_password_label">パスワード</string>
+    <string name="login_password_placeholder">パスワードを入力</string>
+    <string name="login_submit_btn">ログイン</string>
+    <string name="login_loading">ログイン中…</string>
+    <string name="login_required_field">この項目を入力してください。</string>
+    <string name="login_invalid_credentials">ユーザー名またはパスワードが正しくありません。</string>
+    <string name="login_show_password_cd">パスワードを表示</string>
+    <string name="login_hide_password_cd">パスワードを隠す</string>
+    <string name="session_expired_title">セッションの有効期限切れ</string>
+    <string name="session_expired_body">セッションが期限切れか終了しました。続行するには再ログインしてください。</string>
+    <string name="session_expired_preserved">セッションが切れました。再ログインしてください。保留中の写真・動画・テキストは保持されます。</string>
+    <string name="settings_section_account">ログイン中のアカウント</string>
+    <string name="active_account_subtitle">アカウント: %1$s</string>
+    <string name="account_role_admin">管理者</string>
+    <string name="account_role_basic">標準アカウント</string>
+    <string name="logout_btn">ログアウト</string>
+    <string name="logout_loading">ログアウト中…</string>
+    <string name="pending_upload_title">保留中の動画アップロード</string>
+    <string name="pending_upload_body">%1$s · %2$d %% 完了</string>
+    <string name="resume_upload_btn">アップロードを再開</string>
+</resources>

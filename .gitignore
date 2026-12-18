@@ -1,0 +1,42 @@
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Datos generados
+data/logs/
+data/raw/
+data/anr1/
+data/persistence/
+data/media/
+data/restored/
+data/uploads/
+data/tunel-url.txt
+*.log
+
+# Binario del túnel (se descarga con scripts/tunel-coffi.ps1)
+tools/
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Relevo por WebSocket (secreto y URL generados)
+data/relay-key.txt
+data/relay-public.txt
+data/relay-url.txt
+relay/metadata.json
+
+# Salida de build del cliente de escritorio
+desktop/target/
+backend/data/

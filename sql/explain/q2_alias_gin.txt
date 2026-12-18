@@ -1,0 +1,20 @@
+Q2 · alias con contención (@>) · PostgreSQL 16.15
+SET enable_seqscan = off;
+                                                            QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=16.83..16.83 rows=1 width=96) (actual time=0.030..0.031 rows=1 loops=1)
+   Sort Key: slug
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=7
+   ->  Bitmap Heap Scan on personaje  (cost=12.81..16.82 rows=1 width=96) (actual time=0.009..0.010 rows=1 loops=1)
+         Recheck Cond: (alias @> '{"The Boy Who Lived"}'::text[])
+         Heap Blocks: exact=1
+         Buffers: shared hit=4
+         ->  Bitmap Index Scan on personaje_alias_gin  (cost=0.00..12.81 rows=1 width=0) (actual time=0.006..0.006 rows=1 loops=1)
+               Index Cond: (alias @> '{"The Boy Who Lived"}'::text[])
+               Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=198
+ Planning Time: 0.766 ms
+ Execution Time: 0.057 ms
+(15 rows)

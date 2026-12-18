@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import com.dm2.anuario.desktop.ui.MapaEsquematico?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.media.MediaView?>
+
+<ScrollPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.dm2.anuario.desktop.ui.FichaController"
+            fitToWidth="true" styleClass="screen-scroll" hbarPolicy="NEVER">
+    <VBox spacing="16" styleClass="screen">
+        <padding>
+            <Insets top="20" right="20" bottom="24" left="20"/>
+        </padding>
+
+        <!-- Barra superior: volver a la izquierda y las acciones de la ficha a la derecha. -->
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Button fx:id="backButton" text="%action.back" onAction="#goBack" styleClass="back-button"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="reportButton" text="%anuario.report" onAction="#downloadReport"/>
+            <Button fx:id="refreshButton" text="%action.refresh" onAction="#refresh"/>
+            <Button fx:id="deleteButton" text="%action.delete" onAction="#deleteCharacter" styleClass="danger"/>
+            <Button fx:id="editButton" text="%action.edit" onAction="#editCharacter" styleClass="primary"/>
+        </HBox>
+
+        <!-- Cabecera: nombre, casa y rol. -->
+        <HBox spacing="20" alignment="TOP_LEFT">
+            <VBox spacing="8" HBox.hgrow="ALWAYS">
+                <Label fx:id="nameLabel" styleClass="ficha-name" wrapText="true" minHeight="-Infinity"/>
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Label minWidth="-Infinity" fx:id="houseLabel" styleClass="house-tag"/>
+                </HBox>
+                <Label minWidth="-Infinity" fx:id="roleLabel" styleClass="ficha-role"/>
+                <!-- Nombre y casa editados a mano: distintivo y «Restaurar» junto a la cabecera. -->
+                <FlowPane fx:id="headerMarks" hgap="14" vgap="6" visible="false" managed="false"/>
+            </VBox>
+        </HBox>
+
+        <Label text="%ficha.media" styleClass="section-title"/>
+        <HBox spacing="18" alignment="TOP_LEFT">
+            <VBox spacing="6" minWidth="150" prefWidth="200" maxWidth="380" HBox.hgrow="ALWAYS">
+                <Label text="%ficha.portrait" styleClass="media-title"/>
+                <StackPane fx:id="portraitFrame" styleClass="portrait-frame"
+                           minWidth="0" minHeight="0" prefHeight="200" VBox.vgrow="ALWAYS">
+                    <ImageView fx:id="portrait" fitWidth="168" fitHeight="168" preserveRatio="true"
+                               accessibleText="%ficha.portraitA11y"/>
+                    <Label fx:id="portraitEmpty" alignment="CENTER" contentDisplay="TOP" styleClass="portrait-empty-text"
+                           wrapText="true" minHeight="-Infinity" textAlignment="CENTER" maxWidth="140"/>
+                </StackPane>
+            </VBox>
+            <VBox spacing="6" minWidth="230" prefWidth="350" HBox.hgrow="ALWAYS">
+                <Label text="%ficha.video" styleClass="media-title"/>
+                <StackPane fx:id="videoSlot" styleClass="video-slot"
+                           minWidth="0" prefWidth="320" prefHeight="200" minHeight="0" VBox.vgrow="ALWAYS">
+                    <VBox fx:id="videoEmpty" alignment="CENTER" spacing="10" styleClass="video-empty">
+                        <Label minWidth="-Infinity" fx:id="videoEmptyIcon" styleClass="video-empty-icon"/>
+                        <Label fx:id="videoEmptyLabel" alignment="CENTER" contentDisplay="TOP" styleClass="video-empty-text"
+                               wrapText="true" minHeight="-Infinity" textAlignment="CENTER" maxWidth="260"/>
+                        <Button fx:id="retryVideoButton" onAction="#retryVideo" text="%ficha.videoRetry"
+                                visible="false" managed="false"/>
+                    </VBox>
+                    <StackPane fx:id="videoPlayer" visible="false" managed="false">
+                        <MediaView fx:id="videoView" fitWidth="320" fitHeight="200" preserveRatio="true"/>
+                        <Button fx:id="playButton" onAction="#togglePlay" styleClass="video-play"/>
+                        <Button fx:id="fullButton" onAction="#openFullscreen" styleClass="video-full"
+                                StackPane.alignment="BOTTOM_RIGHT">
+                            <StackPane.margin>
+                                <Insets right="8" bottom="8"/>
+                            </StackPane.margin>
+                        </Button>
+                    </StackPane>
+                </StackPane>
+            </VBox>
+            <MapaEsquematico fx:id="mapa" minWidth="250" prefWidth="380" HBox.hgrow="ALWAYS"/>
+        </HBox>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label minWidth="-Infinity" text="%ficha.data" styleClass="section-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="restoreAllButton" onAction="#restoreAll"
+                    visible="false" managed="false" mnemonicParsing="false"/>
+        </HBox>
+        <VBox fx:id="dataTable" styleClass="ficha-table"/>
+
+        <!-- Reseña: solo se edita el texto, con su propio botón. -->
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label fx:id="reviewLabel" minWidth="-Infinity" text="%ficha.review" styleClass="section-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="reviewButton" text="%ficha.editReview" onAction="#editReview"/>
+        </HBox>
+        <TextArea fx:id="reviewArea" editable="false" wrapText="true" prefRowCount="6"
+                  styleClass="review-area"/>
+    </VBox>
+</ScrollPane>

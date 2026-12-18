@@ -1,0 +1,297 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ежегодник Хогвартса</string>
+
+    <!-- Навигация -->
+    <string name="tab_anuario">Ежегодник</string>
+    <string name="tab_retrato">Портрет</string>
+    <string name="tab_video">Видео</string>
+    <string name="tab_gps">GPS</string>
+    <string name="title_anuario">Ежегодник Хогвартса</string>
+    <string name="title_detail">Профиль персонажа</string>
+    <string name="title_retrato">Автопортрет магла</string>
+    <string name="title_video">Волшебное видео</string>
+    <string name="title_gps">Место магла</string>
+    <string name="title_settings">Настройки</string>
+    <string name="action_back">Назад</string>
+    <string name="action_settings">Открыть настройки</string>
+    <string name="action_language">Сменить язык интерфейса</string>
+    <string name="language_short">RU</string>
+
+    <!-- Ежегодник -->
+    <string name="search_hint">Поиск по имени или прозвищу…</string>
+    <string name="search_clear">Очистить поиск</string>
+    <string name="filter_houses">Фильтр по факультету</string>
+    <string name="house_all">Все</string>
+    <string name="house_none">Без факультета</string>
+    <string name="house_filter_cd">Фильтр по %1$s</string>
+    <plurals name="results_count">
+        <item quantity="one">%1$d из %2$d персонажа</item>
+        <item quantity="few">%1$d из %2$d персонажей</item>
+        <item quantity="many">%1$d из %2$d персонажей</item>
+        <item quantity="other">%1$d из %2$d персонажа</item>
+    </plurals>
+    <string name="empty_title">В ежегоднике ничего не найдено</string>
+    <string name="empty_body">Попробуйте убрать фильтр по факультету или поискать другое имя или прозвище.</string>
+    <string name="clear_filters">Сбросить фильтры</string>
+    <string name="loading_label">Загрузка ежегодника…</string>
+    <plurals name="load_more">
+        <item quantity="one">Загрузить ещё (остался %1$d)</item>
+        <item quantity="few">Загрузить ещё (осталось %1$d)</item>
+        <item quantity="many">Загрузить ещё (осталось %1$d)</item>
+        <item quantity="other">Загрузить ещё (осталось %1$d)</item>
+    </plurals>
+    <string name="meta_portrait">Портрет</string>
+    <string name="meta_no_data">—</string>
+    <string name="meta_video_seconds">%1$d с</string>
+    <string name="character_open_cd">Открыть профиль %1$s</string>
+    <string name="character_portrait_cd">Портрет %1$s</string>
+
+    <!-- Понятные пользователю сообщения об ошибках -->
+    <string name="error_network_title">Нет подключения</string>
+    <string name="error_network_body">Не удалось связаться с сервером. Проверьте подключение к интернету и попробуйте снова.</string>
+    <string name="error_token_title">Доступ не разрешён</string>
+    <string name="error_token_body">Сеанс больше не действителен. Войдите снова.</string>
+    <string name="error_rate_limit_title">Слишком много запросов</string>
+    <string name="error_rate_limit_body">Подождите %1$d секунд, прежде чем повторить попытку.</string>
+    <string name="error_generic_title">Сервис недоступен</string>
+    <string name="error_generic_body">На сервере возникла временная проблема. Ваши локальные изменения не потеряны.</string>
+    <string name="error_support_ref">Код: %1$s</string>
+    <string name="error_file_too_large">Файл превышает максимально допустимый размер.</string>
+    <string name="error_unsupported_media">Этот формат файла не поддерживается.</string>
+    <string name="error_validation_generic">Проверьте введённые данные и попробуйте снова.</string>
+    <string name="error_not_found">Запрошенный элемент не найден.</string>
+    <string name="retry">Повторить</string>
+    <string name="open_settings">Открыть настройки</string>
+    <string name="open_app_settings">Открыть системные настройки</string>
+    <string name="upload_offline">Нет подключения. Снимок сохранён, чтобы повторить попытку позже.</string>
+    <string name="upload_in_progress">Отправка уже выполняется. Дождитесь её завершения.</string>
+    <string name="uploading">Отправка…</string>
+
+    <!-- Профиль -->
+    <string name="alive">Жив</string>
+    <string name="deceased">Погиб</string>
+    <string name="quick_actions">Снять и обновить</string>
+    <string name="update_portrait">Автопортрет</string>
+    <string name="record_video">Видео ≤ 60 с</string>
+    <string name="set_location">Место GPS</string>
+    <string name="description_label">Описание</string>
+    <string name="dossier_label">Волшебное досье</string>
+    <string name="aliases_label">Известные прозвища</string>
+    <string name="species_label">Вид</string>
+    <string name="gender_label">Пол</string>
+    <string name="patronus_label">Патронус</string>
+    <string name="wand_label">Палочка</string>
+    <string name="no_wand">Палочка не указана</string>
+    <string name="location_label">Любимое место магла</string>
+    <string name="no_location">Место магла пока не указано.</string>
+    <string name="video_card_title">Волшебное видео-визитка</string>
+    <string name="no_video">Видео-визитка пока не загружена (макс. 60 с).</string>
+    <string name="play_video">Воспроизвести видео</string>
+    <string name="pause_video">Поставить видео на паузу</string>
+    <string name="portrait_zoom_cd">Увеличить портрет %1$s</string>
+
+    <!-- Автопортрет -->
+    <string name="select_character">Персонаж</string>
+    <string name="camera_tab">Камера</string>
+    <string name="gallery_tab">Галерея</string>
+    <string name="capture_btn">Сделать фото</string>
+    <string name="pick_gallery_btn">Выбрать фото</string>
+    <string name="retake_btn">Переснять</string>
+    <string name="flip_camera_cd">Переключить камеру</string>
+    <string name="switch_camera_short">Сменить</string>
+    <string name="camera_front_tag">Фронтальная камера · 1:1</string>
+    <string name="camera_back_tag">Основная камера · 1:1</string>
+    <string name="upload_portrait_btn">Отправить портрет</string>
+    <string name="crop_label">Кадрировка 1:1</string>
+    <string name="crop_gesture_hint">Сведите два пальца для масштабирования и перетащите, чтобы выбрать кадр</string>
+    <string name="crop_zoom_in_cd">Увеличить изображение</string>
+    <string name="crop_zoom_out_cd">Уменьшить изображение</string>
+    <string name="crop_reset_cd">Выровнять кадр по центру</string>
+    <string name="preview_tag">КАДР 1:1</string>
+    <string name="camera_tag">1:1</string>
+    <string name="portrait_empty">Выберите изображение из галереи, чтобы обрезать его квадратом.</string>
+    <string name="portrait_hint">Поместите лицо внутрь золотых направляющих.</string>
+    <string name="permission_camera_title">Нужно разрешение на камеру</string>
+    <string name="permission_camera_body">Запрашивается только для съёмки автопортрета.</string>
+    <string name="permission_denied_title">Доступ к камере запрещён</string>
+    <string name="permission_denied_body">Приложение продолжает работать без проблем. Вы можете включить разрешение или выбрать фото из галереи.</string>
+    <string name="grant_permission">Разрешить</string>
+    <string name="use_gallery">Использовать галерею</string>
+    <string name="portrait_file_summary">%1$s · %2$d × %3$d px · %4$s MB</string>
+    <string name="portrait_success">Автопортрет отправлен и виден в профиле персонажа.</string>
+    <string name="portrait_too_small">Недостаточное разрешение (%1$d px). Минимальный размер — 512 px.</string>
+    <string name="portrait_too_large">Изображение весит %1$s МБ, а максимально допустимо 8 МБ.</string>
+    <string name="portrait_unsupported">Формат не поддерживается. Используйте изображение JPEG или PNG.</string>
+    <string name="camera_error_generic">Не удалось запустить камеру. Проверьте разрешения или выберите фото из галереи.</string>
+
+    <!-- Видео -->
+    <string name="video_tab_record">Запись</string>
+    <string name="video_tab_gallery">Галерея</string>
+    <string name="pick_video_btn">Выбрать видео</string>
+    <string name="start_recording">Записать видео</string>
+    <string name="stop_recording">Остановить</string>
+    <string name="cancel_upload">Отменить отправку</string>
+    <string name="upload_video_btn">Отправить видео</string>
+    <string name="video_empty">Нажмите «Записать видео» или выберите ролик до 60 с.</string>
+    <string name="video_meta">%1$d с · %2$s МБ</string>
+    <string name="video_too_long">Видео длится %1$d с, а максимальный лимит — 60 с.</string>
+    <string name="video_too_large">Видео весит %1$s МБ и превышает лимит 200 МБ.</string>
+    <string name="video_success">Видео опубликовано в профиле персонажа.</string>
+    <string name="video_uploading">Подготовка к отправке…</string>
+    <string name="upload_progress">Отправка видео… %1$d %%</string>
+    <string name="permission_mic_body">Вы можете записать видео без звука или разрешить доступ к микрофону.</string>
+    <string name="video_playback_error">Не удалось воспроизвести видео. Попробуйте снова.</string>
+
+    <!-- GPS -->
+    <string name="gps_rules">Введите корректные координаты или используйте GPS, чтобы заполнить их автоматически.</string>
+    <string name="latitude_label">Широта</string>
+    <string name="longitude_label">Долгота</string>
+    <string name="place_name_label">Название места магла</string>
+    <string name="place_name_hint">Например, Витория или мост Бискайя</string>
+    <string name="suggest_geocoder">Предложить название</string>
+    <string name="suggesting_geocoder">Поиск места…</string>
+    <string name="save_location_btn">Сохранить место</string>
+    <string name="gps_source">GPS</string>
+    <string name="gps_waiting">Ожидание сигнала GPS…</string>
+    <string name="gps_live_short">GPS в реальном времени</string>
+    <string name="gps_presets">Популярные места</string>
+    <string name="gps_coords_section">Координаты и название</string>
+    <string name="location_success">Место магла сохранено и видно в профиле персонажа.</string>
+    <string name="location_range_error">Введите широту от -90 до 90 и долготу от -180 до 180.</string>
+    <string name="location_name_error">Название места должно содержать от 3 до 100 символов.</string>
+    <string name="permission_location_title">Нужно разрешение на геолокацию</string>
+    <string name="permission_location_body">GPS работает только пока вы пользуетесь им здесь; без разрешения можно ввести координаты или выбрать место.</string>
+    <string name="geocoder_empty">Для этих координат не найдено название места.</string>
+    <string name="coords_line">%1$s, %2$s</string>
+
+    <!-- Настройки -->
+    <string name="settings_section_status">Состояние сервиса</string>
+    <string name="settings_security_active">Сеанс зашифрован на устройстве</string>
+    <string name="settings_security_missing">Временный сеанс только в памяти</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_lang_es">Español</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_health_btn">Проверить подключение</string>
+    <string name="settings_footer_title">Ежегодник Хогвартса · Версия 1.0</string>
+    <string name="settings_footer_data">Данные синхронизируются в реальном времени по защищённому соединению.</string>
+    <string name="health_checking">Проверка подключения к серверу…</string>
+    <string name="health_ok_title">Сервис доступен</string>
+    <string name="health_attention_title">Сервис работает с перебоями</string>
+    <string name="health_fail">Не удалось связаться с сервером. Проверьте подключение к интернету.</string>
+    <string name="health_layer_ok">Работает</string>
+    <string name="health_layer_issue">Сбой</string>
+    <string name="health_layer_json">Каталог</string>
+    <string name="health_layer_csv">Записи</string>
+    <string name="health_layer_xml">Профили</string>
+    <string name="health_layer_binary">Медиа</string>
+    <string name="health_layer_relational">База данных</string>
+
+    <!-- Доступность и состояния -->
+    <string name="no_portrait_cd">Нет портрета</string>
+    <string name="no_video_cd">Нет видео</string>
+    <string name="video_available_cd">Видео доступно</string>
+    <plurals name="video_duration_cd">
+        <item quantity="one">Видео, %1$d секунда</item>
+        <item quantity="few">Видео, %1$d секунды</item>
+        <item quantity="many">Видео, %1$d секунд</item>
+        <item quantity="other">Видео, %1$d секунды</item>
+    </plurals>
+    <string name="location_available_cd">Место магла: %1$s</string>
+    <string name="no_location_cd">Нет места магла</string>
+    <string name="gps_inactive_cd">GPS на паузе</string>
+    <string name="gps_start_cd">Включить GPS</string>
+    <string name="gps_stop_cd">Приостановить GPS</string>
+    <string name="gps_map_cd">%1$s. Широта %2$s. Долгота %3$s. %4$s</string>
+    <string name="gps_unavailable">Не удалось определить местоположение по GPS.</string>
+    <string name="portrait_read_error">Не удалось обработать изображение.</string>
+    <string name="video_read_error">Не удалось прочитать видео.</string>
+    <string name="video_record_error">Не удалось записать видео.</string>
+    <string name="video_upload_cancelled">Отправка отменена.</string>
+    <string name="media_completed_cd">Доступно</string>
+    <string name="video_camera_permission_body">Камера используется для записи видео-визитки. Вы также можете выбрать ролик из галереи.</string>
+    <string name="gps_manual_cd">Ручное местоположение</string>
+    <string name="close_portrait_cd">Закрыть портрет</string>
+    <string name="tab_anuario_compact">Указатель</string>
+    <string name="tab_retrato_compact">Фото</string>
+    <string name="portrait_input_too_large">Выберите исходное изображение размером не более 50 МБ.</string>
+    <string name="crop_pan_left">Сдвинуть изображение влево</string>
+    <string name="crop_pan_right">Сдвинуть изображение вправо</string>
+    <string name="crop_pan_up">Сдвинуть изображение вверх</string>
+    <string name="crop_pan_down">Сдвинуть изображение вниз</string>
+    <string name="house_scan_continue">Искать на следующих страницах</string>
+    <plurals name="house_scan_count">
+        <item quantity="one">Найдено %1$d персонаж</item>
+        <item quantity="few">Найдено %1$d персонажа</item>
+        <item quantity="many">Найдено %1$d персонажей</item>
+        <item quantity="other">Найдено %1$d персонажа</item>
+    </plurals>
+
+    <!-- Выбор языка и динамические поля -->
+    <string name="language_dropdown_cd">Выбрать язык</string>
+    <string name="language_selected_cd">%1$s, выбран</string>
+    <string name="role_staff">Преподаватели</string>
+    <string name="role_student">Ученики</string>
+    <string name="role_other">Другие</string>
+    <string name="gender_male">Мужской</string>
+    <string name="gender_female">Женский</string>
+    <string name="wand_wood_label">Древесина</string>
+    <string name="wand_core_label">Сердцевина</string>
+    <string name="wand_length_label">Длина</string>
+    <string name="patronus_stag">Олень</string>
+    <string name="patronus_doe">Олениха</string>
+    <string name="patronus_otter">Выдра</string>
+    <string name="patronus_terrier">Терьер</string>
+    <string name="patronus_phoenix">Феникс</string>
+    <string name="patronus_cat">Кот</string>
+    <string name="patronus_wolf">Волк</string>
+    <string name="patronus_dog">Пёс</string>
+    <string name="patronus_hare">Заяц</string>
+    <string name="patronus_swan">Лебедь</string>
+    <string name="patronus_lynx">Рысь</string>
+    <string name="patronus_boar">Кабан</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Съёмка для</string>
+    <string name="loading_profile">Загрузка карточки…</string>
+    <string name="loading_portrait">Загрузка портрета…</string>
+    <string name="loading_video">Загрузка видео…</string>
+    <string name="loading_characters">Поиск персонажей…</string>
+    <string name="opening_camera">Открываем камеру…</string>
+    <string name="preparing_photo">Подготовка фото…</string>
+    <string name="preparing_video">Проверка видео…</string>
+    <string name="saving_location">Сохраняем место…</string>
+    <string name="finding_place">Ищем название места…</string>
+    <string name="uploading_portrait">Отправка портрета…</string>
+    <string name="finishing_upload">Завершаем сохранение…</string>
+    <string name="video_fullscreen">Открыть на весь экран</string>
+    <string name="video_exit_fullscreen">Выйти из полноэкранного режима</string>
+    <string name="video_position_cd">Позиция видео</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">Обновление ежегодника…</string>
+    <string name="loading_more_characters">Загрузка дополнительных персонажей…</string>
+    <!-- Sesión y reanudación -->
+    <string name="login_title">Вход</string>
+    <string name="login_subtitle">Войдите в учётную запись ежегодника для просмотра и обновления карточек.</string>
+    <string name="login_username_label">Имя пользователя</string>
+    <string name="login_username_placeholder">Введите имя пользователя</string>
+    <string name="login_password_label">Пароль</string>
+    <string name="login_password_placeholder">Введите пароль</string>
+    <string name="login_submit_btn">Войти</string>
+    <string name="login_loading">Выполняется вход…</string>
+    <string name="login_required_field">Заполните это поле.</string>
+    <string name="login_invalid_credentials">Неверное имя пользователя или пароль.</string>
+    <string name="login_show_password_cd">Показать пароль</string>
+    <string name="login_hide_password_cd">Скрыть пароль</string>
+    <string name="session_expired_title">Сеанс истёк</string>
+    <string name="session_expired_body">Ваш сеанс истёк или был завершён. Войдите снова, чтобы продолжить.</string>
+    <string name="session_expired_preserved">Сеанс истёк. Войдите снова; несохранённые фото, видео или текст сохранены.</string>
+    <string name="settings_section_account">Активная учётная запись</string>
+    <string name="active_account_subtitle">Аккаунт: %1$s</string>
+    <string name="account_role_admin">Администратор</string>
+    <string name="account_role_basic">Стандартный аккаунт</string>
+    <string name="logout_btn">Выйти</string>
+    <string name="logout_loading">Выход…</string>
+    <string name="pending_upload_title">Незавершённая загрузка видео</string>
+    <string name="pending_upload_body">%1$s · загружено %2$d %%</string>
+    <string name="resume_upload_btn">Продолжить загрузку</string>
+</resources>
