@@ -38,6 +38,9 @@
         <Button fx:id="refreshButton" text="%action.refresh" onAction="#refresh" mnemonicParsing="false"/>
     </FlowPane>
 
+    <Label fx:id="protectedLabel" styleClass="usuarios-protegido-note" wrapText="true"
+           minHeight="-Infinity" visible="false" managed="false"/>
+
     <ListView fx:id="usersList" styleClass="usuarios-list" VBox.vgrow="ALWAYS"/>
 
     <Label fx:id="statusLabel" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
