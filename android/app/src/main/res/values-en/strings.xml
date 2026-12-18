@@ -137,6 +137,7 @@
     <string name="video_uploading">Preparing upload…</string>
     <string name="upload_progress">Uploading video… %1$d %%</string>
     <string name="permission_mic_body">You can record without audio or enable microphone access.</string>
+    <string name="enable_microphone">Turn on microphone</string>
     <string name="video_playback_error">Could not play the video right now. Please try again.</string>
 
     <!-- GPS -->

@@ -131,6 +131,7 @@
     <string name="video_uploading">Préparation de l\'envoi…</string>
     <string name="upload_progress">Envoi de la vidéo… %1$d %%</string>
     <string name="permission_mic_body">Vous pouvez enregistrer sans son ou autoriser l\'accès au micro.</string>
+    <string name="enable_microphone">Activer le micro</string>
     <string name="video_playback_error">Impossible de lire la vidéo pour le moment. Veuillez réessayer.</string>
 
     <string name="gps_rules">Saisissez des coordonnées valides ou utilisez le GPS pour les remplir automatiquement.</string>

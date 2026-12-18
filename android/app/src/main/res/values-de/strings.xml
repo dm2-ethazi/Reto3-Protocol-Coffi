@@ -137,6 +137,7 @@
     <string name="video_uploading">Upload wird vorbereitet…</string>
     <string name="upload_progress">Video wird hochgeladen… %1$d %%</string>
     <string name="permission_mic_body">Du kannst ohne Ton aufnehmen oder den Mikrofonzugriff aktivieren.</string>
+    <string name="enable_microphone">Mikrofon aktivieren</string>
     <string name="video_playback_error">Das Video konnte gerade nicht abgespielt werden. Bitte versuche es erneut.</string>
 
     <!-- GPS -->

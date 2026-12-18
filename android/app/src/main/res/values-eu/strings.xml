@@ -131,6 +131,7 @@
     <string name="video_uploading">Bidalketa prestatzen…</string>
     <string name="upload_progress">Bideoa igotzen… %1$d %%</string>
     <string name="permission_mic_body">Audio gabe graba dezakezu edo mikrofonoaren sarbidea gaitu.</string>
+    <string name="enable_microphone">Aktibatu mikrofonoa</string>
     <string name="video_playback_error">Ezin izan da bideoa erreproduzitu orain. Saiatu berriro.</string>
 
     <string name="gps_rules">Sartu baliozko koordenatuak edo erabili GPSa automatikoki egiteko.</string>
