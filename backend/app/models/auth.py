@@ -8,7 +8,7 @@ compatibilidad para configuraciones antiguas.
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 RolUsuario = Literal["admin", "basico"]
 
@@ -38,6 +38,7 @@ class UsuarioGuardado(BaseModel):
     token: str
     creado_en: datetime
     actualizado_en: datetime
+    protegido: bool = False
 
 
 class UsuarioPublico(BaseModel):
@@ -48,6 +49,7 @@ class UsuarioPublico(BaseModel):
     activo: bool
     creado_en: datetime
     actualizado_en: datetime
+    protegido: bool = False
 
 
 class UsuarioCreado(UsuarioPublico):
@@ -57,7 +59,12 @@ class UsuarioCreado(UsuarioPublico):
 
 
 class UsuarioNuevo(BaseModel):
-    """Cuerpo de `POST /auth/users`: nombre, contraseña y rol."""
+    """Cuerpo de `POST /auth/users`: nombre, contraseña y rol.
+
+    No admite más campos: en particular `protegido`, que solo pone el arranque de la API.
+    """
+
+    model_config = ConfigDict(extra="forbid")
 
     usuario: str = Field(min_length=1, max_length=120)
     password: SecretStr = Field(min_length=8)

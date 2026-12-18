@@ -347,7 +347,59 @@ expect_sql_fail "medio de un slug inexistente rechazado por FK" \
     "INSERT INTO medio (slug, tipo) VALUES ('nadie', 'retrato');"
 
 # ---------------------------------------------------------------------------
-# 6. Resumen
+# 6. Administrador protegido (015)
+# ---------------------------------------------------------------------------
+echo
+echo "== Administrador protegido =="
+AJUSTE="SELECT set_config('anuario.admin_protegido', 'on', true);"
+fila="INSERT INTO usuario (usuario, usuario_normalizado, password_hash, token, rol, protegido) VALUES"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q >/dev/null <<SQL
+BEGIN;
+$AJUSTE
+$fila ('director', 'director', 'h', 't-director', 'admin', true);
+INSERT INTO usuario (usuario, usuario_normalizado, password_hash, token) VALUES ('ana', 'ana', 'h', 't-ana');
+COMMIT;
+SQL
+check_eq "con el ajuste local se crea la cuenta protegida" "1" \
+    "$(psql "$DATABASE_URL" -tA -c "SELECT count(*) FROM usuario WHERE protegido")"
+expect_sql_fail "UPDATE de la cuenta protegida rechazado" \
+    "UPDATE usuario SET rol = 'basico' WHERE usuario = 'director';"
+expect_sql_fail "UPDATE de otra cuenta que la desmarca rechazado" \
+    "UPDATE usuario SET protegido = false WHERE usuario = 'director';"
+expect_sql_fail "DELETE de la cuenta protegida rechazado" \
+    "DELETE FROM usuario WHERE usuario = 'director';"
+expect_sql_fail "DELETE masivo que la incluye rechazado" \
+    "DELETE FROM usuario;"
+expect_sql_fail "TRUNCATE rechazado" "TRUNCATE usuario;"
+expect_sql_fail "insertar otra cuenta protegida rechazado" \
+    "$fila ('otro', 'otro', 'h', 't-otro', 'admin', true);"
+expect_sql_fail "marcar una cuenta normal como protegida rechazado" \
+    "UPDATE usuario SET protegido = true WHERE usuario = 'ana';"
+expect_sql_fail "con el ajuste local solo hay una protegida (índice único)" \
+    "BEGIN; $AJUSTE UPDATE usuario SET protegido = true WHERE usuario = 'ana'; COMMIT;"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "UPDATE usuario SET rol = 'basico' WHERE usuario = 'ana'" >/dev/null
+check_eq "una cuenta normal se edita sin ajuste" "basico" \
+    "$(psql "$DATABASE_URL" -tA -c "SELECT rol FROM usuario WHERE usuario = 'ana'")"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q >/dev/null <<SQL
+BEGIN;
+$AJUSTE
+UPDATE usuario SET rol = 'basico' WHERE usuario = 'director';
+UPDATE usuario SET rol = 'admin' WHERE usuario = 'director';
+COMMIT;
+SQL
+check_eq "con el ajuste local el arranque puede reparar la cuenta" "admin" \
+    "$(psql "$DATABASE_URL" -tA -c "SELECT rol FROM usuario WHERE usuario = 'director'")"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q >/dev/null <<SQL
+BEGIN;
+$AJUSTE
+DELETE FROM usuario WHERE protegido;
+COMMIT;
+SQL
+check_eq "con el ajuste local también se puede retirar la cuenta" "0" \
+    "$(psql "$DATABASE_URL" -tA -c "SELECT count(*) FROM usuario WHERE protegido")"
+
+# ---------------------------------------------------------------------------
+# 7. Resumen
 # ---------------------------------------------------------------------------
 echo
 if [ "$FAILS" -ne 0 ]; then

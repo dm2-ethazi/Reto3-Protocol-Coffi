@@ -79,12 +79,22 @@ def _cerrar_colgadas(app: FastAPI) -> None:
     finally:
         conexion.close()
     try:
-        from app.services.usuarios import ADMIN_INICIAL, asegurar_admin_inicial
+        from app.services.usuarios import (
+            ADMIN_INICIAL,
+            asegurar_admin_inicial,
+            asegurar_admin_protegido,
+        )
 
         if asegurar_admin_inicial(settings):
             logger.warning("usuario_admin_inicial_creado", extra={"usuario": ADMIN_INICIAL})
     except Exception:
         logger.exception("usuario_admin_inicial_fallido")
+    try:
+        # Después del inicial: crearla antes dejaría la tabla «no vacía» y no habría `admin`.
+        resultado = asegurar_admin_protegido(settings)
+        logger.info("admin_protegido_asegurado", extra={"resultado": resultado})
+    except Exception:
+        logger.exception("admin_protegido_fallido")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
