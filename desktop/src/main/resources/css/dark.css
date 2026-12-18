@@ -831,3 +831,8 @@
 /* --- Mapa esquemático --- */
 .media-title { -fx-font-weight: bold; -fx-text-fill: #F5EFE1; }
 .map-card { -fx-background-color: #20283B; }
+
+/* --- Ficha multimedia --- */
+.video-controls .label {
+    -fx-text-fill: #F5EFE1;
+}

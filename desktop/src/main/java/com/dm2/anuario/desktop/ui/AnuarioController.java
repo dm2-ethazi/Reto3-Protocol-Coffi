@@ -192,8 +192,8 @@ public final class AnuarioController extends BaseController implements RoutedScr
         });
 
         table.setItems(items);
-        // Fecha y hora en una línea, también con la letra al 130 %.
-        colActualizado.setMinWidth(1.15 * Theme.textScale());
+        // Fecha y hora en una línea.
+        colActualizado.setMinWidth(115);
         table.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         table.setPlaceholder(new Label(i18n.t("anuario.empty")));
