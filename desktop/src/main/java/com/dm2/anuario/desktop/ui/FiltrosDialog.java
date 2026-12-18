@@ -293,13 +293,15 @@ final class FiltrosDialog {
         return section;
     }
 
-    /** Botón de una opción: ocupa su celda entera y no se apaga al volver a pulsarlo. */
+    /** Botón de una opción: al pulsarlo se marca y al volver a pulsarlo se desmarca. */
     private ToggleButton chip(AnuarioController.FilterType type, Option option) {
         ToggleGroup group = groups.computeIfAbsent(type, key -> {
             ToggleGroup created = new ToggleGroup();
             created.selectedToggleProperty().addListener((observable, old, selected) -> {
                 if (selected != null && selected.getUserData() instanceof Picked picked) {
                     selection.put(picked.type(), picked.value());
+                } else if (selected == null) {
+                    selection.remove(type);
                 }
             });
             return created;
@@ -314,11 +316,6 @@ final class FiltrosDialog {
         chip.setWrapText(true);
         chip.setMaxWidth(Double.MAX_VALUE);
         chip.setMinHeight(Region.USE_PREF_SIZE);
-        chip.setOnAction(event -> {
-            if (!chip.isSelected()) {
-                chip.setSelected(true);
-            }
-        });
         return chip;
     }
 

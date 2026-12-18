@@ -1,16 +1,24 @@
 package com.dm2.anuario.desktop.ui;
 
 import com.dm2.anuario.desktop.api.ApiException;
+import com.dm2.anuario.desktop.log.RegistroCliente;
 import com.dm2.anuario.desktop.model.Character;
 import com.dm2.anuario.desktop.model.DocumentoXml;
 import com.fasterxml.jackson.databind.JsonNode;
+import javafx.animation.PauseTransition;
+import javafx.beans.value.ChangeListener;
 import javafx.fxml.FXML;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
+import javafx.util.Duration;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
@@ -21,6 +29,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.media.Media;
+import javafx.scene.media.MediaException;
 import javafx.scene.media.MediaPlayer;
 import javafx.scene.media.MediaView;
 import javafx.stage.Modality;
@@ -65,6 +74,7 @@ public final class FichaController extends BaseController implements RoutedScree
     @FXML private Button deleteButton;
     @FXML private Button playButton;
     @FXML private Button fullButton;
+    @FXML private Button retryVideoButton;
     @FXML private VBox dataTable;
     @FXML private StackPane videoSlot;
     @FXML private StackPane videoPlayer;
@@ -83,7 +93,21 @@ public final class FichaController extends BaseController implements RoutedScree
     /** Cambia al pintar otra ficha y al salir: retrato, documento y vídeo viejos se descartan. */
     private int generation;
 
-    /** La vista ya se ha retirado de la escena: no se vuelve a cargar nada. */
+    /** Identifica una versión del retrato dentro de la ficha. */
+    private record PortraitKey(String slug, String ref) {}
+
+    private final Map<PortraitKey, Image> portraits = new LinkedHashMap<>();
+    private String requestedSlug;
+    private long videoSize;
+
+    /**
+     * JavaFX rechaza a veces un MP4 válido (ERROR_MEDIA_INVALID) durante unas décimas de segundo.
+     * Cada intento espera el doble que el anterior, empezando por {@link #VIDEO_RETRY_MS}.
+     */
+    private static final int VIDEO_ATTEMPTS = 5;
+    private static final int VIDEO_RETRY_MS = 200;
+
+    /** Mientras la vista está fuera de la escena se aplazan las cargas. */
     private boolean left;
 
     /** Reproductor del vídeo del alumno; {@code null} si no hay vídeo o no se puede leer. */
@@ -129,12 +153,10 @@ public final class FichaController extends BaseController implements RoutedScree
         playButton.setAccessibleText(i18n.t("ficha.videoPlay"));
         portrait.fitWidthProperty().bind(portraitFrame.widthProperty().subtract(12));
         portrait.fitHeightProperty().bind(portraitFrame.heightProperty().subtract(12));
-        videoView.fitHeightProperty().bind(videoSlot.heightProperty().subtract(4));
-        videoView.fitWidthProperty().bind(videoSlot.widthProperty().subtract(4));
+        fitVideo(videoSlot);
         videoSlot.setAccessibleText(i18n.t("ficha.video"));
 
-        portraitEmpty.setText(i18n.t("ficha.noPortrait"));
-        portraitEmpty.setAccessibleText(i18n.t("ficha.noPortrait"));
+        loadingMedia();
         Ui.icon(fullButton, "fullscreen");
         Ui.tooltip(fullButton, i18n, "ficha.videoFull");
         Ui.accessible(fullButton, i18n.t("ficha.videoFull"));
@@ -142,11 +164,18 @@ public final class FichaController extends BaseController implements RoutedScree
 
         // Al salir de la pantalla se corta el vídeo: no debe seguir sonando en otra vista.
         videoSlot.sceneProperty().addListener((observable, oldScene, scene) -> {
-            left = scene == null;
-            if (left) {
+            if (scene == null) {
+                left = true;
                 request++;
                 generation++;
                 stopVideo();
+            } else if (left) {
+                left = false;
+                if (character != null) {
+                    bind(character);
+                } else if (requestedSlug != null) {
+                    load(requestedSlug);
+                }
             }
         });
     }
@@ -178,6 +207,14 @@ public final class FichaController extends BaseController implements RoutedScree
      * datos que ya estaban en pantalla conservan sus acciones.
      */
     private void load(String slug) {
+        requestedSlug = slug;
+        if (character == null || !slug.equals(character.slug)) {
+            generation++;
+            character = null;
+            portrait.setImage(null);
+            stopVideo();
+            loadingMedia();
+        }
         if (left) {
             return;
         }
@@ -193,6 +230,9 @@ public final class FichaController extends BaseController implements RoutedScree
             }
             if (character != null && slug.equals(character.slug)) {
                 setActionsDisabled(false);
+            } else {
+                portraitStatus("ficha.portraitError");
+                videoStatus("ficha.videoError");
             }
             Ui.error(i18n, window(), error);
         });
@@ -265,11 +305,20 @@ public final class FichaController extends BaseController implements RoutedScree
         paintMarks();
     }
 
+    /**
+     * Un personaje creado a mano no tiene origen que restaurar: no se marcan los campos como
+     * editados. Solo se ofrecen los distintivos si la ficha viene de una importación.
+     */
+    private boolean hasSource() {
+        return (character.importId != null && !character.importId.isBlank())
+                || (character.potterdbId != null && !character.potterdbId.isBlank());
+    }
+
     /** Distintivos de nombre y casa en la cabecera, y el botón «Restaurar todo». */
     private void paintMarks() {
         headerMarks.getChildren().clear();
         for (String field : List.of("nombre", "casa")) {
-            if (character.editado(field)) {
+            if (hasSource() && character.editado(field)) {
                 Label name = new Label(i18n.t(RESTORABLE.get(field)));
                 name.getStyleClass().add("ficha-cell-label");
                 HBox mark = editedBar(field);
@@ -286,6 +335,9 @@ public final class FichaController extends BaseController implements RoutedScree
 
     /** Campos restaurables que la ficha tiene marcados como editados. */
     private List<String> editedFields() {
+        if (!hasSource()) {
+            return List.of();
+        }
         return RESTORABLE.keySet().stream().filter(character::editado).toList();
     }
 
@@ -410,7 +462,7 @@ public final class FichaController extends BaseController implements RoutedScree
      * haya editado: entonces hace falta para poder restaurarlo.
      */
     private int row(int index, String field, String labelKey, String value) {
-        boolean edited = field != null && character.editado(field);
+        boolean edited = field != null && hasSource() && character.editado(field);
         if (value == null || value.isBlank()) {
             if (!edited) {
                 return index;
@@ -467,57 +519,93 @@ public final class FichaController extends BaseController implements RoutedScree
                 ? i18n.t("ficha.noReview") : character.resena);
     }
 
-    /** Retrato desde la API; si no hay o no se puede leer, el marco se queda con su aviso. */
+    /** Indica que todavía no se conocen las referencias de la ficha. */
+    private void loadingMedia() {
+        portraitStatus("ficha.portraitLoading");
+        videoStatus("ficha.videoLoading");
+    }
+
+    /** Reintenta una sola vez cuando falla el transporte o el servidor. */
+    private byte[] media(String slug, String type) {
+        try {
+            return api.media(slug, type);
+        } catch (ApiException error) {
+            if (error.status() != 0 && error.status() < 500 && error.status() != 408) {
+                throw error;
+            }
+            return api.media(slug, type);
+        }
+    }
+
+    /** Mantiene el último retrato del personaje hasta decodificar el nuevo. */
     private void loadPortrait(Character value) {
-        portrait.setImage(null);
-        boolean hasPortrait = value.retratoRef != null && !value.retratoRef.isBlank();
-        showPortrait(false);
-        if (!hasPortrait) {
+        if (value.retratoRef == null || value.retratoRef.isBlank()) {
+            portrait.setImage(null);
+            portraitStatus("ficha.noPortrait");
             return;
         }
+        PortraitKey key = new PortraitKey(value.slug, value.retratoRef);
+        if (portrait.getImage() == null) {
+            portrait.setImage(portraits.get(key));
+        }
+        portraitStatus("ficha.portraitLoading");
         int current = generation;
-        Async.run(() -> api.media(value.slug, "retrato"),
-                bytes -> {
-                    if (current != generation) {
-                        return;
-                    }
-                    Image image = new Image(new ByteArrayInputStream(bytes));
-                    if (image.isError()) {
-                        showPortrait(false);
-                    } else {
-                        portrait.setImage(image);
-                        showPortrait(true);
-                    }
-                },
-                error -> {
-                    if (current == generation) {
-                        showPortrait(false);
-                    }
-                });
+        Async.run(() -> new Image(new ByteArrayInputStream(media(key.slug(), "retrato")),
+                760, 760, true, true), image -> {
+            if (current != generation) {
+                return;
+            }
+            if (image.isError()) {
+                portraitStatus("ficha.portraitError");
+                return;
+            }
+            portraits.put(key, image);
+            if (portraits.size() > 8) {
+                portraits.remove(portraits.keySet().iterator().next());
+            }
+            portrait.setImage(image);
+            portraitStatus(null);
+        }, error -> {
+            if (current == generation) {
+                portraitStatus("ficha.portraitError");
+            }
+        });
     }
 
-    /** El marco se queda siempre; dentro va la foto o el aviso de que no hay retrato. */
-    private void showPortrait(boolean hasImage) {
-        portrait.setVisible(hasImage);
-        portraitEmpty.setVisible(!hasImage);
-        portraitEmpty.setManaged(!hasImage);
-        portraitFrame.setVisible(true);
-        portraitFrame.setManaged(true);
+    /** El aviso solo ocupa el marco si no hay una imagen que mostrar. */
+    private void portraitStatus(String key) {
+        boolean empty = portrait.getImage() == null;
+        portrait.setVisible(!empty);
+        portraitEmpty.setVisible(empty);
+        portraitEmpty.setManaged(empty);
+        message(portraitEmpty, empty ? key : null);
     }
 
-    /**
-     * Vídeo del alumno en su hueco fijo. Si no hay vídeo, o no se puede leer, el hueco muestra el
-     * aviso de que no hay vídeo y conserva el mismo tamaño.
-     */
+    /** Comparte el texto de estado entre la etiqueta y el lector de pantalla. */
+    private void message(Label label, String key) {
+        String text = key == null ? "" : i18n.t(key);
+        label.setText(text);
+        label.setAccessibleText(text);
+        label.setGraphic(null);
+        if ("ficha.portraitLoading".equals(key) || "ficha.videoLoading".equals(key)) {
+            ProgressIndicator spinner = new ProgressIndicator();
+            spinner.setMaxSize(28, 28);
+            spinner.setAccessibleText(text);
+            label.setGraphic(spinner);
+        }
+    }
+
+    /** Publica el temporal solo después de escribir todos los bytes. */
     private void loadVideo(Character value) {
         stopVideo();
         if (value.videoRef == null || value.videoRef.isBlank()) {
+            videoStatus("ficha.noVideo");
             return;
         }
-        String slug = value.slug;
+        videoStatus("ficha.videoLoading");
         int current = generation;
         Async.run(() -> {
-            byte[] bytes = api.media(slug, "video");
+            byte[] bytes = media(value.slug, "video");
             Path file = Files.createTempFile("anuario-video-", ".mp4");
             try {
                 Files.write(file, bytes);
@@ -532,28 +620,68 @@ public final class FichaController extends BaseController implements RoutedScree
                 return;
             }
             videoFile = file;
-            startPlayer(file);
+            videoSize = file.toFile().length();
+            startPlayer(file, 1);
         }, error -> {
             if (current == generation) {
-                showVideo(false);
+                videoFailed(error);
             }
         });
     }
 
-    /** Crea el reproductor; el hueco solo cambia cuando el vídeo ya está listo. */
-    private void startPlayer(Path file) {
+    /** Reutiliza la descarga completa salvo si desapareció o quedó truncada. */
+    @FXML
+    private void retryVideo() {
+        if (videoFile != null && videoSize > 0 && videoFile.toFile().length() == videoSize) {
+            videoStatus("ficha.videoLoading");
+            startPlayer(videoFile, 1);
+        } else if (character != null) {
+            loadVideo(character);
+        } else {
+            load(requestedSlug);
+        }
+    }
+
+    /**
+     * Crea el reproductor; el hueco solo cambia cuando el vídeo ya está listo. Si falla antes de
+     * estarlo, se repite con el mismo archivo y la rueda sigue girando hasta agotar los intentos.
+     */
+    private void startPlayer(Path file, int attempt) {
         try {
             MediaPlayer created = new MediaPlayer(new Media(file.toUri().toString()));
             player = created;
             // Cada aviso comprueba que su reproductor sigue siendo el vigente.
             created.setOnError(() -> {
-                if (created == player) {
-                    videoFailed();
+                if (created != player) {
+                    return;
                 }
+                MediaException error = created.getError() != null
+                        ? created.getError() : created.getMedia().getError();
+                if (attempt < VIDEO_ATTEMPTS && !videoPlayer.isManaged() && !damaged(error)) {
+                    releasePlayer();
+                    PauseTransition wait = new PauseTransition(
+                            Duration.millis(VIDEO_RETRY_MS << (attempt - 1)));
+                    wait.setOnFinished(event -> {
+                        // Otra ficha, otra descarga o la salida ya han cambiado el archivo.
+                        if (file.equals(videoFile) && player == null) {
+                            startPlayer(file, attempt + 1);
+                        }
+                    });
+                    wait.play();
+                } else {
+                    videoFailed(error);
+                }
+            });
+            created.getMedia().setOnError(created.getOnError());
+            created.setOnHalted(created.getOnError());
+            // Al acabar vuelve al principio. En este orden: pausar antes o usar stop() lo deja clavado.
+            created.setOnEndOfMedia(() -> {
+                created.seek(Duration.ZERO);
+                created.pause();
             });
             created.setOnReady(() -> {
                 if (created == player) {
-                    showVideo(true);
+                    videoStatus(null);
                     paintPlayButton(created.getStatus());
                 }
             });
@@ -564,22 +692,44 @@ public final class FichaController extends BaseController implements RoutedScree
             });
             videoView.setMediaPlayer(created);
         } catch (RuntimeException error) {
-            videoFailed();
+            videoFailed(error);
         }
     }
 
-    /** El vídeo no se puede leer: se limpia y queda el aviso de «sin vídeo». */
-    private void videoFailed() {
-        stopVideo();
+    /** El archivo está dañado o no es un vídeo: repetir con la misma copia no sirve. */
+    private static boolean damaged(Throwable error) {
+        return error instanceof MediaException failure
+                && (failure.getType() == MediaException.Type.MEDIA_CORRUPTED
+                || failure.getType() == MediaException.Type.MEDIA_UNSUPPORTED);
     }
 
-    /** Muestra el reproductor o el aviso; los dos ocupan el mismo hueco. */
-    private void showVideo(boolean visible) {
+    /** Libera el reproductor fallido y conserva el archivo para reintentar. */
+    private void videoFailed(Throwable error) {
+        if (damaged(error)) {
+            videoSize = 0;
+        }
+        if (error instanceof MediaException) {
+            RegistroCliente.errorAsync(error);
+        }
+        releasePlayer();
+        videoStatus("ficha.videoError");
+    }
+
+    /** Alterna entre reproducción, carga, ausencia y fallo recuperable. */
+    private void videoStatus(String key) {
+        boolean visible = key == null;
         videoPlayer.setVisible(visible);
         videoPlayer.setManaged(visible);
         videoEmpty.setVisible(!visible);
         videoEmpty.setManaged(!visible);
         fullButton.setDisable(!visible);
+        message(videoEmptyLabel, key);
+        boolean retry = "ficha.videoError".equals(key);
+        retryVideoButton.setVisible(retry);
+        retryVideoButton.setManaged(retry);
+        boolean absent = "ficha.noVideo".equals(key);
+        videoEmptyIcon.setVisible(absent);
+        videoEmptyIcon.setManaged(absent);
     }
 
     /** Abre el vídeo a pantalla completa; el reproductor es el mismo, no se reinicia. */
@@ -588,26 +738,66 @@ public final class FichaController extends BaseController implements RoutedScree
         if (player == null || fullStage != null) {
             return;
         }
-        MediaView view = new MediaView(player);
-        view.setPreserveRatio(true);
+        MediaPlayer active = player;
+        Slider progress = new Slider(0, active.getTotalDuration().toSeconds(), 0);
+        progress.setId("videoProgress");
+        progress.setAccessibleText(i18n.t("ficha.videoPosition"));
+        progress.setBlockIncrement(5);
+        HBox.setHgrow(progress, Priority.ALWAYS);
+        Label time = new Label();
+        time.setMinWidth(Region.USE_PREF_SIZE);
+        String total = clock(active.getTotalDuration());
+        ChangeListener<Duration> tick = (observable, old, position) -> {
+            if (!progress.isValueChanging() && !progress.isPressed()) {
+                progress.setValue(position.toSeconds());
+                time.setText(clock(position) + " / " + total);
+            }
+        };
+        tick.changed(null, null, active.getCurrentTime());
+        active.currentTimeProperty().addListener(tick);
+        progress.addEventFilter(MouseEvent.MOUSE_RELEASED,
+                event -> active.seek(Duration.seconds(progress.getValue())));
+        progress.setOnKeyReleased(event -> {
+            if (event.getCode().isArrowKey() || event.getCode() == KeyCode.HOME
+                    || event.getCode() == KeyCode.END) {
+                active.seek(Duration.seconds(progress.getValue()));
+            }
+        });
+        showFullscreen(progress, time, () -> active.currentTimeProperty().removeListener(tick));
+    }
 
+    /** Tiempo transcurrido en minutos y segundos. */
+    private static String clock(Duration position) {
+        int seconds = (int) position.toSeconds();
+        return String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
+    }
+
+    /** Traslada la única vista y su botón sin cambiar el reproductor ni su estado. */
+    void showFullscreen(Slider progress, Label time, Runnable cleanup) {
         Button close = new Button();
         close.setId("fullscreenClose");
         close.setGraphic(Icons.of("fullscreenExit", 22));
         close.getStyleClass().add("video-full-close");
         close.setAccessibleText(i18n.t("action.close"));
-        close.setMinSize(32, 32);
         close.setOnAction(event -> closeFullscreen());
-        StackPane.setAlignment(close, Pos.TOP_RIGHT);
-        StackPane.setMargin(close, new Insets(18));
 
-        StackPane root = new StackPane(view, close);
+        HBox controls = new HBox(14, progress, time, close);
+        controls.setAlignment(Pos.CENTER);
+        controls.getStyleClass().add("video-controls");
+        StackPane screen = new StackPane();
+        screen.setMinSize(0, 0);
+        screen.setPrefSize(0, 0);
+        VBox.setVgrow(screen, Priority.ALWAYS);
+        VBox root = new VBox(screen, controls);
         root.setStyle("-fx-background-color: #000000;");
-
-        Scene scene = new Scene(root, 1280, 720);
-        scene.setOnKeyPressed(event -> {
+        Scene scene = new Scene(root, 960, 540);
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
+                event.consume();
                 closeFullscreen();
+            } else if (event.getCode() == KeyCode.SPACE) {
+                event.consume();
+                togglePlay();
             }
         });
         Theme.apply(scene, config.theme());
@@ -618,16 +808,29 @@ public final class FichaController extends BaseController implements RoutedScree
         stage.setTitle(i18n.t("ficha.videoFull"));
         stage.setScene(scene);
         Ui.applyIcon(stage);
-        view.fitWidthProperty().bind(scene.widthProperty());
-        view.fitHeightProperty().bind(scene.heightProperty());
         stage.setFullScreenExitHint("");
+        stage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
         stage.setFullScreen(true);
         stage.setOnHidden(event -> {
-            view.setMediaPlayer(null);
+            cleanup.run();
+            screen.getChildren().remove(videoView);
+            controls.getChildren().remove(playButton);
+            videoPlayer.getChildren().addAll(0, List.of(videoView, playButton));
+            fitVideo(videoSlot);
             fullStage = null;
         });
         fullStage = stage;
+        videoPlayer.getChildren().removeAll(videoView, playButton);
+        screen.getChildren().add(videoView);
+        controls.getChildren().add(0, playButton);
+        fitVideo(screen);
         stage.show();
+    }
+
+    /** Ajusta el vídeo al contenedor activo sin afectar a la relación de aspecto. */
+    private void fitVideo(StackPane container) {
+        videoView.fitHeightProperty().bind(container.heightProperty().subtract(4));
+        videoView.fitWidthProperty().bind(container.widthProperty().subtract(4));
     }
 
     /** Cierra la ventana a pantalla completa sin tocar la reproducción. */
@@ -639,18 +842,23 @@ public final class FichaController extends BaseController implements RoutedScree
 
     /** Para el vídeo, libera el reproductor y borra la copia temporal. */
     private void stopVideo() {
-        closeFullscreen();
-        if (player != null) {
-            player.stop();
-            player.dispose();
-            player = null;
-        }
-        videoView.setMediaPlayer(null);
+        releasePlayer();
         delete(videoFile);
         videoFile = null;
-        showVideo(false);
     }
 
+    /** Invalida los avisos pendientes antes de liberar los recursos nativos. */
+    private void releasePlayer() {
+        closeFullscreen();
+        MediaPlayer previous = player;
+        player = null;
+        videoView.setMediaPlayer(null);
+        if (previous != null) {
+            previous.dispose();
+        }
+    }
+
+    /** Elimina la copia local del vídeo. */
     private void delete(Path file) {
         if (file == null) {
             return;
