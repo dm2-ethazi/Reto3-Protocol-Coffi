@@ -1,5 +1,7 @@
 package com.protocolcoffi.anuario.ui.screens
 
+import com.protocolcoffi.anuario.ui.components.LoadingIndicator
+import com.protocolcoffi.anuario.ui.components.verticalScrollbar
 import android.view.View
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,7 +32,6 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WifiFind
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -113,11 +114,13 @@ fun SettingsScreen(
     val keyErrorMessage = stringResource(R.string.settings_key_invalid)
     val connectionProtected = state.hasToken && state.isTokenEncrypted
 
+    val scrollState = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(AnuarioColors.Pergamino)
-            .verticalScroll(rememberScrollState())
+            .verticalScrollbar(scrollState)
+            .verticalScroll(scrollState)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -172,21 +175,7 @@ fun SettingsScreen(
             )
 
             when {
-                state.checkingHealth -> Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    CircularProgressIndicator(
-                        color = AnuarioColors.Verde,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.health_checking),
-                        fontSize = 13.sp,
-                        color = AnuarioColors.TintaSecundaria
-                    )
-                }
+                state.checkingHealth -> LoadingIndicator(stringResource(R.string.health_checking))
 
                 state.health != null -> HealthLayersPanel(health = state.health)
 

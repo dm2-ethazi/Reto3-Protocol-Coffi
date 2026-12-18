@@ -1,5 +1,9 @@
 package com.protocolcoffi.anuario.ui.screens
 
+import com.protocolcoffi.anuario.ui.components.LoadingIndicator
+import com.protocolcoffi.anuario.ui.components.verticalScrollbar
+import com.protocolcoffi.anuario.ui.components.Watermark
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -33,7 +37,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -106,26 +109,43 @@ fun AnuarioScreen(
 ) {
     val showInitialSkeleton = state.loading && !state.loadingMore && state.error == null
 
+    val listState = rememberLazyListState()
     val refreshState = rememberPullToRefreshState()
     PullToRefreshBox(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().background(AnuarioColors.Pergamino),
         state = refreshState,
         isRefreshing = state.refreshing,
         onRefresh = onRefresh,
         indicator = {
-            PullToRefreshDefaults.Indicator(
-                modifier = Modifier.align(Alignment.TopCenter),
-                state = refreshState,
-                isRefreshing = state.refreshing,
-                color = AnuarioColors.Verde,
-                containerColor = AnuarioColors.TarjetaElevada
-            )
+            if (state.refreshing) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(8.dp),
+                    shape = RoundedCornerShape(AnuarioRadius.md),
+                    color = AnuarioColors.TarjetaElevada,
+                    shadowElevation = AnuarioElevation.card
+                ) {
+                    LoadingIndicator(
+                        stringResource(R.string.refreshing_yearbook),
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
+                }
+            } else {
+                PullToRefreshDefaults.Indicator(
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    state = refreshState,
+                    isRefreshing = false,
+                    color = AnuarioColors.Verde,
+                    containerColor = AnuarioColors.TarjetaElevada
+                )
+            }
         }
     ) {
+        Watermark()
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .background(AnuarioColors.Pergamino),
+                .verticalScrollbar(listState),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -158,13 +178,7 @@ fun AnuarioScreen(
                         style = AnuarioTextStyles.TabularMeta,
                         color = AnuarioColors.TintaSecundaria
                     )
-                    if (state.loading && !state.loadingMore) {
-                        CircularProgressIndicator(
-                            color = AnuarioColors.Verde,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
+
                 }
             }
 
@@ -180,13 +194,7 @@ fun AnuarioScreen(
 
             if (showInitialSkeleton) {
                 item(key = "loading") {
-                    Text(
-                        text = stringResource(R.string.loading_label),
-                        fontSize = 13.sp,
-                        color = AnuarioColors.Verde,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 2.dp)
-                    )
+                    if (!state.refreshing) LoadingIndicator(stringResource(R.string.loading_label))
                 }
                 items(4, key = { "skeleton-$it" }) {
                     CharacterCardSkeleton(reducedMotion = reducedMotion)
@@ -229,17 +237,7 @@ fun AnuarioScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (state.loadingMore) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CircularProgressIndicator(
-                                    color = AnuarioColors.Verde,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                            LoadingIndicator(stringResource(R.string.loading_more_characters))
                         }
                     }
                 }

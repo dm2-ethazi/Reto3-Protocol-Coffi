@@ -10,7 +10,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
-import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,16 +17,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
@@ -35,14 +30,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -75,7 +76,8 @@ fun MediaImage(
     cacheKey: String?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop
+    contentScale: ContentScale = ContentScale.Crop,
+    expanded: Boolean = false
 ) {
     val context = LocalContext.current
     val reducedMotion = rememberReducedMotion()
@@ -88,12 +90,47 @@ fun MediaImage(
             .diskCacheKey("$partition|$url|${cacheKey.orEmpty()}")
             .build()
     }
-    AsyncImage(
-        model = request,
-        contentDescription = contentDescription,
-        contentScale = contentScale,
-        modifier = modifier
-    )
+    var retry by remember(request) { mutableIntStateOf(0) }
+    key(request, retry) {
+        var loading by remember { mutableStateOf(true) }
+        var failed by remember { mutableStateOf(false) }
+        Box(modifier, contentAlignment = Alignment.Center) {
+            AsyncImage(
+                model = request,
+                contentDescription = contentDescription,
+                contentScale = contentScale,
+                modifier = Modifier.matchParentSize(),
+                onLoading = { loading = true },
+                onSuccess = { loading = false },
+                onError = {
+                    loading = false
+                    failed = true
+                }
+            )
+            if (expanded && failed) {
+                Column(
+                    Modifier.padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.portrait_read_error),
+                        color = AnuarioColors.Error,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                    SecondaryButton(stringResource(R.string.retry), onClick = { retry++ })
+                }
+            } else if (expanded && loading) {
+                LoadingIndicator(stringResource(R.string.loading_portrait), stacked = true)
+            } else if (loading) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(5.dp).size(5.dp)
+                        .background(AnuarioColors.Verde, CircleShape)
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -141,7 +178,6 @@ fun PortraitLightboxDialog(
     personaje: Personaje,
     onDismiss: () -> Unit
 ) {
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val closeLabel = stringResource(R.string.close_portrait_cd)
     val activityInsets = WindowInsets.safeDrawing.asPaddingValues()
     Dialog(
@@ -201,22 +237,8 @@ fun PortraitLightboxDialog(
                 }
             }
 
-            if (landscape) {
-                Row(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LightboxPortrait(personaje, Modifier.weight(1f).fillMaxHeight())
-                    LightboxCaption(
-                        personaje,
-                        Modifier.weight(0.65f).verticalScroll(rememberScrollState())
-                    )
-                }
-            } else {
-                LightboxPortrait(personaje, Modifier.weight(1f).fillMaxWidth())
-                LightboxCaption(personaje, Modifier.padding(top = 12.dp))
-            }
+            LightboxPortrait(personaje, Modifier.weight(1f).fillMaxWidth())
+            LightboxCaption(personaje, Modifier.padding(top = 12.dp))
         }
     }
 }
@@ -235,6 +257,7 @@ private fun LightboxPortrait(personaje: Personaje, modifier: Modifier) {
                 cacheKey = personaje.retratoSha256 ?: personaje.retratoRef,
                 contentDescription = stringResource(R.string.character_portrait_cd, personaje.nombre),
                 contentScale = ContentScale.Fit,
+                expanded = true,
                 modifier = Modifier.fillMaxSize()
             )
         }
