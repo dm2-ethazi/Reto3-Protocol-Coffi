@@ -53,7 +53,7 @@
                            minWidth="0" minHeight="0" prefHeight="200" VBox.vgrow="ALWAYS">
                     <ImageView fx:id="portrait" fitWidth="168" fitHeight="168" preserveRatio="true"
                                accessibleText="%ficha.portraitA11y"/>
-                    <Label fx:id="portraitEmpty" contentDisplay="TOP" styleClass="portrait-empty-text"
+                    <Label fx:id="portraitEmpty" alignment="CENTER" contentDisplay="TOP" styleClass="portrait-empty-text"
                            wrapText="true" minHeight="-Infinity" textAlignment="CENTER" maxWidth="140"/>
                 </StackPane>
             </VBox>
@@ -63,7 +63,7 @@
                            minWidth="0" prefWidth="320" prefHeight="200" minHeight="0" VBox.vgrow="ALWAYS">
                     <VBox fx:id="videoEmpty" alignment="CENTER" spacing="10" styleClass="video-empty">
                         <Label minWidth="-Infinity" fx:id="videoEmptyIcon" styleClass="video-empty-icon"/>
-                        <Label fx:id="videoEmptyLabel" contentDisplay="TOP" styleClass="video-empty-text"
+                        <Label fx:id="videoEmptyLabel" alignment="CENTER" contentDisplay="TOP" styleClass="video-empty-text"
                                wrapText="true" minHeight="-Infinity" textAlignment="CENTER" maxWidth="260"/>
                         <Button fx:id="retryVideoButton" onAction="#retryVideo" text="%ficha.videoRetry"
                                 visible="false" managed="false"/>

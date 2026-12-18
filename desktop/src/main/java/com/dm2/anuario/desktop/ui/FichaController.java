@@ -1,9 +1,11 @@
 package com.dm2.anuario.desktop.ui;
 
 import com.dm2.anuario.desktop.api.ApiException;
+import com.dm2.anuario.desktop.log.RegistroCliente;
 import com.dm2.anuario.desktop.model.Character;
 import com.dm2.anuario.desktop.model.DocumentoXml;
 import com.fasterxml.jackson.databind.JsonNode;
+import javafx.animation.PauseTransition;
 import javafx.beans.value.ChangeListener;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -97,6 +99,13 @@ public final class FichaController extends BaseController implements RoutedScree
     private final Map<PortraitKey, Image> portraits = new LinkedHashMap<>();
     private String requestedSlug;
     private long videoSize;
+
+    /**
+     * JavaFX rechaza a veces un MP4 válido (ERROR_MEDIA_INVALID) durante unas décimas de segundo.
+     * Cada intento espera el doble que el anterior, empezando por {@link #VIDEO_RETRY_MS}.
+     */
+    private static final int VIDEO_ATTEMPTS = 5;
+    private static final int VIDEO_RETRY_MS = 200;
 
     /** Mientras la vista está fuera de la escena se aplazan las cargas. */
     private boolean left;
@@ -612,7 +621,7 @@ public final class FichaController extends BaseController implements RoutedScree
             }
             videoFile = file;
             videoSize = file.toFile().length();
-            startPlayer(file);
+            startPlayer(file, 1);
         }, error -> {
             if (current == generation) {
                 videoFailed(error);
@@ -625,7 +634,7 @@ public final class FichaController extends BaseController implements RoutedScree
     private void retryVideo() {
         if (videoFile != null && videoSize > 0 && videoFile.toFile().length() == videoSize) {
             videoStatus("ficha.videoLoading");
-            startPlayer(videoFile);
+            startPlayer(videoFile, 1);
         } else if (character != null) {
             loadVideo(character);
         } else {
@@ -633,19 +642,43 @@ public final class FichaController extends BaseController implements RoutedScree
         }
     }
 
-    /** Crea el reproductor; el hueco solo cambia cuando el vídeo ya está listo. */
-    private void startPlayer(Path file) {
+    /**
+     * Crea el reproductor; el hueco solo cambia cuando el vídeo ya está listo. Si falla antes de
+     * estarlo, se repite con el mismo archivo y la rueda sigue girando hasta agotar los intentos.
+     */
+    private void startPlayer(Path file, int attempt) {
         try {
             MediaPlayer created = new MediaPlayer(new Media(file.toUri().toString()));
             player = created;
             // Cada aviso comprueba que su reproductor sigue siendo el vigente.
             created.setOnError(() -> {
-                if (created == player) {
-                    videoFailed(created.getError() != null ? created.getError() : created.getMedia().getError());
+                if (created != player) {
+                    return;
+                }
+                MediaException error = created.getError() != null
+                        ? created.getError() : created.getMedia().getError();
+                if (attempt < VIDEO_ATTEMPTS && !videoPlayer.isManaged() && !damaged(error)) {
+                    releasePlayer();
+                    PauseTransition wait = new PauseTransition(
+                            Duration.millis(VIDEO_RETRY_MS << (attempt - 1)));
+                    wait.setOnFinished(event -> {
+                        // Otra ficha, otra descarga o la salida ya han cambiado el archivo.
+                        if (file.equals(videoFile) && player == null) {
+                            startPlayer(file, attempt + 1);
+                        }
+                    });
+                    wait.play();
+                } else {
+                    videoFailed(error);
                 }
             });
             created.getMedia().setOnError(created.getOnError());
             created.setOnHalted(created.getOnError());
+            // Al acabar vuelve al principio. En este orden: pausar antes o usar stop() lo deja clavado.
+            created.setOnEndOfMedia(() -> {
+                created.seek(Duration.ZERO);
+                created.pause();
+            });
             created.setOnReady(() -> {
                 if (created == player) {
                     videoStatus(null);
@@ -663,11 +696,20 @@ public final class FichaController extends BaseController implements RoutedScree
         }
     }
 
+    /** El archivo está dañado o no es un vídeo: repetir con la misma copia no sirve. */
+    private static boolean damaged(Throwable error) {
+        return error instanceof MediaException failure
+                && (failure.getType() == MediaException.Type.MEDIA_CORRUPTED
+                || failure.getType() == MediaException.Type.MEDIA_UNSUPPORTED);
+    }
+
     /** Libera el reproductor fallido y conserva el archivo para reintentar. */
     private void videoFailed(Throwable error) {
-        if (error instanceof MediaException failure && (failure.getType() == MediaException.Type.MEDIA_CORRUPTED
-                || failure.getType() == MediaException.Type.MEDIA_UNSUPPORTED)) {
+        if (damaged(error)) {
             videoSize = 0;
+        }
+        if (error instanceof MediaException) {
+            RegistroCliente.errorAsync(error);
         }
         releasePlayer();
         videoStatus("ficha.videoError");

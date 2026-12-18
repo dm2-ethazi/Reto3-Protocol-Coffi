@@ -1478,3 +1478,7 @@ Text,
 .video-slot .progress-indicator {
     -fx-progress-color: #B08D57;
 }
+
+.portrait-frame .progress-indicator {
+    -fx-progress-color: #1E3B2F;
+}
