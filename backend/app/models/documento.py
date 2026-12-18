@@ -97,16 +97,19 @@ class FichaNarrativa(BaseModel):
     @field_validator("alias", mode="before")
     @classmethod
     def _alias_cortos(cls, valor: object) -> object:
+        """Recorta la lista de alias a su máximo."""
         return limitar(valor, MAX_ALIASES) if isinstance(valor, list) else valor
 
     @field_validator("familia", mode="before")
     @classmethod
     def _familia_corta(cls, valor: object) -> object:
+        """Recorta la lista de familiares a su máximo."""
         return limitar(valor, MAX_FAMILIA) if isinstance(valor, list) else valor
 
     @field_validator("puestos", mode="before")
     @classmethod
     def _puestos_cortos(cls, valor: object) -> object:
+        """Recorta la lista de puestos a su máximo."""
         return limitar(valor, MAX_PUESTOS) if isinstance(valor, list) else valor
 
 

@@ -1,3 +1,5 @@
+"""Modelos de retratos, vídeos y subidas por trozos."""
+
 from datetime import datetime
 from typing import Literal
 

@@ -24,6 +24,7 @@ from app.core.errors import (
     XmlValidationFailedError,
 )
 from app.models.documento import ClaveDocumento
+from app.repositories.xml_documento import sin_dtd
 
 logger = logging.getLogger("anuario.basex")
 
@@ -211,7 +212,7 @@ def _primer_error(informe: str) -> str:
     """Primer mensaje del informe de validate:xsd-report, con línea y columna."""
 
     try:
-        raiz = ET.fromstring(informe)
+        raiz = ET.fromstring(sin_dtd(informe))
     except ET.ParseError:
         return "informe de validación ilegible"
     mensaje = raiz.find("message")
@@ -225,7 +226,7 @@ def _errores(informe: str) -> list[str]:
     """Todos los mensajes de un informe de validate:xsd-report, con línea y columna."""
 
     try:
-        raiz = ET.fromstring(informe)
+        raiz = ET.fromstring(sin_dtd(informe))
     except ET.ParseError:
         return ["informe de validación ilegible"]
     if (raiz.findtext("status") or "").strip() == "valid":
@@ -307,7 +308,7 @@ class RepositorioBaseX:
     def validar(self, documento: str) -> None:
         """Q5: aplica anuario.xsd en el servidor sin guardar nada."""
 
-        informe = self.consultar(_VALIDAR, {"xsd": self._xsd, "doc": documento})
+        informe = self.consultar(_VALIDAR, {"xsd": self._xsd, "doc": sin_dtd(documento)})
         if "<status>valid</status>" not in informe:
             raise XmlValidationFailedError(f"El XML no valida: {_primer_error(informe)}")
 
@@ -321,7 +322,7 @@ class RepositorioBaseX:
         self.asegurar_base()
         informe = self.consultar(
             _GUARDAR,
-            {"xsd": self._xsd, "doc": documento, "ruta": ruta, "anterior": anterior or ""},
+            {"xsd": self._xsd, "doc": sin_dtd(documento), "ruta": ruta, "anterior": anterior or ""},
         )
         if "<status>valid</status>" not in informe:
             raise XmlValidationFailedError(f"El XML no valida: {_primer_error(informe)}")

@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime
 from typing import Any, Final, Protocol
 
+from app.core.defensas import json_profundo
 from app.core.errors import (
     CharacterNotFoundError,
     QueryNotAllowedError,
@@ -112,8 +113,10 @@ def _lista_de_variable(texto: str) -> list[str]:
     crudo = texto.strip()
     if crudo.startswith("["):
         try:
+            if json_profundo(crudo.encode()):
+                raise ValidationFailedError("valor supera la profundidad máxima")
             datos: list[Any] = json.loads(crudo)
-        except json.JSONDecodeError as exc:
+        except (ValueError, RecursionError) as exc:
             raise ValidationFailedError("valor no es un array JSON válido") from exc
         return limpiar_lista([str(x) for x in datos if x is not None])
     return limpiar_lista(crudo.split("|")) if crudo else []

@@ -1,38 +1,26 @@
-"""Gestiona usuarios con contraseña de la API (tabla `usuario`, migración 013).
-
-Uso:
-
-    uv run python -m app.cli.usuarios --listar
-    uv run python -m app.cli.usuarios --crear jairo --rol basico
-
-Al crear pide la contraseña dos veces por `getpass`, la guarda con PBKDF2 en la base y
-muestra el token fijo del usuario nuevo. El comando no escribe contraseñas en logs ni
-en ficheros. La primera cuenta `admin` / `admln` la crea la API al arrancar si no hay
-ninguna. La cuenta protegida del `.env` no se crea ni se cambia desde aquí: la mantiene el
-arranque de la API.
-"""
+"""Lista cuentas, las crea o cambia su contraseña sin mostrarla."""
 
 import argparse
+import getpass
+import warnings
 from collections.abc import Sequence
 
 from app.core.config import get_settings
-from app.models.auth import UsuarioNuevo
+from app.models.auth import UsuarioCambio, UsuarioNuevo
 from app.repositories.conexion import conectar
 from app.services.usuarios import MIN_PASSWORD, ServicioUsuarios
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Lista cuentas o crea una nueva; 2 si falta la base o los datos."""
+    """Lista, crea o modifica cuentas; 2 si falta la base o los datos."""
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     grupo = parser.add_mutually_exclusive_group(required=True)
     grupo.add_argument("--listar", action="store_true", help="Muestra los usuarios y su rol")
     grupo.add_argument("--crear", metavar="USUARIO", help="Crea un usuario nuevo")
     parser.add_argument("--rol", choices=["admin", "basico"], default="basico")
-    parser.add_argument(
-        "--password",
-        default=None,
-        help="Contraseña (si falta se pide por consola; no recomendado en el historial)",
+    grupo.add_argument(
+        "--cambiar", metavar="USUARIO", help="Cambia la contraseña y revoca las sesiones"
     )
     args = parser.parse_args(argv)
 
@@ -51,10 +39,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(f"{usuario.usuario}\t{usuario.rol}\t{estado}{marca}")
             return 0
 
-        password = args.password
-        if password is None:
-            import getpass
-
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
             password = getpass.getpass("Contraseña: ")
             if password != getpass.getpass("Repite la contraseña: "):
                 print("Las contraseñas no coinciden")
@@ -62,14 +48,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         if len(password) < MIN_PASSWORD:
             print(f"La contraseña debe tener al menos {MIN_PASSWORD} caracteres")
             return 1
-        creado = servicio.crear(UsuarioNuevo(usuario=args.crear, password=password, rol=args.rol))
+        if args.cambiar:
+            servicio.actualizar(args.cambiar, UsuarioCambio(password=password))
+            mensaje = "Contraseña actualizada"
+        else:
+            creado = servicio.crear(
+                UsuarioNuevo(usuario=args.crear, password=password, rol=args.rol)
+            )
+            mensaje = f"Usuario creado: {creado.usuario} ({creado.rol})"
         conexion.commit()
-        print(f"Usuario creado: {creado.usuario} ({creado.rol})")
-        print(f"Token fijo: {creado.token}")
+        print(mensaje)
         return 0
-    except Exception as exc:  # noqa: BLE001 - mensaje corto en consola
+    except Exception:  # noqa: BLE001 - mensaje corto en consola
         conexion.rollback()
-        print(f"No se pudo completar: {exc}")
+        print("No se pudo completar la operación. Comprueba la cuenta y la terminal.")
         return 1
     finally:
         conexion.close()

@@ -21,7 +21,7 @@ from app.services.snapshots import TABLAS, resumen_snapshot
 
 logger = logging.getLogger(__name__)
 _CSV = sql.SQL(r" (FORMAT csv, HEADER {}, NULL '\N', ENCODING 'UTF8')")
-_MEDIA = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*/(?:retrato\.jpg|video\.mp4)")
+_MEDIA = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*/(?:retrato\.jpg|video\.mp4|video-poster\.jpg)")
 _BORRAR_XML = "declare variable $ruta external; db:delete('anuario', $ruta)"
 
 
@@ -59,19 +59,32 @@ def _leer_xml(lector: LectorAnr1, entrada: EntradaIndice) -> tuple[str, str]:
 def _cargar_tabla(
     cursor: psycopg.Cursor[Any], lector: LectorAnr1, tabla: str, entrada: EntradaIndice
 ) -> None:
-    """Carga con cabecera exacta y contrasta todas las filas serializadas tras COPY."""
+    """Carga la tabla y contrasta cada fila con una copia temporal del mismo CSV.
+
+    La comparación se hace en la base porque ni el orden físico de las filas ni la zona
+    horaria del servidor tienen por qué coincidir con los del equipo de origen.
+    """
     destino = sql.Identifier("public", tabla)
-    with cursor.copy(
-        sql.SQL("COPY {} FROM STDIN WITH").format(destino) + _CSV.format(sql.SQL("MATCH"))
-    ) as copia:
-        for bloque in lector.flujo(entrada):
-            copia.write(bloque)
-    huella = hashlib.sha256()
-    consulta = sql.SQL("COPY (SELECT * FROM {} ORDER BY ctid) TO STDOUT WITH").format(destino)
-    with cursor.copy(consulta + _CSV.format(sql.SQL("true"))) as copia:
-        for bloque_sql in copia:
-            huella.update(bloque_sql)
-    if huella.hexdigest() != entrada.sha256:
+    temporal = sql.Identifier("pg_temp", f"copia_{tabla}")
+    cursor.execute(
+        sql.SQL("CREATE TEMP TABLE {} (LIKE {}) ON COMMIT DROP").format(
+            sql.Identifier(f"copia_{tabla}"), destino
+        )
+    )
+    for tabla_sql in (destino, temporal):
+        with cursor.copy(
+            sql.SQL("COPY {} FROM STDIN WITH").format(tabla_sql) + _CSV.format(sql.SQL("MATCH"))
+        ) as copia:
+            for bloque in lector.flujo(entrada):
+                copia.write(bloque)
+    cursor.execute(
+        sql.SQL(
+            "SELECT EXISTS ((TABLE {0} EXCEPT ALL TABLE {1})"
+            " UNION ALL (TABLE {1} EXCEPT ALL TABLE {0}))"
+        ).format(destino, temporal)
+    )
+    fila = cursor.fetchone()
+    if fila is None or fila[0]:
         raise BinaryCorruptedError(f"Las filas cargadas en {tabla} difieren de las originales")
 
 

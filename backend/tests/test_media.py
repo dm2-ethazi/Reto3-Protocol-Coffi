@@ -122,6 +122,7 @@ def settings(tmp_path: Path) -> Settings:
         environment="test",
         app_version="test",
         api_tokens={"desktop": "test-token"},
+        api_scopes={"desktop": ["read", "write", "admin"]},
         _env_file=None,
     )
 

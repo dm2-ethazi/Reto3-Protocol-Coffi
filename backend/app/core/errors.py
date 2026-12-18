@@ -394,9 +394,17 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(status_code=exc.status_code, content=_payload(exc.code, exc.message))
 
     @app.exception_handler(RequestValidationError)
-    async def _handle_validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+    async def _handle_validation(request: Request, exc: RequestValidationError) -> JSONResponse:
         """Validación de pydantic: 400 con el campo culpable, no el 422 por defecto."""
         errors: Sequence[Any] = exc.errors()
+        if request.scope["path"].endswith("/location") and any(
+            error["loc"] in (("body", "latitud"), ("body", "longitud"))
+            and error["type"] in ("less_than_equal", "greater_than_equal", "finite_number")
+            for error in errors
+        ):
+            return await _handle_anuario(
+                request, LocationOutOfRangeError("Latitud o longitud fuera de rango")
+            )
         first: dict[str, Any] = dict(errors[0]) if errors else {}
         location = ".".join(str(part) for part in first.get("loc", []))
         location = location.removeprefix("body.") or location

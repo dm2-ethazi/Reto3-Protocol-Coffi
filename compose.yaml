@@ -48,13 +48,15 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-anuario}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-anuario}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?Configura API_DB_PASSWORD en .env}
     volumes:
       - ./sql:/repo:ro
-    entrypoint: ["bash", "/repo/apply.sh"]
+    entrypoint: ["bash", "/repo/016_permisos.sh"]
     restart: "no"
 
   api:
     build: ./backend
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]
     depends_on:
       db:
         condition: service_healthy
@@ -64,13 +66,17 @@ services:
         condition: service_completed_successfully
     environment:
       ENVIRONMENT: demo
-      DATABASE_URL: postgresql://${POSTGRES_USER:-anuario}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-anuario}
+      DATABASE_URL: postgresql://coffi_api:${API_DB_PASSWORD}@db:5432/${POSTGRES_DB:-anuario}
       BASEX_URL: http://basex:8984
       BASEX_USER: ${BASEX_USER:-admin}
       BASEX_PASSWORD: ${BASEX_PASSWORD}
       API_TOKENS: ${API_TOKENS:?Falta API_TOKENS en .env}
       API_SCOPES: ${API_SCOPES:-}
-      API_USERS: ${API_USERS:-}
+      ADMIN_INICIAL_PASSWORD: ${ADMIN_INICIAL_PASSWORD:-}
+      SESION_HORAS: ${SESION_HORAS:-12}
+      SESION_RECORDAR_DIAS: ${SESION_RECORDAR_DIAS:-30}
+      API_DOCS_PUBLICAS: ${API_DOCS_PUBLICAS:-false}
+      API_CONFIAR_RELEVO: ${API_CONFIAR_RELEVO:-false}
       ADMIN_PROTEGIDO_USUARIO: ${ADMIN_PROTEGIDO_USUARIO:-director}
       ADMIN_PROTEGIDO_PASSWORD: ${ADMIN_PROTEGIDO_PASSWORD:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
@@ -84,6 +90,18 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     restart: unless-stopped
+
+  # Carga una copia en una instalación vacía. No arranca con los demás servicios:
+  #   docker compose run --rm mantenimiento python -m app.cli.cargar_snapshot <id> --aplicar
+  # Usa la cuenta propietaria porque la de la API no puede ajustar las secuencias.
+  mantenimiento:
+    extends:
+      service: api
+    profiles: ["mantenimiento"]
+    command: ["python", "-m", "app.cli.cargar_snapshot", "--help"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-anuario}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-anuario}
+    restart: "no"
 
 volumes:
   pgdata:
