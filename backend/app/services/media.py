@@ -103,6 +103,8 @@ def _sondear(ffprobe: str, ruta: Path) -> dict[str, Any]:
             "-show_entries",
             "stream=codec_type,codec_name,width,height,duration:format=duration,bit_rate",
             *_ENTRADA,
+            # Por la extensión, FFmpeg elegiría image2, que admite patrones y está vetado.
+            *(("-f", "jpeg_pipe") if ruta.suffix == ".jpg" else ()),
             str(ruta.absolute()),
         ]
     )
