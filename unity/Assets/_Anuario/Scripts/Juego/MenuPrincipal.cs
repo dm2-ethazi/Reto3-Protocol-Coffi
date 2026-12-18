@@ -167,7 +167,7 @@ namespace Anuario.Juego
             int h = Screen.height;
             if (titulo != null && altoEstilos == h) return;
             altoEstilos = h;
-            titulo = new GUIStyle(GUI.skin.label) { font = EstiloUI.Cinzel, fontSize = Mathf.RoundToInt(h * 0.06f), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+            titulo = new GUIStyle(GUI.skin.label) { font = EstiloUI.Cinzel, fontSize = Mathf.RoundToInt(h * 0.06f), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false };   // en una línea: el recuadro mide justo el texto
             titulo.normal.textColor = EstiloUI.ColTitulo;
             subtitulo = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(h * 0.026f), fontStyle = FontStyle.Italic, alignment = TextAnchor.MiddleLeft, wordWrap = true };
             subtitulo.normal.textColor = EstiloUI.ColTexto;
