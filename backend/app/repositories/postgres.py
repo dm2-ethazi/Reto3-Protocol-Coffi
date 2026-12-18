@@ -343,6 +343,11 @@ _ORDEN: Final[dict[str, str]] = {
 
 # Recorrido completo, borrados incluidos: el CSV exporta `borrado_en` y la ida y vuelta
 # tiene que reproducir la tabla, incluidas las lápidas.
+_COMPLETAR_DESCRIPCION: Final[str] = (
+    "UPDATE personaje SET descripcion = %(texto)s, actualizado_en = now()"
+    " WHERE slug = %(slug)s AND borrado_en IS NULL"
+    " AND coalesce(btrim(descripcion), '') = ''"
+)
 _CSV_ORDEN: Final[str] = f"SELECT {_COLUMNAS} FROM personaje p ORDER BY p.id"
 
 # Emparejamiento de una fila del CSV: manda el slug y, si no hay, el potterdb_id.
@@ -1148,6 +1153,20 @@ class RepositorioPostgres:
 
         if self._fila(_GUARDAR_CSV, _parametros_csv(fila, import_id)) is None:
             raise DBIntegrityError("La importación del CSV no devolvió la fila escrita")
+
+    def completar_descripcion(self, slug: str, texto: str) -> bool:
+        """Escribe la descripción solo si está vacía; devuelve si ha cambiado la fila.
+
+        `descripcion` es un campo propio: no entra en `row_hash` y la importación no la
+        toca, así que un texto escrito a mano siempre manda.
+        """
+
+        cursor = self._conexion.cursor()
+        try:
+            cursor.execute(_COMPLETAR_DESCRIPCION, {"slug": slug, "texto": texto})
+            return bool(cursor.rowcount)
+        finally:
+            cursor.close()
 
     def vaciar_personajes(self) -> None:
         """Modo empty: deja la tabla sin filas antes de cargar el fichero entero."""

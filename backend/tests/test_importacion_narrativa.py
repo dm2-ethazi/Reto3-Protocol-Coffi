@@ -27,6 +27,11 @@ class RepositorioConFilas:
         self.proyectados: list[tuple[str, bool | None]] = []
         self.cerrado: dict[str, Any] | None = None
 
+    def completar_descripcion(self, slug: str, texto: str) -> bool:
+        """Sin fichas de la sala en estas pruebas: no cambia nada."""
+
+        return False
+
     def upsert(self, ficha: FichaFuente, *, import_id: UUID) -> ResultadoUpsert:
         local = "harry-local" if ficha.slug == "harry-potter" else ficha.slug
         return ResultadoUpsert(
