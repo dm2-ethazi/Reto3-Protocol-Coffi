@@ -131,6 +131,7 @@
     <string name="video_uploading">Preparando envío…</string>
     <string name="upload_progress">Subindo vídeo… %1$d %%</string>
     <string name="permission_mic_body">Podes gravar sen son ou activar o acceso ao micrófono.</string>
+    <string name="enable_microphone">Activar micrófono</string>
     <string name="video_playback_error">Non se puido reproducir o vídeo neste momento. Téntao de novo.</string>
 
     <string name="gps_rules">Introduce unhas coordenadas válidas ou usa o GPS para enchelas automaticamente.</string>

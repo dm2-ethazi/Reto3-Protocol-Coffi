@@ -141,6 +141,7 @@
     <string name="video_uploading">Подготовка к отправке…</string>
     <string name="upload_progress">Отправка видео… %1$d %%</string>
     <string name="permission_mic_body">Вы можете записать видео без звука или разрешить доступ к микрофону.</string>
+    <string name="enable_microphone">Включить микрофон</string>
     <string name="video_playback_error">Не удалось воспроизвести видео. Попробуйте снова.</string>
 
     <!-- GPS -->

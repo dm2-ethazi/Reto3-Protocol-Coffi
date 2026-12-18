@@ -135,6 +135,7 @@
     <string name="video_uploading">正在准备上传…</string>
     <string name="upload_progress">正在上传视频… %1$d %%</string>
     <string name="permission_mic_body">您可以在无声情况下录制，或开启麦克风权限。</string>
+    <string name="enable_microphone">开启麦克风</string>
     <string name="video_playback_error">目前无法播放该视频。请重试。</string>
 
     <!-- GPS -->
