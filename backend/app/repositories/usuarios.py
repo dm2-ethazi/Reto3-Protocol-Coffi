@@ -12,11 +12,11 @@ from typing import Any, Final
 
 import psycopg
 
-from app.core.errors import DBIntegrityError, UserAlreadyExistsError
+from app.core.errors import DBIntegrityError, UserAlreadyExistsError, UserProtectedError
 from app.models.auth import UsuarioGuardado
 from app.repositories.conexion import Conexion, Parametros
 
-_COLUMNAS: Final[str] = "usuario, rol, activo, token, creado_en, actualizado_en"
+_COLUMNAS: Final[str] = "usuario, rol, activo, token, creado_en, actualizado_en, protegido"
 
 _POR_NOMBRE: Final[str] = (
     f"SELECT {_COLUMNAS} FROM usuario WHERE usuario_normalizado = lower(%s::text)"
@@ -24,13 +24,16 @@ _POR_NOMBRE: Final[str] = (
 _POR_TOKEN: Final[str] = f"SELECT {_COLUMNAS} FROM usuario WHERE token = %s"
 _LISTAR: Final[str] = f"SELECT {_COLUMNAS} FROM usuario ORDER BY usuario_normalizado"
 _INSERTAR: Final[str] = (
-    " INSERT INTO usuario (usuario, usuario_normalizado, password_hash, token, rol)"
+    " INSERT INTO usuario (usuario, usuario_normalizado, password_hash, token, rol, protegido)"
     " VALUES (%(usuario)s::varchar, lower(%(usuario)s::text), %(password_hash)s,"
-    " %(token)s, %(rol)s)"
+    " %(token)s, %(rol)s, %(protegido)s)"
     f" RETURNING {_COLUMNAS}"
 )
 _CONTAR: Final[str] = "SELECT count(*) AS total FROM usuario"
 _CONTAR_ADMINS: Final[str] = "SELECT count(*) AS total FROM usuario WHERE rol = 'admin' AND activo"
+_PROTEGIDA: Final[str] = f"SELECT {_COLUMNAS} FROM usuario WHERE protegido"
+#: Un solo número de cerrojo para todo lo que el arranque escribe en `usuario`.
+_CERROJO_ARRANQUE: Final[int] = 7_015_001
 _BORRAR: Final[str] = (
     "DELETE FROM usuario WHERE usuario_normalizado = lower(%s::text) RETURNING usuario"
 )
@@ -46,6 +49,7 @@ def _usuario(fila: Mapping[str, Any]) -> UsuarioGuardado:
         token=str(fila["token"]),
         creado_en=fila["creado_en"],
         actualizado_en=fila["actualizado_en"],
+        protegido=bool(fila.get("protegido", False)),
     )
 
 
@@ -62,6 +66,8 @@ class RepositorioUsuarios:
         try:
             cursor.execute(consulta, parametros)
             resultado = cursor.fetchone()
+        except psycopg.errors.InsufficientPrivilege as exc:
+            raise UserProtectedError() from exc
         except psycopg.errors.IntegrityError as exc:
             raise DBIntegrityError() from exc
         finally:
@@ -98,6 +104,22 @@ class RepositorioUsuarios:
         )
         return None if fila is None else str(fila["password_hash"])
 
+    def protegida(self) -> UsuarioGuardado | None:
+        """La cuenta de administrador protegida, si existe."""
+
+        fila = self._fila(_PROTEGIDA)
+        return None if fila is None else _usuario(fila)
+
+    def bloquear_arranque(self) -> None:
+        """Toma el cerrojo consultivo de la transacción: los arranques simultáneos se turnan."""
+
+        self._fila("SELECT pg_advisory_xact_lock(%s)", [_CERROJO_ARRANQUE])
+
+    def permitir_cuenta_protegida(self) -> None:
+        """Activa, solo en esta transacción, el ajuste que deja tocar la cuenta protegida."""
+
+        self._fila("SELECT set_config('anuario.admin_protegido', 'on', true)")
+
     def por_token(self, token: str) -> UsuarioGuardado | None:
         """Cuenta dueña de un token fijo, o None si no existe."""
 
@@ -129,6 +151,7 @@ class RepositorioUsuarios:
         token: str,
         rol: str,
         creado_en: datetime | None = None,
+        protegido: bool = False,
     ) -> UsuarioGuardado:
         """Inserta la cuenta o 409 USER_ALREADY_EXISTS si el nombre está repetido."""
 
@@ -141,11 +164,14 @@ class RepositorioUsuarios:
                     "password_hash": password_hash,
                     "token": token,
                     "rol": rol,
+                    "protegido": protegido,
                 },
             )
             fila = cursor.fetchone()
         except psycopg.errors.UniqueViolation as exc:
             raise UserAlreadyExistsError(f"El usuario «{usuario}» ya existe") from exc
+        except psycopg.errors.InsufficientPrivilege as exc:
+            raise UserProtectedError() from exc
         except psycopg.errors.IntegrityError as exc:
             raise DBIntegrityError() from exc
         finally:

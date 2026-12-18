@@ -32,6 +32,19 @@ Abre **Ajustes** desde la portada. En la dirección de la API escribe la URL que
 
 La configuración incluye el token de sesión, por lo que debes mantenerla en tu perfil. El registro usa archivos numerados con rotación.
 
+### Administrador protegido del servidor
+
+Quien instala el servidor puede crear una cuenta de administrador que ni la aplicación ni la API pueden editar, desactivar ni borrar, para no perder nunca el acceso. En el `.env` del servidor (junto a `compose.yaml`) define:
+
+```
+ADMIN_PROTEGIDO_USUARIO=director
+ADMIN_PROTEGIDO_PASSWORD=una-contraseña-larga-y-propia
+```
+
+La contraseña debe tener al menos 12 caracteres; no uses `admin` ni la clave inicial, que es pública. Con Compose, si la contraseña lleva `$`, ponla entre comillas simples. Reinicia la API (`docker compose up -d api`): en cada arranque crea la cuenta o la repara, y en **Usuarios** aparece con un candado y el texto «Protegido». Si la contraseña está vacía no se crea y la API arranca igual, avisando en su registro.
+
+Para cambiar su contraseña, edita `ADMIN_PROTEGIDO_PASSWORD` en el `.env` y reinicia la API; desde la aplicación no se puede. Si cambias el nombre, la cuenta anterior deja de estar protegida y queda desactivada.
+
 ### Problemas frecuentes
 
 | Síntoma | Qué revisar |

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.testfx.api.FxRobot;
 import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.framework.junit5.Start;
+import org.testfx.util.NodeQueryUtils;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.nio.file.Path;
@@ -177,9 +178,9 @@ final class UsuariosAndInformeDialogTest {
         robot.interact(() -> InformeDialog.show(i18n, stage, api, List.of()));
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
                 () -> robot.lookup(InformePdf.t(i18n, "pdf.all")).tryQuery().isPresent());
-        robot.clickOn(InformePdf.t(i18n, "pdf.none"));
-        robot.clickOn(InformePdf.t(i18n, "pdf.all"));
-        robot.clickOn(InformePdf.t(i18n, "pdf.preview"));
+        clickCuandoSeVea(robot, InformePdf.t(i18n, "pdf.none"));
+        clickCuandoSeVea(robot, InformePdf.t(i18n, "pdf.all"));
+        clickCuandoSeVea(robot, InformePdf.t(i18n, "pdf.preview"));
 
         // Espera a que se abra VistaPreviaInforme y la cierra con Escape
         WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS,
@@ -194,5 +195,16 @@ final class UsuariosAndInformeDialogTest {
                 .findFirst()
                 .orElseThrow();
         robot.interact(preview::close);
+    }
+
+    /** Espera a que el control esté colocado dentro de su ventana: existir no basta para pulsarlo. */
+    private static void clickCuandoSeVea(FxRobot robot, String texto) throws Exception {
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS,
+                () -> robot.lookup(texto).queryAll().stream().anyMatch(n -> {
+                    Scene scene = n.getScene();
+                    return scene != null && NodeQueryUtils.isVisible().test(n)
+                            && n.localToScene(n.getBoundsInLocal()).intersects(0, 0, scene.getWidth(), scene.getHeight());
+                }));
+        robot.clickOn(texto);
     }
 }

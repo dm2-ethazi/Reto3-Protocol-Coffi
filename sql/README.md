@@ -21,6 +21,7 @@ e índices viven en SQL explícito y se aplican con migraciones numeradas.
 | `012_topes_listas.sql` | recorta `alias` a tres; familia (5) y puestos (3) se ajustan en BaseX |
 | `013_anuario_usuarios.sql` | añade `personaje.varitas` (texto con todas las varitas) y la tabla `usuario` (contraseña PBKDF2, token fijo, rol admin/basico) |
 | `014_importacion_conservados_almacen.sql` | `importacion.conservados_relational` y `conservados_xml`: desglose de `conservados_por_edicion` (§4.2.2) |
+| `015_admin_protegido.sql` | `usuario.protegido`, índice único parcial (como mucho una) y triggers que rechazan UPDATE, DELETE, TRUNCATE e INSERT sobre la cuenta protegida salvo con el ajuste local `anuario.admin_protegido = 'on'` que solo pone el arranque de la API |
 
 El issue pide «`001_tipos` … `004_casas`», pero `personaje.import_id` tiene FK a `importacion` y
 `medio.slug` a `personaje.slug`: el orden lo manda la dependencia, no la numeración del enunciado.
@@ -115,6 +116,7 @@ Comprueba, entre otras cosas:
 - el GIN de alias y el índice de expresión del lugar existen y se usan (EXPLAIN con
   `enable_seqscan = off`);
 - Q1–Q5 devuelven lo que dice §5.2, incluida la recomposición de lat/lon en Q5.
+- la cuenta protegida de `usuario` (015) rechaza UPDATE, DELETE, TRUNCATE e INSERT directos, solo admite una, y solo se toca con el ajuste local del arranque.
 
 ## Consultas
 

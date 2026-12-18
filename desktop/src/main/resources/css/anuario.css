@@ -1465,6 +1465,21 @@ Text,
     -fx-padding: 6 4 6 4;
 }
 
+/* --- Administrador protegido --- */
+.usuarios-protegido-note {
+    -fx-text-fill: #856538;
+    -fx-font-size: 12px;
+    -fx-padding: 6 10 6 10;
+    -fx-border-color: #B08D57;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+}
+
+.usuarios-protegido-note .icon,
+.usuarios-list .list-cell .icon {
+    -fx-fill: #856538;
+}
+
 /* --- Ficha multimedia --- */
 .video-controls {
     -fx-background-color: #1B1B1B;

@@ -832,6 +832,16 @@
 .media-title { -fx-font-weight: bold; -fx-text-fill: #F5EFE1; }
 .map-card { -fx-background-color: #20283B; }
 
+/* --- Administrador protegido --- */
+.usuarios-protegido-note {
+    -fx-text-fill: #D9B77A;
+}
+
+.usuarios-protegido-note .icon,
+.usuarios-list .list-cell .icon {
+    -fx-fill: #D9B77A;
+}
+
 /* --- Ficha multimedia --- */
 .video-controls .label {
     -fx-text-fill: #F5EFE1;

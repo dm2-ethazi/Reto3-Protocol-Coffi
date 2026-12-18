@@ -54,6 +54,7 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "NOT_FOUND"
     USER_ALREADY_EXISTS = "USER_ALREADY_EXISTS"
     USER_NOT_FOUND = "USER_NOT_FOUND"
+    USER_PROTECTED = "USER_PROTECTED"
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
     HTTP_ERROR = "HTTP_ERROR"
     INTERNAL_ERROR = "INTERNAL_ERROR"
@@ -91,6 +92,7 @@ ERROR_STATUS: dict[ErrorCode, int] = {
     ErrorCode.NOT_FOUND: 404,
     ErrorCode.USER_ALREADY_EXISTS: 409,
     ErrorCode.USER_NOT_FOUND: 404,
+    ErrorCode.USER_PROTECTED: 403,
     ErrorCode.METHOD_NOT_ALLOWED: 405,
     ErrorCode.HTTP_ERROR: 400,
     ErrorCode.INTERNAL_ERROR: 500,
@@ -121,6 +123,7 @@ DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.NOT_FOUND: "El recurso no existe",
     ErrorCode.USER_ALREADY_EXISTS: "Ya existe un usuario con ese nombre",
     ErrorCode.USER_NOT_FOUND: "El usuario no existe",
+    ErrorCode.USER_PROTECTED: "La cuenta de administrador protegida no se puede modificar",
     ErrorCode.INTERNAL_ERROR: "Error interno",
 }
 
@@ -299,6 +302,13 @@ class UserNotFoundError(AnuarioError):
 
     code = ErrorCode.USER_NOT_FOUND
     status_code = 404
+
+
+class UserProtectedError(AnuarioError):
+    """403 USER_PROTECTED: la cuenta protegida no se edita, rota ni borra desde la API."""
+
+    code = ErrorCode.USER_PROTECTED
+    status_code = 403
 
 
 class PersistenceRunNotFoundError(AnuarioError):
