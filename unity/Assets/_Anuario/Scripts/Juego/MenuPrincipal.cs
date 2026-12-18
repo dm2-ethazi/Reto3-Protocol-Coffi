@@ -143,8 +143,9 @@ namespace Anuario.Juego
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
                 return;
             }
+            control.BloquearCursor(true);   // sin esto el ratón no gira hasta el primer clic
             if (nueva) { Progreso.Borrar(); gameObject.AddComponent<IntroCaida>(); }
-            else { control.Bloqueado = false; control.BloquearCursor(true); }
+            else control.Bloqueado = false;
             Destroy(this);
         }
 
