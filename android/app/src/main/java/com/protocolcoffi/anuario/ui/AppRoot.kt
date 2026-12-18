@@ -112,7 +112,8 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                 active = active,
                 reducedMotion = reducedMotion,
                 vm = vm,
-                lockedSlug = lockedSlug
+                lockedSlug = lockedSlug,
+                onOpenDetail = openDetail
             )
 
             TabId.ANUARIO -> Unit

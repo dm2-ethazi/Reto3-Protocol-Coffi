@@ -89,6 +89,7 @@ import com.protocolcoffi.anuario.ui.components.SecondaryButton
 import com.protocolcoffi.anuario.ui.components.SectionCard
 import com.protocolcoffi.anuario.ui.components.toFeedback
 import com.protocolcoffi.anuario.ui.state.AppState
+import com.protocolcoffi.anuario.ui.state.OpOutcome
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
@@ -115,6 +116,7 @@ private fun coord(value: Double): String = String.format(Locale.US, "%.6f", valu
 fun GpsScreen(
     state: AppState,
     vm: AppViewModel,
+    onOpenDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
     reducedMotion: Boolean = false,
     active: Boolean = true,
@@ -561,6 +563,7 @@ fun GpsScreen(
                             feedback = null
                             vm.saveLocation(slug, result.lat, result.lon, result.name) { outcome ->
                                 feedback = outcome.toFeedback(context, context.getString(R.string.location_success))
+                                if (outcome == OpOutcome.Ok) onOpenDetail(slug)
                             }
                         }
                     }
