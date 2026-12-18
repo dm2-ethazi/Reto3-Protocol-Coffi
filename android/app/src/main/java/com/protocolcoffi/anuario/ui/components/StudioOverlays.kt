@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -37,11 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
 import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
@@ -56,17 +51,25 @@ import java.util.Locale
 @Composable
 fun StudioCropOverlay(
     modifier: Modifier = Modifier,
-    showThirdsGrid: Boolean = true
+    showThirdsGrid: Boolean = true,
+    inset: Dp = 18.dp
 ) {
     Canvas(modifier = modifier.fillMaxSize()) {
-        val inset = 18.dp.toPx()
-        val left = inset
-        val top = inset
-        val right = size.width - inset
-        val bottom = size.height - inset
+        // Cuadrado 1:1 centrado: es lo que se recortará de la foto aunque el visor sea más alto.
+        val side = (size.minDimension - inset.toPx() * 2f).coerceAtLeast(0f)
+        val left = (size.width - side) / 2f
+        val top = (size.height - side) / 2f
+        val right = left + side
+        val bottom = top + side
         val bracketLen = 22.dp.toPx()
         val stroke = 2.5.dp.toPx()
         val bracketColor = AnuarioColors.Dorado
+
+        val maskColor = Color(0x660E130F)
+        drawRect(maskColor, Offset(0f, 0f), Size(size.width, top))
+        drawRect(maskColor, Offset(0f, bottom), Size(size.width, size.height - bottom))
+        drawRect(maskColor, Offset(0f, top), Size(left, side))
+        drawRect(maskColor, Offset(right, top), Size(size.width - right, side))
 
         if (showThirdsGrid) {
             val gridColor = AnuarioColors.Pergamino.copy(alpha = 0.28f)
@@ -182,47 +185,6 @@ fun OverlayCircleButton(
                 contentDescription = null,
                 tint = if (enabled) AnuarioColors.Pergamino else AnuarioColors.Pergamino.copy(alpha = 0.45f),
                 modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-/** Píldora compacta de requisito/validación (ej. JPEG/PNG, ≥ 512 px, ≤ 8 MB, 1:1). */
-@Composable
-fun SpecCheckPill(
-    label: String,
-    verified: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(50),
-        color = if (verified) AnuarioColors.VerdeFondo else AnuarioColors.TarjetaAlt,
-        border = BorderStroke(
-            AnuarioStroke.hairline,
-            if (verified) AnuarioColors.Verde.copy(alpha = 0.45f) else AnuarioColors.BordeTarjeta
-        )
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (verified) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = AnuarioColors.Verde,
-                    modifier = Modifier.size(13.dp)
-                )
-            }
-            Text(
-                text = label,
-                fontSize = 11.sp,
-                fontWeight = if (verified) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (verified) AnuarioColors.Verde else AnuarioColors.TintaSecundaria,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
             )
         }
     }

@@ -97,11 +97,6 @@
     <string name="camera_front_tag">フロントカメラ · 1:1</string>
     <string name="camera_back_tag">背面カメラ · 1:1</string>
     <string name="upload_portrait_btn">ポートレートを送信</string>
-    <string name="portrait_rules">JPEGまたはPNG · 最大8 MB · 512 px以上 · 1:1の正方形切り抜き</string>
-    <string name="spec_format_image">JPEG / PNG</string>
-    <string name="spec_min_px">≥ 512 px</string>
-    <string name="spec_max_8mb">≤ 8 MB</string>
-    <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">1:1の切り抜き</string>
     <string name="crop_gesture_hint">ピンチで拡大し、ドラッグして構図を調整します</string>
     <string name="crop_zoom_in_cd">画像を拡大</string>
@@ -125,10 +120,6 @@
     <string name="camera_error_generic">カメラを起動できませんでした。許可を確認するか、ギャラリーから写真を選んでください。</string>
 
     <!-- ビデオ -->
-    <string name="video_rules">MP4ビデオ · 最長60秒 · 最大200 MB</string>
-    <string name="spec_format_video">MP4</string>
-    <string name="spec_max_60s">≤ 60秒</string>
-    <string name="spec_max_200mb">≤ 200 MB</string>
     <string name="video_tab_record">撮影</string>
     <string name="video_tab_gallery">ギャラリー</string>
     <string name="pick_video_btn">ビデオを選ぶ</string>

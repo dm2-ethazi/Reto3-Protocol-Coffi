@@ -94,11 +94,6 @@
     <string name="camera_front_tag">Caméra avant · 1:1</string>
     <string name="camera_back_tag">Caméra arrière · 1:1</string>
     <string name="upload_portrait_btn">Envoyer le portrait</string>
-    <string name="portrait_rules">JPEG ou PNG · 8 Mo max. · 512 px minimum · cadrage carré 1:1</string>
-    <string name="spec_format_image">JPEG / PNG</string>
-    <string name="spec_min_px">≥ 512 px</string>
-    <string name="spec_max_8mb">≤ 8 Mo</string>
-    <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">Cadrage 1:1</string>
     <string name="crop_gesture_hint">Pincez pour zoomer et faites glisser pour cadrer</string>
     <string name="crop_zoom_in_cd">Zoomer sur l\'image</string>
@@ -121,10 +116,6 @@
     <string name="portrait_unsupported">Format non pris en charge. Utilisez une image JPEG ou PNG.</string>
     <string name="camera_error_generic">Impossible de démarrer la caméra. Vérifiez les autorisations ou choisissez une image dans la galerie.</string>
 
-    <string name="video_rules">Vidéo MP4 · 60 s max. · jusqu\'à 200 Mo</string>
-    <string name="spec_format_video">MP4</string>
-    <string name="spec_max_60s">≤ 60 s</string>
-    <string name="spec_max_200mb">≤ 200 Mo</string>
     <string name="video_tab_record">Enregistrer</string>
     <string name="video_tab_gallery">Galerie</string>
     <string name="pick_video_btn">Choisir une vidéo</string>
