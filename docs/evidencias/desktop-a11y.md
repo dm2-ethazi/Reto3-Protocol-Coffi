@@ -23,7 +23,6 @@ La auditoría se hizo antes de incorporar Inter, Open Sans y el mapa esquemátic
 | No depender del color | La casa va escrita; los errores llevan icono y texto; la conexión lleva texto además del punto; cada campo inválido lleva su mensaje. |
 | Tamaño de objetivo ≥ 32 px | Botones, conmutadores, casillas, desplegables, menús e iconos pulsables miden al menos 32 × 32. |
 | Movimiento reducido | Ajuste «Reducir movimiento» (persistido): sin animación de pestañas ni indicadores giratorios. No había más animaciones. |
-| Tamaño de letra | Ajuste 100 / 115 / 130 % (persistido). A 1024 × 700 y 130 % no se corta texto; lo que no cabe se desplaza, así que el mínimo de ventana no cambia. |
 | Informes accesibles (PDF) | **No cubierto por esta línea** (`reports/*.jrxml` no se ha tocado ni comprobado). |
 
 ## Por pantalla
@@ -36,7 +35,7 @@ La auditoría se hizo antes de incorporar Inter, Open Sans y el mapa esquemátic
 | Ficha | Retrato y filas de datos con texto, reseña leída entera, carga anunciada. |
 | Editor | Orden de Tab corregido, errores con icono, foco en el primer campo erróneo con el mensaje como ayuda. |
 | Capas | Confirmación al descartar cambios (F5, Ver documento, buscar, cambiar de capa o personaje, salir de la pantalla), Ctrl+B y Ctrl+Enter, celdas y documento legibles. |
-| Ajustes | Nuevos ajustes de letra y movimiento. La ventana abierta desde el login se cierra con Esc y ya pinta el fondo oscuro (antes quedaba claro). |
+| Ajustes | Ajuste de movimiento reducido. La ventana abierta desde el login se cierra con Esc y ya pinta el fondo oscuro (antes quedaba claro). |
 | Usuarios | Lista y filas con nombre, F5 y Ctrl+N, formulario con etiquetas, estado anunciado. |
 | Acerca de y Ayuda | Imagen con texto, zona desplazable con foco, Esc cierra. |
 | Filtros | Chips con «grupo: opción», foco en la primera opción, Enter aplica y Esc cancela. |
