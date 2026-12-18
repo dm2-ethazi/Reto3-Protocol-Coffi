@@ -28,7 +28,7 @@ public final class AyudaController extends BaseController {
         titleLabel.setText(i18n.t("shortcuts.title"));
         subtitleLabel.setText(i18n.t("shortcuts.header"));
         introLabel.setText(i18n.t("shortcuts.intro"));
-        sections.getChildren().setAll(Shortcuts.sections(i18n));
+        sections.getChildren().setAll(Shortcuts.sections(i18n, "admin".equalsIgnoreCase(config.rol())));
     }
 
 }
