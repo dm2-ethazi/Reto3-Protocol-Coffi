@@ -137,6 +137,7 @@
     <string name="video_uploading">Preparando envío…</string>
     <string name="upload_progress">Subiendo vídeo… %1$d %%</string>
     <string name="permission_mic_body">Puedes grabar sin audio o activar el acceso al micrófono.</string>
+    <string name="enable_microphone">Activar micrófono</string>
     <string name="video_playback_error">No se pudo reproducir el vídeo en este momento. Inténtalo de nuevo.</string>
 
     <!-- GPS -->

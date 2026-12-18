@@ -1,6 +1,9 @@
 package com.protocolcoffi.anuario.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -33,6 +36,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -71,10 +75,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -115,6 +121,30 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private enum class VideoSource { RECORD, GALLERY }
+
+/** Busca la actividad que contiene este contexto, aunque esté envuelto por el idioma o el tema. */
+private tailrec fun Context.findVideoActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findVideoActivity()
+    else -> null
+}
+
+/** Indica si Android aún recomienda explicar el micrófono, es decir, si hubo un solo rechazo. */
+private fun Context.canExplainMicrophone(): Boolean = findVideoActivity()?.let {
+    ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.RECORD_AUDIO)
+} ?: false
+
+/** Abre la página de permisos de la aplicación en los ajustes del sistema. */
+private fun Context.openAppPermissionSettings() {
+    runCatching {
+        startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", packageName, null)
+            )
+        )
+    }
+}
 
 /**
  * Estudio de vídeo (máx. 60 s) sin desplazamiento: cámara grande con el botón de grabar pegado abajo
@@ -244,6 +274,17 @@ fun VideoScreen(
         cameraGranted = result[Manifest.permission.CAMERA] == true || cameraGranted
         micGranted = result[Manifest.permission.RECORD_AUDIO] == true || micGranted
         permissionAsked = true
+    }
+
+    var micExplainable by remember { mutableStateOf(false) }
+    val microphoneLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        micGranted = granted || micGranted
+        // Sin explicación ni antes ni después, Android ya no muestra el diálogo: solo quedan los ajustes.
+        if (!granted && !micExplainable && !context.canExplainMicrophone()) {
+            context.openAppPermissionSettings()
+        }
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -547,14 +588,7 @@ fun VideoScreen(
                 ),
                 onPrimary = {
                     if (permissionAsked) {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.fromParts("package", context.packageName, null)
-                                )
-                            )
-                        }
+                        context.openAppPermissionSettings()
                     } else {
                         permissionsLauncher.launch(
                             arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
@@ -669,6 +703,14 @@ fun VideoScreen(
                             )
                             if (!micGranted) {
                                 Surface(
+                                    onClick = {
+                                        micExplainable = context.canExplainMicrophone()
+                                        microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    },
+                                    enabled = !recordingActive,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .anuarioFocusBorder(RoundedCornerShape(AnuarioRadius.sm)),
                                     shape = RoundedCornerShape(AnuarioRadius.sm),
                                     color = AnuarioColors.AvisoFondo,
                                     border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Dorado.copy(alpha = 0.55f))
@@ -684,12 +726,23 @@ fun VideoScreen(
                                             tint = AnuarioColors.DoradoOscuro,
                                             modifier = Modifier.size(16.dp)
                                         )
-                                        Text(
-                                            text = stringResource(R.string.permission_mic_body),
-                                            fontSize = 11.sp,
-                                            lineHeight = 14.sp,
-                                            color = AnuarioColors.TintaSecundaria
-                                        )
+                                        Column {
+                                            Text(
+                                                text = stringResource(R.string.permission_mic_body),
+                                                fontSize = 11.sp,
+                                                lineHeight = 14.sp,
+                                                color = AnuarioColors.TintaSecundaria
+                                            )
+                                            if (!recordingActive) {
+                                                Text(
+                                                    text = stringResource(R.string.enable_microphone),
+                                                    fontSize = 14.sp,
+                                                    lineHeight = 20.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = AnuarioColors.DoradoOscuro
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
