@@ -26,6 +26,23 @@ import java.util.stream.Collectors;
 final class InformePdf {
     private static final Map<String, JasperReport> templates = new HashMap<>();
     private static BufferedImage watermark;
+    private static final BufferedImage SILUETA = silueta();
+
+    /** Dibuja el perfil genérico que sustituye a los retratos ausentes. */
+    private static BufferedImage silueta() {
+        var imagen = new BufferedImage(96, 96, BufferedImage.TYPE_INT_ARGB);
+        var dibujo = imagen.createGraphics();
+        try {
+            dibujo.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            dibujo.setColor(new java.awt.Color(76, 62, 45));
+            dibujo.fillOval(32, 12, 32, 32);
+            dibujo.fillRoundRect(14, 50, 68, 34, 30, 30);
+            return imagen;
+        } finally {
+            dibujo.dispose();
+        }
+    }
     private static final I18n EN = new I18n("en");
 
     /** Traducción de los controles nuevos mientras se completan los otros idiomas. */
@@ -132,7 +149,7 @@ final class InformePdf {
             row.put("role", i.role(c.rol));
             row.put("species", missing(c.especie, i));
             row.put("patronus", missing(patronus(c.patronus, i), i));
-            row.put("photo", entry.image());
+            row.put("photo", entry.image() == null ? SILUETA : entry.image());
             row.put("alt", i.t(entry.image() == null ? "ficha.noPortrait" : "ficha.portrait") + " · " + c.nombre);
             if (single) {
                 p.putAll(row);
@@ -247,6 +264,9 @@ final class InformePdf {
         try {
             return api.media(character.slug, "retrato");
         } catch (RuntimeException error) {
+            if (error instanceof com.dm2.anuario.desktop.api.ApiException apiError && apiError.sesionCaducada()) {
+                throw apiError;
+            }
             // Un retrato que no llega no debe impedir el informe: la ficha sale sin foto.
             return null;
         }

@@ -129,6 +129,7 @@ public final class CapasController extends BaseController implements RoutedScree
     /** Evita recargar mientras la propia pantalla rellena los desplegables. */
     private boolean filling;
 
+    /** Prepara los controles de las capas de persistencia. */
     @FXML
     private void initialize() {
         initMedia();
@@ -189,13 +190,14 @@ public final class CapasController extends BaseController implements RoutedScree
         paintParams();
     }
 
+    /** Inicializa la vista al entrar en la pantalla. */
     @Override
     public void onShown(Route route) {
         reload();
     }
 
-    @Override
     /** F5 recarga la pestaña visible; si se perderían cambios, pregunta antes. */
+    @Override
     public void refresh() {
         if (importTab.isSelected()) {
             importView.refresh();
@@ -211,6 +213,25 @@ public final class CapasController extends BaseController implements RoutedScree
         }
         return Ui.confirm(i18n, window(), i18n.t("capas.discard.header"),
                 i18n.t("capas.discard.body", documentSlug));
+    }
+
+    /**
+     * Cambios del documento aún sin guardar, como JSON legible, para no perderlos si la sesión
+     * caduca. Devuelve {@code null} si no hay cambios.
+     */
+    String unsavedDraft() {
+        if (original == null || !formPane.isVisible()) {
+            return null;
+        }
+        Map<String, Object> pending = changes();
+        if (pending.isEmpty()) {
+            return null;
+        }
+        try {
+            return Json.mapper().writerWithDefaultPrettyPrinter().writeValueAsString(pending);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+            return pending.toString();
+        }
     }
 
     /** Recarga pedida por el usuario; si no quiere perder los cambios, se deshace la elección. */
@@ -248,6 +269,7 @@ public final class CapasController extends BaseController implements RoutedScree
         }
     }
 
+    /** Vuelve al anuario. */
     @FXML
     private void goBack() {
         nav.show(Destination.ANUARIO);
@@ -345,6 +367,7 @@ public final class CapasController extends BaseController implements RoutedScree
         noticeLabel.setManaged(readOnly);
     }
 
+    /** Limpia la vista y el estado del documento actual. */
     private void clearDocument() {
         document = null;
         original = null;
@@ -357,6 +380,7 @@ public final class CapasController extends BaseController implements RoutedScree
         showForm(false);
     }
 
+    /** Muestra la respuesta de la capa seleccionada. */
     private void showDocument(String layer, String slug, ApiClient.Raw raw) {
         document = raw;
         documentLayer = layer;
@@ -402,6 +426,7 @@ public final class CapasController extends BaseController implements RoutedScree
         return text;
     }
 
+    /** Copia el documento abierto al portapapeles. */
     @FXML
     private void copyDocument() {
         ClipboardContent content = new ClipboardContent();
@@ -410,6 +435,7 @@ public final class CapasController extends BaseController implements RoutedScree
         documentNotice.ok(i18n.t("capas.copied"));
     }
 
+    /** Guarda el documento abierto en el fichero elegido. */
     @FXML
     private void downloadDocument() {
         if (document == null) {
@@ -572,11 +598,13 @@ public final class CapasController extends BaseController implements RoutedScree
 
     // --- Edición documental -------------------------------------------------------------
 
+    /** Controla la visibilidad y el espacio del formulario documental. */
     private void showForm(boolean visible) {
         formPane.setVisible(visible);
         formPane.setManaged(visible);
     }
 
+    /** Rellena el formulario con los valores documentales. */
     private void fillForm(DocumentoXml.Documento values) {
         original = values;
         reviewField.setText(Objects.toString(values.resena(), ""));
@@ -596,6 +624,7 @@ public final class CapasController extends BaseController implements RoutedScree
         }
     }
 
+    /** Controla la visibilidad de la comparación tras volver a leer. */
     private void showReread(boolean visible) {
         rereadButton.setVisible(visible);
         rereadButton.setManaged(visible);
@@ -613,6 +642,7 @@ public final class CapasController extends BaseController implements RoutedScree
         return changes;
     }
 
+    /** Añade un campo de texto si difiere del original. */
     private static void putText(Map<String, Object> changes, String field, String value, String old) {
         String text = value == null ? "" : value.strip();
         if (!text.equals(Objects.toString(old, "").strip())) {
@@ -620,6 +650,7 @@ public final class CapasController extends BaseController implements RoutedScree
         }
     }
 
+    /** Añade un campo de lista si difiere del original. */
     private static void putList(Map<String, Object> changes, String field, String value, List<String> old) {
         List<String> items = lines(value);
         if (!items.equals(old)) {
@@ -671,6 +702,7 @@ public final class CapasController extends BaseController implements RoutedScree
                 reviewField.getText(), original.editados());
     }
 
+    /** Convierte las líneas del formulario en valores individuales. */
     private static List<String> lines(String value) {
         return Objects.toString(value, "").lines()
                 .map(String::strip).filter(line -> !line.isEmpty()).toList();
@@ -713,6 +745,7 @@ public final class CapasController extends BaseController implements RoutedScree
 
     // --- Consultas XQuery ---------------------------------------------------------------
 
+    /** Construye el catálogo de consultas. */
     private static Map<String, List<String>> queries() {
         Map<String, List<String>> queries = new LinkedHashMap<>();
         queries.put("Q1", List.of("casa"));
@@ -766,6 +799,7 @@ public final class CapasController extends BaseController implements RoutedScree
         }
     }
 
+    /** Crea un parámetro de consulta restringido a las opciones indicadas. */
     private ComboBox<String> choice(String name, List<String> values) {
         ComboBox<String> box = new ComboBox<>(FXCollections.observableArrayList(values));
         box.getSelectionModel().selectFirst();
@@ -775,6 +809,7 @@ public final class CapasController extends BaseController implements RoutedScree
         return box;
     }
 
+    /** Ejecuta la consulta con los parámetros de la pantalla. */
     @FXML
     private void runQuery() {
         String id = queryBox.getValue();
@@ -833,6 +868,7 @@ public final class CapasController extends BaseController implements RoutedScree
         });
     }
 
+    /** Muestra los datos de comparación. */
     private void showCompare(String text) {
         compareLabel.setText(text == null ? "" : text);
         compareLabel.setVisible(text != null);
@@ -898,6 +934,7 @@ public final class CapasController extends BaseController implements RoutedScree
         return true;
     }
 
+    /** Convierte un resultado de consulta en texto para la celda. */
     private String cellText(JsonNode value) {
         if (value.isMissingNode() || value.isNull() || value.isArray() && value.isEmpty()) {
             return "—";
@@ -925,6 +962,7 @@ public final class CapasController extends BaseController implements RoutedScree
                 setPrefHeight(USE_COMPUTED_SIZE);
             }
 
+            /** Actualiza el contenido visible de la celda reutilizable. */
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
@@ -937,18 +975,22 @@ public final class CapasController extends BaseController implements RoutedScree
 
     // --- Utilidades ---------------------------------------------------------------------
 
+    /** Da el nombre visible del personaje. */
     private String characterLabel(Character character) {
         return character.slug.isEmpty() ? i18n.t("capas.allCharacters")
                 : character.nombre + " (" + character.slug + ")";
     }
 
+    /** Crea un conversor de valores para mostrar sus nombres. */
     private static <T> StringConverter<T> converter(Function<T, String> label) {
         return new StringConverter<>() {
+            /** Devuelve la etiqueta del valor indicado. */
             @Override
             public String toString(T value) {
                 return value == null ? "" : label.apply(value);
             }
 
+            /** Impide la conversión inversa de una etiqueta informativa. */
             @Override
             public T fromString(String text) {
                 return null;
@@ -956,6 +998,7 @@ public final class CapasController extends BaseController implements RoutedScree
         };
     }
 
+    /** Devuelve la ventana que contiene la pantalla. */
     private Window window() {
         return layerBox.getScene() == null ? null : layerBox.getScene().getWindow();
     }

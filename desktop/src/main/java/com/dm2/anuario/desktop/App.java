@@ -5,6 +5,7 @@ import com.dm2.anuario.desktop.config.AppConfig;
 import com.dm2.anuario.desktop.i18n.I18n;
 import com.dm2.anuario.desktop.log.RegistroCliente;
 import com.dm2.anuario.desktop.ui.AjustesController;
+import com.dm2.anuario.desktop.ui.Async;
 import com.dm2.anuario.desktop.ui.Destination;
 import com.dm2.anuario.desktop.ui.Fonts;
 import com.dm2.anuario.desktop.ui.InicioController;
@@ -19,11 +20,15 @@ import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
+import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 
-/** Arranque del cliente de escritorio: configuración local, idioma, API, portada y shell. */
+/**
+ * Arranque del cliente de escritorio: preferencias locales, idioma, API, portada y shell. La
+ * sesión vive solo en memoria: al cerrar la aplicación hay que volver a entrar.
+ */
 public final class App extends Application {
 
     /** Ancho mínimo del pliego/contrato: 1024 × 700 (§6.2). La ventana no se aplasta por debajo. */
@@ -32,7 +37,7 @@ public final class App extends Application {
     /** Alto mínimo del pliego/contrato (§6.2). */
     private static final double MIN_HEIGHT = 700;
 
-    /** Configuración local: URL de la API, token, idioma y tema. */
+    /** Configuración: preferencias locales y sesión en memoria (la dirección de la API es fija). */
     private AppConfig config;
 
     /** Bundle de textos del idioma activo. */
@@ -52,6 +57,12 @@ public final class App extends Application {
 
     /** Hay una sesión abierta: el login ya no se puede recuperar sin «Cerrar sesión». */
     private boolean loggedIn;
+
+    /** Shell montado mientras hay sesión; permite consultar lo que quede sin guardar. */
+    private ShellController shell;
+
+    /** Evita atender varios 401 a la vez cuando falla más de una petición con la sesión caducada. */
+    private boolean expiring;
 
     /** Monta configuración, idioma, cliente, portada y escena, y muestra la ventana principal. */
     @Override
@@ -78,6 +89,7 @@ public final class App extends Application {
         i18n = new I18n(config.language());
         Theme.configureLanguage(i18n.language());
         api = new ApiClient(config);
+        Async.setOnSessionExpired(error -> sessionExpired());
         // Alt sola muestra los atajos en cualquier ventana, también en las que se abran después.
         ShortcutsOverlay.install(i18n);
         Theme.configure(config.reduceMotion());
@@ -92,38 +104,93 @@ public final class App extends Application {
         stage.setTitle(i18n.t("app.title"));
         applyIcon(stage);
         stage.addEventHandler(WindowEvent.WINDOW_SHOWN, event -> updateMinimum());
-        showLogin();
+        showLogin(null);
         stage.show();
     }
 
-    /** Portada: login con usuario y contraseña y acceso a los ajustes antes de entrar. */
-    private void showLogin() {
+    /**
+     * Portada: login con usuario y contraseña y acceso a los ajustes antes de entrar.
+     *
+     * @param notice aviso que se enseña en la portada (por ejemplo, sesión caducada) o {@code null}
+     */
+    private void showLogin(String notice) {
         loggedIn = false;
+        if (shell != null) {
+            scene.getAccelerators().clear();
+            shell = null;
+        }
         ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("inicio.fxml");
         InicioController inicio = (InicioController) loaded.controller();
         inicio.setOnLogin(() -> showShell(Destination.ANUARIO));
         inicio.setOnSettings(this::showLoginSettings);
         scene.setRoot(loaded.root());
         updateMinimum();
+        if (notice != null) {
+            inicio.showNotice(notice);
+        }
         Platform.runLater(inicio::focusInitial);
     }
 
-    /** Cierra la sesión local, la guarda y vuelve al login. */
+    /**
+     * Cierra la sesión: avisa al servidor para que la revoque y vuelve al login, haya o no
+     * respuesta. Sin bloquear la ventana.
+     */
     private void logout() {
+        Async.run(() -> {
+            api.logout();
+            return null;
+        }, ok -> closeSession(null), error -> closeSession(null));
+    }
+
+    /** Olvida la sesión en memoria y muestra la portada, con un aviso opcional. */
+    private void closeSession(String notice) {
         config.cerrarSesion();
-        try {
-            config.save();
-        } catch (java.io.IOException ignored) {
-            // La sesión en memoria ya está cerrada; el login se muestra igualmente.
+        showLogin(notice);
+    }
+
+    /**
+     * Un 401 con la sesión abierta: caducó o la revocaron. Si había algo sin guardar, se ofrece
+     * guardarlo en un fichero antes de volver al inicio; nunca se pierde en silencio.
+     */
+    private void sessionExpired() {
+        if (!loggedIn || expiring) {
+            return;
         }
-        showLogin();
+        expiring = true;
+        try {
+            String draft = shell == null ? null : shell.unsavedDraft();
+            if (draft != null && !draft.isBlank()
+                    && Ui.confirm(i18n, primaryStage, i18n.t("session.expired.header"),
+                            i18n.t("session.expired.draftBody"))) {
+                saveDraft(draft);
+            }
+            closeSession(i18n.t("session.expired"));
+        } finally {
+            expiring = false;
+        }
+    }
+
+    /** Pide un fichero y guarda en él el borrador de lo que se estaba editando. */
+    private void saveDraft(String draft) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(i18n.t("session.draftTitle"));
+        chooser.setInitialFileName("borrador.json");
+        java.io.File file = chooser.showSaveDialog(primaryStage);
+        if (file == null) {
+            return;
+        }
+        try {
+            java.nio.file.Files.writeString(file.toPath(), draft, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException exception) {
+            Ui.error(i18n, primaryStage, exception);
+        }
     }
 
     /** Sustituye el login por el shell y abre la pantalla pedida. */
     private void showShell(Destination destination) {
         loggedIn = true;
         ViewLoader.Loaded loaded = new ViewLoader(api, i18n, config, null).load("shell.fxml");
-        ShellController shell = (ShellController) loaded.controller();
+        shell = (ShellController) loaded.controller();
         shell.setLogoutAction(this::logout);
         shell.setOnLayoutChanged(this::updateMinimum);
         scene.setRoot(loaded.root());
@@ -156,10 +223,8 @@ public final class App extends Application {
         Ui.prepareStage(stage, 700, 500);
         stage.setResizable(true);
 
-        stage.setOnCloseRequest(event -> ajustes.saveServerOnClose());
         settingsScene.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
-                ajustes.saveServerOnClose();
                 stage.close();
             }
         });
@@ -167,7 +232,7 @@ public final class App extends Application {
         stage.setOnHidden(event -> {
             settingsStage = null;
             if (!loggedIn) {
-                showLogin();
+                showLogin(null);
             }
         });
         settingsStage = stage;
@@ -186,9 +251,29 @@ public final class App extends Application {
         Ui.applyIcon(stage);
     }
 
-    /** Cierra el registro local de logs al terminar el ciclo de vida de JavaFX. */
+    /**
+     * Al salir cierra la sesión en el servidor (con un tiempo máximo corto) y el registro local de
+     * logs. La sesión no se guarda: la próxima vez hay que volver a entrar.
+     */
     @Override
     public void stop() {
+        if (config != null && config.haySesion() && api != null) {
+            Thread closer = new Thread(() -> {
+                try {
+                    api.logout();
+                } catch (RuntimeException ignored) {
+                    // Sin respuesta, la sesión caduca sola en el servidor.
+                }
+            }, "anuario-logout");
+            closer.setDaemon(true);
+            closer.start();
+            try {
+                closer.join(4000);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            config.cerrarSesion();
+        }
         RegistroCliente.cerrar();
     }
 

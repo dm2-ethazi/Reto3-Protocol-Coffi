@@ -94,8 +94,8 @@ public final class EditorController extends BaseController implements RoutedScre
     /** {@code true} si estamos dando de alta una ficha nueva. */
     private boolean creating = true;
 
-    @FXML
     /** Prepara iconos, textos accesibles y desplegables; los datos llegan en {@link #onShown}. */
+    @FXML
     private void initialize() {
         Ui.icon(saveButton, "save");
         Ui.icon(cancelButton, "close");
@@ -304,8 +304,8 @@ public final class EditorController extends BaseController implements RoutedScre
         };
     }
 
-    @Override
     /** Sin personaje en la ruta es un alta; con personaje, el formulario se rellena con su copia. */
+    @Override
     public void onShown(Route route) {
         original = route.character();
         creating = original == null;
@@ -475,6 +475,7 @@ public final class EditorController extends BaseController implements RoutedScre
         Ui.error(i18n, window(), error);
     }
 
+    /** Desbloquea el formulario tras el guardado. */
     private void saveFinished() {
         saving = false;
         saveButton.setDisable(false);
@@ -487,6 +488,18 @@ public final class EditorController extends BaseController implements RoutedScre
     boolean confirmLeave() {
         return !saving || Ui.confirm(i18n, window(),
                 i18n.t("editor.leave.header"), i18n.t("editor.leave.body"));
+    }
+
+    /**
+     * Lo escrito en el formulario y aún sin guardar, como JSON legible, para no perderlo si la
+     * sesión caduca. Devuelve {@code null} si no hay cambios.
+     */
+    String unsavedDraft() {
+        if (baseline == null) {
+            return null;
+        }
+        ObjectNode pending = readForm().changesFrom(baseline);
+        return pending == null || pending.isEmpty() ? null : pending.toPrettyString();
     }
 
     /** Alta con el slug del nombre; si ya existe, el 409 se avisa junto al campo. */
@@ -609,8 +622,8 @@ public final class EditorController extends BaseController implements RoutedScre
         return null;
     }
 
-    @FXML
     /** Cancelar vuelve a la ficha de origen o al Anuario si era un alta. */
+    @FXML
     private void cancel() {
         if (creating) {
             nav.show(Destination.ANUARIO);

@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -20,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.DoubleConsumer;
+import java.util.function.Function;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -28,7 +30,8 @@ import java.util.Map;
 
 /**
  * Cliente HTTP del contrato (§3). Todos los clientes hablan el mismo JSON; el escritorio no
- * conoce PostgreSQL, BaseX ni ANR1.
+ * conoce PostgreSQL, BaseX ni ANR1. La dirección de la API sale de la configuración fijada al
+ * compilar y no aparece en errores ni en logs.
  */
 public final class ApiClient {
 
@@ -305,12 +308,22 @@ public final class ApiClient {
 
     // --- Autenticación y usuarios -------------------------------------------------------
 
-    /** POST /auth/token: canjea usuario y contraseña por el token fijo, el rol y los scopes. */
+    /** POST /auth/token: canjea usuario y contraseña por una sesión nueva, el rol y los scopes. */
     public JsonNode login(String usuario, String password) {
         ObjectNode body = Json.mapper().createObjectNode();
         body.put("usuario", usuario);
         body.put("password", password);
+        body.put("recordar", false);
         return post("/auth/token", body);
+    }
+
+    /** POST /auth/logout: revoca en el servidor la sesión que se está usando (responde 204). */
+    public void logout() {
+        sendJson(request("/auth/logout", Map.of())
+                .timeout(Duration.ofSeconds(4))
+                .header("Content-Type", JSON)
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build());
     }
 
     /** GET /auth/users: todas las cuentas sin contraseña ni token (solo admin). */
@@ -318,7 +331,7 @@ public final class ApiClient {
         return get("/auth/users", Map.of());
     }
 
-    /** POST /auth/users: crea una cuenta con contraseña y rol y devuelve su token fijo una vez. */
+    /** POST /auth/users: crea una cuenta con contraseña y rol; la respuesta no trae token. */
     public JsonNode crearUsuario(String usuario, String password, String rol) {
         ObjectNode body = Json.mapper().createObjectNode();
         body.put("usuario", usuario);
@@ -342,14 +355,88 @@ public final class ApiClient {
         return patch("/auth/users/" + segment(usuario), body);
     }
 
-    /** POST /auth/users/{usuario}/token: rota el token fijo y lo devuelve en claro una vez. */
-    public JsonNode rotarToken(String usuario) {
-        return post("/auth/users/" + segment(usuario) + "/token", Map.of());
+    /** DELETE /auth/users/{usuario}/sessions (admin): cierra todas las sesiones de esa cuenta. */
+    public void cerrarSesiones(String usuario) {
+        sendJson(request("/auth/users/" + segment(usuario) + "/sessions", Map.of()).DELETE().build());
     }
 
-    /** DELETE /auth/users/{usuario}: borra la cuenta y deja su token sin valor. */
+    /** DELETE /auth/users/{usuario}: borra la cuenta y cierra sus sesiones. */
     public void borrarUsuario(String usuario) {
         sendJson(request("/auth/users/" + segment(usuario), Map.of()).DELETE().build());
+    }
+
+    // --- Copias de seguridad (solo admin) ------------------------------------------------
+
+    /** GET /snapshots: copias binarias, de la más nueva a la más antigua. */
+    public JsonNode snapshots() {
+        return get("/snapshots", Map.of());
+    }
+
+    /**
+     * POST /snapshots: lanza una operación (202) y devuelve su identificador.
+     *
+     * @param modo {@code export}, {@code verify} o {@code restore}
+     * @param incluirMedios si la copia completa incluye los medios (solo en {@code export})
+     * @param snapshotId copia sobre la que actúa {@code verify}/{@code restore}; {@code null} al crear
+     */
+    public JsonNode lanzarSnapshot(String modo, boolean incluirMedios, String snapshotId) {
+        ObjectNode body = Json.mapper().createObjectNode();
+        body.put("modo", modo);
+        body.put("incluir_medios", incluirMedios);
+        if (snapshotId != null && !snapshotId.isBlank()) {
+            body.put("snapshot_id", snapshotId);
+        }
+        return post("/snapshots", body);
+    }
+
+    /** GET /snapshots/{id}?modo=...: estado ({@code en_curso|ok|error}) de una operación. */
+    public JsonNode estadoSnapshot(String id, String modo) {
+        return get("/snapshots/" + segment(id), Map.of("modo", modo));
+    }
+
+    /**
+     * GET /snapshots/{id}/file: descarga el {@code .anr} en streaming a un temporal junto al
+     * destino y lo renombra al terminar. Si algo falla, el temporal se borra y no queda un fichero
+     * a medias en el destino.
+     *
+     * @param id identificador de la copia
+     * @param destino fichero final elegido por la persona usuaria
+     * @param progreso recibe la fracción descargada (0..1) o {@code -1} si no hay tamaño conocido
+     * @return bytes escritos
+     */
+    public long descargarSnapshot(String id, Path destino, DoubleConsumer progreso) throws IOException {
+        HttpRequest solicitud = request("/snapshots/" + segment(id) + "/file", Map.of())
+                .timeout(Duration.ofHours(2))
+                .setHeader("Accept", "application/octet-stream")
+                .GET().build();
+        Path directorio = destino.toAbsolutePath().getParent();
+        Path temporal = Files.createTempFile(directorio, ".anuario-", ".anr.part");
+        try {
+            HttpResponse<InputStream> respuesta = sendStream(solicitud);
+            long total = respuesta.headers().firstValueAsLong("Content-Length").orElse(-1);
+            long escritos = 0;
+            try (InputStream entrada = respuesta.body(); var salida = Files.newOutputStream(temporal)) {
+                byte[] buffer = new byte[64 * 1024];
+                int leidos;
+                while ((leidos = entrada.read(buffer)) != -1) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        throw new java.io.InterruptedIOException();
+                    }
+                    salida.write(buffer, 0, leidos);
+                    escritos += leidos;
+                    if (progreso != null) {
+                        progreso.accept(total > 0 ? Math.min(1.0, (double) escritos / total) : -1);
+                    }
+                }
+            }
+            if (total >= 0 && escritos != total) {
+                throw new IOException("Descarga incompleta");
+            }
+            Files.move(temporal, destino, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            return escritos;
+        } finally {
+            Files.deleteIfExists(temporal);
+        }
     }
 
     // --- Transporte ---------------------------------------------------------------------
@@ -422,35 +509,49 @@ public final class ApiClient {
      * {@code NETWORK_ERROR} y cualquier 4xx/5xx en {@link ApiException} con el catálogo del §3.1.
      */
     private HttpResponse<byte[]> send(HttpRequest request) {
+        return dispatch(request, HttpResponse.BodyHandlers.ofByteArray(), body -> body);
+    }
+
+    /** Igual que {@link #send(HttpRequest)}, pero entrega el cuerpo como flujo para no cargarlo en memoria. */
+    private HttpResponse<InputStream> sendStream(HttpRequest request) {
+        return dispatch(request, HttpResponse.BodyHandlers.ofInputStream(), stream -> {
+            try (stream) {
+                return stream.readAllBytes();
+            } catch (IOException exception) {
+                return new byte[0];
+            }
+        });
+    }
+
+    /**
+     * Envía la petición, registra los fallos sin la dirección de la API y traduce los errores.
+     *
+     * @param request petición ya montada
+     * @param handler cómo se recibe el cuerpo
+     * @param bytes cómo leer el cuerpo de un error para interpretarlo
+     */
+    private <T> HttpResponse<T> dispatch(HttpRequest request, HttpResponse.BodyHandler<T> handler,
+                                         Function<T, byte[]> bytes) {
         long startNanos = System.nanoTime();
         String method = request.method();
         String path = FiltroSecretos.sanitizarRuta(request.uri(), config.token());
-        HttpResponse<byte[]> response;
+        HttpResponse<T> response;
         try {
-            response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            response = http.send(request, handler);
         } catch (IOException exception) {
-            long durationMs = elapsedMillis(startNanos);
-            ApiException apiException = new ApiException("NETWORK_ERROR", exception.getMessage(), 0, null, exception);
-            RegistroCliente log = registroActivo();
-            if (log != null) {
-                log.registrarErrorRed(method, path, "NETWORK_ERROR", durationMs, exception);
-                apiException.marcarRegistrada();
-            }
-            throw apiException;
+            throw fallo(method, path, startNanos, exception);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            long durationMs = elapsedMillis(startNanos);
-            ApiException apiException = new ApiException("NETWORK_ERROR", interrupted.getMessage(), 0, null, interrupted);
-            RegistroCliente log = registroActivo();
-            if (log != null) {
-                log.registrarErrorRed(method, path, "NETWORK_ERROR", durationMs, interrupted);
-                apiException.marcarRegistrada();
-            }
-            throw apiException;
+            throw fallo(method, path, startNanos, interrupted);
         }
         if (response.statusCode() >= 400) {
             long durationMs = elapsedMillis(startNanos);
-            ApiException apiException = error(response);
+            ApiException apiException = error(response.statusCode(), response.headers(),
+                    bytes.apply(response.body()));
+            if (response.statusCode() == 401 && !esRutaDeAcceso(request) && config.haySesion()
+                    && request.headers().firstValue("Authorization").orElse("").equals("Bearer " + config.token())) {
+                apiException.marcarSesionCaducada();
+            }
             RegistroCliente log = registroActivo();
             if (log != null) {
                 log.registrarErrorHttp(method, path, apiException.status(), apiException.code(),
@@ -462,23 +563,58 @@ public final class ApiClient {
         return response;
     }
 
+    /** El login y el logout no cuentan como «sesión caducada» aunque respondan 401. */
+    private static boolean esRutaDeAcceso(HttpRequest request) {
+        String path = request.uri().getPath();
+        return path.endsWith("/auth/token") || path.endsWith("/auth/logout");
+    }
+
+    /**
+     * Fallo de transporte. El mensaje original de Java puede repetir la dirección de la API, así
+     * que ni la excepción que sale hacia la interfaz ni la del log lo conservan.
+     */
+    private ApiException fallo(String method, String path, long startNanos, Exception original) {
+        long durationMs = elapsedMillis(startNanos);
+        FalloDeRed cause = new FalloDeRed(original.getClass().getSimpleName());
+        ApiException apiException = new ApiException("NETWORK_ERROR", "", 0, null, cause);
+        RegistroCliente log = registroActivo();
+        if (log != null) {
+            log.registrarErrorRed(method, path, "NETWORK_ERROR", durationMs, cause);
+            apiException.marcarRegistrada();
+        }
+        return apiException;
+    }
+
+    /** Causa de un fallo de red sin texto del original ni traza: solo el tipo de fallo. */
+    private static final class FalloDeRed extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        /** Crea la causa con el nombre simple de la excepción original. */
+        FalloDeRed(String tipo) {
+            super(tipo);
+            setStackTrace(new StackTraceElement[0]);
+        }
+    }
+
+    /** Devuelve el registro explícito o el registro de la aplicación. */
     private RegistroCliente registroActivo() {
         return registro != null ? registro : RegistroCliente.actual();
     }
 
+    /** Convierte en milisegundos el tiempo transcurrido desde el inicio. */
     private static long elapsedMillis(long startNanos) {
         return Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
     }
 
     /** Lee {code, message, request_id} del error para que la interfaz muestre el código del contrato. */
-    private ApiException error(HttpResponse<byte[]> response) {
-        String code = "HTTP_" + response.statusCode();
+    private ApiException error(int status, java.net.http.HttpHeaders headers, byte[] responseBody) {
+        String code = "HTTP_" + status;
         String message = "";
-        String requestId = response.headers().firstValue("request_id")
-                .or(() -> response.headers().firstValue("X-Request-ID"))
+        String requestId = headers.firstValue("request_id")
+                .or(() -> headers.firstValue("X-Request-ID"))
                 .orElse(null);
         try {
-            JsonNode body = Json.mapper().readTree(response.body());
+            JsonNode body = Json.mapper().readTree(responseBody);
             if (body != null && body.isObject()) {
                 code = body.path("code").asText(code);
                 message = body.path("message").asText("");
@@ -487,9 +623,17 @@ public final class ApiClient {
                 }
             }
         } catch (IOException ignored) {
-            message = new String(response.body(), StandardCharsets.UTF_8);
+            message = new String(responseBody, StandardCharsets.UTF_8);
         }
-        return new ApiException(code, message, response.statusCode(), requestId);
+        return new ApiException(code, ocultarDireccion(message), status, requestId);
+    }
+
+    /** Oculta la dirección tanto si la API devuelve el origen como si devuelve solo el host. */
+    private String ocultarDireccion(String text) {
+        URI base = URI.create(config.normalizedBaseUrl());
+        String limpio = text.replace(base.toString(), "[…]").replace(serviceRoot(), "[…]");
+        return base.getHost() == null ? limpio : limpio.replaceAll(
+                "(?i)" + java.util.regex.Pattern.quote(base.getHost()), "[…]");
     }
 
     /** Monta URL, Accept, timeout y el {@code Authorization: Bearer} si hay token. */

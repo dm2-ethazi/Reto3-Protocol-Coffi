@@ -1,6 +1,7 @@
 package com.dm2.anuario.desktop.ui;
 
 import com.dm2.anuario.desktop.api.ApiException;
+import com.dm2.anuario.desktop.api.Json;
 import com.dm2.anuario.desktop.log.RegistroCliente;
 import com.dm2.anuario.desktop.model.Character;
 import com.dm2.anuario.desktop.model.DocumentoXml;
@@ -945,6 +946,14 @@ public final class FichaController extends BaseController implements RoutedScree
         }
     }
 
+    /** Reseña enviada que todavía no ha confirmado el servidor. */
+    private String pendingReview;
+
+    /** Entrega la reseña si la sesión caduca mientras el servidor la está guardando. */
+    String unsavedDraft() {
+        return pendingReview;
+    }
+
     /** La reseña es el único campo escribible de la capa documental: se guarda por la ruta XML. */
     @FXML
     private void editReview() {
@@ -952,11 +961,16 @@ public final class FichaController extends BaseController implements RoutedScree
             return;
         }
         Ui.multilineInput(i18n, window(), i18n.t("resena.header", character.nombre), character.resena)
-                .ifPresent(text -> Async.run(() -> api.updateResena(character.slug, text), updated -> {
-                    character.resena = text;
-                    paintReview();
-                    Ui.info(i18n, window(), i18n.t("resena.savedHeader"), i18n.t("resena.savedBody"));
-                }, error -> Ui.error(i18n, window(), error)));
+                .ifPresent(text -> {
+                    pendingReview = Json.mapper().createObjectNode().put("slug", character.slug)
+                            .put("resena", text).toPrettyString();
+                    Async.run(() -> api.updateResena(character.slug, text), updated -> {
+                        pendingReview = null;
+                        character.resena = text;
+                        paintReview();
+                        Ui.info(i18n, window(), i18n.t("resena.savedHeader"), i18n.t("resena.savedBody"));
+                    }, error -> Ui.error(i18n, window(), error));
+                });
     }
 
     /** Abre directamente la vista previa de la ficha cargada. */

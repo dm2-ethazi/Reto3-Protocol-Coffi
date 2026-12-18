@@ -59,6 +59,7 @@ public final class ShortcutsOverlay {
             // Shell y portada
             new Tip("#settingsButton", new String[]{"Ctrl", "2"}),
             new Tip("#layersButton", new String[]{"Ctrl", "3"}),
+            new Tip("#backupsButton", new String[]{"Ctrl", "4"}),
             new Tip("#helpButton", new String[]{"F1"}),
             new Tip("#loginButton", new String[]{"Enter"}),
             new Tip("#userField", new String[]{"Enter"}),

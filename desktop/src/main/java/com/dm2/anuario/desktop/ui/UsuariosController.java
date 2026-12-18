@@ -33,7 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** Gestión de usuarios (solo rol admin): alta, contraseña, rol, estado, token y borrado. */
+/** Gestión de usuarios (solo rol admin): alta, contraseña, rol, estado, cierre de sesiones y borrado. */
 public final class UsuariosController extends BaseController implements RoutedScreen, Refreshable {
 
     @FXML private Button backButton;
@@ -44,14 +44,14 @@ public final class UsuariosController extends BaseController implements RoutedSc
     @FXML private Button passwordButton;
     @FXML private Button roleButton;
     @FXML private Button stateButton;
-    @FXML private Button tokenButton;
+    @FXML private Button sessionsButton;
     @FXML private Button deleteButton;
     @FXML private Button refreshButton;
     @FXML private Label statusLabel;
     @FXML private Label protectedLabel;
 
-    @FXML
     /** Pinta textos, iconos y la fábrica de filas. */
+    @FXML
     private void initialize() {
         Ui.icon(backButton, "back");
         Ui.tooltip(backButton, i18n, "tip.backAnuario");
@@ -61,10 +61,10 @@ public final class UsuariosController extends BaseController implements RoutedSc
         passwordButton.setText(i18n.t("usuarios.password"));
         roleButton.setText(i18n.t("usuarios.role"));
         stateButton.setText(i18n.t("usuarios.state"));
-        tokenButton.setText(i18n.t("usuarios.token"));
+        sessionsButton.setText(i18n.t("usuarios.sessions"));
         deleteButton.setText(i18n.t("action.delete"));
         Ui.icon(newButton, "add");
-        Ui.icon(tokenButton, "key");
+        Ui.icon(sessionsButton, "logout");
         Ui.icon(deleteButton, "delete");
         applyCellFactory();
         titleLabel.setLabelFor(usersList);
@@ -87,7 +87,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
         protectedLabel.setVisible(protegida);
         protectedLabel.setManaged(protegida);
         String ayuda = protegida ? i18n.t("usuarios.protegidoNote") : null;
-        for (Button boton : List.of(passwordButton, roleButton, stateButton, tokenButton,
+        for (Button boton : List.of(passwordButton, roleButton, stateButton, sessionsButton,
                 deleteButton)) {
             boton.setDisable(protegida);
             boton.setAccessibleHelp(ayuda);
@@ -97,16 +97,16 @@ public final class UsuariosController extends BaseController implements RoutedSc
         }
     }
 
-    @FXML
     /** Vuelve al anuario. */
+    @FXML
     private void goBack() {
         if (nav != null) {
             nav.show(Destination.ANUARIO);
         }
     }
 
-    @Override
     /** Al mostrarse la pantalla recarga la lista de cuentas. */
+    @Override
     public void onShown(Route route) {
         refresh();
     }
@@ -114,6 +114,7 @@ public final class UsuariosController extends BaseController implements RoutedSc
     /** Cada fila se muestra como «usuario · rol · estado», con candado y «Protegido» si lo es. */
     private void applyCellFactory() {
         usersList.setCellFactory(list -> new ListCell<>() {
+            /** Actualiza la fila de la cuenta y sus atributos accesibles. */
             @Override
             protected void updateItem(Usuario item, boolean empty) {
                 super.updateItem(item, empty);
@@ -136,9 +137,9 @@ public final class UsuariosController extends BaseController implements RoutedSc
         });
     }
 
+    /** Recarga las cuentas desde GET /auth/users; también con F5. */
     @FXML
     @Override
-    /** Recarga las cuentas desde GET /auth/users; también con F5. */
     public void refresh() {
         statusLabel.setGraphic(null);
         status(i18n.t("usuarios.loading"));
@@ -195,8 +196,8 @@ public final class UsuariosController extends BaseController implements RoutedSc
         return usuario;
     }
 
-    @FXML
     /** Alta de un usuario con contraseña y rol; también con Ctrl+N. */
+    @FXML
     void nuevo() {
         Optional<Formulario> datos = pedirFormulario();
         if (datos.isEmpty()) {
@@ -212,14 +213,13 @@ public final class UsuariosController extends BaseController implements RoutedSc
                 creado -> {
                     refresh();
                     Ui.info(i18n, ventana(), i18n.t("usuarios.created"),
-                            i18n.t("usuarios.createdBody", formulario.usuario(),
-                                    creado.path("token").asText("")));
+                            i18n.t("usuarios.createdBody", formulario.usuario()));
                 },
                 this::fallo);
     }
 
-    @FXML
     /** Cambia la contraseña de la cuenta seleccionada. */
+    @FXML
     private void cambiarPassword() {
         Usuario usuario = seleccionadoEditable();
         if (usuario == null) {
@@ -243,8 +243,8 @@ public final class UsuariosController extends BaseController implements RoutedSc
                 this::fallo);
     }
 
-    @FXML
     /** Cambia el rol entre admin y básico. */
+    @FXML
     private void cambiarRol() {
         Usuario usuario = seleccionadoEditable();
         if (usuario == null) {
@@ -274,8 +274,8 @@ public final class UsuariosController extends BaseController implements RoutedSc
                 this::fallo);
     }
 
-    @FXML
     /** Activa o desactiva la cuenta seleccionada. */
+    @FXML
     private void cambiarEstado() {
         Usuario usuario = seleccionadoEditable();
         if (usuario == null) {
@@ -297,27 +297,29 @@ public final class UsuariosController extends BaseController implements RoutedSc
                 this::fallo);
     }
 
+    /** Cierra todas las sesiones de la cuenta seleccionada tras confirmar; tendrá que volver a entrar. */
     @FXML
-    /** Rota el token fijo y muestra el nuevo para entregarlo. */
-    private void rotarToken() {
+    private void cerrarSesiones() {
         Usuario usuario = seleccionadoEditable();
         if (usuario == null) {
             return;
         }
-        if (!Ui.confirm(i18n, ventana(), i18n.t("usuarios.tokenConfirmHeader"),
-                i18n.t("usuarios.tokenConfirmBody", usuario.nombre()))) {
+        if (!Ui.confirm(i18n, ventana(), i18n.t("usuarios.sessionsConfirmHeader"),
+                i18n.t("usuarios.sessionsConfirmBody", usuario.nombre()))) {
             return;
         }
         Async.run(
-                () -> api.rotarToken(usuario.nombre()),
-                resultado -> Ui.info(i18n, ventana(), i18n.t("usuarios.tokenRotated"),
-                        i18n.t("usuarios.tokenBody", usuario.nombre(),
-                                resultado.path("token").asText(""))),
+                () -> {
+                    api.cerrarSesiones(usuario.nombre());
+                    return null;
+                },
+                resultado -> Ui.info(i18n, ventana(), i18n.t("usuarios.sessionsClosedHeader"),
+                        i18n.t("usuarios.sessionsClosed", usuario.nombre())),
                 this::fallo);
     }
 
-    @FXML
     /** Borra la cuenta seleccionada tras confirmar. */
+    @FXML
     private void borrar() {
         Usuario usuario = seleccionadoEditable();
         if (usuario == null) {

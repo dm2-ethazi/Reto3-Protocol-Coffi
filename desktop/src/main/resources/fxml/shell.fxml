@@ -26,6 +26,8 @@
                     mnemonicParsing="false"/>
             <Button fx:id="layersButton" onAction="#openCapas"
                     styleClass="home-settings" mnemonicParsing="false"/>
+            <Button fx:id="backupsButton" onAction="#openCopias"
+                    styleClass="home-settings" mnemonicParsing="false" visible="false" managed="false"/>
             <Button fx:id="usersButton" text="%home.users" onAction="#openUsuarios"
                     styleClass="home-settings" mnemonicParsing="false"/>
             <Button fx:id="settingsButton" text="%home.settings" onAction="#openAjustes"
