@@ -265,11 +265,20 @@ public final class FichaController extends BaseController implements RoutedScree
         paintMarks();
     }
 
+    /**
+     * Un personaje creado a mano no tiene origen que restaurar: no se marcan los campos como
+     * editados. Solo se ofrecen los distintivos si la ficha viene de una importación.
+     */
+    private boolean hasSource() {
+        return (character.importId != null && !character.importId.isBlank())
+                || (character.potterdbId != null && !character.potterdbId.isBlank());
+    }
+
     /** Distintivos de nombre y casa en la cabecera, y el botón «Restaurar todo». */
     private void paintMarks() {
         headerMarks.getChildren().clear();
         for (String field : List.of("nombre", "casa")) {
-            if (character.editado(field)) {
+            if (hasSource() && character.editado(field)) {
                 Label name = new Label(i18n.t(RESTORABLE.get(field)));
                 name.getStyleClass().add("ficha-cell-label");
                 HBox mark = editedBar(field);
@@ -286,6 +295,9 @@ public final class FichaController extends BaseController implements RoutedScree
 
     /** Campos restaurables que la ficha tiene marcados como editados. */
     private List<String> editedFields() {
+        if (!hasSource()) {
+            return List.of();
+        }
         return RESTORABLE.keySet().stream().filter(character::editado).toList();
     }
 
@@ -410,7 +422,7 @@ public final class FichaController extends BaseController implements RoutedScree
      * haya editado: entonces hace falta para poder restaurarlo.
      */
     private int row(int index, String field, String labelKey, String value) {
-        boolean edited = field != null && character.editado(field);
+        boolean edited = field != null && hasSource() && character.editado(field);
         if (value == null || value.isBlank()) {
             if (!edited) {
                 return index;

@@ -80,7 +80,7 @@ public final class App extends Application {
         api = new ApiClient(config);
         // Alt sola muestra los atajos en cualquier ventana, también en las que se abran después.
         ShortcutsOverlay.install(i18n);
-        Theme.configure(config.textScale(), config.reduceMotion());
+        Theme.configure(config.reduceMotion());
 
         scene = new Scene(new StackPane(), 1280, 820);
         Theme.apply(scene, config.theme());

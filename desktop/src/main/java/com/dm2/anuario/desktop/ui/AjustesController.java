@@ -7,7 +7,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleButton;
@@ -17,8 +16,6 @@ import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.io.IOException;
-import java.text.NumberFormat;
-import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -50,23 +47,13 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML private Label previewRole3;
     @FXML private ComboBox<String> languageBox;
     @FXML private TextField urlField;
-    @FXML private Label apiTokenLabel;
-    @FXML private PasswordField apiTokenField;
     @FXML private ToggleButton lightButton;
     @FXML private ToggleButton darkButton;
     @FXML private ToggleGroup themeGroup;
-    @FXML private Label scaleLabel;
-    @FXML private ToggleGroup scaleGroup;
-    @FXML private ToggleButton scale100;
-    @FXML private ToggleButton scale115;
-    @FXML private ToggleButton scale130;
     @FXML private javafx.scene.control.CheckBox motionBox;
     @FXML private Button logoutButton;
     @FXML private Button backButton;
     @FXML private javafx.scene.layout.HBox footerBar;
-
-    /** Token con el que se rellenó el campo: solo se guarda si el usuario lo cambia. */
-    private String shownToken = "";
 
     /** Evita aplicar un cambio mientras el propio formulario se está rellenando. */
     private boolean filling;
@@ -98,16 +85,8 @@ public final class AjustesController extends BaseController implements RoutedScr
                 storeServer();
             }
         });
-        shownToken = config.token();
-        apiTokenField.setText(shownToken);
-        apiTokenField.focusedProperty().addListener((observable, old, focused) -> {
-            if (!focused) {
-                storeServer();
-            }
-        });
         fillLanguages();
         fillTheme();
-        fillScale();
         motionBox.setSelected(config.reduceMotion());
         applyTexts();
         A11y.combo(languageBox, i18n.t("ajustes.language"));
@@ -145,28 +124,6 @@ public final class AjustesController extends BaseController implements RoutedScr
         }
     }
 
-    /** Marca el botón del tamaño de letra activo. */
-    private void fillScale() {
-        ToggleButton selected = config.textScale() == 130 ? scale130
-                : config.textScale() == 115 ? scale115 : scale100;
-        selected.setSelected(true);
-    }
-
-    @FXML
-    /** Cambia el tamaño de letra en el acto. */
-    private void scaleChanged() {
-        if (filling) {
-            return;
-        }
-        Toggle selected = scaleGroup.getSelectedToggle();
-        if (selected == null) {
-            fillScale();
-            return;
-        }
-        config.textScale(Integer.parseInt(selected.getUserData().toString()));
-        applyAccessibility();
-    }
-
     @FXML
     /** Activa o quita el movimiento reducido. */
     private void motionChanged() {
@@ -174,10 +131,10 @@ public final class AjustesController extends BaseController implements RoutedScr
         applyAccessibility();
     }
 
-    /** Guarda el tamaño y el movimiento y vuelve a aplicar las hojas de estilo. */
+    /** Guarda el movimiento reducido y vuelve a aplicar las hojas de estilo. */
     private void applyAccessibility() {
         saveQuietly();
-        Theme.configure(config.textScale(), config.reduceMotion());
+        Theme.configure(config.reduceMotion());
         if (nav != null) {
             nav.themeChanged();
             return;
@@ -290,13 +247,13 @@ public final class AjustesController extends BaseController implements RoutedScr
         }
     }
 
-    /** Guarda la dirección y el token antes de que la X cierre la ventana pequeña. */
+    /** Guarda la dirección antes de que la X cierre la ventana pequeña. */
     public void saveServerOnClose() {
         storeServer();
     }
 
     /**
-     * Guarda la dirección y el token si han cambiado. Se llama al salir del campo y al cerrar la pantalla; si
+     * Guarda la dirección si ha cambiado. Se llama al salir del campo y al cerrar la pantalla; si
      * la escritura falla, se avisa sin cortar el resto.
      */
     private void storeServer() {
@@ -304,18 +261,8 @@ public final class AjustesController extends BaseController implements RoutedScr
             return;
         }
         String url = urlField.getText() == null ? "" : urlField.getText();
-        boolean changed = !Objects.equals(url.trim(), config.baseUrl());
-        if (changed) {
+        if (!Objects.equals(url.trim(), config.baseUrl())) {
             config.baseUrl(url);
-        }
-        // Un campo vacío no borra la sesión: para eso está «Cerrar sesión».
-        String token = apiTokenField.getText() == null ? "" : apiTokenField.getText().trim();
-        if (!token.isEmpty() && !token.equals(shownToken)) {
-            shownToken = token;
-            config.token(token);
-            changed = true;
-        }
-        if (changed) {
             saveQuietly();
         }
     }
@@ -346,9 +293,6 @@ public final class AjustesController extends BaseController implements RoutedScr
                 + ("admin".equalsIgnoreCase(config.rol()) ? i18n.t("usuarios.rolAdmin")
                         : i18n.t("usuarios.rolBasico")));
         urlField.setPromptText(i18n.t("ajustes.urlPrompt"));
-        apiTokenLabel.setText(i18n.t("ajustes.token"));
-        apiTokenField.setPromptText(i18n.t("ajustes.tokenPrompt"));
-        apiTokenField.setAccessibleText(i18n.t("ajustes.token"));
         previewTitle.setText(i18n.t("ajustes.preview"));
         previewHint.setText(i18n.t("ajustes.previewHint"));
         previewColName.setText(i18n.t("anuario.col.name"));
@@ -362,17 +306,11 @@ public final class AjustesController extends BaseController implements RoutedScr
         previewRole2.setText(i18n.role("alumnado"));
         previewRole3.setText(i18n.role("alumnado"));
 
-        scaleLabel.setText(i18n.t("ajustes.textScale"));
         motionBox.setText(i18n.t("ajustes.reduceMotion"));
         motionBox.setAccessibleText(motionBox.getText());
         motionBox.setAccessibleHelp(i18n.t("ajustes.reduceMotionHelp"));
         lightButton.setAccessibleText(i18n.t("ajustes.theme") + ": " + i18n.t("theme.light"));
         darkButton.setAccessibleText(i18n.t("ajustes.theme") + ": " + i18n.t("theme.dark"));
-        NumberFormat percent = NumberFormat.getPercentInstance(Locale.forLanguageTag(i18n.language()));
-        for (ToggleButton button : java.util.List.of(scale100, scale115, scale130)) {
-            button.setText(percent.format(Integer.parseInt(button.getUserData().toString()) / 100.0));
-            button.setAccessibleText(i18n.t("ajustes.textScale") + ": " + button.getText());
-        }
         Ui.tooltip(logoutButton, i18n, "tip.logout");
         Ui.tooltip(backButton, i18n, "tip.backAnuario");
         fillLanguages();
@@ -395,7 +333,7 @@ public final class AjustesController extends BaseController implements RoutedScr
         };
     }
 
-    /** Guarda idioma, tema, dirección y token en el perfil; si falla, avisa sin cortar el cambio. */
+    /** Guarda idioma, tema y dirección en el perfil; si falla, avisa sin cortar el cambio. */
     private void saveQuietly() {
         try {
             config.save();
