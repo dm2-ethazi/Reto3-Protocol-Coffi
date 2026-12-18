@@ -7,11 +7,18 @@ evidencias que describe.
 
 | Documento | Qué contiene |
 | --- | --- |
-| [README principal](../README.md) | Equipo, ramas, acceso público, tokens, búsqueda y roles, estado del proyecto |
-| [Manual de instalación](instalacion.md) | Requisitos, descarga del JAR y configuración local del cliente de escritorio |
-| [Manual de uso](uso.md) | Recorrido por las pantallas del cliente de escritorio con capturas |
-| [Arquitectura JavaFX](javafx-codigo.md) | Paquetes, arranque, informes, Capas, registro, i18n y accesibilidad |
-| [Integración continua](ci.md) | Workflows de GitHub Actions y hooks locales de Git |
+| [README principal](../README.md) | Equipo, ramas, acceso, búsqueda y roles |
+| [Manual de instalación](instalacion.md) | Servidor, primera importación, aplicaciones, copias y problemas |
+| [Manual de uso](uso.md) | Qué se hace en el escritorio, Android y el juego |
+| [Flujo y persistencia](persistencia.md) | Por dónde pasa un personaje y qué guarda cada capa |
+| [Decisiones técnicas](decisiones.md) | Qué elegimos, qué descartamos y cambios respecto al contrato |
+| [Diagramas UML](uml/README.md) | Despliegue, componentes, clases, casos de uso y secuencias |
+| [API](api/README.md) | OpenAPI y colección de peticiones |
+| [Proceso](proceso.md) | Análisis del trabajo en Git y mejoras |
+| [Defensa](defensa.md) | Guion y preguntas previsibles |
+| [Decálogo](decalogo.md) | Los diez principios aplicados al proyecto |
+| [Arquitectura JavaFX](javafx-codigo.md) | Paquetes, informes, Capas, idiomas y accesibilidad |
+| [Integración continua](ci.md) | Workflows y hooks |
 
 ## Documentación por componente
 
@@ -48,10 +55,7 @@ con `cd backend && uv run pytest` y las de SQL con `bash sql/tests/test_schema.s
 
 | Tema | Estado |
 | --- | --- |
-| Restaurar un snapshot ANR1 | Extrae los ficheros en `data/restored/<id>`, pero la carga de los CSV en una base limpia y la comparación de `row_hash` siguen sin implementar |
-| Unity en CI | No se compila en GitHub Actions por la licencia; las pruebas EditMode se ejecutan y adjuntan a mano |
-| Cliente de escritorio | El idioma de interfaz es más amplio que el del contrato (doce idiomas); las claves nuevas deben añadirse en todos los `messages_*.properties` |
-| Lector de pantalla | Pasada hecha con UI Automation; no hay grabación de audio del Narrador y los controles nativos de JavaFX se anuncian en inglés |
-| `openapi/` | La carpeta solo tiene `.gitkeep`; el esquema se sirve en `/openapi.json` pero no hay copia versionada |
-| Android y Unity | No tienen todavía carpeta de evidencias en `docs/evidencias/` |
-| `.env.example` | Conserva comentarios antiguos que mencionan las capas «que se configurarán en #2, #12 y #14» |
+| Token del juego | Va cifrado, pero alguien con conocimientos podría extraerlo. Solo permite leer y se anula en el servidor |
+| Unity en CI | No se compila en GitHub Actions por la licencia. Las pruebas EditMode se ejecutan a mano |
+| Lector de pantalla del escritorio | Revisado con UI Automation. Algunos controles propios de JavaFX se anuncian en inglés |
+| Copias | Al cargar una copia se comparan todas las filas, pero no se recalcula la huella de los valores originales que una edición sustituyó |

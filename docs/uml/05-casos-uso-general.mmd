@@ -1,0 +1,33 @@
+flowchart LR
+  J["👤 Jugador/a de Unity"]
+  AN["👤 Persona usuaria<br/>de Android"]
+  E["👤 Persona usuaria<br/>del escritorio"]
+  subgraph S["Anuario Digital de Hogwarts"]
+    C6(["CU-06 Recorrer la sala"])
+    C7(["CU-07 Subir autorretrato"])
+    C8(["CU-08 Grabar y subir vídeo"])
+    C9(["CU-09 Registrar lugar muggle"])
+    C1(["CU-01 Consultar el anuario"])
+    C2(["CU-02 Gestionar personajes"])
+    C5(["CU-05 Generar informe PDF"])
+    C3(["CU-03 Consultar y editar capas"])
+    C10(["CU-10 Importar desde PotterDB"])
+    C13(["CU-13 Crear y descargar copia binaria"])
+    C14(["CU-14 Gestionar cuentas"])
+  end
+  AD["👤 Administración<br/>(también usa el escritorio)"]
+  P["⚙️ PotterDB"]
+  J --- C6
+  J --- C1
+  AN --- C7
+  AN --- C8
+  AN --- C9
+  AN --- C1
+  E --- C1
+  E --- C2
+  E --- C5
+  C3 --- AD
+  C10 --- AD
+  C13 --- AD
+  C14 --- AD
+  C10 --- P

@@ -1,0 +1,31 @@
+sequenceDiagram
+  autonumber
+  actor A as Administración
+  participant D as Escritorio
+  participant API as API
+  participant S as ServicioAnr1
+  participant F as data/anr1
+  participant B as PostgreSQL y BaseX
+  A->>D: crear copia
+  D->>API: POST /snapshots {modo: export}
+  API-->>D: 202 snapshot_id
+  API->>S: exportar en segundo plano
+  S->>F: temporal con CSV, XML y medios
+  S->>F: manifiesto, índice y CRC32
+  S->>F: renombra a {id}.anr
+  loop hasta terminar
+    D->>API: GET /snapshots/{id}
+    API-->>D: en_curso u ok
+  end
+  A->>D: descargar
+  D->>API: GET /snapshots/{id}/file
+  API-->>D: bytes del .anr
+  Note over A,B: Recuperación en una base vacía
+  A->>S: cargar_snapshot {id} --aplicar
+  S->>S: comprueba CRC32 y sha256 de todo
+  alt algo no cuadra
+    S-->>A: BINARY_CORRUPTED, sin cambios
+  else correcto
+    S->>B: carga en una transacción y compara row_hash
+    S-->>A: resumen
+  end

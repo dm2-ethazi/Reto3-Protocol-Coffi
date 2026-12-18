@@ -1,0 +1,79 @@
+classDiagram
+  direction LR
+  class ServicioImportacion {
+    +descargar(import_id)
+    +consolidar(lote, import_id, repo)
+    +cargar_narrativa(lote, repo)
+  }
+  class ImportadorPotterDb {
+    +paginas(import_id)
+    +imagen(url)
+  }
+  class EvidenciaCruda {
+    +guardar()
+    +confirmar()
+  }
+  class Normalizador {
+    +ficha(recurso)
+  }
+  class ServicioCsv {
+    +exportar()
+    +importar()
+  }
+  class ServicioXml {
+    +crear()
+    +editar()
+    +consultar()
+    +mover()
+  }
+  class ServicioMedios {
+    +guardar_retrato()
+    +guardar_video()
+    +recibir_trozo()
+  }
+  class ServicioAnr1 {
+    +exportar()
+    +verificar()
+    +restaurar()
+  }
+  class FuenteSnapshot {
+    <<interface>>
+    +entradas()
+  }
+  class FuentePostgres
+  class FuenteBaseX
+  class FuenteMedios
+  class ServicioPersistencia {
+    +verificar()
+    +reconciliar()
+    +reconstruir()
+  }
+  class TraceService {
+    +trace(slug)
+  }
+  class LayerProbe {
+    <<interface>>
+    +consultar(slug)
+  }
+  class RepositorioPostgres
+  class RepositorioBaseX
+  class EscritorAnr1
+  class LectorAnr1
+  ServicioImportacion --> ImportadorPotterDb
+  ServicioImportacion --> Normalizador
+  ServicioImportacion --> ServicioXml
+  ServicioImportacion --> ServicioMedios
+  ImportadorPotterDb --> EvidenciaCruda
+  ServicioImportacion ..> RepositorioPostgres
+  ServicioCsv --> RepositorioPostgres
+  ServicioXml --> RepositorioBaseX
+  ServicioMedios --> RepositorioPostgres
+  ServicioAnr1 o-- FuenteSnapshot
+  FuenteSnapshot <|.. FuentePostgres
+  FuenteSnapshot <|.. FuenteBaseX
+  FuenteSnapshot <|.. FuenteMedios
+  ServicioAnr1 ..> EscritorAnr1
+  ServicioAnr1 ..> LectorAnr1
+  ServicioPersistencia --> ServicioAnr1
+  ServicioPersistencia --> ServicioXml
+  TraceService o-- LayerProbe
