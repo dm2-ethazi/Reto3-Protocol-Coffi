@@ -103,11 +103,6 @@
     <string name="camera_front_tag">Фронтальная камера · 1:1</string>
     <string name="camera_back_tag">Основная камера · 1:1</string>
     <string name="upload_portrait_btn">Отправить портрет</string>
-    <string name="portrait_rules">JPEG или PNG · макс. 8 МБ · минимум 512 px · квадратная кадрировка 1:1</string>
-    <string name="spec_format_image">JPEG / PNG</string>
-    <string name="spec_min_px">≥ 512 px</string>
-    <string name="spec_max_8mb">≤ 8 MB</string>
-    <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">Кадрировка 1:1</string>
     <string name="crop_gesture_hint">Сведите два пальца для масштабирования и перетащите, чтобы выбрать кадр</string>
     <string name="crop_zoom_in_cd">Увеличить изображение</string>
@@ -131,10 +126,6 @@
     <string name="camera_error_generic">Не удалось запустить камеру. Проверьте разрешения или выберите фото из галереи.</string>
 
     <!-- Видео -->
-    <string name="video_rules">Видео MP4 · максимум 60 с · до 200 МБ</string>
-    <string name="spec_format_video">MP4</string>
-    <string name="spec_max_60s">≤ 60 с</string>
-    <string name="spec_max_200mb">≤ 200 MB</string>
     <string name="video_tab_record">Запись</string>
     <string name="video_tab_gallery">Галерея</string>
     <string name="pick_video_btn">Выбрать видео</string>
