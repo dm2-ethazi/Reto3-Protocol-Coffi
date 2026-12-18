@@ -94,11 +94,6 @@
     <string name="camera_front_tag">Fotocamera anteriore · 1:1</string>
     <string name="camera_back_tag">Fotocamera posteriore · 1:1</string>
     <string name="upload_portrait_btn">Invia ritratto</string>
-    <string name="portrait_rules">JPEG o PNG · max 8 MB · minimo 512 px · ritaglio quadrato 1:1</string>
-    <string name="spec_format_image">JPEG / PNG</string>
-    <string name="spec_min_px">≥ 512 px</string>
-    <string name="spec_max_8mb">≤ 8 MB</string>
-    <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">Inquadratura 1:1</string>
     <string name="crop_gesture_hint">Pizzica per zoomare e trascina per inquadrare</string>
     <string name="crop_zoom_in_cd">Ingrandisci immagine</string>
@@ -121,10 +116,6 @@
     <string name="portrait_unsupported">Formato non supportato. Usa un\'immagine JPEG o PNG.</string>
     <string name="camera_error_generic">Impossibile avviare la fotocamera. Controlla le autorizzazioni o scegli un\'immagine dalla galleria.</string>
 
-    <string name="video_rules">Video MP4 · massimo 60 s · fino a 200 MB</string>
-    <string name="spec_format_video">MP4</string>
-    <string name="spec_max_60s">≤ 60 s</string>
-    <string name="spec_max_200mb">≤ 200 MB</string>
     <string name="video_tab_record">Registra</string>
     <string name="video_tab_gallery">Galleria</string>
     <string name="pick_video_btn">Scegli video</string>
@@ -253,4 +244,23 @@
     <string name="patronus_swan">Cigno</string>
     <string name="patronus_lynx">Lince</string>
     <string name="patronus_boar">Cinghiale</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Acquisizione per</string>
+    <string name="loading_profile">Caricamento della scheda…</string>
+    <string name="loading_portrait">Caricamento del ritratto…</string>
+    <string name="loading_video">Caricamento del video…</string>
+    <string name="loading_characters">Ricerca dei personaggi…</string>
+    <string name="opening_camera">Apertura della fotocamera…</string>
+    <string name="preparing_photo">Preparazione della foto…</string>
+    <string name="preparing_video">Verifica del video…</string>
+    <string name="saving_location">Salvataggio della posizione…</string>
+    <string name="finding_place">Ricerca del nome del luogo…</string>
+    <string name="uploading_portrait">Invio del ritratto…</string>
+    <string name="finishing_upload">Completamento…</string>
+    <string name="video_fullscreen">Vedi a schermo intero</string>
+    <string name="video_exit_fullscreen">Esci da schermo intero</string>
+    <string name="video_position_cd">Posizione del video</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">Aggiornamento dell’annuario…</string>
+    <string name="loading_more_characters">Caricamento di altri personaggi…</string>
 </resources>

@@ -99,11 +99,6 @@
     <string name="camera_front_tag">Câmera frontal · 1:1</string>
     <string name="camera_back_tag">Câmera traseira · 1:1</string>
     <string name="upload_portrait_btn">Enviar retrato</string>
-    <string name="portrait_rules">JPEG ou PNG · máx. 8 MB · mínimo 512 px · enquadramento quadrado 1:1</string>
-    <string name="spec_format_image">JPEG / PNG</string>
-    <string name="spec_min_px">≥ 512 px</string>
-    <string name="spec_max_8mb">≤ 8 MB</string>
-    <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">Enquadramento 1:1</string>
     <string name="crop_gesture_hint">Use dois dedos para ampliar e arraste para enquadrar</string>
     <string name="crop_zoom_in_cd">Ampliar imagem</string>
@@ -127,10 +122,6 @@
     <string name="camera_error_generic">Não foi possível iniciar a câmera. Verifique as permissões ou escolha uma foto da galeria.</string>
 
     <!-- Vídeo -->
-    <string name="video_rules">Vídeo MP4 · máximo 60 s · até 200 MB</string>
-    <string name="spec_format_video">MP4</string>
-    <string name="spec_max_60s">≤ 60 s</string>
-    <string name="spec_max_200mb">≤ 200 MB</string>
     <string name="video_tab_record">Gravar</string>
     <string name="video_tab_gallery">Galeria</string>
     <string name="pick_video_btn">Escolher vídeo</string>
@@ -263,4 +254,23 @@
     <string name="patronus_swan">Cisne</string>
     <string name="patronus_lynx">Lince</string>
     <string name="patronus_boar">Javali</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Captura para</string>
+    <string name="loading_profile">A carregar a ficha…</string>
+    <string name="loading_portrait">A carregar o retrato…</string>
+    <string name="loading_video">A carregar o vídeo…</string>
+    <string name="loading_characters">A procurar personagens…</string>
+    <string name="opening_camera">A abrir a câmara…</string>
+    <string name="preparing_photo">A preparar a foto…</string>
+    <string name="preparing_video">A verificar o vídeo…</string>
+    <string name="saving_location">A guardar a localização…</string>
+    <string name="finding_place">A procurar o nome do lugar…</string>
+    <string name="uploading_portrait">A enviar o retrato…</string>
+    <string name="finishing_upload">A terminar de guardar…</string>
+    <string name="video_fullscreen">Ver em ecrã inteiro</string>
+    <string name="video_exit_fullscreen">Sair do ecrã inteiro</string>
+    <string name="video_position_cd">Posição do vídeo</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">Atualizando o anuário…</string>
+    <string name="loading_more_characters">Carregando mais personagens…</string>
 </resources>

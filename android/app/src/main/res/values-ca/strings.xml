@@ -94,11 +94,6 @@
     <string name="camera_front_tag">Càmera frontal · 1:1</string>
     <string name="camera_back_tag">Càmera posterior · 1:1</string>
     <string name="upload_portrait_btn">Enviar el retrat</string>
-    <string name="portrait_rules">JPEG o PNG · màx. 8 MB · mínim 512 px · enquadrament quadrat 1:1</string>
-    <string name="spec_format_image">JPEG / PNG</string>
-    <string name="spec_min_px">≥ 512 px</string>
-    <string name="spec_max_8mb">≤ 8 MB</string>
-    <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">Enquadrament 1:1</string>
     <string name="crop_gesture_hint">Pessiga per fer zoom i arrossega per enquadrar</string>
     <string name="crop_zoom_in_cd">Apropar la imatge</string>
@@ -121,10 +116,6 @@
     <string name="portrait_unsupported">Format no admès. Fes servir una imatge JPEG o PNG.</string>
     <string name="camera_error_generic">No s\'ha pogut iniciar la càmera. Revisa els permisos o tria una imatge de la galeria.</string>
 
-    <string name="video_rules">Vídeo MP4 · màxim 60 s · fins a 200 MB</string>
-    <string name="spec_format_video">MP4</string>
-    <string name="spec_max_60s">≤ 60 s</string>
-    <string name="spec_max_200mb">≤ 200 MB</string>
     <string name="video_tab_record">Gravar</string>
     <string name="video_tab_gallery">Galeria</string>
     <string name="pick_video_btn">Triar vídeo</string>
@@ -253,4 +244,23 @@
     <string name="patronus_swan">Cigne</string>
     <string name="patronus_lynx">Linx</string>
     <string name="patronus_boar">Senglar</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Captura per a</string>
+    <string name="loading_profile">Carregant la fitxa…</string>
+    <string name="loading_portrait">Carregant el retrat…</string>
+    <string name="loading_video">Carregant el vídeo…</string>
+    <string name="loading_characters">Cercant personatges…</string>
+    <string name="opening_camera">Obrint la càmera…</string>
+    <string name="preparing_photo">Preparant la foto…</string>
+    <string name="preparing_video">Comprovant el vídeo…</string>
+    <string name="saving_location">Desant la ubicació…</string>
+    <string name="finding_place">Cercant el nom del lloc…</string>
+    <string name="uploading_portrait">Pujant el retrat…</string>
+    <string name="finishing_upload">Acabant de desar…</string>
+    <string name="video_fullscreen">Veure a pantalla completa</string>
+    <string name="video_exit_fullscreen">Surt de la pantalla completa</string>
+    <string name="video_position_cd">Posició del vídeo</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">S’està actualitzant l’anuari…</string>
+    <string name="loading_more_characters">S’estan carregant més personatges…</string>
 </resources>

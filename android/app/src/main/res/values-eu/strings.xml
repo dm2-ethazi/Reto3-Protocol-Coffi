@@ -94,11 +94,6 @@
     <string name="camera_front_tag">Aurreko kamera · 1:1</string>
     <string name="camera_back_tag">Atzeko kamera · 1:1</string>
     <string name="upload_portrait_btn">Bidali erretratua</string>
-    <string name="portrait_rules">JPEG edo PNG · geh. 8 MB · gutx. 512 px · 1:1 karratua</string>
-    <string name="spec_format_image">JPEG / PNG</string>
-    <string name="spec_min_px">≥ 512 px</string>
-    <string name="spec_max_8mb">≤ 8 MB</string>
-    <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">1:1 enkoadrajea</string>
     <string name="crop_gesture_hint">Bi hatzekin zooma egin eta arrastatu enkoadratzeko</string>
     <string name="crop_zoom_in_cd">Hurbildu irudia</string>
@@ -121,10 +116,6 @@
     <string name="portrait_unsupported">Formatua ez da onartzen. Erabili JPEG edo PNG irudi bat.</string>
     <string name="camera_error_generic">Ezin izan da kamera abiarazi. Berrikusi baimenak edo aukeratu irudi bat galeriatik.</string>
 
-    <string name="video_rules">MP4 bideoa · gehienez 60 s · 200 MB arte</string>
-    <string name="spec_format_video">MP4</string>
-    <string name="spec_max_60s">≤ 60 s</string>
-    <string name="spec_max_200mb">≤ 200 MB</string>
     <string name="video_tab_record">Grabatu</string>
     <string name="video_tab_gallery">Galeria</string>
     <string name="pick_video_btn">Aukeratu bideoa</string>
@@ -253,4 +244,23 @@
     <string name="patronus_swan">Zisnea</string>
     <string name="patronus_lynx">Katamotza</string>
     <string name="patronus_boar">Basurdea</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Pertsonaia</string>
+    <string name="loading_profile">Fitxa kargatzen…</string>
+    <string name="loading_portrait">Erretratua kargatzen…</string>
+    <string name="loading_video">Bideoa kargatzen…</string>
+    <string name="loading_characters">Pertsonaiak bilatzen…</string>
+    <string name="opening_camera">Kamera irekitzen…</string>
+    <string name="preparing_photo">Argazkia prestatzen…</string>
+    <string name="preparing_video">Bideoa egiaztatzen…</string>
+    <string name="saving_location">Kokapena gordetzen…</string>
+    <string name="finding_place">Lekuaren izena bilatzen…</string>
+    <string name="uploading_portrait">Erretratua igotzen…</string>
+    <string name="finishing_upload">Gordetzen amaitzen…</string>
+    <string name="video_fullscreen">Ikusi pantaila osoan</string>
+    <string name="video_exit_fullscreen">Irten pantaila osotik</string>
+    <string name="video_position_cd">Bideoaren posizioa</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">Urtekaria eguneratzen…</string>
+    <string name="loading_more_characters">Pertsonaia gehiago kargatzen…</string>
 </resources>

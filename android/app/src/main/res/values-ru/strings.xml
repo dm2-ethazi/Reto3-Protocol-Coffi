@@ -103,11 +103,6 @@
     <string name="camera_front_tag">Фронтальная камера · 1:1</string>
     <string name="camera_back_tag">Основная камера · 1:1</string>
     <string name="upload_portrait_btn">Отправить портрет</string>
-    <string name="portrait_rules">JPEG или PNG · макс. 8 МБ · минимум 512 px · квадратная кадрировка 1:1</string>
-    <string name="spec_format_image">JPEG / PNG</string>
-    <string name="spec_min_px">≥ 512 px</string>
-    <string name="spec_max_8mb">≤ 8 MB</string>
-    <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">Кадрировка 1:1</string>
     <string name="crop_gesture_hint">Сведите два пальца для масштабирования и перетащите, чтобы выбрать кадр</string>
     <string name="crop_zoom_in_cd">Увеличить изображение</string>
@@ -131,10 +126,6 @@
     <string name="camera_error_generic">Не удалось запустить камеру. Проверьте разрешения или выберите фото из галереи.</string>
 
     <!-- Видео -->
-    <string name="video_rules">Видео MP4 · максимум 60 с · до 200 МБ</string>
-    <string name="spec_format_video">MP4</string>
-    <string name="spec_max_60s">≤ 60 с</string>
-    <string name="spec_max_200mb">≤ 200 MB</string>
     <string name="video_tab_record">Запись</string>
     <string name="video_tab_gallery">Галерея</string>
     <string name="pick_video_btn">Выбрать видео</string>
@@ -271,4 +262,23 @@
     <string name="patronus_swan">Лебедь</string>
     <string name="patronus_lynx">Рысь</string>
     <string name="patronus_boar">Кабан</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">Съёмка для</string>
+    <string name="loading_profile">Загрузка карточки…</string>
+    <string name="loading_portrait">Загрузка портрета…</string>
+    <string name="loading_video">Загрузка видео…</string>
+    <string name="loading_characters">Поиск персонажей…</string>
+    <string name="opening_camera">Открываем камеру…</string>
+    <string name="preparing_photo">Подготовка фото…</string>
+    <string name="preparing_video">Проверка видео…</string>
+    <string name="saving_location">Сохраняем место…</string>
+    <string name="finding_place">Ищем название места…</string>
+    <string name="uploading_portrait">Отправка портрета…</string>
+    <string name="finishing_upload">Завершаем сохранение…</string>
+    <string name="video_fullscreen">Открыть на весь экран</string>
+    <string name="video_exit_fullscreen">Выйти из полноэкранного режима</string>
+    <string name="video_position_cd">Позиция видео</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">Обновление ежегодника…</string>
+    <string name="loading_more_characters">Загрузка дополнительных персонажей…</string>
 </resources>

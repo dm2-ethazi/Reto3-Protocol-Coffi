@@ -73,6 +73,11 @@ data class AppState(
     val hasMore: Boolean get() = if (houseFilteredLocal) houseScanHasMore
         else page < AnuarioApi.MAX_PAGE_NUMBER && page.toLong() * size < total
 
+    /** Personaje ya descargado con ese slug, esté en la ficha, el anuario o el selector. */
+    fun personaje(slug: String): Personaje? = detail?.takeIf { it.slug == slug }
+        ?: characters.firstOrNull { it.slug == slug }
+        ?: pickerCharacters.firstOrNull { it.slug == slug }
+
     companion object {
         const val PAGE_SIZE = 25
     }

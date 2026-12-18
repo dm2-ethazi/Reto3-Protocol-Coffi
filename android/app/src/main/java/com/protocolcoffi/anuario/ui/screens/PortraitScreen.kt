@@ -1,15 +1,8 @@
 package com.protocolcoffi.anuario.ui.screens
 
-import coil.request.ImageRequest
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.collect
-import java.io.IOException
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.net.Uri
 import android.provider.Settings
 import android.view.ViewOutlineProvider
@@ -25,7 +18,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -33,23 +26,20 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Cameraswitch
@@ -59,9 +49,7 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,14 +72,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -99,41 +84,44 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.media.PortraitProcessor
 import com.protocolcoffi.anuario.ui.AppViewModel
-import com.protocolcoffi.anuario.ui.a11y.accessibleFieldSemantics
-import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
-import com.protocolcoffi.anuario.ui.components.ActionButtonRow
+import com.protocolcoffi.anuario.ui.components.CaptureActionRow
+import com.protocolcoffi.anuario.ui.components.CappedFontScale
+import com.protocolcoffi.anuario.ui.components.CaptureButton
+import com.protocolcoffi.anuario.ui.components.CaptureSubject
 import com.protocolcoffi.anuario.ui.components.CharacterPicker
 import com.protocolcoffi.anuario.ui.components.CropWindowOverlay
 import com.protocolcoffi.anuario.ui.components.Feedback
 import com.protocolcoffi.anuario.ui.components.FeedbackCard
+import com.protocolcoffi.anuario.ui.components.LoadingIndicator
 import com.protocolcoffi.anuario.ui.components.OverlayCircleButton
 import com.protocolcoffi.anuario.ui.components.PermissionPanel
 import com.protocolcoffi.anuario.ui.components.PrimaryButton
 import com.protocolcoffi.anuario.ui.components.SecondaryButton
-import com.protocolcoffi.anuario.ui.components.SectionCard
 import com.protocolcoffi.anuario.ui.components.SegmentOption
 import com.protocolcoffi.anuario.ui.components.SegmentedControl
-import com.protocolcoffi.anuario.ui.components.SpecCheckPill
 import com.protocolcoffi.anuario.ui.components.StudioCropOverlay
+import com.protocolcoffi.anuario.ui.components.ViewerBusy
+import com.protocolcoffi.anuario.ui.components.rememberDeviceRotation
 import com.protocolcoffi.anuario.ui.components.toFeedback
 import com.protocolcoffi.anuario.ui.state.AppState
 import com.protocolcoffi.anuario.ui.state.OpOutcome
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
-import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
 import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -145,23 +133,24 @@ private data class PortraitSource(val file: File, val name: String, val origin: 
 private data class CropTransform(val zoom: Float, val panX: Float, val panY: Float)
 
 /**
- * Estudio de autorretrato muggle 1:1 con cambio de cámara visible, recorte táctil directo
- * (pellizcar para zoom y arrastrar con los dedos sobre el encuadre exacto 1:1) y validación.
+ * Estudio de autorretrato 1:1 sin desplazamiento: visor grande con el disparador pegado abajo a la
+ * derecha, vista previa con recorte táctil (pellizco, arrastre, doble toque) y botones de envío.
  */
-@OptIn(ExperimentalLayoutApi::class, FlowPreview::class)
+@OptIn(FlowPreview::class)
 @Composable
 fun PortraitScreen(
     state: AppState,
     vm: AppViewModel,
     onOpenDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
-    active: Boolean = true
+    active: Boolean = true,
+    lockedSlug: String? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val characters = state.pickerCharacters.ifEmpty { state.characters }
-    val selectedSlug = state.selectedSlug ?: characters.firstOrNull()?.slug
+    val selectedSlug = lockedSlug ?: state.selectedSlug ?: characters.firstOrNull()?.slug
 
     var source by remember { mutableStateOf("camara") }
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_FRONT) }
@@ -288,12 +277,16 @@ fun PortraitScreen(
                 is PortraitProcessor.RawInputTooLarge -> R.string.portrait_input_too_large
                 else -> R.string.portrait_read_error
             }
-            feedback = Feedback(false, context.getString(message))
+            val text = context.getString(message)
+            clearPhoto()
+            feedback = Feedback(false, text)
             return@LaunchedEffect
         }
         val shortSide = minOf(bounds.first, bounds.second)
         if (shortSide < PortraitProcessor.MIN_SIDE) {
-            feedback = Feedback(false, context.getString(R.string.portrait_too_small, shortSide))
+            val text = context.getString(R.string.portrait_too_small, shortSide)
+            clearPhoto()
+            feedback = Feedback(false, text)
             return@LaunchedEffect
         }
         imageBounds = bounds
@@ -355,8 +348,8 @@ fun PortraitScreen(
         }
     }
 
-    DisposableEffect(cameraGranted, source, lensFacing, lifecycleOwner, active, sourcePhoto) {
-        if (!active || !cameraGranted || source != "camara" || sourcePhoto != null) {
+    DisposableEffect(cameraGranted, source, lensFacing, lifecycleOwner, active, sourcePhoto, uploading) {
+        if (!active || !cameraGranted || source != "camara" || sourcePhoto != null || uploading) {
             onDispose { }
         } else {
             val future = ProcessCameraProvider.getInstance(context)
@@ -454,31 +447,56 @@ fun PortraitScreen(
         )
     }
 
+    val rotation by rememberDeviceRotation()
+    LaunchedEffect(rotation, imageCapture) { imageCapture?.targetRotation = rotation }
+
     val currentTransform = CropTransform(cropZoom, cropPanX, cropPanY)
     val cropReady = processed != null && processedTransform == currentTransform && !processing && !cropInteracting
     val isAdjusted = cropZoom > 1.02f || abs(cropPanX) > 0.01f || abs(cropPanY) > 0.01f
+    val showingCrop = sourcePhoto != null && imageBounds != null
+    val needsPermission = source == "camara" && !cameraGranted && sourcePhoto == null
+    val capturing = captureFile != null
+    val opening = source == "camara" && cameraGranted && active && sourcePhoto == null &&
+        imageCapture == null && !cameraError && !uploading
+    val loadingPhoto = pendingGallery != null ||
+        (sourcePhoto != null && imageBounds == null && feedback == null)
+    val error = feedback ?: if (cameraError && source == "camara" && sourcePhoto == null) {
+        Feedback(false, stringResource(R.string.camera_error_generic))
+    } else null
 
+    val pickGallery = {
+        galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    val compactPermission = needsPermission && LocalDensity.current.fontScale >= 1.5f
+
+    // Sin desplazamiento: el visor ocupa el alto sobrante y los botones nunca se salen.
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(AnuarioColors.Pergamino)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        CharacterPicker(
-            characters = characters,
-            onSearchQueryChange = vm::ensurePickerCharacters,
-            loading = state.pickerLoading,
-            selectedSlug = selectedSlug,
-            onSelect = { slug ->
-                vm.selectCharacter(slug)
-                feedback = null
-            },
-            label = stringResource(R.string.select_character)
-        )
+        if (compactPermission) {
+            // Con letra muy grande solo cabe el aviso; su botón secundario lleva a la galería.
+        } else if (lockedSlug != null) {
+            state.personaje(lockedSlug)?.let { CaptureSubject(it) }
+        } else {
+            CharacterPicker(
+                characters = characters,
+                onSearchQueryChange = vm::ensurePickerCharacters,
+                loading = state.pickerLoading,
+                selectedSlug = selectedSlug,
+                onSelect = { slug ->
+                    vm.selectCharacter(slug)
+                    feedback = null
+                },
+                label = stringResource(R.string.select_character)
+            )
+        }
 
-        SegmentedControl(
+        if (sourcePhoto == null && !uploading && !compactPermission) SegmentedControl(
             options = listOf(
                 SegmentOption("camara", stringResource(R.string.camera_tab), Icons.Filled.PhotoCamera),
                 SegmentOption("galeria", stringResource(R.string.gallery_tab), Icons.Filled.PhotoLibrary)
@@ -490,11 +508,11 @@ fun PortraitScreen(
                     source = it
                 }
             },
-            enabled = !uploading
+            enabled = !uploading && !capturing && pendingGallery == null
         )
 
-        if (source == "camara" && !cameraGranted) {
-            PermissionPanel(
+        if (needsPermission) {
+            CappedFontScale(compactPermission) { PermissionPanel(
                 title = stringResource(
                     if (permissionAsked) R.string.permission_denied_title
                     else R.string.permission_camera_title
@@ -522,87 +540,65 @@ fun PortraitScreen(
                 },
                 secondaryLabel = stringResource(R.string.use_gallery),
                 onSecondary = { source = "galeria" }
-            )
-        }
-
-        val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val largeText = LocalDensity.current.fontScale >= 1.5f
-
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .widthIn(max = if (landscape) 320.dp else 550.dp)
-                    .fillMaxWidth(),
-                shape = RoundedCornerShape(AnuarioRadius.lg),
-                color = AnuarioColors.TarjetaElevada,
-                border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.BordeTarjeta),
-                shadowElevation = AnuarioElevation.card
-            ) {
-                Column {
-                    // Cabecera del estudio siempre visible sobre el visor (el visor inferior está recortado).
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .zIndex(2f)
-                            .background(AnuarioColors.Verde)
-                            .heightIn(min = 58.dp)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(
-                                when {
-                                    sourcePhoto != null -> R.string.preview_tag
-                                    source == "galeria" -> R.string.gallery_tab
-                                    lensFacing == CameraSelector.LENS_FACING_FRONT -> R.string.camera_front_tag
-                                    else -> R.string.camera_back_tag
-                                }
-                            ),
-                            style = AnuarioTextStyles.TabularMeta,
-                            color = AnuarioColors.Pergamino,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (sourcePhoto != null && !uploading) {
-                            OverlayCircleButton(
-                                icon = Icons.Filled.Refresh,
-                                contentDescription = stringResource(R.string.retake_btn),
-                                onClick = { clearPhoto() }
-                            )
-                        } else if (sourcePhoto == null && source == "camara" && cameraGranted &&
-                            captureFile == null && canSwitchCamera && imageCapture != null
-                        ) {
-                            CameraSwitchPill(
-                                compact = largeText,
-                                onClick = {
-                                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
-                                        CameraSelector.LENS_FACING_BACK
-                                    } else {
-                                        CameraSelector.LENS_FACING_FRONT
-                                    }
-                                }
-                            )
-                        }
-                    }
-
-                    // Visor 1:1 estrictamente recortado con clipToBounds para evitar desbordes de TextureView.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .clipToBounds()
-                    ) {
-                        when {
-                            sourcePhoto != null && imageBounds != null -> InteractivePortraitCropper(
+            ) }
+        } else {
+            // El visor ocupa el alto sobrante pero sin estirarse: los botones quedan pegados debajo.
+            val liveCamera = !showingCrop && sourcePhoto == null && source == "camara" && cameraGranted && active
+            val shape = RoundedCornerShape(AnuarioRadius.lg)
+            val canShoot = !capturing && !uploading && imageCapture != null
+            val shutter: @Composable (Modifier) -> Unit = { m ->
+                if (canShoot) {
+                    CaptureButton(
+                        icon = Icons.Filled.PhotoCamera,
+                        tint = AnuarioColors.Verde,
+                        contentDescription = stringResource(R.string.capture_btn),
+                        onClick = { capture() },
+                        modifier = m
+                    )
+                }
+            }
+            val flip: @Composable (Modifier) -> Unit = { m ->
+                if (canShoot && canSwitchCamera) {
+                    OverlayCircleButton(
+                        icon = Icons.Filled.Cameraswitch,
+                        contentDescription = stringResource(R.string.flip_camera_cd),
+                        onClick = {
+                            lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
+                                CameraSelector.LENS_FACING_BACK
+                            } else {
+                                CameraSelector.LENS_FACING_FRONT
+                            }
+                        },
+                        modifier = m
+                    )
+                }
+            }
+            val onZoomStep: (Float) -> Unit = { delta ->
+                val next = (cropZoom + delta).coerceIn(1f, maxSafeZoom)
+                cropZoom = next
+                if (next <= 1.01f && imageBounds?.let { it.first == it.second } == true) {
+                    cropPanX = 0f
+                    cropPanY = 0f
+                }
+            }
+            // `overlay`: los controles van sobre el visor; si no hay alto, van a su derecha.
+            val viewer: @Composable (Modifier, Boolean) -> Unit = { frame, overlay ->
+                Box(
+                    modifier = frame
+                        .clip(shape)
+                        .background(AnuarioColors.Tinta)
+                        .border(BorderStroke(AnuarioStroke.hairline, AnuarioColors.BordeFuerte), shape)
+                ) {
+                    when {
+                        showingCrop -> {
+                            InteractivePortraitCropper(
                                 uri = Uri.fromFile(checkNotNull(sourcePhoto).file),
                                 imageBounds = imageBounds,
                                 zoom = cropZoom,
                                 panX = cropPanX,
                                 panY = cropPanY,
                                 maxZoom = maxSafeZoom,
-                                enabled = !uploading && imageBounds != null,
+                                enabled = !uploading,
                                 interacting = cropInteracting,
                                 onInteractingChange = { cropInteracting = it },
                                 onTransform = { z, px, py ->
@@ -612,243 +608,272 @@ fun PortraitScreen(
                                 },
                                 modifier = Modifier.fillMaxSize()
                             )
-
-                            source == "camara" && cameraGranted && active -> {
-                                AndroidView(
-                                    factory = { previewView },
+                            if (overlay) {
+                                CropHud(zoom = cropZoom, processing = processing)
+                                CropControls(
+                                    zoom = cropZoom,
+                                    maxZoom = maxSafeZoom,
+                                    isAdjusted = isAdjusted,
+                                    enabled = !uploading,
+                                    vertical = false,
+                                    onZoomStep = onZoomStep,
+                                    onReset = { resetCrop() },
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .clipToBounds()
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 22.dp)
                                 )
-                                StudioCropOverlay(showThirdsGrid = true)
-                            }
-
-                            else -> {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(16.dp),
-                                    verticalArrangement = Arrangement.Center,
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    if (!largeText) Surface(
-                                        shape = RoundedCornerShape(AnuarioRadius.md),
-                                        color = AnuarioColors.VerdeFondo,
-                                        modifier = Modifier.size(64.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = if (source == "galeria") {
-                                                    Icons.Filled.PhotoLibrary
-                                                } else {
-                                                    Icons.Filled.PhotoCamera
-                                                },
-                                                contentDescription = null,
-                                                tint = AnuarioColors.Verde,
-                                                modifier = Modifier.size(30.dp)
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = stringResource(
-                                            if (source == "galeria") R.string.portrait_empty
-                                            else R.string.portrait_hint
-                                        ),
-                                        fontSize = 14.sp,
-                                        lineHeight = 20.sp,
-                                        color = AnuarioColors.TintaSecundaria,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(top = 12.dp)
-                                    )
-                                }
-                                StudioCropOverlay(showThirdsGrid = false)
                             }
                         }
-                    }
 
-                    // Barra compacta de ayuda táctil + ajuste fino accesible (solo al encuadrar foto).
-                    if (sourcePhoto != null && imageBounds != null) {
-                        CropGestureBar(
-                            zoom = cropZoom,
-                            maxZoom = maxSafeZoom,
-                            isAdjusted = isAdjusted,
-                            enabled = !uploading,
-                            onZoomStep = { delta ->
-                                val next = (cropZoom + delta).coerceIn(1f, maxSafeZoom)
-                                cropZoom = next
-                                if (next <= 1.01f && imageBounds?.let { it.first == it.second } == true) {
-                                    cropPanX = 0f
-                                    cropPanY = 0f
-                                }
-                            },
-                            onReset = { resetCrop() }
-                        )
+                        liveCamera -> {
+                            AndroidView(
+                                factory = { previewView },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clipToBounds()
+                            )
+                            StudioCropOverlay(showThirdsGrid = true, inset = 6.dp)
+                            if (overlay) {
+                                shutter(
+                                    Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(16.dp)
+                                )
+                                flip(
+                                    Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(16.dp)
+                                )
+                            }
+                        }
+
+                        sourcePhoto == null -> Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = if (source == "galeria") Icons.Filled.PhotoLibrary
+                                else Icons.Filled.PhotoCamera,
+                                contentDescription = null,
+                                tint = AnuarioColors.Dorado,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (source == "galeria") R.string.portrait_empty else R.string.portrait_hint
+                                ),
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                color = AnuarioColors.Pergamino.copy(alpha = 0.9f),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 10.dp)
+                            )
+                        }
+                    }
+                    when {
+                        capturing || loadingPhoto -> ViewerBusy(stringResource(R.string.preparing_photo))
+                        opening -> ViewerBusy(stringResource(R.string.opening_camera))
+                    }
+                }
+            }
+            // El visor de cámara es 3:4, como la foto; el cuadrado 1:1 que se guarda va centrado.
+            val ratio = if (liveCamera) 3f / 4f else 1f
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+            ) {
+                val avail = maxHeight
+                if (avail >= 300.dp) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        viewer(Modifier.aspectRatio(ratio), true)
+                    }
+                } else {
+                    // Móvil pequeño con letra grande: visor a lo alto disponible y controles a su derecha.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(avail),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        viewer(Modifier.fillMaxHeight().aspectRatio(ratio), false)
+                        if (showingCrop) {
+                            CropControls(
+                                zoom = cropZoom,
+                                maxZoom = maxSafeZoom,
+                                isAdjusted = isAdjusted,
+                                enabled = !uploading,
+                                vertical = avail >= 170.dp,
+                                onZoomStep = onZoomStep,
+                                onReset = { resetCrop() }
+                            )
+                        } else if (liveCamera) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                shutter(Modifier)
+                                flip(Modifier)
+                            }
+                        }
                     }
                 }
             }
 
-            if (cameraError) {
-                Text(
-                    text = stringResource(R.string.camera_error_generic),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AnuarioColors.Error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            when {
+                uploading -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    LoadingIndicator(text = stringResource(R.string.uploading_portrait))
+                }
+
+                sourcePhoto != null -> CaptureActionRow { buttonModifier ->
+                    SecondaryButton(
+                        text = stringResource(
+                            if (source == "camara") R.string.retake_btn else R.string.pick_gallery_btn
+                        ),
+                        icon = if (source == "camara") Icons.Filled.Refresh else Icons.Filled.PhotoLibrary,
+                        onClick = {
+                            clearPhoto()
+                            if (source == "galeria") pickGallery()
+                        },
+                        modifier = buttonModifier
+                    )
+                    PrimaryButton(
+                        text = stringResource(R.string.upload_portrait_btn),
+                        icon = Icons.Filled.Upload,
+                        enabled = cropReady && selectedSlug != null,
+                        onClick = {
+                            if (cropInteracting || processing ||
+                                processedTransform != CropTransform(cropZoom, cropPanX, cropPanY)
+                            ) return@PrimaryButton
+                            val file = processed ?: return@PrimaryButton
+                            if (!file.file.isFile) return@PrimaryButton
+                            val origin = sourcePhoto?.origin ?: return@PrimaryButton
+                            val slug = selectedSlug ?: return@PrimaryButton
+                            feedback = null
+                            vm.uploadPortrait(slug, file.file, file.mime, origin) { outcome ->
+                                feedback = outcome.toFeedback(
+                                    context,
+                                    context.getString(R.string.portrait_success)
+                                )
+                                if (outcome == OpOutcome.Ok) onOpenDetail(slug)
+                            }
+                        },
+                        modifier = buttonModifier
+                    )
+                }
+
+                source == "galeria" -> PrimaryButton(
+                    text = stringResource(R.string.pick_gallery_btn),
+                    icon = Icons.Filled.PhotoLibrary,
+                    enabled = pendingGallery == null,
+                    onClick = pickGallery,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
-        // Tarjeta de checklist visual y metadatos de la captura
-        SectionCard {
-            val info = processed
-            val valid = cropReady
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+        error?.let { FeedbackCard(it) }
+    }
+}
+
+/** Indicador de gesto, aumento y espera sobre la parte alta del recorte. */
+@Composable
+private fun BoxScope.CropHud(zoom: Float, processing: Boolean) {
+    if (processing) {
+        Surface(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(8.dp),
+            shape = RoundedCornerShape(50),
+            color = AnuarioColors.Scrim
+        ) {
+            LoadingIndicator(
+                text = stringResource(R.string.preparing_photo),
+                onDark = true,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier.weight(1f, fill = false),
+                shape = RoundedCornerShape(50),
+                color = AnuarioColors.Scrim
             ) {
-                SpecCheckPill(stringResource(R.string.spec_format_image), verified = valid)
-                SpecCheckPill(stringResource(R.string.spec_min_px), verified = valid)
-                SpecCheckPill(stringResource(R.string.spec_max_8mb), verified = valid)
-                SpecCheckPill(stringResource(R.string.spec_ratio_1_1), verified = valid)
-            }
-            if (info != null && valid) {
                 Text(
-                    text = stringResource(
-                        R.string.portrait_file_summary,
-                        info.formatLabel,
-                        info.ancho,
-                        info.alto,
-                        info.megabytes
-                    ),
+                    text = stringResource(R.string.crop_gesture_hint),
+                    fontSize = 11.sp,
+                    color = AnuarioColors.Pergamino,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+            Surface(shape = RoundedCornerShape(50), color = AnuarioColors.Scrim) {
+                Text(
+                    text = String.format(Locale.US, "%.1f×", zoom),
                     style = AnuarioTextStyles.TabularMeta,
-                    fontSize = 13.sp,
+                    color = AnuarioColors.Pergamino,
                     fontWeight = FontWeight.SemiBold,
-                    color = AnuarioColors.Verde,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.portrait_rules),
-                    fontSize = 12.sp,
-                    color = AnuarioColors.TintaSecundaria
-                )
-            }
-        }
-
-        feedback?.let { FeedbackCard(it) }
-
-        ActionButtonRow { buttonModifier ->
-            SecondaryButton(
-                text = stringResource(
-                    if (source == "camara") R.string.capture_btn else R.string.pick_gallery_btn
-                ),
-                icon = if (source == "camara") Icons.Filled.PhotoCamera else Icons.Filled.PhotoLibrary,
-                enabled = !uploading && captureFile == null && pendingGallery == null && !processing &&
-                    (source == "galeria" || !cameraGranted || imageCapture != null),
-                onClick = {
-                    if (source == "camara") {
-                        if (!cameraGranted) {
-                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                        } else {
-                            capture()
-                        }
-                    } else {
-                        galleryLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    }
-                },
-                modifier = buttonModifier
-            )
-            PrimaryButton(
-                text = stringResource(R.string.upload_portrait_btn),
-                icon = Icons.Filled.Upload,
-                enabled = cropReady && !uploading && selectedSlug != null,
-                onClick = {
-                    if (cropInteracting || processing ||
-                        processedTransform != CropTransform(cropZoom, cropPanX, cropPanY)
-                    ) return@PrimaryButton
-                    val file = processed ?: return@PrimaryButton
-                    if (!file.file.isFile) return@PrimaryButton
-                    val origin = sourcePhoto?.origin ?: return@PrimaryButton
-                    val slug = selectedSlug ?: return@PrimaryButton
-                    feedback = null
-                    vm.uploadPortrait(slug, file.file, file.mime, origin) { outcome ->
-                        feedback = outcome.toFeedback(
-                            context,
-                            context.getString(R.string.portrait_success)
-                        )
-                        if (outcome == OpOutcome.Ok) onOpenDetail(slug)
-                    }
-                },
-                modifier = buttonModifier
-            )
-        }
-
-        if (uploading) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-            ) {
-                CircularProgressIndicator(
-                    color = AnuarioColors.Verde,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = stringResource(R.string.uploading),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AnuarioColors.Verde
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 )
             }
         }
     }
 }
 
-/** Botón claro y accesible de cambio de cámara en la barra superior del visor. */
+/** Ajuste accesible del recorte con botones − / + / centrar (alternativa a los gestos). */
 @Composable
-private fun CameraSwitchPill(
-    compact: Boolean,
-    onClick: () -> Unit
+private fun CropControls(
+    zoom: Float,
+    maxZoom: Float,
+    isAdjusted: Boolean,
+    enabled: Boolean,
+    vertical: Boolean,
+    onZoomStep: (Float) -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val label = stringResource(R.string.flip_camera_cd)
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = AnuarioColors.VerdeOscuro,
-        border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Dorado),
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(50))
-            .anuarioFocusBorder(RoundedCornerShape(50))
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
-            .accessibleFieldSemantics(label)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = if (compact) 12.dp else 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Cameraswitch,
-                contentDescription = null,
-                tint = AnuarioColors.Dorado,
-                modifier = Modifier.size(20.dp)
-            )
-            if (!compact) {
-                Text(
-                    text = stringResource(R.string.switch_camera_short),
-                    color = AnuarioColors.Pergamino,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clearAndSetSemantics {}
-                )
-            }
-        }
+    val buttons: @Composable () -> Unit = {
+        OverlayCircleButton(
+            icon = Icons.Filled.Remove,
+            contentDescription = stringResource(R.string.crop_zoom_out_cd),
+            enabled = enabled && zoom > 1.01f,
+            onClick = { onZoomStep(-0.25f) }
+        )
+        OverlayCircleButton(
+            icon = Icons.Filled.Add,
+            contentDescription = stringResource(R.string.crop_zoom_in_cd),
+            enabled = enabled && zoom < maxZoom - 0.01f,
+            onClick = { onZoomStep(0.25f) }
+        )
+        OverlayCircleButton(
+            icon = Icons.Filled.CenterFocusStrong,
+            contentDescription = stringResource(R.string.crop_reset_cd),
+            enabled = enabled && isAdjusted,
+            onClick = onReset
+        )
+    }
+    if (vertical) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) { buttons() }
+    } else {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) { buttons() }
     }
 }
 
@@ -1050,114 +1075,6 @@ private fun InteractivePortraitCropper(
             CropWindowOverlay(
                 inset = insetDp,
                 interacting = interacting
-            )
-        }
-    }
-}
-
-/**
- * Pie compacto del recortador: indica el gesto natural (pellizcar y arrastrar) y ofrece
- * botones táctiles discretos (− / + / centrar) como alternativa accesible (WCAG 2.5.1).
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CropGestureBar(
-    zoom: Float,
-    maxZoom: Float,
-    isAdjusted: Boolean,
-    enabled: Boolean,
-    onZoomStep: (Float) -> Unit,
-    onReset: () -> Unit
-) {
-    Surface(
-        color = AnuarioColors.TarjetaElevada,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.crop_gesture_hint),
-                    fontSize = 12.sp,
-                    color = AnuarioColors.TintaSecundaria,
-                    modifier = Modifier.weight(1f)
-                )
-                Surface(
-                    shape = RoundedCornerShape(AnuarioRadius.xs),
-                    color = AnuarioColors.VerdeFondo
-                ) {
-                    Text(
-                        text = String.format(Locale.US, "%.1f×", zoom),
-                        style = AnuarioTextStyles.TabularMeta,
-                        color = AnuarioColors.Verde,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                    )
-                }
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                CropMiniControlButton(
-                    icon = Icons.Filled.Remove,
-                    contentDescription = stringResource(R.string.crop_zoom_out_cd),
-                    enabled = enabled && zoom > 1.01f,
-                    onClick = { onZoomStep(-0.25f) }
-                )
-                CropMiniControlButton(
-                    icon = Icons.Filled.Add,
-                    contentDescription = stringResource(R.string.crop_zoom_in_cd),
-                    enabled = enabled && zoom < maxZoom - 0.01f,
-                    onClick = { onZoomStep(0.25f) }
-                )
-                CropMiniControlButton(
-                    icon = Icons.Filled.CenterFocusStrong,
-                    contentDescription = stringResource(R.string.crop_reset_cd),
-                    enabled = enabled && isAdjusted,
-                    onClick = onReset
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CropMiniControlButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = CircleShape,
-        color = if (enabled) AnuarioColors.TarjetaAlt else AnuarioColors.Pergamino,
-        border = BorderStroke(
-            AnuarioStroke.hairline,
-            if (enabled) AnuarioColors.BordeFuerte else AnuarioColors.Divisor
-        )
-    ) {
-        IconButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier
-                .size(48.dp)
-                .anuarioFocusBorder(CircleShape)
-                .accessibleFieldSemantics(contentDescription)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (enabled) AnuarioColors.Verde else AnuarioColors.TintaTerciaria.copy(alpha = 0.5f),
-                modifier = Modifier.size(18.dp)
             )
         }
     }

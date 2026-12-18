@@ -97,11 +97,6 @@
     <string name="camera_front_tag">前置相机 · 1:1</string>
     <string name="camera_back_tag">后置相机 · 1:1</string>
     <string name="upload_portrait_btn">上传肖像</string>
-    <string name="portrait_rules">JPEG 或 PNG · 最大 8 MB · 至少 512 px · 1:1 方形裁剪</string>
-    <string name="spec_format_image">JPEG / PNG</string>
-    <string name="spec_min_px">≥ 512 px</string>
-    <string name="spec_max_8mb">≤ 8 MB</string>
-    <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">1:1 构图</string>
     <string name="crop_gesture_hint">双指缩放并拖动以调整画面</string>
     <string name="crop_zoom_in_cd">放大图片</string>
@@ -125,10 +120,6 @@
     <string name="camera_error_generic">无法启动相机。请检查权限，或从相册选择照片。</string>
 
     <!-- 视频 -->
-    <string name="video_rules">MP4 视频 · 最长 60 秒 · 最大 200 MB</string>
-    <string name="spec_format_video">MP4</string>
-    <string name="spec_max_60s">≤ 60 秒</string>
-    <string name="spec_max_200mb">≤ 200 MB</string>
     <string name="video_tab_record">录制</string>
     <string name="video_tab_gallery">相册</string>
     <string name="pick_video_btn">选择视频</string>
@@ -259,4 +250,23 @@
     <string name="patronus_swan">天鹅</string>
     <string name="patronus_lynx">猞猁</string>
     <string name="patronus_boar">野猪</string>
+    <!-- Esperas y pantalla completa -->
+    <string name="capture_for">拍摄对象</string>
+    <string name="loading_profile">正在加载档案…</string>
+    <string name="loading_portrait">正在加载肖像…</string>
+    <string name="loading_video">正在加载视频…</string>
+    <string name="loading_characters">正在查找人物…</string>
+    <string name="opening_camera">正在打开相机…</string>
+    <string name="preparing_photo">正在准备照片…</string>
+    <string name="preparing_video">正在检查视频…</string>
+    <string name="saving_location">正在保存位置…</string>
+    <string name="finding_place">正在查找地名…</string>
+    <string name="uploading_portrait">正在上传肖像…</string>
+    <string name="finishing_upload">正在完成保存…</string>
+    <string name="video_fullscreen">全屏观看</string>
+    <string name="video_exit_fullscreen">退出全屏</string>
+    <string name="video_position_cd">视频播放位置</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">正在刷新年鉴…</string>
+    <string name="loading_more_characters">正在加载更多角色…</string>
 </resources>

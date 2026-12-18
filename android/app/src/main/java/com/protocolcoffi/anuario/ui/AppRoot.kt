@@ -1,5 +1,6 @@
 package com.protocolcoffi.anuario.ui
 
+import com.protocolcoffi.anuario.ui.components.rememberDetailPlayback
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.BackHandler
@@ -56,6 +57,11 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val navigator = rememberSaveable(saver = AppNavigator.StateSaver) { AppNavigator() }
     val destination = navigator.current
+    val retainedCharacter = navigator.retainedDetailSlug?.let(state::personaje)
+    val playback = rememberDetailPlayback(retainedCharacter, state.authEpoch)
+    LaunchedEffect(destination, playback) {
+        if (destination !is AppDestination.Detail) playback?.pause()
+    }
     val reducedMotion = rememberReducedMotion()
     val showBottomNav = navigator.isRoot && WindowInsets.ime.getBottom(LocalDensity.current) == 0
 
@@ -63,6 +69,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
         when (destination) {
             is AppDestination.Detail -> vm.openDetail(destination.slug)
             is AppDestination.Tab -> if (destination.tab != TabId.ANUARIO) vm.ensurePickerCharacters()
+            is AppDestination.Capture -> vm.openDetail(destination.slug)
             AppDestination.Settings -> Unit
         }
     }
@@ -72,11 +79,44 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
     val title = when (destination) {
         AppDestination.Settings -> stringResource(R.string.title_settings)
         is AppDestination.Detail -> stringResource(R.string.title_detail)
-        is AppDestination.Tab -> when (destination.tab) {
-            TabId.ANUARIO -> stringResource(R.string.title_anuario)
-            TabId.RETRATO -> stringResource(R.string.title_retrato)
-            TabId.VIDEO -> stringResource(R.string.title_video)
-            TabId.GPS -> stringResource(R.string.title_gps)
+        is AppDestination.Capture -> tabTitle(destination.tab)
+        is AppDestination.Tab -> tabTitle(destination.tab)
+    }
+
+    // Con `lockedSlug` la pantalla sale de una ficha: personaje fijo y vuelta a esa misma ficha.
+    val captureScreen: @Composable (TabId, String?, AppDestination) -> Unit = { tab, lockedSlug, origin ->
+        val active = origin == destination
+        val openDetail: (String) -> Unit = { slug ->
+            if (navigator.current == origin) navigator.openDetail(slug)
+        }
+        when (tab) {
+            TabId.RETRATO -> PortraitScreen(
+                state = state,
+                active = active,
+                vm = vm,
+                lockedSlug = lockedSlug,
+                onOpenDetail = openDetail
+            )
+
+            TabId.VIDEO -> VideoScreen(
+                state = state,
+                active = active,
+                reducedMotion = reducedMotion,
+                vm = vm,
+                lockedSlug = lockedSlug,
+                onOpenDetail = openDetail
+            )
+
+            TabId.GPS -> GpsScreen(
+                state = state,
+                active = active,
+                reducedMotion = reducedMotion,
+                vm = vm,
+                lockedSlug = lockedSlug,
+                onOpenDetail = openDetail
+            )
+
+            TabId.ANUARIO -> Unit
         }
     }
 
@@ -119,23 +159,13 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
 
                     is AppDestination.Detail -> DetailScreen(
                         state = state,
-                        personaje = state.detail?.takeIf { it.slug == currentDest.slug }
-                            ?: state.characters.firstOrNull { it.slug == currentDest.slug }
-                            ?: state.pickerCharacters.firstOrNull { it.slug == currentDest.slug },
+                        personaje = state.personaje(currentDest.slug),
                         onRetry = { vm.openDetail(currentDest.slug, force = true) },
                         onOpenSettings = navigator::openSettings,
-                        onOpenPortrait = { slug ->
-                            vm.selectCharacter(slug)
-                            navigator.selectTab(TabId.RETRATO)
-                        },
-                        onOpenVideo = { slug ->
-                            vm.selectCharacter(slug)
-                            navigator.selectTab(TabId.VIDEO)
-                        },
-                        onOpenGps = { slug ->
-                            vm.selectCharacter(slug)
-                            navigator.selectTab(TabId.GPS)
-                        }
+                        onOpenPortrait = { slug -> navigator.openCapture(TabId.RETRATO, slug) },
+                        onOpenVideo = { slug -> navigator.openCapture(TabId.VIDEO, slug) },
+                        onOpenGps = { slug -> navigator.openCapture(TabId.GPS, slug) },
+                        playback = playback?.takeIf { it.slug == currentDest.slug }
                     )
 
                     is AppDestination.Tab -> when (currentDest.tab) {
@@ -152,35 +182,11 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                             onOpenSettings = navigator::openSettings
                         )
 
-                        TabId.RETRATO -> PortraitScreen(
-                            state = state,
-                            active = currentDest == destination,
-                            vm = vm,
-                            onOpenDetail = { slug ->
-                                if (navigator.current == currentDest) navigator.openDetail(slug)
-                            }
-                        )
-
-                        TabId.VIDEO -> VideoScreen(
-                            state = state,
-                            active = currentDest == destination,
-                            reducedMotion = reducedMotion,
-                            vm = vm,
-                            onOpenDetail = { slug ->
-                                if (navigator.current == currentDest) navigator.openDetail(slug)
-                            }
-                        )
-
-                        TabId.GPS -> GpsScreen(
-                            state = state,
-                            active = currentDest == destination,
-                            reducedMotion = reducedMotion,
-                            vm = vm,
-                            onOpenDetail = { slug ->
-                                if (navigator.current == currentDest) navigator.openDetail(slug)
-                            }
-                        )
+                        else -> captureScreen(currentDest.tab, null, currentDest)
                     }
+
+                    is AppDestination.Capture ->
+                        captureScreen(currentDest.tab, currentDest.slug, currentDest)
                 }
             }
         }
@@ -190,3 +196,13 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
         }
     }
 }
+
+@Composable
+private fun tabTitle(tab: TabId): String = stringResource(
+    when (tab) {
+        TabId.ANUARIO -> R.string.title_anuario
+        TabId.RETRATO -> R.string.title_retrato
+        TabId.VIDEO -> R.string.title_video
+        TabId.GPS -> R.string.title_gps
+    }
+)
