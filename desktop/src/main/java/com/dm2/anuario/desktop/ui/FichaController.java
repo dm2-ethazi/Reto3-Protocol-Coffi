@@ -1,6 +1,7 @@
 package com.dm2.anuario.desktop.ui;
 
 import com.dm2.anuario.desktop.api.ApiException;
+import com.dm2.anuario.desktop.api.Json;
 import com.dm2.anuario.desktop.log.RegistroCliente;
 import com.dm2.anuario.desktop.model.Character;
 import com.dm2.anuario.desktop.model.DocumentoXml;
@@ -119,8 +120,8 @@ public final class FichaController extends BaseController implements RoutedScree
     /** Ventana a pantalla completa del vídeo; {@code null} si está cerrada. */
     private Stage fullStage;
 
-    @FXML
     /** Prepara iconos y textos accesibles; los datos se piden en {@link #onShown}. */
+    @FXML
     private void initialize() {
         Ui.icon(editButton, "edit");
         Ui.icon(reportButton, "download");
@@ -180,8 +181,8 @@ public final class FichaController extends BaseController implements RoutedScree
         });
     }
 
-    @Override
     /** Abre la ficha del slug de la ruta; sin slug (o inválido) vuelve atrás. */
+    @Override
     public void onShown(Route route) {
         if (route.slug() == null || route.slug().isBlank()) {
             nav.back();
@@ -194,8 +195,8 @@ public final class FichaController extends BaseController implements RoutedScree
         load(route.slug());
     }
 
-    @Override
     /** F5 vuelve a pedir la ficha del personaje que ya está en pantalla. */
+    @Override
     public void refresh() {
         if (character != null) {
             load(character.slug);
@@ -359,8 +360,8 @@ public final class FichaController extends BaseController implements RoutedScree
         return bar;
     }
 
-    @FXML
     /** Restaura de una sola vez todos los campos editados. */
+    @FXML
     private void restoreAll() {
         if (character != null) {
             restore(editedFields());
@@ -945,18 +946,31 @@ public final class FichaController extends BaseController implements RoutedScree
         }
     }
 
-    @FXML
+    /** Reseña enviada que todavía no ha confirmado el servidor. */
+    private String pendingReview;
+
+    /** Entrega la reseña si la sesión caduca mientras el servidor la está guardando. */
+    String unsavedDraft() {
+        return pendingReview;
+    }
+
     /** La reseña es el único campo escribible de la capa documental: se guarda por la ruta XML. */
+    @FXML
     private void editReview() {
         if (character == null) {
             return;
         }
         Ui.multilineInput(i18n, window(), i18n.t("resena.header", character.nombre), character.resena)
-                .ifPresent(text -> Async.run(() -> api.updateResena(character.slug, text), updated -> {
-                    character.resena = text;
-                    paintReview();
-                    Ui.info(i18n, window(), i18n.t("resena.savedHeader"), i18n.t("resena.savedBody"));
-                }, error -> Ui.error(i18n, window(), error)));
+                .ifPresent(text -> {
+                    pendingReview = Json.mapper().createObjectNode().put("slug", character.slug)
+                            .put("resena", text).toPrettyString();
+                    Async.run(() -> api.updateResena(character.slug, text), updated -> {
+                        pendingReview = null;
+                        character.resena = text;
+                        paintReview();
+                        Ui.info(i18n, window(), i18n.t("resena.savedHeader"), i18n.t("resena.savedBody"));
+                    }, error -> Ui.error(i18n, window(), error));
+                });
     }
 
     /** Abre directamente la vista previa de la ficha cargada. */
@@ -965,8 +979,8 @@ public final class FichaController extends BaseController implements RoutedScree
         if (character != null) InformeDialog.preview(i18n, window(), api, List.of(character), true);
     }
 
-    @FXML
     /** Borrar la ficha tras confirmar; el servidor deja la lápida y se vuelve al anuario. */
+    @FXML
     private void deleteCharacter() {
         if (character == null) {
             return;
@@ -987,8 +1001,8 @@ public final class FichaController extends BaseController implements RoutedScree
         });
     }
 
-    @FXML
     /** Volver a la pantalla anterior del historial. */
+    @FXML
     private void goBack() {
         nav.back();
     }

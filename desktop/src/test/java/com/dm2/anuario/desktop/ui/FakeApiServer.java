@@ -50,8 +50,8 @@ final class FakeApiServer implements AutoCloseable {
     }
 
     AppConfig newConfig(Path tempDir) {
-        AppConfig config = new AppConfig(tempDir.resolve("config.properties"));
-        config.baseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1");
+        AppConfig config = new AppConfig(tempDir.resolve("config.properties"), "http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1");
+
         config.language("es");
         config.theme("light");
         return config;

@@ -57,12 +57,12 @@ final class UsuariosAndInformeDialogTest {
                 """));
         server.on("POST /api/v1/auth/users", exchange -> {
             userCreated.set(true);
-            FakeApiServer.json(exchange, 201, "{\"usuario\":\"ron\",\"token\":\"tok-ron\"}");
+            FakeApiServer.json(exchange, 201, "{\"usuario\":\"ron\"}");
         });
         server.on("PATCH /api/v1/auth/users/filch", exchange ->
                 FakeApiServer.json(exchange, 200, "{\"usuario\":\"filch\"}"));
-        server.on("POST /api/v1/auth/users/filch/token", exchange ->
-                FakeApiServer.json(exchange, 200, "{\"token\":\"tok-nuevo\"}"));
+        server.on("DELETE /api/v1/auth/users/filch/sessions", exchange ->
+                exchange.sendResponseHeaders(204, -1));
         server.on("DELETE /api/v1/auth/users/filch", exchange -> {
             userDeleted.set(true);
             FakeApiServer.respond(exchange, 204, "application/json", new byte[0]);
@@ -136,7 +136,7 @@ final class UsuariosAndInformeDialogTest {
                 () -> userCreated.get() && robot.lookup(i18n.t("action.close")).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.close"));
 
-        // Seleccionar filch y cambiar estado, contraseña, rotar token, borrar
+        // Seleccionar filch y cambiar estado, contraseña, cerrar sesiones, borrar
         robot.interact(() -> list.getSelectionModel().select(1));
 
         robot.clickOn("#stateButton");
@@ -160,7 +160,7 @@ final class UsuariosAndInformeDialogTest {
                 () -> robot.lookup(i18n.t("action.close")).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.close"));
 
-        robot.clickOn("#tokenButton");
+        robot.clickOn("#sessionsButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
                 () -> robot.lookup(i18n.t("action.confirm")).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.confirm"));

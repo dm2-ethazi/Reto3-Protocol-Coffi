@@ -7,7 +7,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextField;
 import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
@@ -16,11 +15,10 @@ import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.io.IOException;
-import java.util.Objects;
 
 /**
- * Ajustes: idioma, tema, servidor y sesión con vista previa. El idioma y el tema se aplican al
- * elegirlos; la dirección se guarda al salir del campo y al cerrar la pantalla (§6.2).
+ * Ajustes: idioma, tema, movimiento reducido y sesión, con vista previa. Todo se aplica al elegirlo
+ * (§6.2). La dirección de la API no se muestra ni se cambia: va fijada en la compilación.
  * Desde el shell ofrece «Cerrar sesión» y «Volver al anuario»; abierto desde la portada es una
  * ventana pequeña que solo se cierra.
  */
@@ -31,12 +29,10 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML private Label languageIcon;
     @FXML private Label themeLabel;
     @FXML private Label hintLabel;
-    @FXML private Label serverLabel;
-    @FXML private Label urlLabel;
-    @FXML private Label tokenLabel;
+    @FXML private Label sessionTitle;
     @FXML private Label sessionLabel;
-    @FXML private Label urlIcon;
-    @FXML private Label tokenIcon;
+    @FXML private Label sessionIcon;
+    @FXML private javafx.scene.layout.VBox sessionBox;
     @FXML private Label previewTitle;
     @FXML private Label previewHint;
     @FXML private Label previewColName;
@@ -46,7 +42,6 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML private Label previewRole2;
     @FXML private Label previewRole3;
     @FXML private ComboBox<String> languageBox;
-    @FXML private TextField urlField;
     @FXML private ToggleButton lightButton;
     @FXML private ToggleButton darkButton;
     @FXML private ToggleGroup themeGroup;
@@ -64,27 +59,18 @@ public final class AjustesController extends BaseController implements RoutedScr
     /** Aviso de cambio de tema a la ventana principal; lo conecta la aplicación. */
     private Runnable onThemeChanged = () -> { };
 
-    @FXML
     /** Rellena idioma, tema, servidor y vista previa con los valores activos. */
+    @FXML
     private void initialize() {
         filling = true;
         Ui.icon(logoutButton, "logout");
         Ui.icon(backButton, "home");
         languageIcon.setGraphic(Icons.of("language", 14));
-        urlIcon.setGraphic(Icons.of("link", 14));
-        tokenIcon.setGraphic(Icons.of("key", 14));
-        Ui.tooltip(urlField, i18n, "tip.url");
+        sessionIcon.setGraphic(Icons.of("person", 14));
         Ui.tooltip(languageBox, i18n, "tip.language");
         Ui.tooltip(lightButton, i18n, "tip.theme");
         Ui.tooltip(darkButton, i18n, "tip.theme");
         languageBox.setConverter(languageConverter());
-        urlField.setText(config.baseUrl());
-        // La dirección se guarda al salir del campo: no hay botón Guardar.
-        urlField.focusedProperty().addListener((observable, old, focused) -> {
-            if (!focused) {
-                storeServer();
-            }
-        });
         fillLanguages();
         fillTheme();
         motionBox.setSelected(config.reduceMotion());
@@ -124,8 +110,8 @@ public final class AjustesController extends BaseController implements RoutedScr
         }
     }
 
-    @FXML
     /** Activa o quita el movimiento reducido. */
+    @FXML
     private void motionChanged() {
         config.reduceMotion(motionBox.isSelected());
         applyAccessibility();
@@ -157,13 +143,15 @@ public final class AjustesController extends BaseController implements RoutedScr
         logoutButton.setManaged(!standalone);
         backButton.setVisible(!standalone);
         backButton.setManaged(!standalone);
+        sessionBox.setVisible(!standalone);
+        sessionBox.setManaged(!standalone);
         // Abierta desde la portada no hay acciones de sesión: el pie no deja un hueco vacío.
         footerBar.setVisible(!standalone);
         footerBar.setManaged(!standalone);
     }
 
-    @FXML
     /** Cambia el idioma en el acto: se guarda y toda la interfaz se vuelve a pintar. */
+    @FXML
     private void languageChanged() {
         if (filling) {
             return;
@@ -194,8 +182,8 @@ public final class AjustesController extends BaseController implements RoutedScr
         }
     }
 
-    @FXML
     /** Cambia el tema en el acto: solo se cambian las hojas de estilo de la escena. */
+    @FXML
     private void themeChanged() {
         if (filling) {
             return;
@@ -224,13 +212,12 @@ public final class AjustesController extends BaseController implements RoutedScr
         onThemeChanged.run();
     }
 
-    @FXML
     /** Pregunta antes de cerrar la sesión; si se cancela, no pasa nada. */
+    @FXML
     private void logout() {
         if (nav == null) {
             return;
         }
-        storeServer();
         boolean confirmed = Ui.confirm(i18n, window(),
                 i18n.t("logout.header"), i18n.t("logout.body"));
         if (confirmed) {
@@ -238,32 +225,11 @@ public final class AjustesController extends BaseController implements RoutedScr
         }
     }
 
-    @FXML
     /** Vuelve a la ventana del anuario; solo existe cuando se abre desde el shell. */
+    @FXML
     private void back() {
-        storeServer();
         if (nav != null) {
             nav.show(Destination.ANUARIO);
-        }
-    }
-
-    /** Guarda la dirección antes de que la X cierre la ventana pequeña. */
-    public void saveServerOnClose() {
-        storeServer();
-    }
-
-    /**
-     * Guarda la dirección si ha cambiado. Se llama al salir del campo y al cerrar la pantalla; si
-     * la escritura falla, se avisa sin cortar el resto.
-     */
-    private void storeServer() {
-        if (filling) {
-            return;
-        }
-        String url = urlField.getText() == null ? "" : urlField.getText();
-        if (!Objects.equals(url.trim(), config.baseUrl())) {
-            config.baseUrl(url);
-            saveQuietly();
         }
     }
 
@@ -286,13 +252,10 @@ public final class AjustesController extends BaseController implements RoutedScr
         languageLabel.setText(i18n.t("ajustes.language"));
         themeLabel.setText(i18n.t("ajustes.theme"));
         hintLabel.setText(i18n.t("ajustes.hint"));
-        serverLabel.setText(i18n.t("ajustes.server"));
-        urlLabel.setText(i18n.t("ajustes.url"));
-        tokenLabel.setText(i18n.t("ajustes.session"));
+        sessionTitle.setText(i18n.t("ajustes.session"));
         sessionLabel.setText(config.usuario() + " · "
                 + ("admin".equalsIgnoreCase(config.rol()) ? i18n.t("usuarios.rolAdmin")
                         : i18n.t("usuarios.rolBasico")));
-        urlField.setPromptText(i18n.t("ajustes.urlPrompt"));
         previewTitle.setText(i18n.t("ajustes.preview"));
         previewHint.setText(i18n.t("ajustes.previewHint"));
         previewColName.setText(i18n.t("anuario.col.name"));
@@ -321,11 +284,13 @@ public final class AjustesController extends BaseController implements RoutedScr
     /** El desplegable guarda el código y muestra el nombre del idioma en su propia lengua. */
     private StringConverter<String> languageConverter() {
         return new StringConverter<>() {
+            /** Devuelve el nombre visible de un idioma. */
             @Override
             public String toString(String code) {
                 return code == null ? "" : i18n.t("lang." + code);
             }
 
+            /** Resuelve el código de idioma para el texto indicado. */
             @Override
             public String fromString(String text) {
                 return text == null ? "" : text.trim();
@@ -333,7 +298,7 @@ public final class AjustesController extends BaseController implements RoutedScr
         };
     }
 
-    /** Guarda idioma, tema y dirección en el perfil; si falla, avisa sin cortar el cambio. */
+    /** Guarda idioma, tema y movimiento reducido en el perfil; si falla, avisa sin cortar el cambio. */
     private void saveQuietly() {
         try {
             config.save();

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.dm2.anuario.desktop.ui.CopiasController"
+      spacing="14">
+    <padding>
+        <Insets top="20" right="20" bottom="24" left="20"/>
+    </padding>
+
+    <HBox alignment="CENTER_LEFT" spacing="8">
+        <Button fx:id="backButton" text="%ajustes.back" onAction="#goBack" styleClass="back-button"
+                mnemonicParsing="false"/>
+    </HBox>
+    <Label minWidth="-Infinity" fx:id="titleLabel" text="%copias.title" styleClass="section-title"/>
+    <Label fx:id="hintLabel" styleClass="muted" text="%copias.hint" wrapText="true" minHeight="-Infinity"/>
+
+    <!-- Acciones: crear (con o sin medios) arriba; verificar y descargar actúan sobre la fila elegida. -->
+    <FlowPane hgap="12" vgap="8" alignment="CENTER_LEFT">
+        <CheckBox fx:id="mediaBox" selected="true" text="%copias.includeMedia" mnemonicParsing="false"/>
+        <Button fx:id="createButton" text="%copias.create" onAction="#crear" styleClass="primary"
+                mnemonicParsing="false"/>
+        <Button fx:id="verifyButton" text="%copias.verify" onAction="#verificar" mnemonicParsing="false"/>
+        <Button fx:id="downloadButton" text="%copias.download" onAction="#descargar" mnemonicParsing="false"/>
+        <Button fx:id="refreshButton" text="%action.refresh" onAction="#refresh" mnemonicParsing="false"/>
+    </FlowPane>
+
+    <!-- Progreso de la operación en marcha; solo ocupa sitio mientras hay una. -->
+    <VBox fx:id="progressBox" spacing="6" visible="false" managed="false">
+        <Label fx:id="progressLabel" styleClass="value" wrapText="true" minHeight="-Infinity"/>
+        <ProgressBar fx:id="progressBar" maxWidth="Infinity" prefHeight="14"/>
+    </VBox>
+
+    <TableView fx:id="table" styleClass="copias-table" VBox.vgrow="ALWAYS" minHeight="120">
+        <columns>
+            <TableColumn fx:id="dateColumn" prefWidth="180"/>
+            <TableColumn fx:id="sizeColumn" prefWidth="110"/>
+            <TableColumn fx:id="entriesColumn" prefWidth="100"/>
+            <TableColumn fx:id="mediaColumn" prefWidth="130"/>
+            <TableColumn fx:id="stateColumn" prefWidth="130"/>
+        </columns>
+    </TableView>
+
+    <Label fx:id="statusLabel" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+</VBox>

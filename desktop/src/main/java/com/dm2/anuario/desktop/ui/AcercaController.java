@@ -17,8 +17,8 @@ public final class AcercaController extends BaseController {
     @FXML private Label techLabel;
     @FXML private Label versionLabel;
 
-    @FXML
     /** Pinta el icono y todos los textos del idioma activo. */
+    @FXML
     private void initialize() {
         javafx.scene.image.ImageView logo = Ui.logo(62);
         A11y.image(logo, i18n.t("a11y.appIcon"));

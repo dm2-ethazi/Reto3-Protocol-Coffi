@@ -47,6 +47,7 @@ public final class RegistroCliente implements AutoCloseable {
     private final FileHandler fileHandler;
     private final Set<String> tokensVistos = ConcurrentHashMap.newKeySet();
 
+    /** Abre el registro con los límites de rotación indicados. */
     private RegistroCliente(AppConfig config, int limiteBytes, int archivosRotacion) throws IOException {
         this.config = config;
         this.directorioLogs = config.directory().resolve("logs").toAbsolutePath();
@@ -103,13 +104,12 @@ public final class RegistroCliente implements AutoCloseable {
         }
     }
 
-    /** Registra el arranque en nivel INFO con versión del JAR, host de la API e idioma. */
+    /** Registra el arranque en nivel INFO con versión del JAR e idioma; la dirección de la API no se anota. */
     public void registrarArranque() {
         String version = resolverVersionJar();
-        String host = FiltroSecretos.soloHost(config.normalizedBaseUrl());
         String idioma = config.language();
         registrar(Level.INFO,
-                "Arranque del cliente (version=" + version + ", host=" + host + ", idioma=" + idioma + ")",
+                "Arranque del cliente (version=" + version + ", idioma=" + idioma + ")",
                 null, null);
     }
 
@@ -168,6 +168,7 @@ public final class RegistroCliente implements AutoCloseable {
         fileHandler.close();
     }
 
+    /** Emite un evento de registro con sus detalles opcionales. */
     private void registrar(Level level, String message, DetallesLog detalles, Throwable thrown) {
         capturarTokenActual();
         LogRecord record = new LogRecord(level, message);
@@ -182,15 +183,26 @@ public final class RegistroCliente implements AutoCloseable {
         fileHandler.flush();
     }
 
+    /** Recoge los valores sensibles conocidos para filtrarlos del registro. */
     private Set<String> tokensActivos() {
         capturarTokenActual();
         return new LinkedHashSet<>(tokensVistos);
     }
 
+    /**
+     * Recuerda lo que nunca debe salir en el log: los tokens vistos y la dirección fija de la API
+     * (entera y solo el host), por si una excepción de red la repite en su mensaje.
+     */
     private void capturarTokenActual() {
         String token = config.token();
         if (token != null && !token.isBlank()) {
             tokensVistos.add(token);
+        }
+        String direccion = config.normalizedBaseUrl();
+        tokensVistos.add(direccion);
+        String host = FiltroSecretos.soloHost(direccion);
+        if (!host.isBlank()) {
+            tokensVistos.add(host);
         }
     }
 

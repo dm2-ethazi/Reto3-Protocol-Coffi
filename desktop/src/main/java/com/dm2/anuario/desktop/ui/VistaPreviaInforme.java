@@ -12,6 +12,7 @@ import javafx.scene.layout.*;
 import javafx.stage.*;
 import net.sf.jasperreports.engine.JRPrintElement;
 import net.sf.jasperreports.engine.JRPrintFrame;
+import net.sf.jasperreports.engine.JRPrintImage;
 import net.sf.jasperreports.engine.JRPrintPage;
 import net.sf.jasperreports.engine.JRPrintText;
 import net.sf.jasperreports.engine.JasperPrint;
@@ -185,10 +186,11 @@ final class VistaPreviaInforme {
         for (JRPrintElement element : elements) {
             if (element instanceof JRPrintFrame frame) {
                 collect(frame.getElements(), left + frame.getX(), top + frame.getY(), found);
-            } else if (element instanceof JRPrintText label) {
-                String value = label.getFullText();
+            } else {
+                String value = element instanceof JRPrintText label ? label.getFullText()
+                        : element instanceof JRPrintImage image ? image.getHyperlinkTooltip() : null;
                 if (value != null && !value.isBlank()) {
-                    found.add(new TextAt(left + label.getX(), top + label.getY(), value.strip()));
+                    found.add(new TextAt(left + element.getX(), top + element.getY(), value.strip()));
                 }
             }
         }

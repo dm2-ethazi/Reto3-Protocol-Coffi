@@ -13,7 +13,7 @@ public abstract class BaseController {
     /** Traducciones del idioma activo. */
     protected I18n i18n;
 
-    /** Configuración local (URL, token, idioma y tema). */
+    /** Configuración: preferencias locales y sesión en memoria. */
     protected AppConfig config;
 
     /** Navegación entre pantallas; nulo en el propio shell. */

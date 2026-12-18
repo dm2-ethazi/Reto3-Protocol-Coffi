@@ -19,8 +19,8 @@ public final class AyudaController extends BaseController {
     @FXML private Label introLabel;
     @FXML private VBox sections;
 
-    @FXML
     /** Pinta el logo de la app y monta las tarjetas de atajos del idioma activo. */
+    @FXML
     private void initialize() {
         javafx.scene.image.ImageView logo = Ui.logo(62);
         A11y.image(logo, i18n.t("a11y.appIcon"));
@@ -28,7 +28,7 @@ public final class AyudaController extends BaseController {
         titleLabel.setText(i18n.t("shortcuts.title"));
         subtitleLabel.setText(i18n.t("shortcuts.header"));
         introLabel.setText(i18n.t("shortcuts.intro"));
-        sections.getChildren().setAll(Shortcuts.sections(i18n));
+        sections.getChildren().setAll(Shortcuts.sections(i18n, "admin".equalsIgnoreCase(config.rol())));
     }
 
 }

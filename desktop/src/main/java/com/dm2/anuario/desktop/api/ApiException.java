@@ -20,6 +20,9 @@ public final class ApiException extends RuntimeException {
     /** Indica si este fallo ya se escribió en el registro local para evitar duplicados. */
     private boolean registrada;
 
+    /** Un 401 recibido con la sesión abierta: la sesión caducó o se revocó en el servidor. */
+    private boolean sesionCaducada;
+
     /**
      * @param code código del catálogo (§3.1) o {@code NETWORK_ERROR}/{@code HTTP_nnn}
      * @param message detalle para el usuario; nunca lleva tokens ni rutas internas
@@ -67,5 +70,15 @@ public final class ApiException extends RuntimeException {
     /** Indica si esta excepción ya quedó anotada en el log. */
     public boolean registrada() {
         return registrada;
+    }
+
+    /** Marca el fallo como un 401 con sesión abierta: hay que volver al inicio de sesión. */
+    public void marcarSesionCaducada() {
+        this.sesionCaducada = true;
+    }
+
+    /** ¿Es un 401 con sesión abierta (caducada o revocada)? */
+    public boolean sesionCaducada() {
+        return sesionCaducada;
     }
 }

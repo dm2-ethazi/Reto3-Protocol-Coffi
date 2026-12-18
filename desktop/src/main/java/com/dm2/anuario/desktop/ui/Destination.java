@@ -7,7 +7,8 @@ public enum Destination {
     EDITOR("editor", "nav.editor"),
     AJUSTES("ajustes", "nav.ajustes"),
     USUARIOS("usuarios", "nav.usuarios"),
-    CAPAS("capas", "nav.capas");
+    CAPAS("capas", "nav.capas"),
+    COPIAS("copias", "nav.copias");
 
     /** Nombre del FXML de la pantalla, sin extensión. */
     private final String fxml;
