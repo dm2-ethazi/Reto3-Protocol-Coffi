@@ -693,6 +693,33 @@ borra cuentas. `basico` lee y edita personajes y medios, sin gestión de usuario
 importaciones, snapshots o persistencia. `API_TOKENS` y `API_USERS` siguen funcionando para
 Android, Unity y configuraciones antiguas.
 
+### Administrador protegido
+
+`ADMIN_PROTEGIDO_USUARIO` (por defecto `director`) y `ADMIN_PROTEGIDO_PASSWORD` (mínimo 12
+caracteres) definen una cuenta que nadie puede quitar. Es independiente de `admin` /
+`admln`, cuya clave es pública. En cada arranque, tras crear el `admin` inicial si la tabla
+está vacía, la API crea o repara la cuenta: existe, rol `admin`, activa, `protegido` y con
+esa contraseña. Es idempotente: si la contraseña ya coincide no recalcula el hash y el
+token se conserva. Varios procesos arrancando a la vez se turnan con un cerrojo consultivo.
+
+- Sin contraseña no se crea y se avisa en el log (`admin_protegido_sin_password`); con una
+  contraseña de menos de 12 caracteres la API no arranca (el error no muestra el valor).
+- Si ya existía una cuenta normal con ese nombre no se convierte en silencio: se rota su
+  token, se pone la contraseña del `.env` y queda en el log
+  (`admin_protegido_cuenta_existente_adoptada`).
+- Si cambias el nombre en el `.env`, la anterior deja de estar protegida y se desactiva.
+- Para cambiar la contraseña, edita el `.env` y reinicia la API.
+- `PATCH`, `POST /auth/users/{usuario}/token` y `DELETE` sobre ella responden
+  `403 USER_PROTECTED`, también si los pide la propia cuenta. `GET /auth/users` y los
+  modelos de usuario incluyen `protegido`; `POST /auth/users` no admite ese campo (400).
+- La migración `015` lo refuerza en PostgreSQL: un trigger rechaza UPDATE, DELETE, TRUNCATE
+  e INSERT sobre la fila protegida, salvo en la transacción del arranque, que activa
+  `set_config('anuario.admin_protegido', 'on', true)`.
+
+| Código | HTTP | Cuándo |
+|---|---|---|
+| `USER_PROTECTED` | 403 | `PATCH`, rotar token o `DELETE` sobre la cuenta protegida, también si la pide ella misma |
+
 El anuario solo importa alumnado y profesorado: el importador asigna el rol con
 `clasificar_rol` y descarta el resto. Las varitas se guardan como texto en `varitas`
 (`Acebo, pluma de fénix, 27,9 cm; …`) y `varita` conserva la principal. Las fechas de

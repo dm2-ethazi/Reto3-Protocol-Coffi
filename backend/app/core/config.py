@@ -12,6 +12,9 @@ from typing import Annotated
 from pydantic import BaseModel, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+#: Longitud mínima de la contraseña del administrador protegido.
+MIN_PASSWORD_PROTEGIDA = 12
+
 
 class UsuarioApi(BaseModel):
     """Usuario opcional de `API_USERS`: canjea contraseña por su token.
@@ -46,6 +49,8 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
+        # Un error de validación no debe repetir el valor recibido: puede ser una contraseña.
+        hide_input_in_errors=True,
     )
 
     app_name: str = "Anuario Digital de Hogwarts API"
@@ -60,6 +65,10 @@ class Settings(BaseSettings):
     api_scopes: dict[str, list[str]] = Field(default_factory=dict)
     #: Usuarios opcionales con contraseña. Vacío = solo tokens por cliente.
     api_users: Annotated[dict[str, UsuarioApi], NoDecode] = Field(default_factory=dict)
+    #: Administrador protegido (migración 015): nombre y contraseña del `.env`. Sin
+    #: contraseña no se crea y la API arranca igual; con menos de 12 caracteres no arranca.
+    admin_protegido_usuario: str = "director"
+    admin_protegido_password: SecretStr | None = None
     log_level: str = "INFO"
     log_dir: Path = Path("data/logs")
     data_dir: Path = Path("data")
@@ -86,6 +95,32 @@ class Settings(BaseSettings):
     api_rate_limit_window_s: float = 60.0
     api_max_body_bytes: int = 1024 * 1024
     api_max_body_media_bytes: int = 16 * 1024 * 1024
+
+    @field_validator("admin_protegido_usuario")
+    @classmethod
+    def _nombre_protegido(cls, valor: str) -> str:
+        """Nombre sin espacios; vacío vuelve al valor por defecto."""
+
+        limpio = valor.strip()
+        if not limpio:
+            return "director"
+        if any(caracter.isspace() for caracter in limpio) or len(limpio) > 120:
+            raise ValueError("ADMIN_PROTEGIDO_USUARIO no puede llevar espacios ni pasar de 120")
+        return limpio
+
+    @field_validator("admin_protegido_password", mode="before")
+    @classmethod
+    def _password_protegida(cls, valor: object) -> object:
+        """Variable vacía = sin cuenta protegida; una contraseña corta impide arrancar."""
+
+        if valor is None or valor == "":
+            return None
+        texto = valor.get_secret_value() if isinstance(valor, SecretStr) else valor
+        if not isinstance(texto, str) or len(texto) < MIN_PASSWORD_PROTEGIDA:
+            raise ValueError(
+                f"ADMIN_PROTEGIDO_PASSWORD debe tener al menos {MIN_PASSWORD_PROTEGIDA} caracteres"
+            )
+        return valor
 
     @field_validator("api_users", mode="before")
     @classmethod

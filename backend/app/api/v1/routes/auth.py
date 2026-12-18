@@ -154,7 +154,8 @@ def listar_usuarios(
     summary="Crea un usuario con contraseña y rol",
     description=(
         "Solo un token admin. La contraseña debe tener al menos 8 caracteres; el rol es "
-        "`admin` o `basico`. Devuelve el token fijo de la cuenta una vez para entregarla."
+        "`admin` o `basico`. Devuelve el token fijo de la cuenta una vez para entregarla. "
+        "No admite `protegido`: la cuenta protegida solo la crea el arranque."
     ),
     responses={
         400: {"model": ErrorResponse, "description": "Datos inválidos"},
@@ -187,12 +188,16 @@ def crear_usuario(
     summary="Cambia contraseña, rol o estado de un usuario",
     description=(
         "Solo un token admin. Acepta `password` (mínimo 8), `rol` y `activo`. No deja "
-        "quedarse sin ningún administrador activo."
+        "quedarse sin ningún administrador activo. La cuenta protegida responde 403 "
+        "`USER_PROTECTED`, también si la pide ella misma."
     ),
     responses={
         400: {"model": ErrorResponse, "description": "Datos inválidos"},
         401: {"model": ErrorResponse, "description": "Token ausente o inválido"},
-        403: {"model": ErrorResponse, "description": "Hace falta rol admin"},
+        403: {
+            "model": ErrorResponse,
+            "description": "Hace falta rol admin, o la cuenta es la protegida (USER_PROTECTED)",
+        },
         404: {"model": ErrorResponse, "description": "El usuario no existe"},
     },
 )
@@ -222,10 +227,16 @@ def cambiar_usuario(
     "/auth/users/{usuario}/token",
     response_model=UsuarioCreado,
     summary="Rota el token fijo de un usuario",
-    description="Solo un token admin. Devuelve la cuenta con el token nuevo en claro.",
+    description=(
+        "Solo un token admin. Devuelve la cuenta con el token nuevo en claro. La cuenta "
+        "protegida responde 403 `USER_PROTECTED`."
+    ),
     responses={
         401: {"model": ErrorResponse, "description": "Token ausente o inválido"},
-        403: {"model": ErrorResponse, "description": "Hace falta rol admin"},
+        403: {
+            "model": ErrorResponse,
+            "description": "Hace falta rol admin, o la cuenta es la protegida (USER_PROTECTED)",
+        },
         404: {"model": ErrorResponse, "description": "El usuario no existe"},
     },
 )
@@ -251,12 +262,18 @@ def rotar_token(
     "/auth/users/{usuario}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Borra un usuario",
-    description=("Solo un token admin. No permite borrar al último administrador activo."),
+    description=(
+        "Solo un token admin. No permite borrar al último administrador activo. La cuenta "
+        "protegida responde 403 `USER_PROTECTED`."
+    ),
     responses={
         204: {"description": "Usuario borrado"},
         400: {"model": ErrorResponse, "description": "Se quedaría sin administradores"},
         401: {"model": ErrorResponse, "description": "Token ausente o inválido"},
-        403: {"model": ErrorResponse, "description": "Hace falta rol admin"},
+        403: {
+            "model": ErrorResponse,
+            "description": "Hace falta rol admin, o la cuenta es la protegida (USER_PROTECTED)",
+        },
         404: {"model": ErrorResponse, "description": "El usuario no existe"},
     },
 )

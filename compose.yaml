@@ -71,6 +71,8 @@ services:
       API_TOKENS: ${API_TOKENS:?Falta API_TOKENS en .env}
       API_SCOPES: ${API_SCOPES:-}
       API_USERS: ${API_USERS:-}
+      ADMIN_PROTEGIDO_USUARIO: ${ADMIN_PROTEGIDO_USUARIO:-director}
+      ADMIN_PROTEGIDO_PASSWORD: ${ADMIN_PROTEGIDO_PASSWORD:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       POTTERDB_URL: ${POTTERDB_URL:-https://api.potterdb.com/v1}
       DATA_DIR: /app/data

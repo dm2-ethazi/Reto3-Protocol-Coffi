@@ -4,15 +4,20 @@ Los permisos salen del rol: `admin` puede leer, escribir, administrar (importar,
 snapshots, persistencia) y gestionar usuarios; `basico` solo lee y edita personajes y
 medios. Las contraseñas se guardan con PBKDF2 y cada cuenta tiene un token fijo que se
 puede rotar. El primer arranque sin usuarios crea `admin` / `admln`.
+
+Además, si el `.env` trae `ADMIN_PROTEGIDO_PASSWORD`, cada arranque crea o repara una
+cuenta administradora protegida (migración 015): la API no la edita, rota ni borra, y la
+base de datos tampoco deja tocarla salvo al propio arranque.
 """
 
 from __future__ import annotations
 
+import logging
 import secrets
 from collections.abc import Callable
 
 from app.core.config import Settings
-from app.core.errors import UserNotFoundError, ValidationFailedError
+from app.core.errors import UserNotFoundError, UserProtectedError, ValidationFailedError
 from app.core.security import Scope, hash_password, verificar_password
 from app.models.auth import (
     UsuarioCambio,
@@ -33,6 +38,8 @@ SCOPES_POR_ROL: dict[str, tuple[str, ...]] = {
 #: Credenciales del primer arranque; se documentan y se recomienda cambiarlas.
 ADMIN_INICIAL = "admin"
 PASSWORD_INICIAL = "admln"
+
+logger = logging.getLogger("anuario.usuarios")
 
 #: Longitud mínima de una contraseña nueva por API.
 MIN_PASSWORD = 8
@@ -61,6 +68,7 @@ def publico(guardado: UsuarioGuardado) -> UsuarioPublico:
         activo=guardado.activo,
         creado_en=guardado.creado_en,
         actualizado_en=guardado.actualizado_en,
+        protegido=guardado.protegido,
     )
 
 
@@ -121,6 +129,8 @@ class ServicioUsuarios:
         actual = self._repo.por_nombre(usuario)
         if actual is None:
             raise UserNotFoundError(f"No existe el usuario «{usuario}»")
+        if actual.protegido:
+            raise UserProtectedError()
         columnas: dict[str, object] = {}
         if cambios.password is not None:
             password = cambios.password.get_secret_value()
@@ -157,6 +167,8 @@ class ServicioUsuarios:
         actual = self._repo.por_nombre(usuario)
         if actual is None:
             raise UserNotFoundError(f"No existe el usuario «{usuario}»")
+        if actual.protegido:
+            raise UserProtectedError()
         guardado = self._repo.actualizar(actual.usuario, {"token": secrets.token_urlsafe(32)})
         if guardado is None:
             raise UserNotFoundError(f"No existe el usuario «{usuario}»")
@@ -168,6 +180,8 @@ class ServicioUsuarios:
         actual = self._repo.por_nombre(usuario)
         if actual is None:
             raise UserNotFoundError(f"No existe el usuario «{usuario}»")
+        if actual.protegido:
+            raise UserProtectedError()
         if actual.rol == "admin" and actual.activo and self._repo.contar_admins_activos() <= 1:
             raise ValidationFailedError("debe quedar al menos un administrador activo")
         self._repo.borrar(actual.usuario)
@@ -181,6 +195,7 @@ def asegurar_admin_inicial(settings: Settings) -> bool:
     conexion = conectar(settings.database_url)
     try:
         repo = RepositorioUsuarios(conexion)
+        repo.bloquear_arranque()
         if repo.contar() > 0:
             return False
         repo.crear(
@@ -196,6 +211,96 @@ def asegurar_admin_inicial(settings: Settings) -> bool:
         raise
     finally:
         conexion.close()
+
+
+def asegurar_admin_protegido(settings: Settings) -> str:
+    """Crea o repara la cuenta protegida del `.env`; devuelve qué ha pasado.
+
+    Resultados: `omitida` (sin base o sin contraseña), `sin_cambios`, `creada`,
+    `reparada` o `adoptada` (existía una cuenta normal con ese nombre: se le pone la
+    contraseña del `.env` y un token nuevo). Si el nombre del `.env` cambia, la anterior
+    deja de estar protegida y se desactiva. Todo ocurre en una transacción bajo cerrojo
+    consultivo y con el ajuste local que permite tocar la cuenta; la contraseña no se
+    escribe en ningún log.
+    """
+
+    if not settings.database_url:
+        return "omitida"
+    secreto = settings.admin_protegido_password
+    if secreto is None:
+        logger.warning("admin_protegido_sin_password")
+        return "omitida"
+    password = secreto.get_secret_value()
+    nombre = settings.admin_protegido_usuario
+    conexion = conectar(settings.database_url)
+    try:
+        repo = RepositorioUsuarios(conexion)
+        repo.bloquear_arranque()
+        repo.permitir_cuenta_protegida()
+        resultado = _asegurar_protegida(repo, nombre, password)
+        conexion.commit()
+        return resultado
+    except Exception:
+        conexion.rollback()
+        raise
+    finally:
+        conexion.close()
+
+
+def _asegurar_protegida(repo: RepositorioUsuarios, nombre: str, password: str) -> str:
+    """Pasos de `asegurar_admin_protegido` ya dentro de la transacción."""
+
+    anterior = repo.protegida()
+    cambio_de_nombre = anterior is not None and anterior.usuario.casefold() != nombre.casefold()
+    if anterior is not None and cambio_de_nombre:
+        repo.actualizar(anterior.usuario, {"protegido": False, "activo": False})
+        logger.warning("admin_protegido_anterior_desactivada", extra={"usuario": anterior.usuario})
+
+    actual = repo.por_nombre(nombre)
+    if actual is None:
+        repo.crear(
+            usuario=nombre,
+            password_hash=hash_password(password),
+            token=secrets.token_urlsafe(32),
+            rol="admin",
+            protegido=True,
+        )
+        logger.warning("admin_protegido_creado", extra={"usuario": nombre})
+        return "creada"
+
+    if not actual.protegido:
+        repo.actualizar(
+            actual.usuario,
+            {
+                "rol": "admin",
+                "activo": True,
+                "protegido": True,
+                "password_hash": hash_password(password),
+                "token": secrets.token_urlsafe(32),
+            },
+        )
+        logger.warning(
+            "admin_protegido_cuenta_existente_adoptada",
+            extra={"usuario": actual.usuario, "token_rotado": True, "password_reemplazada": True},
+        )
+        return "adoptada"
+
+    cambios: dict[str, object] = {}
+    if actual.rol != "admin":
+        cambios["rol"] = "admin"
+    if not actual.activo:
+        cambios["activo"] = True
+    almacenado = repo.hash_de(actual.usuario)
+    if almacenado is None or not verificar_password(password, almacenado):
+        cambios["password_hash"] = hash_password(password)
+    if not cambios:
+        return "sin_cambios"
+    repo.actualizar(actual.usuario, cambios)
+    logger.warning(
+        "admin_protegido_reparado",
+        extra={"usuario": actual.usuario, "campos": sorted(cambios)},
+    )
+    return "reparada"
 
 
 def usuario_por_token(settings: Settings, token: str) -> UsuarioGuardado | None:

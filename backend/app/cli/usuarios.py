@@ -8,7 +8,8 @@ Uso:
 Al crear pide la contraseña dos veces por `getpass`, la guarda con PBKDF2 en la base y
 muestra el token fijo del usuario nuevo. El comando no escribe contraseñas en logs ni
 en ficheros. La primera cuenta `admin` / `admln` la crea la API al arrancar si no hay
-ninguna.
+ninguna. La cuenta protegida del `.env` no se crea ni se cambia desde aquí: la mantiene el
+arranque de la API.
 """
 
 import argparse
@@ -46,7 +47,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.listar:
             for usuario in servicio.listar():
                 estado = "activo" if usuario.activo else "inactivo"
-                print(f"{usuario.usuario}\t{usuario.rol}\t{estado}")
+                marca = "\tprotegido" if usuario.protegido else ""
+                print(f"{usuario.usuario}\t{usuario.rol}\t{estado}{marca}")
             return 0
 
         password = args.password
