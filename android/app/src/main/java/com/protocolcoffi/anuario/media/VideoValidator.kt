@@ -10,12 +10,14 @@ import android.provider.OpenableColumns
 import java.io.File
 import java.util.Locale
 
+/** Valida duración (≤ 60 s), tamaño (≤ 200 MB) y pista de vídeo antes de subir clips MP4. */
 object VideoValidator {
     const val MAX_DURATION_MS = 60_000L
     const val MAX_DURATION_TOLERANCE_MS = MAX_DURATION_MS
     const val MAX_ORIGINAL_BYTES = 200L * 1024L * 1024L
     private const val MIN_FREE_STORAGE_BYTES = 32L * 1024L * 1024L
 
+    /** Metadatos de un vídeo local ya comprobado y listo para enviarse. */
     data class ValidatedVideo(
         val file: File,
         val durationS: Int,
@@ -24,15 +26,22 @@ object VideoValidator {
         val displayName: String
     )
 
+    /** Resultado de validar o importar un vídeo desde cámara o galería. */
     sealed interface Result {
+        /** El vídeo cumple los límites. */
         data class Ok(val video: ValidatedVideo) : Result
+        /** El vídeo dura demasiado. */
         data class TooLong(val durationS: Int) : Result
+        /** El vídeo ocupa demasiado. */
         data class TooLarge(val megabytes: String) : Result
+        /** El vídeo no se puede leer. */
         data class Unreadable(val message: String) : Result
     }
 
+    /** Resultado de comprobar los límites. */
     internal enum class ValidationStatus { OK, TOO_LONG, TOO_LARGE, UNREADABLE }
 
+    /** Comprueba duración y tamaño. */
     internal fun validateMetrics(durationMs: Long, bytes: Long): ValidationStatus = when {
         bytes > MAX_ORIGINAL_BYTES -> ValidationStatus.TOO_LARGE
         durationMs <= 0 || bytes <= 0 -> ValidationStatus.UNREADABLE
@@ -40,6 +49,7 @@ object VideoValidator {
         else -> ValidationStatus.OK
     }
 
+    /** Inspecciona un archivo local de vídeo con [MediaMetadataRetriever]. */
     fun validateLocalFile(file: File, displayName: String? = null): Result = try {
         inspect(file, displayName)
     } catch (_: Exception) {
@@ -139,9 +149,11 @@ object VideoValidator {
         }
     }.getOrNull()
 
+    /** Tamaño en megabytes para mostrar. */
     fun formatMegabytes(bytes: Long): String =
         String.format(Locale.US, "%.1f", bytes / 1048576.0)
 
+    /** Duración en minutos y segundos para mostrar. */
     fun formatClock(seconds: Int): String {
         val elapsed = seconds.coerceAtLeast(0)
         return String.format(Locale.US, "%02d:%02d", elapsed / 60, elapsed % 60)

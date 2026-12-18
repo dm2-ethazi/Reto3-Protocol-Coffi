@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -57,8 +58,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -74,12 +77,16 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
 import java.util.Locale
 import kotlinx.coroutines.delay
 
+/**
+ * Controlador de reproducción de vídeo con ExoPlayer sobre el cliente OkHttp autenticado.
+ */
 @androidx.annotation.OptIn(UnstableApi::class)
 class DetailPlayback internal constructor(
     val slug: String,
     private val player: ExoPlayer,
     private val url: String,
-    durationSeconds: Int?
+    durationSeconds: Int?,
+    private val onUnauthorized: () -> Unit = {}
 ) : Player.Listener {
     var playing by mutableStateOf(false)
         private set
@@ -98,6 +105,7 @@ class DetailPlayback internal constructor(
     private var started = false
     private var released = false
 
+    /** Prepara el vídeo para reproducirlo. */
     internal fun prepare() {
         if (started || url.isBlank()) return
         started = true
@@ -108,6 +116,7 @@ class DetailPlayback internal constructor(
         player.prepare()
     }
 
+    /** Conecta el reproductor a la vista. */
     internal fun attach(target: PlayerView) {
         if (target === view) return
         view?.player = null
@@ -115,22 +124,26 @@ class DetailPlayback internal constructor(
         target.player = player
     }
 
+    /** Suelta la vista sin perder la posición. */
     internal fun detach(target: PlayerView) {
         if (target !== view) return
         target.player = null
         view = null
     }
 
+    /** Pausa la reproducción si el reproductor sigue activo. */
     fun pause() {
         if (released) return
         player.pause()
         updatePosition()
     }
 
+    /** Actualiza el tiempo mostrado. */
     internal fun updatePosition() {
         positionMs = player.currentPosition
     }
 
+    /** Reproduce o pausa. */
     internal fun togglePlayback() {
         if (playing) {
             pause()
@@ -140,11 +153,13 @@ class DetailPlayback internal constructor(
         }
     }
 
+    /** Va al instante indicado. */
     internal fun seek(fraction: Float) {
         player.seekTo((fraction.coerceIn(0f, 1f) * durationMs).toLong())
         updatePosition()
     }
 
+    /** Vuelve a cargar el vídeo tras un fallo. */
     internal fun retry() {
         failed = false
         loading = true
@@ -152,7 +167,11 @@ class DetailPlayback internal constructor(
     }
 
     override fun onEvents(player: Player, events: Player.Events) {
-        failed = player.playerError != null
+        val error = player.playerError
+        if (error != null && isHttpUnauthorized(error)) {
+            onUnauthorized()
+        }
+        failed = error != null
         loading = !failed && (player.playbackState == Player.STATE_IDLE ||
             player.playbackState == Player.STATE_BUFFERING)
         playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED && !failed
@@ -162,6 +181,19 @@ class DetailPlayback internal constructor(
         updatePosition()
     }
 
+    private fun isHttpUnauthorized(error: PlaybackException): Boolean {
+        var cause: Throwable? = error.cause
+        var depth = 0
+        while (cause != null && depth++ < 8) {
+            if (cause is HttpDataSource.InvalidResponseCodeException && cause.responseCode == 401) {
+                return true
+            }
+            cause = cause.cause
+        }
+        return false
+    }
+
+    /** Libera el reproductor. */
     internal fun release() {
         released = true
         view?.let(::detach)
@@ -170,9 +202,14 @@ class DetailPlayback internal constructor(
     }
 }
 
+/** Recuerda y gestiona el ciclo de vida del reproductor ExoPlayer de una ficha. */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-internal fun rememberDetailPlayback(personaje: Personaje?, authEpoch: Int): DetailPlayback? {
+internal fun rememberDetailPlayback(
+    personaje: Personaje?,
+    authEpoch: Int,
+    onUnauthorized: () -> Unit = {}
+): DetailPlayback? {
     if (personaje?.tieneVideo != true) return null
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -181,7 +218,7 @@ internal fun rememberDetailPlayback(personaje: Personaje?, authEpoch: Int): Deta
         ExoPlayer.Builder(context).build()
     }
     val session = remember(player) {
-        DetailPlayback(personaje.slug, player, url, personaje.videoDuracionS)
+        DetailPlayback(personaje.slug, player, url, personaje.videoDuracionS, onUnauthorized)
     }
     DisposableEffect(session) {
         player.addListener(session)
@@ -205,6 +242,7 @@ internal fun rememberDetailPlayback(personaje: Personaje?, authEpoch: Int): Deta
     return session
 }
 
+/** Vídeo dentro de la ficha. */
 @Composable
 internal fun DetailVideo(
     playback: DetailPlayback,
@@ -227,21 +265,29 @@ internal fun DetailVideo(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val frameModifier = if (playback.failed && !fullscreen) {
+            Modifier.fillMaxWidth().heightIn(min = 180.dp)
+        } else {
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+        }
         Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f).onGloballyPositioned {
+            frameModifier.onGloballyPositioned {
                 val bounds = it.boundsInWindow()
                 visible = videoIsVisible(bounds.width, bounds.height)
             }
         ) {
             if (!fullscreen) {
-                VideoFrame(playback, Modifier.fillMaxSize())
-                VideoSizeButton(false, onExpand, Modifier.align(Alignment.TopEnd))
+                VideoFrame(playback, if (playback.failed) Modifier.fillMaxWidth().heightIn(min = 180.dp) else Modifier.fillMaxSize())
+                if (!playback.failed) {
+                    VideoSizeButton(false, onExpand, Modifier.align(Alignment.TopEnd))
+                }
             }
         }
         if (!fullscreen) VideoPosition(playback, onDark = false)
     }
 }
 
+/** Vídeo a pantalla completa, con el mismo reproductor. */
 @Composable
 internal fun FullscreenDetailVideo(playback: DetailPlayback, onDismiss: () -> Unit) {
     Dialog(
@@ -297,9 +343,9 @@ private fun VideoFrame(playback: DetailPlayback, modifier: Modifier) {
         )
         when {
             playback.failed -> Column(
-                Modifier.fillMaxSize().background(AnuarioColors.Tarjeta).padding(12.dp),
+                Modifier.fillMaxWidth().background(AnuarioColors.Tarjeta).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
             ) {
                 Text(
                     stringResource(R.string.video_playback_error),
@@ -364,11 +410,14 @@ private fun VideoPosition(playback: DetailPlayback, onDark: Boolean) {
     )
 }
 
+/** Indica si se ve lo suficiente para seguir reproduciendo. */
 internal fun videoIsVisible(width: Float, height: Float): Boolean = width > 0f && height > 0f
 
+/** Avance del vídeo, de 0 a 1. */
 internal fun videoFraction(positionMs: Long, durationMs: Long): Float =
     if (durationMs <= 0) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
 
+/** Tiempo en minutos y segundos. */
 internal fun formatVideoTime(milliseconds: Long): String {
     val seconds = milliseconds.coerceAtLeast(0) / 1000
     return String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60)

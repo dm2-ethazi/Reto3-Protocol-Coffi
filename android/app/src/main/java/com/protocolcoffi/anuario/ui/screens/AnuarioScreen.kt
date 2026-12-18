@@ -76,6 +76,7 @@ import com.protocolcoffi.anuario.ui.components.EmptyState
 import com.protocolcoffi.anuario.ui.components.ErrorPanel
 import com.protocolcoffi.anuario.ui.components.HouseBadge
 import com.protocolcoffi.anuario.ui.components.HouseCrest
+import com.protocolcoffi.anuario.ui.components.PendingUploadBanner
 import com.protocolcoffi.anuario.ui.components.PortraitThumb
 import com.protocolcoffi.anuario.ui.components.SearchField
 import com.protocolcoffi.anuario.ui.components.SecondaryButton
@@ -105,6 +106,8 @@ fun AnuarioScreen(
         onQueryChange("")
         onHouseChange(null)
     },
+    onResumePendingUpload: (() -> Unit)? = null,
+    onDiscardPendingUpload: (() -> Unit)? = null,
     reducedMotion: Boolean = false
 ) {
     val showInitialSkeleton = state.loading && !state.loadingMore && state.error == null
@@ -149,6 +152,18 @@ fun AnuarioScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            state.pendingVideoUpload?.takeIf { !state.uploadingVideo }?.let { pending ->
+                if (onResumePendingUpload != null && onDiscardPendingUpload != null) {
+                    item(key = "pending-upload") {
+                        PendingUploadBanner(
+                            pending = pending,
+                            onResume = onResumePendingUpload,
+                            onDiscard = onDiscardPendingUpload
+                        )
+                    }
+                }
+            }
+
             item(key = "search") {
                 SearchField(value = state.query, onValueChange = onQueryChange)
             }

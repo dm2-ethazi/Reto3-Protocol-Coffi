@@ -1,226 +1,198 @@
 # Anuario de Hogwarts · cliente Android nativo
 
-App Android nativa en **Kotlin + Jetpack Compose** del Anuario Digital de Hogwarts. Es el cliente
-móvil del contrato técnico v3.5 (§4.8.2): autorretrato muggle, vídeo mágico de 60 s, GPS de lugar
-muggle y consulta táctil del anuario. No guarda copia local del anuario: todo se pide a la API.
+App Android nativa en **Kotlin + Jetpack Compose** del Anuario Digital de Hogwarts. Permite
+consultar el directorio táctil, subir autorretratos 1:1, grabar o elegir vídeos mágicos de hasta
+60 s con subida reanudable y guardar el lugar muggle (GPS). No guarda copia local del anuario:
+todo pasa por la API `/api/v1`.
 
 | Dato | Valor |
 | --- | --- |
 | Lenguaje | Kotlin 2.0.21 |
 | UI | Jetpack Compose + Material 3 |
 | Cámara | CameraX 1.4 (`ImageCapture` y `VideoCapture`/`Recorder`) |
+| Reproductor | Media3 ExoPlayer 1.5 sobre `OkHttpDataSource` autenticado |
 | GPS | `FusedLocationProviderClient` (Play Services Location 21.3) |
-| Red | OkHttp 4.12 sobre la API propia `/api/v1` |
+| Red | OkHttp 4.12 sobre `/api/v1` (HTTPS obligatorio en release) |
 | AGP / Gradle | 8.7.3 / 8.9 |
 | compileSdk · targetSdk · minSdk | 35 · 35 · 26 |
-| Idiomas | Español (por defecto) e inglés |
+| Idiomas | 12 idiomas (`es`, `en`, `eu`, `ca`, `gl`, `fr`, `de`, `it`, `pt`, `ja`, `ru`, `zh`) |
 
 ## 1. Requisitos
 
-- JDK 17 o superior (probado con Temurin 21). Gradle 8.9 no arranca con JDK 25.
+- JDK 17 o 21 (probado con Temurin 21; Gradle 8.9 no arranca con JDK 25).
 - Android SDK con la plataforma 35 y build-tools 35.
-- Un dispositivo o emulador con Android 8.0+.
+- Un dispositivo o emulador con Android 8.0+ (API 26+).
 
-## 2. Compilar y ejecutar
+## 2. Compilar y firmar
 
 ```bash
 cd android
-# local.properties debe apuntar al SDK (está ignorado por git)
+# local.properties apunta al SDK y nunca se versiona
 echo "sdk.dir=<ruta-al-Android-Sdk>" > local.properties
 
-./gradlew :app:assembleDebug
-./gradlew :app:installDebug        # con un dispositivo/emulador conectado
+./gradlew lint testDebugUnitTest assembleDebug assembleRelease
+./gradlew :app:installDebug        # con dispositivo o emulador conectado
 ```
 
-El APK queda en `app/build/outputs/apk/debug/app-debug.apk`. El proyecto se abre directamente en
-Android Studio (Gradle sync normal, sin plugins adicionales).
+### Dirección compilada (`anuario.api.url`)
 
-## 3. Configuración de conexión
+La app no contiene ningún token ni permite introducir direcciones o claves en pantalla. La dirección
+de la API se fija al compilar mediante la propiedad de Gradle `anuario.api.url` (por defecto el
+relevo `https://coffi-relay.coffi-anuario.workers.dev/api/v1`) y no se muestra en pantallas,
+mensajes de error ni logs:
 
-La URL y el token se eligen en **Ajustes de conexión** (engranaje de la cabecera). Para el
-desarrollo hay además valores por defecto que **no se versionan**: `app/build.gradle.kts` los lee
-de `local.properties` (ignorado por git) y los inyecta como `BuildConfig`.
+```bash
+# Ejemplo contra un backend local en el emulador (solo debug permite HTTP en localhost/10.0.2.2)
+./gradlew :app:assembleDebug -Panuario.api.url=http://10.0.2.2:8000/api/v1
+```
+
+También puede indicarse en `android/local.properties` (no versionado). En `release` se bloquea todo
+tráfico HTTP sin cifrar mediante `network_security_config.xml` y la validación del cliente.
+
+### Compilación `release` con R8 y firma opcional
+
+La variante `release` compila con R8 (`isMinifyEnabled = true`, `isShrinkResources = true`) y sin
+depuración (`isDebuggable = false`). Para firmarla sin versionar secretos, añade en
+`android/local.properties`:
 
 ```properties
-# android/local.properties  (NO se sube al repositorio)
-anuario.apiUrl=https://coffi-relay.coffi-anuario.workers.dev/api/v1
-anuario.token=cfat_…
+anuario.signing.storeFile=/ruta/a/mi-almacen.jks
+anuario.signing.storePassword=...
+anuario.signing.keyAlias=...
+anuario.signing.keyPassword=...
 ```
 
-- **URL base**: por defecto el despliegue de Cloudflare; se normaliza sola (añade `https://`
-  y `/api/v1` si falta).
-- **Token**: token Bearer del cliente Android (`Authorization: Bearer …`). Se guarda **cifrado**
-  con Android Keystore (AES-256-GCM, clave no exportable) y se envía en todas las peticiones a
-  `/api/v1`, incluidos los medios de Coil y `VideoView`.
-- **/health**: se consulta en la raíz del backend (fuera de `/api/v1`) y muestra estado, versión
-  y el estado de cada capa (`json`, `csv`, `xml`, `binary`, `relational`).
-- El tráfico HTTP en claro sigue permitido para la red local (`usesCleartextTraffic`).
+Si esas propiedades no están definidas, `assembleRelease` genera igualmente el APK sin firmar en
+`app/build/outputs/apk/release/`.
 
-Con el backend de `docker compose` en el PC:
+## 3. Sesión y seguridad
 
-```
-http://<IP-del-PC>:8000/api/v1                  (móvil en la misma red)
-https://coffi-relay.coffi-anuario.workers.dev/api/v1   (despliegue actual)
-```
-
-En el emulador, el host es `http://10.0.2.2:8000/api/v1`.
-
-### Sobre «cifrar el token dentro de la app»
-
-El token se guarda cifrado en el dispositivo con una clave AES que vive en el Keystore y no se
-puede exportar: una copia de las preferencias no sirve para leerlo. Aun así **no existe un token
-100 % seguro dentro de un APK**: la app necesita el secreto para enviarlo, así que quien controle
-el dispositivo (root, instrumentación, depuración) puede recuperarlo. La forma correcta de
-acotar el riesgo es emitir tokens por usuario, caducarlos y revocarlos; si un token se ha
-compartido por un canal inseguro, hay que revocarlo y emitir otro.
+- **Inicio de sesión obligatorio**: antes de entrar se solicitan usuario y contraseña contra
+  `POST /api/v1/auth/token` con `recordar: true`. La contraseña nunca se guarda en disco ni en
+  estado persistido.
+- **Almacenamiento cifrado (`TokenVault`)**: el token de sesión y los metadatos de cuenta se cifran
+  con una clave AES-256-GCM no exportable en **Android Keystore** (StrongBox cuando está disponible)
+  vinculada al origen compilado mediante AAD. Si el Keystore falla, la sesión queda únicamente en
+  memoria y nunca se escribe en claro.
+- **Exclusión de copias**: `android:allowBackup="false"`, `backup_rules.xml` y
+  `data_extraction_rules.xml` excluyen preferencias, ficheros y bases de datos de las copias en la
+  nube y transferencias de dispositivo.
+- **Limpieza heredada**: al arrancar se borran automáticamente las claves antiguas de credenciales
+  o URLs guardadas por versiones anteriores y el alias heredado del Keystore.
+- **Caducidad o revocación (HTTP 401)**: cualquier 401 en la API o al reproducir medios borra la
+  sesión y devuelve a la pantalla de inicio con un aviso claro, conservando la foto, el vídeo,
+  la subida pendiente o el texto de ubicación para continuar al volver a entrar.
+- **Cierre de sesión**: en **Ajustes** se muestra la cuenta activa y el botón **Cerrar sesión**,
+  que revoca la credencial mediante `POST /api/v1/auth/logout` y limpia los datos locales.
 
 ## 4. Pantallas y funcionalidad
 
+### Inicio de sesión
+
+- Formulario accesible de usuario y contraseña con selector de los 12 idiomas en la cabecera.
+- Aviso diferenciado si la sesión caducó con 401 (indicando si se conservan capturas pendientes).
+- Protección `FLAG_SECURE` en compilaciones `release`.
+
 ### Anuario (consulta táctil)
 
-- Búsqueda por nombre o alias contra `GET /characters?q=`.
-- Filtro por casa con etiqueta de color **y** nombre (`Gryffindor`, `Slytherin`, `Ravenclaw`,
-  `Hufflepuff`, `Sin casa`); el filtro de casa excluye a los personajes sin casa, y `Sin casa` los
-  muestra.
-- Contador `N de M personajes · Página 1 (size 25)` con la paginación real que devuelve la API;
-  el pie **Cargar más** pide la página siguiente y añade las tarjetas sin perder las anteriores.
-- Fichas con retrato, insignia de casa, rol y disponibilidad de retrato, vídeo y GPS.
-- Estados de carga, vacío y error: el error muestra `code` y `request_id` y ofrece reintentar o
-  abrir Ajustes si es `UNAUTHORIZED`.
+- Búsqueda por nombre o alias con retardo de 300 ms (`GET /characters?q=`).
+- Filtro por casa con escudo heráldico, color y nombre (`Gryffindor`, `Slytherin`, `Ravenclaw`,
+  `Hufflepuff`, `Sin casa`).
+- Paginación incremental («Cargar más») y refresco deslizando hacia abajo.
+- Aviso superior con botón **Continuar subida** si quedó una subida de vídeo pendiente al cerrar la app.
 
 ### Ficha del personaje
 
-- Retrato, nombre y nombre original, casa, estado (vivo/fallecido), rol y descripción.
-- Acciones rápidas: autorretrato, vídeo y GPS del personaje elegido.
-- Alias, varita (`TIPO_VARITA`) y lugar muggle (`TIPO_UBICACION`).
-- Reproductor del vídeo servido por la API (`GET /characters/{slug}/media/video`) con cabecera
-  Bearer; el servidor responde con `Range`/`ETag`.
-- Trazabilidad del retrato (`retrato_ref`, origen y `sha256`).
+- Retrato ampliable en visor a pantalla completa, casa, rol, estado, descripción, alias, varita y
+  ubicación muggle.
+- Reproductor integrado con **Media3 ExoPlayer** sobre el cliente `OkHttpClient` autenticado
+  (`Range`/`ETag`), con barra de progreso, pausa automática al desplazarse y pantalla completa.
 
 ### Autorretrato muggle
 
-- Personaje destino seleccionable.
-- **Cámara (CameraX)**: vista previa con guía de recorte 1:1, cámara frontal por defecto.
-- **Galería del sistema**: selector de fotos (`PickVisualMedia`), sin permisos de almacenamiento.
-- Recorte **1:1** con control de zoom, reescalado a 1024 px y compresión JPEG/PNG.
-- Validación en cliente antes de enviar: MIME real por cabecera (JPEG/PNG/WebP), lado ≥ 512 px y
-  máximo 8 MB. La imagen pequeña, pesada o con MIME falso no se envía y se explica el motivo.
-  Un WebP se transcodifica a JPEG antes del `PUT` porque el contrato solo acepta JPEG/PNG.
-- `PUT /characters/{slug}/portrait` con el binario; se muestran `sha256`, ancho y alto devueltos y
-  se refresca la ficha.
-- Permisos: se piden **en contexto**; si se deniegan, la app sigue operativa y ofrece la galería.
+- Cámara en directo (CameraX) con guías 1:1 y cambio de lente, o galería (`PickVisualMedia`).
+- Recorte interactivo 1:1 (gestos y botones accesibles), reescalado a 1024 px y validación local
+  (JPEG/PNG, ≥ 512 px, ≤ 8 MB) antes de enviar `PUT /characters/{slug}/portrait`.
 
-### Vídeo mágico
+### Vídeo mágico y reanudación persistente
 
-- Grabación con CameraX `Recorder` (H.264, calidad SD) y micrófono si hay permiso.
-- Temporizador visible `mm:ss / 01:00`: la grabación **se detiene sola a los 60 s**
-  (`maxDuration(60_000)`).
-- Al terminar se lee la duración real con `MediaMetadataRetriever`, se valida (≤ 60 s, ≤ 64 MB) y
-  el clip se renombra a `video_magico_<segundos>s.mp4`.
-- Reproducción del clip local antes de enviarlo.
-- Subida **reanudable** del contrato (§4.7): `POST /uploads` abre la sesión, cada
-  `PUT /uploads/{id}?offset=` envía un trozo de 5 MB y `PUT /characters/{slug}/video`
-  publica la sesión completa. El progreso se muestra en porcentaje.
-- El servidor valida con `ffprobe` y responde `duracion_s` + `sha256`; si algo falla, la
-  sesión se descarta con `DELETE /uploads/{id}`.
+- Grabación con CameraX `Recorder` (límite automático de 60 s) o selección desde galería, con
+  validación local (`VideoValidator`, ≤ 60 s y ≤ 200 MB).
+- Subida reanudable por trozos de 5 MB (`POST /uploads`, `GET /uploads/{id}`,
+  `PUT /uploads/{id}?offset=` y `PUT /characters/{slug}/video`).
+- **Persistencia ante cortes y cierres**: al iniciar la subida se copia el clip a
+  `filesDir/pending_uploads` y se guarda `slug`, fichero, `subida_id` y progreso en
+  `PendingUploadStore`. Ante cortes de red se aplican reintentos con espera creciente (1 s, 2 s,
+  4 s) sin descartar la sesión; si la red sigue caída aparece el botón **Continuar subida** (también
+  tras cerrar y abrir la app), que consulta `GET /uploads/{id}` y sigue desde `recibido`.
+- Solo se envía `DELETE /uploads/{id}` si la persona pulsa **Cancelar subida**. Si el servidor ya no
+  conoce la sesión (404), se abre una nueva automáticamente y empieza desde el principio.
 
 ### Lugar muggle (GPS)
 
-- `FusedLocationProviderClient` en tiempo real (actualizaciones cada 2 s, alta precisión).
-- Panel de mapa con la rejilla, fuente (`FusedLocationProviderClient`), datum (`WGS84`), chincheta
-  con el nombre del lugar y coordenadas.
-- Botón GPS para seguir la posición real; escribir coordenadas o elegir un preset desactiva el
-  seguimiento.
-- Cuatro lugares de ejemplo: Vitoria-Gasteiz, Bilbao · Centro, Puente de Bizkaia y
-  King's Cross · London.
-- **Sugerir con Geocoder** obtiene el nombre del lugar desde las coordenadas.
-- Validación local: latitud `[-90, 90]`, longitud `[-180, 180]` y nombre de 3 a 100 caracteres.
-- `PUT /characters/{slug}/location` con `{latitud, longitud, nombre_lugar}` (tipo compuesto
-  `TIPO_UBICACION`).
+- Lectura en directo con `FusedLocationProviderClient`, presets de prueba, geocodificación inversa
+  y validación local (`[-90, 90]`, `[-180, 180]`, nombre de 3 a 100 caracteres) antes de
+  `PUT /characters/{slug}/location`.
 
-### Ajustes de conexión
+### Ajustes
 
-- URL base y token (con mostrar/ocultar) y botón explícito **Guardar y conectar**: valida la URL,
-  la normaliza, guarda la sesión y vuelve a consultar el anuario con la nueva conexión.
-- Idioma de interfaz ES/EN con `AppCompatDelegate` (locales por app, sin reiniciar a mano).
-- Botón **Comprobar /health (5 capas)**: muestra estado y capas, o el error con su código.
-- Pie con la ficha técnica y el recordatorio de que no hay copia local del anuario.
+- Cuenta activa, estado de cifrado de sesión y botón **Cerrar sesión** (`/auth/logout`).
+- Selector desplegable de los 12 idiomas en caliente (`AppCompatDelegate` per-app locales).
+- Comprobación de salud del servicio (`GET /health`) con panel de capas.
 
 ## 5. API utilizada
 
 | Método y ruta | Uso en la app |
 | --- | --- |
-| `GET /health` | Comprobación de capas en Ajustes |
-| `GET /characters?q&house&page&size` | Listado y filtros del anuario |
-| `GET /characters/{slug}` | Ficha completa |
-| `PUT /characters/{slug}/portrait?origen=camara\|galeria` | Autorretrato (binario `image/jpeg` o `image/png`) |
-| `POST /uploads` · `PUT /uploads/{id}?offset=` · `PUT /characters/{slug}/video` | Vídeo en trozos de 5 MB y publicación de la sesión |
-| `PUT /characters/{slug}/location` | Ubicación muggle (JSON `{latitud, longitud, nombre_lugar}`) |
-| `GET /characters/{slug}/media/retrato` | Miniatura de la lista y retrato de la ficha |
-| `GET /characters/{slug}/media/video` | Reproducción con `Range`/`ETag` |
+| `POST /api/v1/auth/token` | Inicio de sesión (`{usuario, password, recordar: true}`) |
+| `POST /api/v1/auth/logout` | Cierre y revocación de la sesión activa |
+| `GET /health` | Comprobación de estado y capas en Ajustes |
+| `GET /api/v1/characters?q&house&page&size` | Listado, búsqueda y paginación del anuario |
+| `GET /api/v1/characters/{slug}` | Ficha completa del personaje |
+| `PUT /api/v1/characters/{slug}/portrait?origen=camara\|galeria` | Subida de autorretrato |
+| `POST /api/v1/uploads` · `GET /api/v1/uploads/{id}` · `PUT /api/v1/uploads/{id}?offset=` · `DELETE /api/v1/uploads/{id}` · `PUT /api/v1/characters/{slug}/video` | Subida reanudable de vídeo y descarte explícito |
+| `PUT /api/v1/characters/{slug}/location` | Ubicación muggle (`{latitud, longitud, nombre_lugar}`) |
+| `GET /api/v1/characters/{slug}/media/retrato` | Retratos cacheados con Coil |
+| `GET /api/v1/characters/{slug}/media/video` | Reproducción progresiva en ExoPlayer (`Range`/`ETag`) |
 
-Los errores se leen siempre como `{code, message, request_id}` y la app muestra el `code` y el
-`request_id`; `message` se presenta tal cual llega del backend.
+## 6. Accesibilidad
 
-## 6. Accesibilidad y TalkBack
-
-- Todos los controles tienen etiqueta: búsqueda, borrar, filtros por casa, abrir ficha, ajustes,
-  idioma, mostrar/ocultar token, cámara, galería y GPS.
-- La barra inferior usa `selectable` + `Role.Tab` (anuncia «seleccionada») y los filtros de casa y
-  el idioma se exponen como `Role.RadioButton` con su estado de selección.
-- El contador de resultados y los avisos de subida son **regiones vivas**: TalkBack los lee al
-  cambiar sin que el usuario tenga que recorrer la pantalla.
-- «Atrás» del sistema y de la cabecera comparten la misma lógica: primero cierra ficha o ajustes
-  y solo después sale de la app.
-- La insignia de casa nunca se apoya solo en el color: siempre lleva el nombre en texto (AA).
-- Objetivos táctiles de 48 dp como mínimo (incluido el selector ES/EN); texto escalable (sp) y
-  acciones rápidas en tarjetas de icono + etiqueta para resistir fuentes grandes.
-- La app no usa `contentDescription` redundantes en elementos decorativos (iconos de las tarjetas).
-- Contraste: pergamino `#F5EFE1` sobre tinta `#1B1B1B` (14,8:1) y verde `#1E3B2F` con pergamino
-  (11,2:1); el dorado `#B08D57` se usa solo como detalle, icono o foco.
+- Compatibilidad con TalkBack: encabezados (`heading`), roles (`Tab`, `RadioButton`, `Button`,
+  `DropdownList`), regiones vivas (`LiveRegionMode.Polite`) en errores y estados, descripciones de
+  estado y acciones personalizadas en el recortador de retratos.
+- Objetivos táctiles ≥ 48 dp en toda la interfaz, foco visible con borde dorado y respeto a la
+  preferencia de animaciones reducidas del sistema.
+- Contraste WCAG 2.1 AA verificado con pruebas unitarias (`AccessibilityContrastTest`).
+- Adaptación a letra al 200 % y pantallas pequeñas: filas de botones que se apilan, barra superior
+  y controles compactos y desplazamiento vertical en pantallas de formulario.
 
 ## 7. Estructura del código
 
-```
+```text
 app/src/main/java/com/protocolcoffi/anuario/
-├── AnuarioApplication.kt     sesión de API y cargador de imágenes con Authorization
-├── MainActivity.kt           idioma por app + Compose
+├── AnuarioApplication.kt     purga heredada, carga de sesión cifrada, Coil y limpieza
+├── MainActivity.kt           idioma por app (12 idiomas) + Compose edge-to-edge
 ├── data/
-│   ├── AnuarioApi.kt         cliente OkHttp de /api/v1 (subidas en streaming)
+│   ├── AnuarioApi.kt         cliente OkHttp de /api/v1 (sesiones y subida reanudable)
 │   ├── Models.kt             modelos del contrato y parseo tolerante
-│   ├── MediaUrls.kt          URL única de retratos y vídeos (tipo `retrato`/`video`)
-│   ├── TokenVault.kt         cifrado AES-GCM del token con Android Keystore
-│   └── SettingsStore.kt      URL, token cifrado e idioma persistidos
+│   ├── MediaUrls.kt          URL única de retratos y vídeos
+│   ├── PendingUploadStore.kt persistencia en disco de subidas pendientes
+│   ├── TokenVault.kt         cifrado AES-256-GCM en Android Keystore
+│   └── SettingsStore.kt      sesión cifrada, URL compilada e idioma
 ├── media/
-│   └── PortraitProcessor.kt  recorte 1:1, EXIF, reescalado y validación
-├── ui/
-│   ├── AppRoot.kt            solo composición: cabecera + contenido + barra inferior
-│   ├── AppViewModel.kt       estado, paginación, cancelación y operaciones
-│   ├── HouseFilter.kt        opciones del filtro de casa
-│   ├── navigation/           destino sellado + AppNavigator con estado guardable
-│   ├── state/                AppState, AppError y OpOutcome
-│   ├── components/           AppBar, BottomNav, Buttons, Fields, Cards, Feedback,
-│   │                         MediaImage y DashedBorder (un archivo por responsabilidad)
-│   ├── screens/              anuario, ficha, autorretrato, vídeo, GPS y ajustes
-│   └── theme/                paleta y tema Material 3 del contrato
-└── res/values, values-en     textos ES/EN
+│   ├── LocationHelper.kt     validación WGS84 y geocodificación inversa
+│   ├── PortraitProcessor.kt  recorte 1:1, EXIF, reescalado y validación
+│   └── VideoValidator.kt     validación de duración y tamaño de clips MP4
+└── ui/
+    ├── AppRoot.kt            puerta de sesión, cabecera, navegación y barra inferior
+    ├── AppViewModel.kt       estado, sesión, 401 con borradores y reanudación
+    ├── HouseFilter.kt        filtros de casa
+    ├── a11y/                 foco, movimiento reducido y cálculo de contraste
+    ├── i18n/                 catálogo de 12 idiomas y traducción de campos dinámicos
+    ├── navigation/           destinos sellados y AppNavigator guardable
+    ├── state/                AppState, AppError, OpOutcome y borradores
+    ├── components/           AppBar, BottomNav, Buttons, Fields, Cards, DetailVideo,
+    │                         PendingUploadBanner, Feedback, HealthDashboard, etc.
+    ├── screens/              Login, Anuario, Detail, Portrait, Video, Gps y Settings
+    └── theme/                paleta WCAG AA, tipografía Inter/Open Sans y tema Material 3
 ```
-
-Reglas de la estructura:
-
-- `screens` solo pinta y delega: no crea clientes HTTP ni guarda preferencias.
-- La navegación es un `sealed interface` + `AppNavigator`; añadir una pantalla no obliga a tocar
-  las demás ni a repetir booleanos en la raíz.
-- Los componentes compartidos (botones, campos, tarjetas, avisos) viven en `components` y no
-  conocen ninguna pantalla concreta.
-- `data` no importa nada de `ui`; `ui` nunca habla directamente de PostgreSQL ni de BaseX.
-- Los medios se cachean con clave versionada por `sha256`/`retrato_ref`, así una subida nueva
-  se ve al volver a la ficha sin reiniciar la app.
-
-## 8. Límites conocidos
-
-- La app no implementa el CRUD de escritorio ni las capas JSON/CSV/XML: solo consume la API.
-- El retrato se envía en una sola petición (`PUT` binario ≤ 8 MB); solo el vídeo usa la subida
-  reanudable. No hay reanudación entre arranques de la app: el estado de la sesión no se persiste.
-- La reproducción de vídeo usa `VideoView` del sistema; no hay caché offline de medios.
-- El APK de release se firma fuera del repositorio (el `.gitignore` excluye `*.jks` y `*.apk`).

@@ -108,6 +108,7 @@ private fun LayerStatusChip(capa: CapaEstado) {
         else -> capa.nombre.replaceFirstChar { it.uppercase() }
     }
     Surface(
+        modifier = Modifier.semantics(mergeDescendants = true) {},
         shape = RoundedCornerShape(AnuarioRadius.sm),
         color = if (ok) AnuarioColors.TarjetaElevada else AnuarioColors.ErrorFondo,
         border = BorderStroke(

@@ -15,11 +15,14 @@ enum class TabId { ANUARIO, RETRATO, VIDEO, GPS }
  * pestaña y tres pantallas hijas: [Detail], [Capture] y [Settings].
  */
 sealed interface AppDestination {
+    /** Pantalla de la barra inferior. */
     data class Tab(val tab: TabId) : AppDestination
+    /** Ficha de un personaje. */
     data class Detail(val slug: String) : AppDestination
 
     /** Retrato, vídeo o GPS abierto desde una ficha: el personaje queda fijo y Atrás vuelve a ella. */
     data class Capture(val tab: TabId, val slug: String) : AppDestination
+    /** Pantalla de ajustes. */
     data object Settings : AppDestination
 
     /** Pestaña a la que pertenece este destino (para la barra inferior). */
@@ -47,15 +50,19 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
 
     internal val depth: Int get() = backStack.size + 1
 
+    /** Selecciona una pestaña raíz y vacía la pila secundaria. */
     fun selectTab(tab: TabId) {
         backStack = emptyList()
         current = AppDestination.Tab(tab)
     }
 
+    /** Navega a la ficha del personaje [slug]. */
     fun openDetail(slug: String) = open(AppDestination.Detail(slug))
 
+    /** Abre la captura de [tab] fijada al personaje [slug]. */
     fun openCapture(tab: TabId, slug: String) = open(AppDestination.Capture(tab, slug))
 
+    /** Abre la pantalla de ajustes. */
     fun openSettings() = open(AppDestination.Settings)
 
     private fun open(destination: AppDestination) {
@@ -77,11 +84,13 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
         current = destination
     }
 
+    /** Retrocede un nivel en la pila o vuelve a la pestaña del anuario. */
     fun back() {
         current = backStack.lastOrNull() ?: AppDestination.Tab(TabId.ANUARIO)
         backStack = backStack.dropLast(1)
     }
 
+    /** Serializa la pila de navegación actual para conservarla entre recreaciones. */
     fun encode(): String =
         (backStack + current).joinToString("#") { it.encodeDestination() }
 
@@ -119,6 +128,7 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
             else -> null
         }
 
+        /** Reconstruye un [AppNavigator] desde la cadena generada por [encode]. */
         fun decode(raw: String): AppNavigator {
             val parts = raw.split('#').takeLast(MAX_BACKSTACK + 1)
             val navigator = AppNavigator(

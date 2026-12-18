@@ -44,7 +44,7 @@
     <string name="error_network_title">Pas de connexion</string>
     <string name="error_network_body">Nous n\'avons pas pu joindre le serveur. Vérifiez votre connexion Internet et réessayez.</string>
     <string name="error_token_title">Accès non autorisé</string>
-    <string name="error_token_body">Impossible de valider l\'accès auprès du serveur. Vérifiez les paramètres de connexion dans Paramètres.</string>
+    <string name="error_token_body">Votre session n\'est plus valide. Veuillez vous reconnecter.</string>
     <string name="error_rate_limit_title">Trop de demandes</string>
     <string name="error_rate_limit_body">Patientez %1$d secondes avant de réessayer.</string>
     <string name="error_generic_title">Service indisponible</string>
@@ -154,26 +154,15 @@
     <string name="geocoder_empty">Aucun nom de lieu trouvé pour ces coordonnées.</string>
     <string name="coords_line">%1$s, %2$s</string>
 
-    <string name="settings_section_status">Connexion et état</string>
-    <string name="settings_section_advanced">Paramètres avancés</string>
-    <string name="settings_advanced_subtitle">Nécessaire uniquement si vous souhaitez changer de serveur ou renouveler votre clé d\'accès.</string>
-    <string name="settings_advanced_expand">Afficher les paramètres avancés</string>
-    <string name="settings_advanced_collapse">Masquer les paramètres avancés</string>
-    <string name="settings_api_url">Adresse du serveur</string>
-    <string name="settings_token_new">Nouvelle clé d\'accès</string>
-    <string name="settings_token_new_placeholder">Laissez vide pour conserver la clé de ce serveur</string>
-    <string name="settings_token_hint">La clé enregistrée est protégée et n\'est jamais affichée. Si vous changez de serveur, saisissez une clé pour ce serveur.</string>
-    <string name="settings_security_active">Connexion sécurisée protégée</string>
-    <string name="settings_security_missing">Accès à configurer</string>
+    <string name="settings_section_status">État du service</string>
+    <string name="settings_security_active">Session chiffrée sur cet appareil</string>
+    <string name="settings_security_missing">Session temporaire en mémoire</string>
     <string name="settings_language">Langue</string>
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_health_btn">Vérifier la connexion</string>
     <string name="settings_footer_title">Annuaire de Poudlard · Version 1.0</string>
     <string name="settings_footer_data">Les données sont synchronisées en temps réel de façon sécurisée.</string>
-    <string name="settings_saved">Modifications enregistrées et connexion mise à jour.</string>
-    <string name="settings_save_btn">Enregistrer les modifications</string>
-    <string name="settings_url_invalid">Saisissez une adresse HTTPS valide (ou une adresse locale pour les tests).</string>
     <string name="health_checking">Vérification de la connexion au serveur…</string>
     <string name="health_ok_title">Service disponible</string>
     <string name="health_attention_title">Service partiellement perturbé</string>
@@ -215,7 +204,6 @@
     <string name="crop_pan_right">Déplacer l\'image vers la droite</string>
     <string name="crop_pan_up">Déplacer l\'image vers le haut</string>
     <string name="crop_pan_down">Déplacer l\'image vers le bas</string>
-    <string name="settings_key_invalid">Saisissez une clé sans espaces ni caractères incompatibles (256 caractères maximum).</string>
     <string name="house_scan_continue">Rechercher sur d\'autres pages</string>
     <plurals name="house_scan_count">
         <item quantity="one">%1$d personnage trouvé jusqu\'à présent</item>
@@ -263,4 +251,29 @@
     <!-- Línea F · Anuario -->
     <string name="refreshing_yearbook">Actualisation de l’annuaire…</string>
     <string name="loading_more_characters">Chargement d’autres personnages…</string>
+    <!-- Sesión y reanudación -->
+    <string name="login_title">Connexion</string>
+    <string name="login_subtitle">Connectez-vous avec votre compte pour consulter et mettre à jour les fiches.</string>
+    <string name="login_username_label">Identifiant</string>
+    <string name="login_username_placeholder">Nom d\'utilisateur</string>
+    <string name="login_password_label">Mot de passe</string>
+    <string name="login_password_placeholder">Votre mot de passe</string>
+    <string name="login_submit_btn">Se connecter</string>
+    <string name="login_loading">Connexion…</string>
+    <string name="login_required_field">Veuillez remplir ce champ.</string>
+    <string name="login_invalid_credentials">Identifiant ou mot de passe incorrect.</string>
+    <string name="login_show_password_cd">Afficher le mot de passe</string>
+    <string name="login_hide_password_cd">Masquer le mot de passe</string>
+    <string name="session_expired_title">Session expirée</string>
+    <string name="session_expired_body">Votre session a expiré ou a été fermée. Reconnectez-vous pour continuer.</string>
+    <string name="session_expired_preserved">Votre session a expiré. Reconnectez-vous ; votre photo, vidéo ou texte en attente est conservé.</string>
+    <string name="settings_section_account">Compte actif</string>
+    <string name="active_account_subtitle">Compte : %1$s</string>
+    <string name="account_role_admin">Administration</string>
+    <string name="account_role_basic">Compte standard</string>
+    <string name="logout_btn">Se déconnecter</string>
+    <string name="logout_loading">Déconnexion…</string>
+    <string name="pending_upload_title">Envoi vidéo en attente</string>
+    <string name="pending_upload_body">%1$s · %2$d %% envoyé</string>
+    <string name="resume_upload_btn">Reprendre l\'envoi</string>
 </resources>

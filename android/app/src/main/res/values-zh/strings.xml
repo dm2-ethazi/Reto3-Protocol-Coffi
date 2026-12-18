@@ -45,7 +45,7 @@
     <string name="error_network_title">无网络连接</string>
     <string name="error_network_body">我们无法连接到服务器。请检查您的网络连接，然后重试。</string>
     <string name="error_token_title">访问未授权</string>
-    <string name="error_token_body">无法向服务器验证访问权限。请在“设置”中检查连接设置。</string>
+    <string name="error_token_body">会话已失效，请重新登录。</string>
     <string name="error_rate_limit_title">请求过于频繁</string>
     <string name="error_rate_limit_body">请等待 %1$d 秒后再试。</string>
     <string name="error_generic_title">服务不可用</string>
@@ -160,26 +160,15 @@
     <string name="coords_line">%1$s, %2$s</string>
 
     <!-- 设置 -->
-    <string name="settings_section_status">连接与状态</string>
-    <string name="settings_section_advanced">高级设置</string>
-    <string name="settings_advanced_subtitle">仅在需要更换服务器或更新访问密钥时使用。</string>
-    <string name="settings_advanced_expand">显示高级设置</string>
-    <string name="settings_advanced_collapse">隐藏高级设置</string>
-    <string name="settings_api_url">服务器地址</string>
-    <string name="settings_token_new">新访问密钥</string>
-    <string name="settings_token_new_placeholder">留空以保留此服务器的密钥</string>
-    <string name="settings_token_hint">已保存的密钥受到保护且永不显示。如果更换服务器，请输入该服务器的密钥。</string>
-    <string name="settings_security_active">安全连接已开启</string>
-    <string name="settings_security_missing">需要配置访问权限</string>
+    <string name="settings_section_status">服务状态</string>
+    <string name="settings_security_active">会话已在此设备加密</string>
+    <string name="settings_security_missing">仅保存在内存的临时会话</string>
     <string name="settings_language">语言</string>
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_health_btn">检查连接</string>
     <string name="settings_footer_title">霍格沃茨年鉴 · 版本 1.0</string>
     <string name="settings_footer_data">数据通过安全连接实时同步。</string>
-    <string name="settings_saved">更改已保存，连接已更新。</string>
-    <string name="settings_save_btn">保存更改</string>
-    <string name="settings_url_invalid">请输入有效的 HTTPS 地址（或用于测试的本地地址）。</string>
     <string name="health_checking">正在检查与服务器的连接…</string>
     <string name="health_ok_title">服务可用</string>
     <string name="health_attention_title">服务部分异常</string>
@@ -221,7 +210,6 @@
     <string name="crop_pan_right">图片向右移动</string>
     <string name="crop_pan_up">图片向上移动</string>
     <string name="crop_pan_down">图片向下移动</string>
-    <string name="settings_key_invalid">请输入不含空格或无效字符的密钥（最多 256 个字符）。</string>
     <string name="house_scan_continue">搜索更多页面</string>
     <plurals name="house_scan_count">
         <item quantity="other">目前已找到 %1$d 个人物</item>
@@ -269,4 +257,29 @@
     <!-- Línea F · Anuario -->
     <string name="refreshing_yearbook">正在刷新年鉴…</string>
     <string name="loading_more_characters">正在加载更多角色…</string>
+    <!-- Sesión y reanudación -->
+    <string name="login_title">登录</string>
+    <string name="login_subtitle">使用年鉴账号登录以查看和更新人物档案。</string>
+    <string name="login_username_label">用户名</string>
+    <string name="login_username_placeholder">输入用户名</string>
+    <string name="login_password_label">密码</string>
+    <string name="login_password_placeholder">输入密码</string>
+    <string name="login_submit_btn">登录</string>
+    <string name="login_loading">正在登录…</string>
+    <string name="login_required_field">请填写此项。</string>
+    <string name="login_invalid_credentials">用户名或密码不正确。</string>
+    <string name="login_show_password_cd">显示密码</string>
+    <string name="login_hide_password_cd">隐藏密码</string>
+    <string name="session_expired_title">会话已过期</string>
+    <string name="session_expired_body">您的会话已过期或已退出，请重新登录以继续。</string>
+    <string name="session_expired_preserved">您的会话已过期，请重新登录；待处理的照片、视频或文本已保留。</string>
+    <string name="settings_section_account">当前账号</string>
+    <string name="active_account_subtitle">账号：%1$s</string>
+    <string name="account_role_admin">管理员</string>
+    <string name="account_role_basic">标准账号</string>
+    <string name="logout_btn">退出登录</string>
+    <string name="logout_loading">正在退出…</string>
+    <string name="pending_upload_title">待续传的视频</string>
+    <string name="pending_upload_body">%1$s · 已上传 %2$d %%</string>
+    <string name="resume_upload_btn">继续上传</string>
 </resources>

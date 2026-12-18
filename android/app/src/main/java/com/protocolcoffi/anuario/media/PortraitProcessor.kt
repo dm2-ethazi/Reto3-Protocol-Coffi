@@ -35,6 +35,7 @@ object PortraitProcessor {
     internal const val MAX_INPUT_PIXELS = 100_000_000L
     internal const val MAX_DECODED_DIMENSION = 4_096
 
+    /** Retrato listo para enviar. */
     data class Processed(
         val file: File,
         val nombre: String,
@@ -53,14 +54,21 @@ object PortraitProcessor {
             get() = if (mime == "image/png") "PNG" else "JPEG"
     }
 
+    /** Resultado de preparar un retrato. */
     sealed interface Result {
+        /** Retrato preparado. */
         data class Ok(val processed: Processed) : Result
+        /** La imagen es demasiado pequeña. */
         data class TooSmall(val side: Int) : Result
+        /** La imagen ocupa demasiado. */
         data class TooLarge(val megabytes: String) : Result
+        /** El formato no se admite. */
         data object Unsupported : Result
+        /** No se pudo leer o procesar la imagen. */
         data class Failed(val message: String) : Result
     }
 
+    /** Zona cuadrada que se conserva. */
     internal data class CropRect(val left: Int, val top: Int, val size: Int)
 
     /**
@@ -91,15 +99,18 @@ object PortraitProcessor {
         return CropRect(left, top, side)
     }
 
+    /** Lado final del retrato, dentro de los límites. */
     internal fun computeOutputSide(cropSide: Int, maxSide: Int = TARGET_SIDE): Int =
         min(cropSide, maxSide)
 
+    /** Indica si la imagen se puede abrir sin agotar la memoria. */
     internal fun isSafeInputDimensions(width: Int, height: Int): Boolean {
         if (width <= 0 || height <= 0) return false
         if (width > MAX_INPUT_DIMENSION || height > MAX_INPUT_DIMENSION) return false
         return width.toLong() * height.toLong() <= MAX_INPUT_PIXELS
     }
 
+    /** Reducción que se aplica al abrir la imagen. */
     internal fun computeSampleSize(width: Int, height: Int, zoom: Float): Int {
         val effectiveSide = computeSquareCrop(width, height, zoom).size
         val longestSide = max(width, height)
@@ -110,6 +121,7 @@ object PortraitProcessor {
         return sample
     }
 
+    /** Ancho y alto después de enderezar la imagen. */
     internal fun orientedBounds(width: Int, height: Int, orientation: Int): Pair<Int, Int> =
         if (orientation in ExifInterface.ORIENTATION_TRANSPOSE..ExifInterface.ORIENTATION_ROTATE_270) {
             height to width
@@ -149,7 +161,9 @@ object PortraitProcessor {
         return InputInfo(bounds.outWidth, bounds.outHeight, orientation, mime)
     }
 
+    /** El archivo original supera el límite. */
     internal class RawInputTooLarge : IOException()
+    /** El archivo original no es una imagen admitida. */
     internal class UnsupportedInput : IOException()
 
     /** Importa una única copia acotada, aunque el proveedor omita o falsee el tamaño del URI. */
@@ -181,12 +195,14 @@ object PortraitProcessor {
         }
     }
 
+    /** Lee el tamaño ya enderezado sin abrir la imagen entera. */
     internal fun inspectOrientedBounds(file: File): Pair<Int, Int> {
         if (file.length() > MAX_RAW_INPUT_BYTES) throw RawInputTooLarge()
         val info = readInfo(file) ?: throw UnsupportedInput()
         return orientedBounds(info.width, info.height, info.orientation)
     }
 
+    /** Endereza, recorta y comprime el retrato. */
     fun process(
         context: Context,
         file: File,

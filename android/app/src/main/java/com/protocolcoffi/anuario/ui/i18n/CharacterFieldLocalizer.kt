@@ -15,12 +15,16 @@ import java.util.Locale
  */
 object CharacterFieldLocalizer {
 
+    /** Roles con traducción. */
     internal enum class RoleKey { STAFF, STUDENT, OTHER }
+    /** Géneros con traducción. */
     internal enum class GenderKey { MALE, FEMALE }
+    /** Patronus con traducción. */
     internal enum class PatronusKey {
         STAG, DOE, OTTER, TERRIER, PHOENIX, CAT, WOLF, DOG, HARE, SWAN, LYNX, BOAR
     }
 
+    /** Reconoce el rol que llega de la API. */
     internal fun roleKey(raw: String?): RoleKey? = when (normalizeToken(raw)) {
         "profesorado", "profesor", "profesora", "staff", "teacher", "faculty" -> RoleKey.STAFF
         "alumnado", "alumno", "alumna", "estudiante", "student" -> RoleKey.STUDENT
@@ -28,12 +32,14 @@ object CharacterFieldLocalizer {
         else -> null
     }
 
+    /** Reconoce el género que llega de la API. */
     internal fun genderKey(raw: String?): GenderKey? = when (normalizeToken(raw)) {
         "male", "man", "boy", "hombre", "masculino" -> GenderKey.MALE
         "female", "woman", "girl", "mujer", "femenino" -> GenderKey.FEMALE
         else -> null
     }
 
+    /** Reconoce el patronus que llega de la API. */
     internal fun patronusKey(raw: String?): PatronusKey? = when (normalizeToken(raw)) {
         "stag", "ciervo" -> PatronusKey.STAG
         "doe", "cierva" -> PatronusKey.DOE
@@ -50,6 +56,7 @@ object CharacterFieldLocalizer {
         else -> null
     }
 
+    /** Traduce los roles reconocidos (`profesorado`, `alumnado`, `otros`) manteniendo el resto igual. */
     fun localizeRole(context: Context, raw: String?): String? {
         val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return when (roleKey(trimmed)) {
@@ -60,6 +67,7 @@ object CharacterFieldLocalizer {
         }
     }
 
+    /** Traduce los valores de género reconocidos manteniendo otros valores sin alterar. */
     fun localizeGender(context: Context, raw: String?): String? {
         val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return when (genderKey(trimmed)) {
@@ -69,6 +77,7 @@ object CharacterFieldLocalizer {
         }
     }
 
+    /** Traduce los 12 patronus conocidos manteniendo el texto original en otros casos. */
     fun localizePatronus(context: Context, raw: String?): String? {
         val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return when (patronusKey(trimmed)) {
@@ -88,6 +97,7 @@ object CharacterFieldLocalizer {
         }
     }
 
+    /** Formatea la varita traduciendo las etiquetas de madera, núcleo y longitud. */
     fun formatWand(context: Context, varita: Varita?): String? {
         if (varita == null) return null
         val parts = buildList {

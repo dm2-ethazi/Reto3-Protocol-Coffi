@@ -114,6 +114,7 @@ import com.protocolcoffi.anuario.ui.components.rememberDeviceRotation
 import com.protocolcoffi.anuario.ui.components.toFeedback
 import com.protocolcoffi.anuario.ui.state.AppState
 import com.protocolcoffi.anuario.ui.state.OpOutcome
+import com.protocolcoffi.anuario.ui.state.PortraitDraft
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
@@ -152,7 +153,12 @@ fun PortraitScreen(
     val characters = state.pickerCharacters.ifEmpty { state.characters }
     val selectedSlug = lockedSlug ?: state.selectedSlug ?: characters.firstOrNull()?.slug
 
-    var source by remember { mutableStateOf("camara") }
+    val restoredDraft = remember(selectedSlug) {
+        state.portraitDraft?.takeIf { draft ->
+            draft.slug == selectedSlug && File(draft.filePath).isFile
+        }
+    }
+    var source by remember { mutableStateOf(restoredDraft?.origin ?: "camara") }
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_FRONT) }
     var canSwitchCamera by remember { mutableStateOf(false) }
     var cameraGranted by remember {
@@ -163,15 +169,19 @@ fun PortraitScreen(
     }
     var permissionAsked by remember { mutableStateOf(false) }
     var processed by remember { mutableStateOf<PortraitProcessor.Processed?>(null) }
-    var sourcePhoto by remember { mutableStateOf<PortraitSource?>(null) }
+    var sourcePhoto by remember {
+        mutableStateOf(
+            restoredDraft?.let { PortraitSource(File(it.filePath), it.name, it.origin) }
+        )
+    }
     var imageBounds by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var pendingGallery by remember { mutableStateOf<Uri?>(null) }
     var captureFile by remember { mutableStateOf<File?>(null) }
     var processedTransform by remember { mutableStateOf<CropTransform?>(null) }
     var processing by remember { mutableStateOf(false) }
-    var cropZoom by remember { mutableFloatStateOf(1f) }
-    var cropPanX by remember { mutableFloatStateOf(0f) }
-    var cropPanY by remember { mutableFloatStateOf(0f) }
+    var cropZoom by remember { mutableFloatStateOf(restoredDraft?.zoom ?: 1f) }
+    var cropPanX by remember { mutableFloatStateOf(restoredDraft?.panX ?: 0f) }
+    var cropPanY by remember { mutableFloatStateOf(restoredDraft?.panY ?: 0f) }
     var cropInteracting by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<Feedback?>(null) }
     val uploading = state.uploadingPortrait
@@ -184,19 +194,23 @@ fun PortraitScreen(
         (minSide / PortraitProcessor.MIN_SIDE.toFloat()).coerceIn(1f, PortraitProcessor.MAX_ZOOM)
     }
 
+    /** Vuelve al recorte inicial. */
     fun resetCrop() {
         cropZoom = 1f
         cropPanX = 0f
         cropPanY = 0f
     }
 
+    /** Descarta el recorte y libera la imagen. */
     fun discardCrop() {
         processed?.file?.let(vm::releasePortraitDraft)
         processed = null
         processedTransform = null
     }
 
+    /** Quita la foto elegida. */
     fun clearPhoto() {
+        vm.clearPortraitDraft(deleteFile = true)
         sourcePhoto?.file?.delete()
         pendingGallery = null
         captureFile = null
@@ -227,9 +241,27 @@ fun PortraitScreen(
         }
     }
 
+    LaunchedEffect(sourcePhoto, selectedSlug, cropZoom, cropPanX, cropPanY) {
+        val photo = sourcePhoto
+        if (photo != null && photo.file.isFile) {
+            vm.savePortraitDraft(
+                PortraitDraft(
+                    slug = selectedSlug,
+                    filePath = photo.file.absolutePath,
+                    name = photo.name,
+                    origin = photo.origin,
+                    zoom = cropZoom,
+                    panX = cropPanX,
+                    panY = cropPanY
+                )
+            )
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
-            clearPhoto()
+            // Conserva `sourcePhoto` si sigue como borrador en el ViewModel (p. ej., tras un 401).
+            discardCrop()
         }
     }
 
@@ -413,6 +445,7 @@ fun PortraitScreen(
         }
     }
 
+    /** Hace la foto. */
     fun capture() {
         val capture = imageCapture ?: return
         val dir = File(context.cacheDir, "camara").apply { mkdirs() }

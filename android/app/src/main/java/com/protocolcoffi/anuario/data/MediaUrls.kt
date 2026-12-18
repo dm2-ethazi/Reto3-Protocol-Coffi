@@ -18,6 +18,7 @@ object MediaUrls {
     @Volatile
     var baseUrl: String = SettingsStore.DEFAULT_API_URL
 
+    /** Construye la URL autenticada de un recurso `retrato` o `video` para [slug]. */
     fun of(slug: String, tipo: String): String {
         val safeTipo = if (tipo == RETRATO || tipo == VIDEO) tipo else RETRATO
         val safeSlug = slug.trim()
