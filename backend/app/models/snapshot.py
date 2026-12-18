@@ -5,19 +5,23 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+ModoSnapshot = Literal["export", "verify", "restore"]
+SituacionSnapshot = Literal["en_curso", "ok", "error"]
+PATRON_SNAPSHOT_ID = r"^\d{8}T\d{6}Z-[0-9a-f]{6}$"
+
 
 class SnapshotPeticion(BaseModel):
     """Cuerpo de POST /snapshots."""
 
-    modo: Literal["export", "restore"] = Field(description="Exportar o restaurar ANR1 v2")
+    modo: ModoSnapshot = Field(description="Exportar, verificar o restaurar ANR1 v2")
     incluir_medios: bool = Field(
         default=True,
         description="Solo export: false equivale a --without-media",
     )
     snapshot_id: str | None = Field(
         default=None,
-        pattern=r"^\d{8}T\d{6}Z-[0-9a-f]{6}$",
-        description="Solo restore: snapshot que se extrae en data/restored",
+        pattern=PATRON_SNAPSHOT_ID,
+        description="Verify o restore: identificador de una copia existente",
     )
 
 
@@ -25,7 +29,7 @@ class SnapshotAceptado(BaseModel):
     """Respuesta 202 de POST /snapshots."""
 
     snapshot_id: str
-    modo: Literal["export", "restore"]
+    modo: ModoSnapshot
 
 
 class ResumenSnapshot(BaseModel):
@@ -52,10 +56,29 @@ class EstadoSnapshot(BaseModel):
     """Estado persistido junto al snapshot para auditar quién lanzó qué y cuándo."""
 
     snapshot_id: str
-    modo: Literal["export", "restore"]
-    estado: Literal["en_curso", "ok", "error"]
+    modo: ModoSnapshot
+    estado: SituacionSnapshot
     cliente: str | None = None
     iniciado_en: datetime
     terminado_en: datetime | None = None
     resumen: ResumenSnapshot | ResumenRestauracion | None = None
     error: str | None = None
+
+
+class ItemSnapshot(BaseModel):
+    """Metadatos de una exportación o de un fichero publicado."""
+
+    snapshot_id: str
+    creado_en: datetime
+    bytes: int | None = None
+    estado: SituacionSnapshot
+    entradas: int | None = None
+    incluye_medios: bool | None = None
+    sha256_conjunto: str | None = None
+    error: str | None = None
+
+
+class ListadoSnapshots(BaseModel):
+    """Exportaciones ordenadas por fecha descendente."""
+
+    items: list[ItemSnapshot]
