@@ -42,8 +42,9 @@ def repo() -> Iterator[RepositorioBaseX]:
 def test_carga_q1_q2_q3_y_persistencia(repo: RepositorioBaseX) -> None:
     servicio = ServicioXml(repo)
     informe = cargar(servicio, [FIXTURE])
-    assert informe["alta"] == 4 and informe["descartes"] == 1 and informe["errores"] == []
-    assert cargar(servicio, [FIXTURE])["sin_cambios"] == 4
+    # Ollivander no es alumnado ni profesorado y la otra ficha no tiene nombre.
+    assert informe["alta"] == 3 and informe["descartes"] == 2 and informe["errores"] == []
+    assert cargar(servicio, [FIXTURE])["sin_cambios"] == 3
 
     q1 = repo.consultar(
         "for $p in collection('anuario/gryffindor')/personaje order by $p/nombre "
@@ -66,11 +67,11 @@ def test_carga_q1_q2_q3_y_persistencia(repo: RepositorioBaseX) -> None:
             "return map { $c: count(collection('anuario/' || $c)) }))"
         )
     )
-    assert q3 == {"gryffindor": 2, "ravenclaw": 1, "sin-casa": 1}
+    assert q3 == {"gryffindor": 2, "ravenclaw": 1, "sin-casa": 0}
 
     claves = {c.slug: c for c in repo.claves()}
-    assert claves["garrick-ollivander"].coleccion == "sin-casa"
-    assert "&lt;Ollivanders &amp; Co.&gt;" in (repo.buscar("garrick-ollivander") or ("", ""))[1]
+    assert claves["luna-lovegood"].coleccion == "ravenclaw"
+    assert "garrick-ollivander" not in claves
 
 
 def test_validacion_en_el_servidor_y_movimiento(repo: RepositorioBaseX) -> None:
@@ -106,7 +107,7 @@ def test_catalogo_q1_q6_contra_basex_real(repo: RepositorioBaseX) -> None:
         "harry-potter",
     ]
     assert [f["slug"] for f in q("Q2", texto="LOONY")] == ["luna-lovegood"]
-    assert {f["casa"]: f["total"] for f in q("Q3")}["sin-casa"] == 1
+    assert {f["casa"]: f["total"] for f in q("Q3")}["ravenclaw"] == 1
 
     fila = q("Q4", slug="harry-potter", campo="familia", valor='["James Potter", "Lily Potter"]')
     assert fila[0]["valor"] == ["James Potter", "Lily Potter"] and fila[0]["marcado"] is True

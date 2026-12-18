@@ -60,6 +60,7 @@ namespace Anuario.Interfaz
         private static GUIStyle sTexto, sMenu, sBoton;
         private static int altoEstilos;
 
+        /// <summary>Dibujo del mando según su familia.</summary>
         private static Texture2D Silueta(Entrada.TipoMando t)
         {
             if (!siluetas.TryGetValue(t, out var s)) siluetas[t] = s = Resources.Load<Texture2D>($"UI/Mandos/{t}/Mando");

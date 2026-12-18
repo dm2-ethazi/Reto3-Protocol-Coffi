@@ -18,11 +18,13 @@ namespace Anuario.Ambiente
         public float Densidad => densidad;
         public Color Color => color;
 
+        /// <summary>Indica si el punto está dentro de la zona.</summary>
         public bool Contiene(Vector3 punto)
         {
             return new Bounds(transform.position, tamano).Contains(punto);
         }
 
+        /// <summary>Dibuja una guía al seleccionarlo en el editor.</summary>
         private void OnDrawGizmosSelected()
         {
             Gizmos.color = new Color(0.4f, 1f, 0.6f, 0.4f);

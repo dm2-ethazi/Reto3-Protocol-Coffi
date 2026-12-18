@@ -148,6 +148,7 @@ public final class FiltroSecretos {
         return String.format(Locale.ROOT, "%.2f", valor);
     }
 
+    /** Reduce la precisión de coordenadas escritas como pares. */
     private static String redondearPares(String texto) {
         Matcher matcher = COORD_PAIR.matcher(texto);
         StringBuilder sb = new StringBuilder();
@@ -162,6 +163,7 @@ public final class FiltroSecretos {
         return sb.toString();
     }
 
+    /** Reduce la precisión de coordenadas declaradas por separado. */
     private static String redondearSimples(String texto) {
         Matcher matcher = COORD_SINGLE.matcher(texto);
         StringBuilder sb = new StringBuilder();
@@ -173,6 +175,7 @@ public final class FiltroSecretos {
         return sb.toString();
     }
 
+    /** Redondea una coordenada y conserva un valor ilegible. */
     private static String redondearNumero(String numero) {
         try {
             return formatearCoordenada(Double.parseDouble(numero));
@@ -181,6 +184,7 @@ public final class FiltroSecretos {
         }
     }
 
+    /** Decodifica un valor escapado y conserva el original si no es válido. */
     private static String decodificar(String valor) {
         try {
             return URLDecoder.decode(valor, StandardCharsets.UTF_8);

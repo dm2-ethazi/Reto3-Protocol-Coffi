@@ -5,7 +5,6 @@
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.layout.BorderPane?>
@@ -18,7 +17,7 @@
 
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.dm2.anuario.desktop.ui.AjustesController"
-            styleClass="screen ajustes-root">
+            styleClass="screen, ajustes-root">
     <padding>
         <Insets top="22" right="24" bottom="20" left="24"/>
     </padding>
@@ -80,22 +79,13 @@
                                       mnemonicParsing="false"/>
                         </VBox>
 
-                        <!-- Servidor: lo último que se toca y lo único que muestra un dato técnico. -->
-                        <VBox spacing="6">
-                            <Label minWidth="-Infinity" fx:id="serverLabel" text="%ajustes.server" styleClass="section-title"/>
-                            <Label minWidth="-Infinity" fx:id="urlLabel" text="%ajustes.url" styleClass="field-label"
-                                   userData="urlField"/>
-                            <HBox spacing="6" alignment="CENTER_LEFT" styleClass="field-with-icon"
-                                  maxWidth="320">
-                                <Label minWidth="-Infinity" fx:id="urlIcon" styleClass="field-icon"/>
-                                <TextField fx:id="urlField" promptText="%ajustes.urlPrompt"
-                                           HBox.hgrow="ALWAYS"/>
-                            </HBox>
-                            <Label minWidth="-Infinity" fx:id="tokenLabel" text="%ajustes.session" styleClass="field-label"
+                        <!-- Sesión: solo la cuenta abierta; la ventana de la portada no la tiene. -->
+                        <VBox fx:id="sessionBox" spacing="6">
+                            <Label minWidth="-Infinity" fx:id="sessionTitle" text="%ajustes.session" styleClass="field-label"
                                    userData="sessionLabel"/>
                             <HBox spacing="6" alignment="CENTER_LEFT" styleClass="field-with-icon"
                                   maxWidth="320">
-                                <Label minWidth="-Infinity" fx:id="tokenIcon" styleClass="field-icon"/>
+                                <Label minWidth="-Infinity" fx:id="sessionIcon" styleClass="field-icon"/>
                                 <Label fx:id="sessionLabel" styleClass="value" wrapText="true" minHeight="-Infinity"
                                        HBox.hgrow="ALWAYS"/>
                             </HBox>
@@ -137,40 +127,40 @@
                                 <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
                                 <ColumnConstraints percentWidth="20" hgrow="ALWAYS"/>
                             </columnConstraints>
-                            <Label fx:id="previewColName" styleClass="preview-col preview-head-row"
+                            <Label fx:id="previewColName" styleClass="preview-col, preview-head-row"
                                    GridPane.columnIndex="0" GridPane.rowIndex="0"
                                    alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
-                            <Label fx:id="previewColHouse" styleClass="preview-col preview-head-row"
+                            <Label fx:id="previewColHouse" styleClass="preview-col, preview-head-row"
                                    GridPane.columnIndex="1" GridPane.rowIndex="0"
                                    alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
-                            <Label fx:id="previewColRole" styleClass="preview-col preview-head-row"
+                            <Label fx:id="previewColRole" styleClass="preview-col, preview-head-row"
                                    GridPane.columnIndex="2" GridPane.rowIndex="0"
                                    alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
-                            <Label fx:id="previewName1" text="Harry Potter" styleClass="preview-cell preview-row"
+                            <Label fx:id="previewName1" text="Harry Potter" styleClass="preview-cell, preview-row"
                                    GridPane.columnIndex="0" GridPane.rowIndex="1"
                                    alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
-                            <Label fx:id="previewHouse1" text="Gryffindor" styleClass="preview-cell preview-row"
+                            <Label fx:id="previewHouse1" text="Gryffindor" styleClass="preview-cell, preview-row"
                                    GridPane.columnIndex="1" GridPane.rowIndex="1"
                                    alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
-                            <Label fx:id="previewRole1" styleClass="preview-cell preview-row"
+                            <Label fx:id="previewRole1" styleClass="preview-cell, preview-row"
                                    GridPane.columnIndex="2" GridPane.rowIndex="1"
                                    alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
-                            <Label fx:id="previewName2" text="Hermione Granger" styleClass="preview-cell preview-row preview-row-alt"
+                            <Label fx:id="previewName2" text="Hermione Granger" styleClass="preview-cell, preview-row, preview-row-alt"
                                    GridPane.columnIndex="0" GridPane.rowIndex="2"
                                    alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
-                            <Label fx:id="previewHouse2" text="Gryffindor" styleClass="preview-cell preview-row preview-row-alt"
+                            <Label fx:id="previewHouse2" text="Gryffindor" styleClass="preview-cell, preview-row, preview-row-alt"
                                    GridPane.columnIndex="1" GridPane.rowIndex="2"
                                    alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
-                            <Label fx:id="previewRole2" styleClass="preview-cell preview-row preview-row-alt"
+                            <Label fx:id="previewRole2" styleClass="preview-cell, preview-row, preview-row-alt"
                                    GridPane.columnIndex="2" GridPane.rowIndex="2"
                                    alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
-                            <Label fx:id="previewName3" text="Draco Malfoy" styleClass="preview-cell preview-row"
+                            <Label fx:id="previewName3" text="Draco Malfoy" styleClass="preview-cell, preview-row"
                                    GridPane.columnIndex="0" GridPane.rowIndex="3"
                                    alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
-                            <Label fx:id="previewHouse3" text="Slytherin" styleClass="preview-cell preview-row"
+                            <Label fx:id="previewHouse3" text="Slytherin" styleClass="preview-cell, preview-row"
                                    GridPane.columnIndex="1" GridPane.rowIndex="3"
                                    alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
-                            <Label fx:id="previewRole3" styleClass="preview-cell preview-row"
+                            <Label fx:id="previewRole3" styleClass="preview-cell, preview-row"
                                    GridPane.columnIndex="2" GridPane.rowIndex="3"
                                    alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
                         </GridPane>

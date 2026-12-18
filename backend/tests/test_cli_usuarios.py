@@ -7,7 +7,7 @@ import pytest
 
 from app.cli import usuarios
 from app.core.config import Settings
-from app.models.auth import UsuarioCreado
+from app.models.auth import UsuarioPublico
 
 AHORA = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
 
@@ -62,15 +62,14 @@ class ServicioFalso:
     def listar(self) -> list[Any]:
         return []
 
-    def crear(self, datos: Any) -> UsuarioCreado:
+    def crear(self, datos: Any) -> UsuarioPublico:
         ServicioFalso.creados.append(datos)
-        return UsuarioCreado(
+        return UsuarioPublico(
             usuario=datos.usuario,
             rol=datos.rol,
             activo=True,
             creado_en=AHORA,
             actualizado_en=AHORA,
-            token="token-fijo",
         )
 
 
@@ -82,7 +81,6 @@ def con_db(monkeypatch: pytest.MonkeyPatch) -> ConexionFalsa:
                 "usuario": "admin",
                 "rol": "admin",
                 "activo": True,
-                "token": "token-admin",
                 "creado_en": AHORA,
                 "actualizado_en": AHORA,
             }
@@ -112,9 +110,10 @@ def test_listar_muestra_usuario_rol_y_estado(
 
 
 def test_crear_con_password_corta_no_crea(
-    con_db: ConexionFalsa, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, con_db: ConexionFalsa, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert usuarios.main(["--crear", "jairo", "--password", "corta"]) == 1
+    monkeypatch.setattr("getpass.getpass", lambda _: "corta")
+    assert usuarios.main(["--crear", "jairo"]) == 1
     assert "al menos 8" in capsys.readouterr().out
 
 
@@ -130,7 +129,7 @@ def test_crear_por_consola_con_password_repetida(
     assert usuarios.main(["--crear", "jairo", "--rol", "basico"]) == 0
     salida = capsys.readouterr().out
     assert "Usuario creado: jairo (basico)" in salida
-    assert "Token fijo: token-fijo" in salida
+    assert "Token" not in salida and "secreto1" not in salida
     assert con_db.commits == 1
 
 
@@ -151,10 +150,27 @@ def test_error_del_servicio_hace_rollback(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     class ServicioRoto(ServicioFalso):
-        def crear(self, datos: Any) -> UsuarioCreado:
+        def crear(self, datos: Any) -> UsuarioPublico:
             raise RuntimeError("duplicado")
 
     monkeypatch.setattr(usuarios, "ServicioUsuarios", ServicioRoto)
-    assert usuarios.main(["--crear", "jairo", "--password", "secreto1"]) == 1
+    monkeypatch.setattr("getpass.getpass", lambda _: "secreto1")
+    assert usuarios.main(["--crear", "jairo"]) == 1
     assert "No se pudo completar" in capsys.readouterr().out
     assert con_db.rollbacks == 1
+
+
+def test_cambio_sin_eco(con_db, monkeypatch, capsys):
+    """El cambio solicita confirmación y no muestra el valor."""
+    import secrets
+    from unittest.mock import Mock
+
+    clave = secrets.token_urlsafe()
+    pedir = Mock(return_value=clave)
+    servicio = Mock()
+    monkeypatch.setattr("getpass.getpass", pedir)
+    monkeypatch.setattr(usuarios, "ServicioUsuarios", lambda _: servicio)
+    assert usuarios.main(["--cambiar", "admin"]) == 0
+    assert con_db.commits == 1 and pedir.call_count == 2
+    assert servicio.actualizar.call_args.args[1].password.get_secret_value() == clave
+    assert clave not in capsys.readouterr().out

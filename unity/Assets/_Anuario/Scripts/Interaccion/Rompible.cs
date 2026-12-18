@@ -25,11 +25,13 @@ namespace Anuario.Interaccion
         [SerializeField, Tooltip("Segundos que quedan los pedazos en el suelo antes de hundirse")] private float vidaPedazos = 6f;
         private bool roto;
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             if (Progreso.TryCasa(name, out var c) && Progreso.Encontrado(c)) gameObject.SetActive(false);
         }
 
+        /// <summary>Rompe el objeto con un golpe de frente.</summary>
         public void Romper() => Romper(transform.position + Vector3.up * 0.3f - transform.forward);
 
         /// <summary>Revienta el montón; los pedazos salen despedidos alejándose de <paramref name="impacto"/>.</summary>
@@ -63,6 +65,7 @@ namespace Anuario.Interaccion
             Polvo(caja);
         }
 
+        /// <summary>Crea los pedazos y los lanza desde el impacto.</summary>
         private static void Pedazos(Bounds caja, Vector3 impacto, int pedazos, float vidaPedazos, Mesh mallaPropia, Material matPropio)
         {
             // las rocas de los derrumbes de la sala (Escombros.cs); si no hay, trozos de la malla del propio montón
@@ -172,8 +175,10 @@ namespace Anuario.Interaccion
         private float vida, t;
         private bool hundiendo;
 
+        /// <summary>Fija los segundos que dura el pedazo.</summary>
         public void Iniciar(float segundos) => vida = segundos;
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             t += Time.deltaTime;

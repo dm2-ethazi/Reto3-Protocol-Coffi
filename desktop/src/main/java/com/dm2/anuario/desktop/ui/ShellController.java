@@ -32,6 +32,7 @@ public final class ShellController extends BaseController implements Navigator {
     @FXML private Button aboutButton;
     @FXML private Button usersButton;
     @FXML private Button layersButton;
+    @FXML private Button backupsButton;
 
     /** Pila de rutas visitadas para el botón Atrás. */
     private final Deque<Route> history = new ArrayDeque<>();
@@ -57,8 +58,8 @@ public final class ShellController extends BaseController implements Navigator {
     /** Estado de la conexión: {@code null} mientras no se ha comprobado. */
     private Boolean online;
 
-    @FXML
     /** Prepara navegación y textos; la aplicación abre después la pantalla inicial. */
+    @FXML
     private void initialize() {
         loader = new ViewLoader(api, i18n, config, this);
         Ui.icon(settingsButton, "settings");
@@ -66,6 +67,7 @@ public final class ShellController extends BaseController implements Navigator {
         Ui.icon(aboutButton, "info");
         Ui.icon(usersButton, "person");
         Ui.icon(layersButton, "layers");
+        Ui.icon(backupsButton, "backup");
         applyTexts();
         checkConnection();
         root.sceneProperty().addListener((observable, oldScene, scene) -> {
@@ -85,8 +87,8 @@ public final class ShellController extends BaseController implements Navigator {
         onLayoutChanged = action;
     }
 
-    @Override
     /** Cierra la sesión: es la única salida del shell y vuelve a la portada. */
+    @Override
     public void logout() {
         if (logoutAction != null) {
             logoutAction.run();
@@ -117,8 +119,8 @@ public final class ShellController extends BaseController implements Navigator {
         return !(currentController instanceof CapasController capas) || capas.confirmDiscard();
     }
 
-    @FXML
     /** Anuario: al venir del menú se descarta el historial. */
+    @FXML
     private void openAnuario() {
         if (!canLeave()) {
             return;
@@ -127,8 +129,8 @@ public final class ShellController extends BaseController implements Navigator {
         render(Route.anuario());
     }
 
-    @FXML
     /** Ajustes: al venir del menú se descarta el historial. */
+    @FXML
     private void openAjustes() {
         if (!canLeave()) {
             return;
@@ -137,8 +139,8 @@ public final class ShellController extends BaseController implements Navigator {
         render(Route.ajustes());
     }
 
-    @FXML
     /** Usuarios: solo para rol admin; al venir del menú se descarta el historial. */
+    @FXML
     private void openUsuarios() {
         if (!esAdmin() || !canLeave()) {
             return;
@@ -147,8 +149,8 @@ public final class ShellController extends BaseController implements Navigator {
         render(Route.usuarios());
     }
 
-    @FXML
     /** Capas: solo para rol admin; al venir del menú se descarta el historial. */
+    @FXML
     private void openCapas() {
         if (!esAdmin() || !canLeave()) {
             return;
@@ -157,28 +159,53 @@ public final class ShellController extends BaseController implements Navigator {
         render(Route.capas());
     }
 
+    /** Copias de seguridad: solo para rol admin; al venir del menú se descarta el historial. */
+    @FXML
+    private void openCopias() {
+        if (!esAdmin() || !canLeave()) {
+            return;
+        }
+        history.clear();
+        render(Route.copias());
+    }
+
+    /**
+     * Lo escrito y sin guardar en la pantalla actual (editor o documento de capas), como texto
+     * para un borrador, o {@code null} si no hay nada pendiente. Se usa cuando la sesión caduca.
+     */
+    public String unsavedDraft() {
+        if (currentController instanceof EditorController editor) {
+            return editor.unsavedDraft();
+        }
+        if (currentController instanceof CapasController capas) {
+            return capas.unsavedDraft();
+        }
+        return currentController instanceof FichaController ficha ? ficha.unsavedDraft() : null;
+    }
+
     /** ¿La cuenta activa tiene rol admin? */
     private boolean esAdmin() {
         return "admin".equalsIgnoreCase(config.rol());
     }
 
-    @Override
     /** Navegación por destino; las pantallas con dato se abren con sus propios métodos. */
+    @Override
     public void show(Destination destination) {
         switch (destination) {
             case ANUARIO -> openAnuario();
             case AJUSTES -> openAjustes();
             case USUARIOS -> openUsuarios();
             case CAPAS -> openCapas();
+            case COPIAS -> openCopias();
             default -> render(current);
         }
     }
 
-    @Override
     /**
      * Ficha de lectura. El editor nunca entra en el historial: al volver de él se sustituye la
      * ruta, así el botón de volver de la ficha lleva al Anuario y no al formulario.
      */
+    @Override
     public void showFicha(String slug) {
         if (slug == null || slug.isBlank() || !canLeave()) {
             return;
@@ -194,8 +221,8 @@ public final class ShellController extends BaseController implements Navigator {
         render(Route.ficha(slug));
     }
 
-    @Override
     /** Editor de un personaje o alta ({@code null}); también apila la ruta actual. */
+    @Override
     public void showEditor(Character character) {
         if (!canLeave()) {
             return;
@@ -204,8 +231,8 @@ public final class ShellController extends BaseController implements Navigator {
         render(Route.editor(character));
     }
 
-    @Override
     /** Vuelve a la ruta anterior; desde el Anuario no hay atrás y desde la ficha, siempre al Anuario. */
+    @Override
     public void back() {
         if (current.destination() == Destination.ANUARIO) {
             return;
@@ -226,8 +253,8 @@ public final class ShellController extends BaseController implements Navigator {
         }
     }
 
-    @Override
     /** Reaplica los textos tras cambiar de idioma, incluido el título de la ventana. */
+    @Override
     public void reloadI18n() {
         applyTexts();
         Stage stage = stage();
@@ -237,8 +264,8 @@ public final class ShellController extends BaseController implements Navigator {
         render(current);
     }
 
-    @Override
     /** Cambio de tema: solo se sustituyen las hojas de estilo de la escena. */
+    @Override
     public void themeChanged() {
         Theme.apply(root.getScene(), config.theme());
         onLayoutChanged.run();
@@ -267,6 +294,9 @@ public final class ShellController extends BaseController implements Navigator {
         boolean enCapas = route.destination() == Destination.CAPAS;
         layersButton.setVisible(admin && !enCapas);
         layersButton.setManaged(admin && !enCapas);
+        boolean enCopias = route.destination() == Destination.COPIAS;
+        backupsButton.setVisible(admin && !enCopias);
+        backupsButton.setManaged(admin && !enCopias);
         paintStatus();
         onLayoutChanged.run();
         Platform.runLater(this::focusInitial);
@@ -298,6 +328,8 @@ public final class ShellController extends BaseController implements Navigator {
                 this::openAjustes);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.DIGIT3, KeyCombination.CONTROL_DOWN),
                 this::openCapas);
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.DIGIT4, KeyCombination.CONTROL_DOWN),
+                this::openCopias);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.COMMA, KeyCombination.CONTROL_DOWN),
                 this::openAjustes);
         scene.getAccelerators().put(new KeyCodeCombination(KeyCode.B, KeyCombination.CONTROL_DOWN),
@@ -384,6 +416,9 @@ public final class ShellController extends BaseController implements Navigator {
         layersButton.setText(i18n.t("home.layers"));
         Ui.accessible(layersButton, i18n.t("home.layers"));
         Ui.tooltip(layersButton, i18n, "tip.navCapas");
+        backupsButton.setText(i18n.t("home.copias"));
+        Ui.accessible(backupsButton, i18n.t("home.copias"));
+        Ui.tooltip(backupsButton, i18n, "tip.navCopias");
         paintStatus();
 
         Ui.tooltip(settingsButton, i18n, "tip.navAjustes");

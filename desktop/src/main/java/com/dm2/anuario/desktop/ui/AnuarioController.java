@@ -163,8 +163,8 @@ public final class AnuarioController extends BaseController implements RoutedScr
     /** Grupo de botones del índice de casas. */
     private ToggleGroup houseGroup = new ToggleGroup();
 
-    @FXML
     /** Monta columnas, filtros y tabla; al final carga las casas y la primera página. */
+    @FXML
     private void initialize() {
         columns.addAll(List.of(colNombre, colCasa, colRol, colEspecie, colActualizado));
         prepareAccessibility();
@@ -356,15 +356,15 @@ public final class AnuarioController extends BaseController implements RoutedScr
         return column.getSortType() == TableColumn.SortType.DESCENDING ? "-" + id : id;
     }
 
-    @FXML
     /** Buscar siempre empieza por la página 1: los resultados cambian por completo. */
+    @FXML
     private void search() {
         page = 1;
         load();
     }
 
-    @FXML
     /** Borra el texto del buscador, recarga la lista y deja el foco en el buscador. */
+    @FXML
     private void clearSearch() {
         searchField.clear();
         searchField.requestFocus();
@@ -372,8 +372,8 @@ public final class AnuarioController extends BaseController implements RoutedScr
         load();
     }
 
-    @FXML
     /** Alta: el editor se abre vacío, sin personaje. */
+    @FXML
     private void newCharacter() {
         nav.showEditor(null);
     }
@@ -408,8 +408,8 @@ public final class AnuarioController extends BaseController implements RoutedScr
         searchField.selectAll();
     }
 
-    @FXML
     /** Página anterior, si no estamos en la primera. */
+    @FXML
     private void previousPage() {
         if (page > 1) {
             page--;
@@ -417,8 +417,8 @@ public final class AnuarioController extends BaseController implements RoutedScr
         }
     }
 
-    @FXML
     /** Página siguiente, si quedan. */
+    @FXML
     private void nextPage() {
         if (page < pages) {
             page++;

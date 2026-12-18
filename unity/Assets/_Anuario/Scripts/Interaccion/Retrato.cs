@@ -88,6 +88,7 @@ namespace Anuario.Interaccion
         protected override Vector3 PuntoFoco => punto.position;
         protected override Vector3 PosicionCamara => punto.position + Salida * distanciaFoco * Escala;
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             if (velo == null) velo = transform.Find("Velo");
@@ -148,6 +149,7 @@ namespace Anuario.Interaccion
             }
         }
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             // el slug se decide en Start: en Awake aún no están todos los retratos para saber el orden
@@ -242,6 +244,7 @@ namespace Anuario.Interaccion
             return a != null ? a.nombre : LienzoRepuesto.NombreDeSlug(slug);
         }
 
+        /// <summary>Casa del personaje, para elegir los colores.</summary>
         private string CasaPersonaje()
         {
             var p = Anuario.Api.ClienteApi.EnMemoria(slug);
@@ -326,6 +329,7 @@ namespace Anuario.Interaccion
         }
 
         private float aperturaVelo;
+        /// <summary>Aplica el avance del velo, de 0 a 1.</summary>
         private void AlAvanzarVelo(float k)
         {
             aperturaVelo = k;

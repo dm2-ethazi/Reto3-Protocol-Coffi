@@ -19,6 +19,7 @@ namespace Anuario.Herramientas
         private const string CarpetaMateriales = "Assets/_Anuario/Resources/Efectos";
         private const string CarpetaTexturas = "Assets/_Anuario/Resources/Efectos";
 
+        /// <summary>Guarda en el proyecto los materiales de los efectos.</summary>
         [MenuItem("Anuario/Guardar efectos en los prefabs")]
         private static void Guardar()
         {

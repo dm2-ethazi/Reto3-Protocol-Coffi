@@ -19,6 +19,7 @@ namespace Anuario.Ambiente
     [ExecuteAlways]
     public class Escombros : MonoBehaviour
     {
+        /// <summary>Una piedra: modelo, posición y tamaño.</summary>
         [Serializable]
         public struct Piedra
         {
@@ -36,6 +37,7 @@ namespace Anuario.Ambiente
             public float esc;
         }
 
+        /// <summary>Grupo de piedras que se rompe junto.</summary>
         [Serializable]
         public struct Monton
         {
@@ -85,6 +87,7 @@ namespace Anuario.Ambiente
         private bool[] roto;                       // montones rotos con el Rayo en esta partida
         private GameObject colision;
 
+        /// <summary>Se activa y empieza a escuchar eventos.</summary>
         private void OnEnable()
         {
             Preparar();
@@ -94,6 +97,7 @@ namespace Anuario.Ambiente
             Anuario.Juego.AjustesJuego.Cambiado += AlCambiarAjustes;
         }
 
+        /// <summary>Se detiene y deja de escuchar eventos.</summary>
         private void OnDisable()
         {
             RenderPipelineManager.beginCameraRendering -= Dibujar;
@@ -101,21 +105,26 @@ namespace Anuario.Ambiente
             Anuario.Juego.AjustesJuego.Cambiado -= AlCambiarAjustes;
         }
 
+        /// <summary>Responde a un cambio de ajustes.</summary>
         private void AlCambiarAjustes() => AlCambiarCalidad(0, QualitySettings.GetQualityLevel());
 
+        /// <summary>Rehace el resultado al cambiar valores en el editor.</summary>
         private void OnValidate() { if (isActiveAndEnabled) Preparar(); }
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             if (Application.isPlaying) CrearColision();
         }
 
+        /// <summary>Adapta el resultado al nivel de calidad.</summary>
         private void AlCambiarCalidad(int anterior, int nivel)
         {
             factor = Anuario.Juego.AjustesJuego.FactorDetalle;
             sinSombra = Anuario.Juego.AjustesJuego.Actual.sombras < 3;   // sombras de escombros solo en Alta y Ultra
         }
 
+        /// <summary>Malla del modelo indicado.</summary>
         private static Mesh MallaDe(GameObject modelo)
         {
             if (modelo == null) return null;
@@ -173,6 +182,7 @@ namespace Anuario.Ambiente
             listo = true;
         }
 
+        /// <summary>Dibuja las piedras en la cámara indicada.</summary>
         private void Dibujar(ScriptableRenderContext ctx, Camera cam)
         {
             if (!listo || cam == null || cam.cameraType == CameraType.Preview) return;
@@ -287,6 +297,7 @@ namespace Anuario.Ambiente
             return true;
         }
 
+        /// <summary>Rompe un montón desde el punto del impacto.</summary>
         private void Romper(int k, Vector3 impacto)
         {
             // caja real del montón: posiciones de sus piedras (la de cajas[k] es un cubo de lado 2·radio)

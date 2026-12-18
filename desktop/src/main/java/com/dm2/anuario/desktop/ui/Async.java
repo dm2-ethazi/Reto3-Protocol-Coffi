@@ -26,6 +26,19 @@ public final class Async {
     private Async() {
     }
 
+    /** Aviso de sesión caducada que conecta la aplicación; si es nulo, el 401 se trata como un error más. */
+    private static volatile Consumer<ApiException> onSessionExpired;
+
+    /**
+     * Conecta el manejo de un 401 con la sesión abierta. Con él instalado, ese fallo ya no llega a
+     * quien lanzó la llamada: la aplicación explica qué pasó y vuelve al inicio.
+     *
+     * @param handler recibe el error en el hilo de JavaFX; {@code null} lo desinstala
+     */
+    public static void setOnSessionExpired(Consumer<ApiException> handler) {
+        onSessionExpired = handler;
+    }
+
     /**
      * Ejecuta la llamada en el pool y entrega el resultado o el error ya en el hilo de JavaFX,
      * que es lo único que puede tocar los controles.
@@ -45,6 +58,11 @@ public final class Async {
         task.setOnSucceeded(event -> onSuccess.accept(task.getValue()));
         task.setOnFailed(event -> {
             Throwable error = task.getException();
+            Consumer<ApiException> expired = onSessionExpired;
+            if (error instanceof ApiException api && api.sesionCaducada() && expired != null) {
+                expired.accept(api);
+                return;
+            }
             if (error instanceof ApiException api) {
                 // Las de la API ya se registraron al recibirse; las del propio cliente son avisos.
                 if (!api.registrada()) {

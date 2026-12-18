@@ -43,14 +43,17 @@ namespace Anuario.Interaccion
             Poner();
         }
 
+        /// <summary>Prepara la escena recién cargada.</summary>
         private static void AlCargarEscena(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) => Poner();
 
+        /// <summary>Coloca el mapa en la escena si falta.</summary>
         private static void Poner()
         {
             var go = GameObject.Find("Marco_Gotico_Galeria");
             if (go != null && go.GetComponent<MapaEncantado>() == null) go.AddComponent<MapaEncantado>();
         }
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             // caja del marco y lado que da a la sala (el que tiene más sitio libre delante)
@@ -182,11 +185,13 @@ namespace Anuario.Interaccion
             fondo.SetPixels(px); fondo.Apply();
         }
 
+        /// <summary>Rectángulo que contiene a los dos indicados.</summary>
         private static Rect Unir(Rect a, Rect b) =>
             Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin), Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
 
         // ------------------------------------------------------------------ mapa en pantalla
         private Rect zona;
+        /// <summary>Pasa un punto de la sala al mapa de la pantalla.</summary>
         private Vector2 APantalla(Vector3 p) =>
             new Vector2(zona.x + (p.x - mundo.x) / mundo.width * zona.width, zona.yMax - (p.z - mundo.y) / mundo.height * zona.height);
 
@@ -201,6 +206,7 @@ namespace Anuario.Interaccion
             if (!string.IsNullOrEmpty(texto)) GUI.Label(new Rect(s.x - 90f, s.y + tamano * 0.6f, 180f, 26f), texto, etiqueta);
         }
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             if (!Abierto || k < 0.02f || fondo == null) return;

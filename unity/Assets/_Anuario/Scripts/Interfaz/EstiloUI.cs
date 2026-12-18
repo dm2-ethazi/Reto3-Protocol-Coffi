@@ -59,6 +59,7 @@ namespace Anuario.Interfaz
         public static Font Cinzel => cinzel != null ? cinzel : cinzel = Resources.Load<Font>("Fuentes/Cinzel");
         public static Font OpenSans => openSans != null ? openSans : openSans = Resources.Load<Font>("Fuentes/OpenSans");
 
+        /// <summary>Limpia los datos estáticos al empezar a jugar.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reiniciar() { skin = null; cache.Clear(); altoCache = 0; Actual = Estilo.Brasa; }
 
@@ -74,6 +75,7 @@ namespace Anuario.Interfaz
             if (altoCache != Screen.height) { cache.Clear(); altoCache = Screen.height; }
         }
 
+        /// <summary>Crea el estilo común de los menús.</summary>
         private static void CrearPiel()
         {
             Texturas();
@@ -92,6 +94,7 @@ namespace Anuario.Interfaz
             b.alignment = TextAnchor.MiddleCenter;
         }
 
+        /// <summary>Textura de un solo color.</summary>
         private static Texture2D Liso(Color c) { var t = new Texture2D(1, 1) { hideFlags = HideFlags.DontSave }; t.SetPixel(0, 0, c); t.Apply(); return t; }
 
         /// <summary>Botón de 12x12: fondo oscuro, filete dorado de 1 px y una línea interior más tenue (se estira con border = 4).</summary>
@@ -109,6 +112,7 @@ namespace Anuario.Interfaz
             return t;
         }
 
+        /// <summary>Carga las texturas de los menús.</summary>
         private static void Texturas()
         {
             if (tOro != null) return;
@@ -142,6 +146,7 @@ namespace Anuario.Interfaz
             uPiedraPulsado = Cargar("UI_Piedra_Boton_Pulsado"); uSeparadorBlanco = Cargar("UI_Separador_Blanco");
         }
 
+        /// <summary>Carga una textura por su nombre.</summary>
         private static Texture2D Cargar(string n)
         {
             var t = Resources.Load<Texture2D>("UI/" + n);
@@ -169,6 +174,7 @@ namespace Anuario.Interfaz
             GUI.color = antes;
         }
 
+        /// <summary>Dibuja una textura teñida del color indicado.</summary>
         private static void Dibujar(Rect r, Texture t, Color c)
         {
             var antes = GUI.color;
@@ -388,8 +394,10 @@ namespace Anuario.Interfaz
             GUI.matrix = m;
         }
 
+        /// <summary>Tamaño de letra según el alto de la pantalla, nunca menor de 14.</summary>
         private static int Tam(float k) => Mathf.Max(14, Mathf.RoundToInt(Screen.height * k));
 
+        /// <summary>Devuelve el estilo guardado o lo crea la primera vez.</summary>
         private static GUIStyle Guardado(int tipo, float k, TextAnchor a, System.Func<GUIStyle> crear)
         {
             long clave = ((long)Actual << 48) | ((long)tipo << 40) | ((long)Tam(k) << 8) | (long)a;
@@ -397,9 +405,11 @@ namespace Anuario.Interfaz
             return s;
         }
 
+        /// <summary>Estilo de un botón sin seleccionar.</summary>
         private static GUIStyle BotonNormal(float k) => Guardado(1, k, TextAnchor.MiddleCenter, () =>
             new GUIStyle(skin != null ? skin.button : GUI.skin.button) { fontSize = Tam(k), font = Cinzel });
 
+        /// <summary>Estilo del botón seleccionado.</summary>
         private static GUIStyle BotonFoco(float k) => Guardado(2, k, TextAnchor.MiddleCenter, () =>
         {
             var s = new GUIStyle(BotonNormal(k)) { fontStyle = FontStyle.Bold };

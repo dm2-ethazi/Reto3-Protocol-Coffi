@@ -8,6 +8,8 @@ import com.sun.net.httpserver.HttpServer;
 import net.sf.jasperreports.engine.JasperPrint;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureElement;
+import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureNode;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -43,6 +45,12 @@ final class InformePdfTest {
                 var print = InformePdf.fill(rows, i);
                 try (PDDocument doc = Loader.loadPDF(InformePdf.export(print))) {
                     String text = normalize(new PDFTextStripper().getText(doc));
+                    for (var entry : rows) {
+                        String alt = i.t("ficha.noPortrait") + " · " + entry.person().nombre;
+                        assertTrue(print.getPages().stream()
+                                .anyMatch(sheet -> VistaPreviaInforme.pageText(sheet).contains(alt)), alt);
+                        assertTrue(hasAlternativeText(doc.getDocumentCatalog().getStructureTreeRoot(), alt), alt);
+                    }
                     for (String key : List.of(n == 0 ? "report.ficha" : "report.title",
                             n == 0 ? "ficha.review" : "anuario.col.name", "report.footer")) {
                         assertTrue(text.contains(normalize(i.t(key))), lang + " / " + key + " / " + text);
@@ -50,6 +58,17 @@ final class InformePdfTest {
                 }
             }
         }
+    }
+
+    /** Busca la descripción de una imagen en las etiquetas de accesibilidad del PDF. */
+    private static boolean hasAlternativeText(PDStructureNode node, String expected) {
+        for (Object child : node.getKids()) {
+            if (child instanceof PDStructureElement element
+                    && (expected.equals(element.getAlternateDescription()) || hasAlternativeText(element, expected))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Test
@@ -161,8 +180,8 @@ final class InformePdfTest {
         });
         server.start();
         try {
-            AppConfig cfg = new AppConfig(tempDir.resolve("cfg.properties"));
-            cfg.baseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1");
+            AppConfig cfg = new AppConfig(tempDir.resolve("cfg.properties"), "http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1");
+
             ApiClient api = new ApiClient(cfg);
 
             assertNull(InformePdf.retrato(api, null));

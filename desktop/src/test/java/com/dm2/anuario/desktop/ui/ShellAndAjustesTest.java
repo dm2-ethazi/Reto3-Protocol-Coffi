@@ -7,7 +7,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.Pane;
@@ -57,6 +56,19 @@ final class ShellAndAjustesTest {
                 FakeApiServer.text(exchange, 200, "application/xml", "<anuario/>"));
         server.on("GET /api/v1/auth/users", exchange ->
                 FakeApiServer.json(exchange, 200, "[]"));
+
+        server.on("GET /api/v1/snapshots", exchange -> FakeApiServer.json(exchange, 200, """
+                {"items":[{"snapshot_id":"example","creado_en":"2026-12-18T10:24:00Z",
+                 "bytes":4096,"estado":"ok","entradas":12,"incluye_medios":true}]}
+                """));
+        server.on("POST /api/v1/snapshots", exchange ->
+                FakeApiServer.json(exchange, 202, """
+                        {"snapshot_id":"example"}
+                        """));
+        server.on("GET /api/v1/snapshots/example", exchange ->
+                FakeApiServer.json(exchange, 200, """
+                        {"estado":"ok","resumen":{"entradas":12}}
+                        """));
 
         config = server.newConfig(tempDir);
         config.token("tok");
@@ -142,7 +154,7 @@ final class ShellAndAjustesTest {
             shell.focusInitial();
         });
 
-        // Ajustes: cambiar tema, idioma, URL y cancelar / confirmar logout
+        // Ajustes: cambiar tema e idioma y cancelar / confirmar logout
         robot.clickOn("#settingsButton");
         WaitForAsyncUtils.waitForFxEvents();
         assertTip(robot, "Esc");
@@ -159,11 +171,7 @@ final class ShellAndAjustesTest {
         assertEquals("en", config.language());
         assertEquals("en", i18n.language());
 
-        TextField urlField = robot.lookup("#urlField").queryAs(TextField.class);
-        robot.interact(() -> {
-            urlField.setText("http://127.0.0.1:9999/api/v1");
-            robot.lookup("#darkButton").queryAs(ToggleButton.class).requestFocus();
-        });
+        assertTrue(robot.lookup("#urlField").tryQuery().isEmpty());
 
         // Logout con confirmación
         robot.clickOn("#logoutButton");
@@ -187,6 +195,33 @@ final class ShellAndAjustesTest {
             Theme.apply(primaryStage.getScene(), "light");
             i18n.setLanguage("es");
         });
+    }
+
+    /** Comprueba el acceso exclusivo y las operaciones as?ncronas de la pantalla de copias. */
+    @Test
+    void backupsAreAdminOnlyAndCanBeCreatedAndVerified(FxRobot robot) throws Exception {
+        robot.clickOn("#backupsButton");
+        var table = robot.lookup(".copias-table").queryAs(javafx.scene.control.TableView.class);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> table.getItems().size() == 1);
+        assertEquals(i18n.t("copias.table"), table.getAccessibleText());
+
+        robot.clickOn("#mediaBox");
+        robot.clickOn("#createButton");
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+                () -> !robot.lookup("#createButton").queryButton().isDisabled());
+        robot.interact(() -> table.getSelectionModel().selectFirst());
+        robot.clickOn("#verifyButton");
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+                () -> robot.lookup(i18n.t("copias.done.verify", 12)).tryQuery().isPresent());
+        robot.clickOn(i18n.t("action.close"));
+
+        robot.interact(() -> {
+            config.rol("basico");
+            shell.show(Destination.ANUARIO);
+            shell.show(Destination.COPIAS);
+        });
+        assertTrue(robot.lookup(".copias-table").tryQuery().isEmpty());
+        assertFalse(robot.lookup("#backupsButton").queryButton().isVisible());
     }
 
     /** Comprueba que la escena principal tiene una etiqueta de atajo con ese texto. */

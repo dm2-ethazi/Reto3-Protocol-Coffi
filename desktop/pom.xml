@@ -21,6 +21,8 @@
     <pdfbox.version>3.0.3</pdfbox.version>
     <argLine></argLine>
     <i18n.strict>true</i18n.strict>
+    <!-- Dirección de la API fijada al compilar: mvn -Danuario.api.url=https://.../api/v1 package -->
+    <anuario.api.url>https://coffi-relay.coffi-anuario.workers.dev/api/v1</anuario.api.url>
     <main.class>com.dm2.anuario.desktop.Launcher</main.class>
   </properties>
 
@@ -129,6 +131,23 @@
 
   <build>
     <finalName>anuario-desktop</finalName>
+    <resources>
+      <!-- Solo build.properties se filtra: el resto de recursos viaja tal cual. -->
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>build.properties</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes>
+          <exclude>build.properties</exclude>
+        </excludes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

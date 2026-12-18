@@ -500,6 +500,7 @@ public final class Character {
         return null;
     }
 
+    /** Comprueba si la varita contiene datos que se puedan mostrar. */
     private static boolean hasWandData(JsonNode value) {
         if (value == null || value.isNull()) {
             return false;
@@ -510,12 +511,14 @@ public final class Character {
         return value.isValueNode() && !value.asText().isBlank();
     }
 
+    /** Copia los atributos de la varita al personaje. */
     private static void applyWand(JsonNode node, Character c) {
         c.varitaMadera = text(node, "madera", "wood");
         c.varitaNucleo = text(node, "nucleo", "core");
         c.varitaCm = decimal(node, "longitud_cm", "cm", "length");
     }
 
+    /** Prepara una línea de texto con la descripción de la varita. */
     private static String wandLine(JsonNode node) {
         List<String> parts = new ArrayList<>();
         String madera = text(node, "madera", "wood");

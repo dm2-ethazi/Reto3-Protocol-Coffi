@@ -40,9 +40,8 @@ final class ApiClientTest {
     @BeforeEach
     void setUp(@TempDir Path tempDir) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        config = new AppConfig(tempDir.resolve("config.properties"));
         int port = server.getAddress().getPort();
-        config.baseUrl("http://127.0.0.1:" + port + "/api/v1");
+        config = new AppConfig(tempDir.resolve("config.properties"), "http://127.0.0.1:" + port + "/api/v1");
         config.token("secret-token");
         client = new ApiClient(config);
     }
@@ -162,6 +161,10 @@ final class ApiClientTest {
                 respondBytes(exchange, 204, "application/json", new byte[0]);
                 return;
             }
+            if ("POST".equals(exchange.getRequestMethod()) && path.endsWith("/auth/users")) {
+                respond(exchange, 201, "application/json", "{\"usuario\":\"bob\"}");
+                return;
+            }
             if ("GET".equals(exchange.getRequestMethod()) && path.endsWith("/auth/users")) {
                 respond(exchange, 200, "application/json", "[{\"usuario\":\"alice\",\"rol\":\"admin\",\"activo\":true}]");
                 return;
@@ -208,10 +211,12 @@ final class ApiClientTest {
 
         assertEquals("new-tok", client.login("alice", "pw").path("token").asText());
         assertEquals("alice", client.usuarios().get(0).path("usuario").asText());
-        assertEquals("new-tok", client.crearUsuario("bob", "pw", "basico").path("token").asText());
+        assertFalse(client.crearUsuario("bob", "pw", "basico").has("token"));
         client.cambiarUsuario("bob", "pw2", "admin", false);
         assertEquals("PATCH", lastMethod.get());
-        client.rotarToken("bob");
+        client.cerrarSesiones("bob");
+        assertEquals("DELETE", lastMethod.get());
+        assertEquals("/api/v1/auth/users/bob/sessions", lastPath.get());
         client.borrarUsuario("bob");
         assertEquals("DELETE", lastMethod.get());
     }
@@ -253,6 +258,55 @@ final class ApiClientTest {
         ApiException net = assertThrows(ApiException.class, () -> client.health());
         assertEquals("NETWORK_ERROR", net.code());
         assertEquals(0, net.status());
+    }
+
+    /** Comprueba la descarga, el progreso y que un fallo conserva el destino anterior. */
+    @Test
+    void snapshotDownloadReplacesOnlyWhenComplete(@TempDir Path dir) throws IOException {
+        byte[] backup = new byte[150_000];
+        new java.util.Random(23).nextBytes(backup);
+        server.createContext("/api/v1/snapshots/example/file", exchange ->
+                respondBytes(exchange, 200, "application/octet-stream", backup));
+        server.createContext("/api/v1/snapshots/broken/file", exchange -> {
+            exchange.sendResponseHeaders(200, 8);
+            try {
+                exchange.getResponseBody().write(new byte[]{1, 2, 3});
+            } finally {
+                exchange.close();
+            }
+        });
+        server.start();
+        Path destination = dir.resolve("backup.anr");
+        var progress = new java.util.ArrayList<Double>();
+        assertEquals(backup.length, client.descargarSnapshot("example", destination, progress::add));
+        assertEquals(1.0, progress.getLast());
+        assertArrayEquals(backup, java.nio.file.Files.readAllBytes(destination));
+        Exception interrupted = assertThrows(Exception.class,
+                () -> client.descargarSnapshot("broken", destination, null));
+        assertTrue(interrupted instanceof IOException
+                || interrupted instanceof ApiException error && "NETWORK_ERROR".equals(error.code()));
+        assertArrayEquals(backup, java.nio.file.Files.readAllBytes(destination));
+        try (var files = java.nio.file.Files.list(dir)) {
+            assertEquals(List.of(destination), files.toList());
+        }
+    }
+
+    /** Un 401 de negocio revoca la sesi?n local, mientras que el del acceso indica credenciales inv?lidas. */
+    @Test
+    void distinguishesUnauthorizedFromRejectedLoginAndSendsLogout() {
+        server.createContext("/api/v1/auth/logout", exchange -> {
+            recordRequest(exchange);
+            respond(exchange, 204, "application/json", "");
+        });
+        server.createContext("/api/v1/", exchange -> respond(exchange, 401, "application/json",
+                "{\"code\":\"UNAUTHORIZED\"}"));
+        server.start();
+        assertTrue(assertThrows(ApiException.class, client::snapshots).sesionCaducada());
+        assertFalse(assertThrows(ApiException.class, () -> client.login("alice", "wrong")).sesionCaducada());
+        client.logout();
+        assertEquals("POST", lastMethod.get());
+        assertEquals("/api/v1/auth/logout", lastPath.get());
+        assertEquals("Bearer " + config.token(), lastAuth.get());
     }
 
     /** Comprueba bytes, desplazamientos, cierre, borrado y limpieza tras un error. */

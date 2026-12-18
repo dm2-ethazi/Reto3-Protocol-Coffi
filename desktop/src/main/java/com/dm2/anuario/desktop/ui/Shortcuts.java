@@ -39,6 +39,7 @@ final class Shortcuts {
                     new Shortcut(new String[]{"Ctrl", "1"}, "shortcuts.act.yearbook"),
                     new Shortcut(new String[]{"Ctrl", "2"}, "shortcuts.act.settings"),
                     new Shortcut(new String[]{"Ctrl", "3"}, "shortcuts.act.layers"),
+                    new Shortcut(new String[]{"Ctrl", "4"}, "shortcuts.act.backups"),
                     new Shortcut(new String[]{"Esc"}, "shortcuts.act.back"))),
             new Section("shortcuts.group.edit", List.of(
                     new Shortcut(new String[]{"Ctrl", "N"}, "shortcuts.act.new"),
@@ -68,18 +69,20 @@ final class Shortcuts {
     }
 
     /** Secciones ya montadas, con el título y una tarjeta por combinación. */
-    static List<Node> sections(I18n i18n) {
-        return SECTIONS.stream().map(section -> (Node) section(i18n, section)).toList();
+    static List<Node> sections(I18n i18n, boolean admin) {
+        return SECTIONS.stream().map(section -> (Node) section(i18n, section, admin)).toList();
     }
 
     /** Una sección: su título y una tarjeta por atajo. */
-    private static VBox section(I18n i18n, Section section) {
+    private static VBox section(I18n i18n, Section section, boolean admin) {
         VBox box = new VBox(8);
         Label title = new Label(i18n.t(section.titleKey()));
         title.getStyleClass().add("section-title");
         VBox cards = new VBox(8);
         for (Shortcut shortcut : section.shortcuts()) {
-            cards.getChildren().add(card(i18n, shortcut));
+            if (admin || !"shortcuts.act.backups".equals(shortcut.actionKey())) {
+                cards.getChildren().add(card(i18n, shortcut));
+            }
         }
         box.getChildren().addAll(title, cards);
         return box;

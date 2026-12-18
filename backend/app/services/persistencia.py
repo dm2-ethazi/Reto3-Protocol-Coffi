@@ -38,6 +38,7 @@ from app.core.errors import (
     XmlValidationFailedError,
 )
 from app.core.limpieza import vivo_de
+from app.core.rutas import confinada
 from app.models.documento import CAMPOS_FUENTE_XML, DocumentoPersonaje
 from app.models.persistencia import (
     EstadoRun,
@@ -339,11 +340,7 @@ class ServicioPersistencia:
     def _ruta_medio(self, ruta: str) -> Path | None:
         """Fichero de un medio confinado a data/media; None si se sale."""
 
-        relativa = Path(ruta)
-        base = self._data if relativa.parts[:1] == ("media",) else self._media
-        destino = (base / relativa).resolve()
-        raiz = self._media.resolve()
-        return destino if destino.is_relative_to(raiz) and destino != raiz else None
+        return confinada(self._media, ruta, con_prefijo=ruta.startswith("media/"))
 
     def _comparar_medios(self, medios: list[dict[str, Any]]) -> tuple[set[Path], list[Incidencia]]:
         """Comprueba fichero, huella y ubicación de cada medio."""

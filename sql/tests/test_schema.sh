@@ -352,14 +352,17 @@ expect_sql_fail "medio de un slug inexistente rechazado por FK" \
 echo
 echo "== Administrador protegido =="
 AJUSTE="SELECT set_config('anuario.admin_protegido', 'on', true);"
-fila="INSERT INTO usuario (usuario, usuario_normalizado, password_hash, token, rol, protegido) VALUES"
+fila="INSERT INTO usuario (usuario, usuario_normalizado, password_hash, rol, protegido) VALUES"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q >/dev/null <<SQL
 BEGIN;
 $AJUSTE
-$fila ('director', 'director', 'h', 't-director', 'admin', true);
-INSERT INTO usuario (usuario, usuario_normalizado, password_hash, token) VALUES ('ana', 'ana', 'h', 't-ana');
+$fila ('director', 'director', 'h', 'admin', true);
+INSERT INTO usuario (usuario, usuario_normalizado, password_hash) VALUES ('ana', 'ana', 'h');
 COMMIT;
 SQL
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$SQL_DIR/016_sesiones.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "INSERT INTO sesion (token_hash, usuario_id, caduca_en) SELECT repeat('a',64), id, now()+interval '1 hour' FROM usuario WHERE usuario='ana'"
+expect_sql_fail "hash único" "INSERT INTO sesion SELECT * FROM sesion;"
 check_eq "con el ajuste local se crea la cuenta protegida" "1" \
     "$(psql "$DATABASE_URL" -tA -c "SELECT count(*) FROM usuario WHERE protegido")"
 expect_sql_fail "UPDATE de la cuenta protegida rechazado" \
@@ -372,7 +375,7 @@ expect_sql_fail "DELETE masivo que la incluye rechazado" \
     "DELETE FROM usuario;"
 expect_sql_fail "TRUNCATE rechazado" "TRUNCATE usuario;"
 expect_sql_fail "insertar otra cuenta protegida rechazado" \
-    "$fila ('otro', 'otro', 'h', 't-otro', 'admin', true);"
+    "$fila ('otro', 'otro', 'h', 'admin', true);"
 expect_sql_fail "marcar una cuenta normal como protegida rechazado" \
     "UPDATE usuario SET protegido = true WHERE usuario = 'ana';"
 expect_sql_fail "con el ajuste local solo hay una protegida (índice único)" \
@@ -380,6 +383,7 @@ expect_sql_fail "con el ajuste local solo hay una protegida (índice único)" \
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "UPDATE usuario SET rol = 'basico' WHERE usuario = 'ana'" >/dev/null
 check_eq "una cuenta normal se edita sin ajuste" "basico" \
     "$(psql "$DATABASE_URL" -tA -c "SELECT rol FROM usuario WHERE usuario = 'ana'")"
+check_eq "cambio de rol revoca sesiones" "0" "$(psql "$DATABASE_URL" -tA -c "SELECT count(*) FROM sesion")"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q >/dev/null <<SQL
 BEGIN;
 $AJUSTE

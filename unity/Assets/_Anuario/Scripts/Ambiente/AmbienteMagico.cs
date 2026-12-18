@@ -39,6 +39,7 @@ namespace Anuario.Ambiente
         private ColorAdjustments ajusteColor;
         private const string Contenedor = "PolvoMagico";
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             if (seguir == null && Camera.main != null) seguir = Camera.main.transform;
@@ -50,6 +51,7 @@ namespace Anuario.Ambiente
             Anuario.Juego.AjustesJuego.Cambiado += AlCambiarAjustes;
         }
 
+        /// <summary>Libera lo creado y deja de escuchar eventos.</summary>
         private void OnDestroy() => Anuario.Juego.AjustesJuego.Cambiado -= AlCambiarAjustes;
 
         /// <summary>Brillo y bloom del menú de ajustes.</summary>
@@ -60,6 +62,7 @@ namespace Anuario.Ambiente
             if (ajusteColor != null) ajusteColor.postExposure.value = exposicion + a.brillo;
         }
 
+        /// <summary>Se ajusta en cada fotograma, después de moverse lo demás.</summary>
         private void LateUpdate()
         {
             if (polvo != null && seguir != null) polvo.position = seguir.position;
@@ -73,6 +76,7 @@ namespace Anuario.Ambiente
             CrearPolvo();
         }
 
+        /// <summary>Crea el polvo que flota en la sala.</summary>
         private void CrearPolvo()
         {
             var go = new GameObject(Contenedor);
@@ -152,6 +156,7 @@ namespace Anuario.Ambiente
             return tex;
         }
 
+        /// <summary>Crea los efectos de imagen de la cámara.</summary>
         private void CrearPostprocesado()
         {
             var go = new GameObject("Volumen_Ambiente");

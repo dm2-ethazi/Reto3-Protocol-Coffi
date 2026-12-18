@@ -14,6 +14,7 @@ namespace Anuario.Interaccion
     /// </summary>
     public class FichaPersonaje : MonoBehaviour
     {
+        /// <summary>Momento en que está la ficha.</summary>
         private enum Estado { Cerrada, Cargando, Lista, Error }
 
         private static FichaPersonaje instancia;
@@ -32,6 +33,7 @@ namespace Anuario.Interaccion
         public static int Descubiertos { get { CargarDescubiertos(); return descubiertos.Count; } }
         public static int Total => expositores.Count;
 
+        /// <summary>Limpia los datos estáticos al empezar a jugar.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reiniciar() { expositores.Clear(); descubiertos.Clear(); slugsSala = null; instancia = null; cargados = false; }
 
@@ -41,6 +43,7 @@ namespace Anuario.Interaccion
         // los retratos descubiertos se guardan con la partida: un cuadro descubierto se queda con la cortina abierta
         private const string ClaveDescubiertos = "Anuario.Retratos.v1";
         private static bool cargados;
+        /// <summary>Lee los personajes ya descubiertos.</summary>
         private static void CargarDescubiertos()
         {
             if (cargados) return;
@@ -107,6 +110,7 @@ namespace Anuario.Interaccion
                 msg => { if (esta != f.peticion) return; f.error = msg; if (f.personaje == null) f.estado = Estado.Error; });
         }
 
+        /// <summary>Cierra la ficha abierta.</summary>
         public static void Cerrar()
         {
             if (instancia == null) return;
@@ -139,6 +143,7 @@ namespace Anuario.Interaccion
         private Texture2D sello, papel;
         private Vector2 desplazamiento;
 
+        /// <summary>Prepara los estilos de texto de la ficha.</summary>
         private void Estilos()
         {
             int b = Mathf.RoundToInt(Screen.height * 0.021f * Anuario.Juego.AjustesJuego.EscalaTexto);
@@ -161,6 +166,7 @@ namespace Anuario.Interaccion
             if (papel == null) papel = Resources.Load<Texture2D>("UI/UI_Hoja_Ficha");
         }
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             if (Anuario.Juego.MenuPrincipal.Activo) return;
@@ -208,6 +214,7 @@ namespace Anuario.Interaccion
             GUI.DrawTexture(new Rect(hoja.x - margen * sx, hoja.y - margen * sy, papel.width * sx, papel.height * sy), papel, ScaleMode.StretchToFill, true);
         }
 
+        /// <summary>Dibuja un aviso con título y explicación.</summary>
         private void Aviso(Rect z, string cabecera, string cuerpo)
         {
             float ht = titulo.CalcHeight(new GUIContent(cabecera), z.width);

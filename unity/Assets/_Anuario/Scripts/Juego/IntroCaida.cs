@@ -22,6 +22,7 @@ namespace Anuario.Juego
         private Transform camara;
         private Vector3 camPos; private float t; private GUIStyle estilo;
 
+        /// <summary>Crea la introducción al cargar la escena.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Crear()
         {
@@ -31,6 +32,7 @@ namespace Anuario.Juego
             c.gameObject.AddComponent<IntroCaida>();
         }
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             if (MenuPrincipal.Activo) { Destroy(this); return; }   // con el menú delante: la caída empieza al elegir Nueva partida
@@ -44,6 +46,7 @@ namespace Anuario.Juego
             camPos = camara.localPosition;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             t += Time.deltaTime / duracion;
@@ -61,6 +64,7 @@ namespace Anuario.Juego
             }
         }
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             float negro = 1f - Mathf.Clamp01((t - 0.15f) / 0.45f);

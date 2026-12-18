@@ -31,7 +31,7 @@
                 mnemonicParsing="false"/>
         <Button fx:id="stateButton" text="%usuarios.state" onAction="#cambiarEstado"
                 mnemonicParsing="false"/>
-        <Button fx:id="tokenButton" text="%usuarios.token" onAction="#rotarToken"
+        <Button fx:id="sessionsButton" text="%usuarios.sessions" onAction="#cerrarSesiones"
                 mnemonicParsing="false"/>
         <Button fx:id="deleteButton" text="%action.delete" onAction="#borrar"
                 mnemonicParsing="false"/>

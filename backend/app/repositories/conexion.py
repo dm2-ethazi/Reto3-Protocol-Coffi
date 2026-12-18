@@ -18,7 +18,9 @@ class Cursor(Protocol):
     """Lo mínimo de un cursor de psycopg que usa el repositorio."""
 
     @property
-    def rowcount(self) -> int: ...
+    def rowcount(self) -> int:
+        """Filas afectadas por la última orden."""
+        ...
 
     def execute(self, consulta: str, parametros: Parametros = None) -> Any:
         """Ejecuta SQL con parámetros enlazados; nunca se concatena texto de usuario."""

@@ -13,6 +13,7 @@ namespace Anuario.Juego
     /// </summary>
     public class EsqueletoElfo
     {
+        /// <summary>Giros de las articulaciones en una postura.</summary>
         public struct Postura
         {
             public Vector3 cadera, pecho, cabeza, brazoI, brazoD, antebrazoI, antebrazoD, piernaI, piernaD, espinillaI, espinillaD;
@@ -21,8 +22,10 @@ namespace Anuario.Juego
         public Transform Cadera, Pecho, Cabeza, BrazoI, BrazoD, AntebrazoI, AntebrazoD, PiernaI, PiernaD, EspinillaI, EspinillaD;
         private Quaternion marco;   // del marco del personaje al de la malla
 
+        /// <summary>Pasa un giro al marco del modelo.</summary>
         private Quaternion C(Vector3 e) => marco * Quaternion.Euler(e) * Quaternion.Inverse(marco);
 
+        /// <summary>Coloca el esqueleto en la postura indicada.</summary>
         public void Aplicar(Postura p)
         {
             Cadera.localRotation = C(p.cadera); Pecho.localRotation = C(p.pecho); Cabeza.localRotation = C(p.cabeza);
@@ -45,6 +48,7 @@ namespace Anuario.Juego
             return mejor;
         }
 
+        /// <summary>Lee los pesos de un vértice.</summary>
         private static BoneWeight LeerPeso(BinaryReader br)
         {
             var p = new BoneWeight();
@@ -55,6 +59,7 @@ namespace Anuario.Juego
             return p;
         }
 
+        /// <summary>Clave de la celda que contiene el punto.</summary>
         private static long Celda(Vector3 p, float lado) =>
             ((long)Mathf.FloorToInt(p.x / lado) + 4096) * 67108864L + ((long)Mathf.FloorToInt(p.y / lado) + 4096) * 8192L + (Mathf.FloorToInt(p.z / lado) + 4096);
 

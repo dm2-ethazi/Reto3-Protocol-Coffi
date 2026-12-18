@@ -26,6 +26,7 @@ from typing import Any, Final
 from app.core.config import get_settings
 from app.core.limpieza import ROLES
 from app.core.limpieza import rol as normalizar_rol
+from app.core.rutas import confinada
 from app.models.documento import FichaNarrativa
 from app.repositories.basex import crear_repositorio_basex
 from app.repositories.conexion import conectar
@@ -86,19 +87,18 @@ def evidencia(
 def _borrar_ficheros(media_dir: Path, slug: str, refs: Iterable[str | None]) -> int:
     """Borra los ficheros de medio de un slug sin salir de `data/media`."""
 
-    raiz = media_dir.resolve()
     borrados = 0
     for ref in refs:
         if not ref:
             continue
-        ruta = (media_dir.parent / ref).resolve()
-        if raiz not in ruta.parents:
+        ruta = confinada(media_dir, ref, con_prefijo=True)
+        if ruta is None:
             continue
         if ruta.is_file():
             ruta.unlink(missing_ok=True)
             borrados += 1
-    carpeta = (media_dir / slug).resolve()
-    if raiz in carpeta.parents and carpeta.is_dir():
+    carpeta = confinada(media_dir, slug)
+    if carpeta is not None and "/" not in slug and carpeta.is_dir():
         for fichero in carpeta.rglob("*"):
             if fichero.is_file():
                 borrados += 1

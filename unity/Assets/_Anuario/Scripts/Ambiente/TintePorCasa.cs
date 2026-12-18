@@ -14,9 +14,12 @@ namespace Anuario.Ambiente
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
+        /// <summary>Se activa y empieza a escuchar eventos.</summary>
         private void OnEnable() { Aplicar(); }
+        /// <summary>Rehace el resultado al cambiar valores en el editor.</summary>
         private void OnValidate() { Aplicar(); }
 
+        /// <summary>Aplica el color de la casa sin duplicar el material.</summary>
         private void Aplicar()
         {
             var bloque = new MaterialPropertyBlock();

@@ -14,6 +14,7 @@ from app.api.deps import get_app_settings, get_conexion, get_repositorio, get_xm
 from app.core.config import Settings
 from app.core.errors import AnuarioError, ValidationFailedError
 from app.core.limpieza import rol as normalizar_rol
+from app.core.rutas import confinada
 from app.core.security import ClientIdentity, get_current_client
 from app.models.documento import FichaNarrativa
 from app.models.errors import ErrorResponse
@@ -421,12 +422,11 @@ def _base_publica(request: Request, settings: Settings) -> str:
 def _limpiar_ficheros(settings: Settings, personaje: Personaje) -> None:
     """Retira retrato y vídeo del personaje borrado sin salir de `data/media`."""
 
-    raiz = settings.media_dir.resolve()
     for ref in (personaje.retrato_ref, personaje.video_ref):
         if not ref:
             continue
-        ruta = (settings.data_dir / ref).resolve()
-        if raiz not in ruta.parents:
+        ruta = confinada(settings.media_dir, ref, con_prefijo=True)
+        if ruta is None:
             logger.warning("media_fuera_de_media_dir", extra={"ref": ref})
             continue
         ruta.unlink(missing_ok=True)

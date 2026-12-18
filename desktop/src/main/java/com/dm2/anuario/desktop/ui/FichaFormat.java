@@ -48,6 +48,7 @@ final class FichaFormat {
 
     private static final Map<String, Integer> MONTHS = months();
 
+    /** Utilidad estática para presentar los campos de la ficha. */
     private FichaFormat() {
     }
 
@@ -221,6 +222,7 @@ final class FichaFormat {
         return result;
     }
 
+    /** Obtiene el valor numérico de un fragmento de longitud. */
     private static String lengthValue(String part) {
         Matcher matcher = LENGTH.matcher(part);
         if (!matcher.matches()) {
@@ -236,6 +238,7 @@ final class FichaFormat {
         return place.isEmpty() || isGenericPlace(place) ? "" : place;
     }
 
+    /** Limpia el texto de un lugar antes de mostrarlo. */
     private static String cleanPlace(String value) {
         String text = value == null ? "" : value.trim();
         while (!text.isEmpty() && ",;:-–—·".indexOf(text.charAt(0)) >= 0) {
@@ -244,6 +247,7 @@ final class FichaFormat {
         return text;
     }
 
+    /** Detecta lugares que no identifican una ubicación concreta. */
     private static boolean isGenericPlace(String place) {
         String normalized = normalize(place).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
         if (normalized.isEmpty()) {
@@ -261,6 +265,7 @@ final class FichaFormat {
                 "sin nombre de lugar", "no place name").contains(normalized);
     }
 
+    /** Identifica personajes sin fecha de muerte aplicable. */
     private static boolean isImmortal(Character character) {
         if (Boolean.TRUE.equals(character.inmortal)) {
             return true;
@@ -276,6 +281,7 @@ final class FichaFormat {
                 || text.contains("永生") || text.contains("不朽") || text.contains("长生");
     }
 
+    /** Detecta valores de texto sin información útil. */
     private static boolean isUnknownText(String raw) {
         if (raw == null || raw.isBlank()) {
             return true;
@@ -288,6 +294,7 @@ final class FichaFormat {
                 || text.equals("n a") || text.equals("na");
     }
 
+    /** Interpreta las variantes de fecha admitidas. */
     private static Parsed parseDate(String raw) {
         String text = raw == null ? "" : raw.trim();
         if (text.isEmpty()) {
@@ -317,6 +324,7 @@ final class FichaFormat {
         return new Parsed(first.display() + " – " + second.display(), second.rest());
     }
 
+    /** Lee una fecha escrita exclusivamente con números. */
     private static String numericDate(String raw) {
         String digits = raw.replaceFirst("^\\+", "");
         int dot = digits.indexOf('.');
@@ -352,6 +360,7 @@ final class FichaFormat {
         return null;
     }
 
+    /** Extrae la fecha inicial de un texto con información adicional. */
     private static Parsed parseLeadingDate(String text) {
         Matcher matcher = ISO.matcher(text);
         if (matcher.lookingAt()) {
@@ -421,6 +430,7 @@ final class FichaFormat {
         return null;
     }
 
+    /** Construye una fecha cuando sus componentes son válidos. */
     private static String dateValue(int year, int month, int day) {
         try {
             return DATE.format(LocalDate.of(year, month, day));
@@ -429,6 +439,7 @@ final class FichaFormat {
         }
     }
 
+    /** Devuelve el texto que acompaña a la fecha. */
     private static String rest(String text, int start) {
         String rest = text.substring(start).trim();
         while (!rest.isEmpty() && ",;:-–—·".indexOf(rest.charAt(0)) >= 0) {
@@ -437,6 +448,7 @@ final class FichaFormat {
         return rest;
     }
 
+    /** Resuelve el número de mes a partir de su nombre. */
     private static Integer monthNumber(String token) {
         if (token == null) {
             return null;
@@ -444,11 +456,13 @@ final class FichaFormat {
         return MONTHS.get(normalize(token).replace(".", "").trim());
     }
 
+    /** Normaliza el texto para compararlo sin distinguir acentos. */
     private static String normalize(String value) {
         return Normalizer.normalize(value.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "");
     }
 
+    /** Prepara la tabla de nombres de los meses. */
     private static Map<String, Integer> months() {
         Map<String, Integer> map = new HashMap<>();
         addMonths(map, 1, "january", "jan", "enero", "ene");
@@ -466,12 +480,14 @@ final class FichaFormat {
         return map;
     }
 
+    /** Asocia las variantes del nombre con el número del mes. */
     private static void addMonths(Map<String, Integer> map, int month, String... names) {
         for (String name : names) {
             map.put(name, month);
         }
     }
 
+    /** Resultado de separar una fecha de su texto complementario. */
     private record Parsed(String display, String rest) {
     }
 }

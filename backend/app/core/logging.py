@@ -118,7 +118,7 @@ class JsonFormatter(logging.Formatter):
             payload[key] = value
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
-        return json.dumps(payload, ensure_ascii=False, default=str)
+        return json.dumps(payload, ensure_ascii=True, default=str)
 
 
 def configure_logging(settings: Settings) -> None:
@@ -127,7 +127,10 @@ def configure_logging(settings: Settings) -> None:
     level = getattr(logging, settings.log_level.upper(), logging.INFO)
     secrets = [
         *settings.api_tokens.values(),
-        *(usuario.token.get_secret_value() for usuario in settings.api_users.values()),
+        settings.admin_inicial_password.get_secret_value()
+        if settings.admin_inicial_password
+        else "",
+        settings.database_url or "",
         os.getenv("POSTGRES_PASSWORD", ""),
         os.getenv("BASEX_PASSWORD", ""),
         # Leída de .env por pydantic: no siempre está en el entorno del proceso.

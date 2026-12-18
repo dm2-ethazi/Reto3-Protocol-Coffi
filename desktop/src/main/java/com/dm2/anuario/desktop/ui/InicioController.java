@@ -42,8 +42,8 @@ public final class InicioController extends BaseController {
     /** Estado del ojo: la contraseña se muestra en claro cuando vale {@code true}. */
     private boolean passwordShown;
 
-    @FXML
     /** Pinta la marca, el mapa y los textos accesibles del formulario. */
+    @FXML
     private void initialize() {
         Ui.tooltip(loginButton, i18n, "tip.login");
         Ui.icon(settingsButton, "settings");
@@ -133,8 +133,8 @@ public final class InicioController extends BaseController {
         this.onSettings = onSettings;
     }
 
-    @FXML
     /** Abre los ajustes antes de entrar: idioma y tema se aplican al instante. */
+    @FXML
     private void openSettings() {
         onSettings.run();
     }
@@ -155,8 +155,8 @@ public final class InicioController extends BaseController {
         passwordVisible.clear();
     }
 
+    /** Pide la sesión a POST /auth/token con el usuario y la contraseña escritos. */
     @FXML
-    /** Pide el token a POST /auth/token con el usuario y la contraseña escritos. */
     private void attemptLogin() {
         hideError();
         String usuario = userField.getText() == null ? "" : userField.getText().trim();
@@ -175,7 +175,7 @@ public final class InicioController extends BaseController {
         Async.run(() -> api.login(usuario, password), this::onLoginSuccess, this::onLoginFailure);
     }
 
-    /** Guarda token, usuario y rol en el perfil y entra al anuario. */
+    /** Guarda token, usuario y rol solo en memoria (nunca en disco) y entra al anuario. */
     private void onLoginSuccess(JsonNode respuesta) {
         loginButton.setDisable(false);
         String token = respuesta.path("token").asText("");
@@ -187,11 +187,6 @@ public final class InicioController extends BaseController {
         config.token(token);
         config.usuario(respuesta.path("cliente").asText(nombre));
         config.rol(respuesta.path("rol").asText("basico"));
-        try {
-            config.save();
-        } catch (java.io.IOException exception) {
-            Ui.error(i18n, errorLabel.getScene() == null ? null : errorLabel.getScene().getWindow(), exception);
-        }
         clearPassword();
         onLogin.run();
     }
@@ -213,6 +208,12 @@ public final class InicioController extends BaseController {
         errorLabel.setText(texto);
         errorLabel.setVisible(true);
         errorLabel.setManaged(true);
+    }
+
+    /** Enseña un aviso en la portada, como el de sesión caducada, y lo anuncia al lector de pantalla. */
+    public void showNotice(String texto) {
+        showError(texto);
+        A11y.announce(errorLabel, texto);
     }
 
     /** Quita el aviso anterior al escribir de nuevo. */
