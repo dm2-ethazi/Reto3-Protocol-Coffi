@@ -1,5 +1,8 @@
 package com.protocolcoffi.anuario.ui.screens
 
+import com.protocolcoffi.anuario.ui.components.LoadingIndicator
+import com.protocolcoffi.anuario.ui.components.verticalScrollbar
+import kotlinx.coroutines.delay
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -86,7 +89,6 @@ import com.protocolcoffi.anuario.ui.components.SecondaryButton
 import com.protocolcoffi.anuario.ui.components.SectionCard
 import com.protocolcoffi.anuario.ui.components.toFeedback
 import com.protocolcoffi.anuario.ui.state.AppState
-import com.protocolcoffi.anuario.ui.state.OpOutcome
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
@@ -113,7 +115,6 @@ private fun coord(value: Double): String = String.format(Locale.US, "%.6f", valu
 fun GpsScreen(
     state: AppState,
     vm: AppViewModel,
-    onOpenDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
     reducedMotion: Boolean = false,
     active: Boolean = true,
@@ -129,6 +130,8 @@ fun GpsScreen(
     var lonText by remember { mutableStateOf("-2.671635") }
     var placeName by remember { mutableStateOf("Vitoria-Gasteiz") }
     var followGps by remember { mutableStateOf(false) }
+    var hasFix by remember { mutableStateOf(false) }
+    val waitingForFix = active && followGps && !hasFix
     var feedback by remember { mutableStateOf<Feedback?>(null) }
     val saving = state.savingLocation
     var requestedCoordinates by remember { mutableStateOf<Pair<Double, Double>?>(null) }
@@ -164,6 +167,7 @@ fun GpsScreen(
     ) {
         locationGranted = hasLocationPermission(context)
         permissionAsked = true
+        hasFix = false
         followGps = locationGranted
     }
 
@@ -200,6 +204,7 @@ fun GpsScreen(
         fun applyLocation(location: Location?) {
             if (!listening || location == null || location.elapsedRealtimeNanos < latestFix) return
             latestFix = location.elapsedRealtimeNanos
+            hasFix = true
             latText = coord(location.latitude)
             lonText = coord(location.longitude)
         }
@@ -256,6 +261,14 @@ fun GpsScreen(
         }
     }
 
+    LaunchedEffect(waitingForFix) {
+        if (waitingForFix) {
+            delay(30_000)
+            followGps = false
+            feedback = Feedback(false, context.getString(R.string.gps_unavailable))
+        }
+    }
+
     LaunchedEffect(requestedCoordinates) {
         val (lat, lon) = requestedCoordinates ?: return@LaunchedEffect
         val name = LocationHelper.reverseGeocode(context, lat, lon)
@@ -271,16 +284,22 @@ fun GpsScreen(
     val lonValid = LocationHelper.parseCoordinate(lonText)?.let { it in -180.0..180.0 } == true
     val nameValid = placeName.trim().length in 3..100
 
+    val scrollState = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(AnuarioColors.Pergamino)
-            .verticalScroll(rememberScrollState())
+            .verticalScrollbar(scrollState)
+            .verticalScroll(scrollState)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         if (lockedSlug != null) {
-            state.personaje(lockedSlug)?.let { CaptureSubject(it) }
+            if (personaje != null) {
+                CaptureSubject(personaje)
+            } else if (state.detailLoading) {
+                LoadingIndicator(stringResource(R.string.loading_profile))
+            }
         } else {
             CharacterPicker(
                 characters = pickerCharacters,
@@ -302,11 +321,15 @@ fun GpsScreen(
             locationGranted = locationGranted,
             followGps = followGps,
             reducedMotion = reducedMotion,
+            waitingForFix = waitingForFix,
             onToggleFollowGps = {
                 userEdited = true
+                hasFix = false
                 followGps = !followGps
             }
         )
+
+        if (waitingForFix) LoadingIndicator(stringResource(R.string.gps_waiting))
 
         if (!locationGranted) {
             PermissionPanel(
@@ -500,12 +523,14 @@ fun GpsScreen(
         }
 
         feedback?.let { FeedbackCard(it) }
+        if (geocoding) LoadingIndicator(stringResource(R.string.finding_place))
+        if (saving) LoadingIndicator(stringResource(R.string.saving_location))
 
         ActionButtonRow { buttonModifier ->
             SecondaryButton(
                 text = stringResource(if (geocoding) R.string.suggesting_geocoder else R.string.suggest_geocoder),
                 icon = Icons.Filled.Search,
-                enabled = !geocoding && !saving,
+                enabled = !geocoding && !saving && !waitingForFix,
                 onClick = {
                     val now = System.nanoTime() / 1_000_000L
                     if (now - lastGeocodeTapMs < 1_500L) return@SecondaryButton
@@ -525,7 +550,7 @@ fun GpsScreen(
             PrimaryButton(
                 text = stringResource(R.string.save_location_btn),
                 icon = Icons.Filled.Save,
-                enabled = !saving && !geocoding && selectedSlug != null,
+                enabled = !saving && !geocoding && !waitingForFix && selectedSlug != null,
                 onClick = {
                     validateForm = true
                     when (val result = LocationHelper.validate(latText, lonText, placeName)) {
@@ -536,7 +561,6 @@ fun GpsScreen(
                             feedback = null
                             vm.saveLocation(slug, result.lat, result.lon, result.name) { outcome ->
                                 feedback = outcome.toFeedback(context, context.getString(R.string.location_success))
-                                if (outcome == OpOutcome.Ok) onOpenDetail(slug)
                             }
                         }
                     }

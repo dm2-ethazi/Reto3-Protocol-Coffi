@@ -269,4 +269,7 @@
     <string name="video_fullscreen">Vedi a schermo intero</string>
     <string name="video_exit_fullscreen">Esci da schermo intero</string>
     <string name="video_position_cd">Posizione del video</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">Aggiornamento dell’annuario…</string>
+    <string name="loading_more_characters">Caricamento di altri personaggi…</string>
 </resources>

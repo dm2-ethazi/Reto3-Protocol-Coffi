@@ -1,5 +1,6 @@
 package com.protocolcoffi.anuario.ui.components
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -220,9 +221,11 @@ fun CharacterPickerSheet(
                     }
                 )
 
-                if (filtered.isEmpty()) {
+                if (loading) {
+                    LoadingIndicator(stringResource(R.string.loading_characters))
+                } else if (filtered.isEmpty()) {
                     Text(
-                        text = stringResource(if (loading) R.string.loading_label else R.string.empty_title),
+                        text = stringResource(R.string.empty_title),
                         color = AnuarioColors.TintaSecundaria,
                         modifier = Modifier.padding(vertical = 12.dp).semantics {
                             liveRegion = LiveRegionMode.Polite
@@ -230,12 +233,15 @@ fun CharacterPickerSheet(
                     )
                 }
 
+                val listState = rememberLazyListState()
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = listMaxHeight)
+                        .verticalScrollbar(listState)
                         .selectableGroup(),
-                    contentPadding = PaddingValues(bottom = 20.dp),
+                    contentPadding = PaddingValues(end = 10.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(filtered, key = { it.slug }) { personaje ->

@@ -287,4 +287,7 @@
     <string name="video_fullscreen">Открыть на весь экран</string>
     <string name="video_exit_fullscreen">Выйти из полноэкранного режима</string>
     <string name="video_position_cd">Позиция видео</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">Обновление ежегодника…</string>
+    <string name="loading_more_characters">Загрузка дополнительных персонажей…</string>
 </resources>
