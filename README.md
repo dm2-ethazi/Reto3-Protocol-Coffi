@@ -87,9 +87,8 @@ propio. `GET /characters` no publica el `id` interno: el cliente usa `slug`. El 
 
 Cada listado se pagina con `page` y `size` (`{items, page, size, total}`), **25 por
 defecto y 100 como máximo**; `size=101` o más responde `400 VALIDATION_ERROR`. Una
-petición nunca devuelve el catálogo entero (~4 100 personajes con nombre propio; 5 500
-fichas en la capa relacional): para recorrerlo se piden las páginas con `page=1..N`, con
-`N = ceil(total / size)`.
+petición nunca devuelve el catálogo entero (unas 1 150 fichas de alumnado y profesorado):
+para recorrerlo se piden las páginas con `page=1..N`, con `N = ceil(total / size)`.
 
 `rol` es un campo propio de la aplicación: la importación de PotterDB nunca lo escribe
 (contrato §4.2.2). Para que el anuario tenga alumnado y profesorado hay una siembra

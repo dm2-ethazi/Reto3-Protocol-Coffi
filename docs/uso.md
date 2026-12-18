@@ -75,7 +75,7 @@ Enseña el mismo personaje en cada formato en que se guarda.
 
 ## Copias de seguridad (administración)
 
-La copia es un fichero `.anr` con las tablas, los documentos XML y, si lo marcas, las fotos y los vídeos. No incluye las
+La copia es un fichero `.anr` con las tablas, los documentos XML y, salvo que lo desmarques, las fotos y los vídeos. No incluye las
 cuentas.
 
 1. Pulsa **Crear copia** y espera a que el estado sea **Listo**. Puedes seguir usando el programa.
