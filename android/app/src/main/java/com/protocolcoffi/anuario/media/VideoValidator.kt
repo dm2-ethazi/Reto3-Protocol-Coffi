@@ -10,12 +10,14 @@ import android.provider.OpenableColumns
 import java.io.File
 import java.util.Locale
 
+/** Valida duración (≤ 60 s), tamaño (≤ 200 MB) y pista de vídeo antes de subir clips MP4. */
 object VideoValidator {
     const val MAX_DURATION_MS = 60_000L
     const val MAX_DURATION_TOLERANCE_MS = MAX_DURATION_MS
     const val MAX_ORIGINAL_BYTES = 200L * 1024L * 1024L
     private const val MIN_FREE_STORAGE_BYTES = 32L * 1024L * 1024L
 
+    /** Metadatos de un vídeo local ya comprobado y listo para enviarse. */
     data class ValidatedVideo(
         val file: File,
         val durationS: Int,
@@ -24,6 +26,7 @@ object VideoValidator {
         val displayName: String
     )
 
+    /** Resultado de validar o importar un vídeo desde cámara o galería. */
     sealed interface Result {
         data class Ok(val video: ValidatedVideo) : Result
         data class TooLong(val durationS: Int) : Result
@@ -40,6 +43,7 @@ object VideoValidator {
         else -> ValidationStatus.OK
     }
 
+    /** Inspecciona un archivo local de vídeo con [MediaMetadataRetriever]. */
     fun validateLocalFile(file: File, displayName: String? = null): Result = try {
         inspect(file, displayName)
     } catch (_: Exception) {

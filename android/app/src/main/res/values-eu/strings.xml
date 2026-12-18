@@ -44,7 +44,7 @@
     <string name="error_network_title">Konexiorik ez</string>
     <string name="error_network_body">Ezin izan gara zerbitzariarekin konektatu. Egiaztatu interneteko konexioa eta saiatu berriro.</string>
     <string name="error_token_title">Baimenik gabeko sarbidea</string>
-    <string name="error_token_body">Ezin izan da sarbidea zerbitzariarekin balioztatu. Berrikusi konexio-ezarpenak Ezarpenetan.</string>
+    <string name="error_token_body">Saioa ez da baliozkoa jada. Hasi saioa berriro.</string>
     <string name="error_rate_limit_title">Eskaera gehiegi</string>
     <string name="error_rate_limit_body">Itxaron %1$d segundo berriro saiatu aurretik.</string>
     <string name="error_generic_title">Zerbitzua ez dago erabilgarri</string>
@@ -154,26 +154,15 @@
     <string name="geocoder_empty">Ez da leku-izenik aurkitu koordenatu hauetarako.</string>
     <string name="coords_line">%1$s, %2$s</string>
 
-    <string name="settings_section_status">Konexioa eta egoera</string>
-    <string name="settings_section_advanced">Ezarpen aurreratuak</string>
-    <string name="settings_advanced_subtitle">Zerbitzaria aldatu edo sarbide-gakoa berritu nahi baduzu soilik behar da.</string>
-    <string name="settings_advanced_expand">Erakutsi ezarpen aurreratuak</string>
-    <string name="settings_advanced_collapse">Ezkutatu ezarpen aurreratuak</string>
-    <string name="settings_api_url">Zerbitzariaren helbidea</string>
-    <string name="settings_token_new">Sarbide-gako berria</string>
-    <string name="settings_token_new_placeholder">Utzi hutsik zerbitzari honen gakoa mantentzeko</string>
-    <string name="settings_token_hint">Gordetako gakoa babestuta dago eta ez da inoiz erakusten. Zerbitzaria aldatzen baduzu, sartu zerbitzari horretako gako bat.</string>
-    <string name="settings_security_active">Konexio segurua babestuta</string>
-    <string name="settings_security_missing">Sarbidea konfiguratzeke</string>
+    <string name="settings_section_status">Zerbitzuaren egoera</string>
+    <string name="settings_security_active">Saioa gailu honetan zifratuta</string>
+    <string name="settings_security_missing">Aldi baterako saioa memorian soilik</string>
     <string name="settings_language">Hizkuntza</string>
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_health_btn">Egiaztatu konexioa</string>
     <string name="settings_footer_title">Hogwarts Urtekaria · 1.0 bertsioa</string>
     <string name="settings_footer_data">Datak denbora errealean sinkronizatzen dira modu seguruan.</string>
-    <string name="settings_saved">Aldaketak gorde dira eta konexioa eguneratu da.</string>
-    <string name="settings_save_btn">Gorde aldaketak</string>
-    <string name="settings_url_invalid">Sartu baliozko HTTPS helbide bat (edo tokikoa probetarako).</string>
     <string name="health_checking">Zerbitzariarekin konexioa egiaztatzen…</string>
     <string name="health_ok_title">Zerbitzua erabilgarri</string>
     <string name="health_attention_title">Zerbitzua arazo partzialekin</string>
@@ -215,7 +204,6 @@
     <string name="crop_pan_right">Mugitu irudia eskuinera</string>
     <string name="crop_pan_up">Mugitu irudia gora</string>
     <string name="crop_pan_down">Mugitu irudia behera</string>
-    <string name="settings_key_invalid">Sartu gako bat espaziorik eta karaktere bateraezingerik gabe (gehienez 256 karaktere).</string>
     <string name="house_scan_continue">Bilatu orrialde gehiagotan</string>
     <plurals name="house_scan_count">
         <item quantity="one">Oraindik %1$d pertsonai aurkitu da</item>
@@ -263,4 +251,29 @@
     <!-- Línea F · Anuario -->
     <string name="refreshing_yearbook">Urtekaria eguneratzen…</string>
     <string name="loading_more_characters">Pertsonaia gehiago kargatzen…</string>
+    <!-- Sesión y reanudación -->
+    <string name="login_title">Hasi saioa</string>
+    <string name="login_subtitle">Sartu urtekariko kontuarekin fitxak kontsultatzeko eta eguneratzeko.</string>
+    <string name="login_username_label">Erabiltzailea</string>
+    <string name="login_username_placeholder">Erabiltzaile-izena</string>
+    <string name="login_password_label">Pasahitza</string>
+    <string name="login_password_placeholder">Zure pasahitza</string>
+    <string name="login_submit_btn">Hasi saioa</string>
+    <string name="login_loading">Saioa hasten…</string>
+    <string name="login_required_field">Bete eremu hau.</string>
+    <string name="login_invalid_credentials">Erabiltzailea edo pasahitza okerra da.</string>
+    <string name="login_show_password_cd">Erakutsi pasahitza</string>
+    <string name="login_hide_password_cd">Ezkutatu pasahitza</string>
+    <string name="session_expired_title">Saioa iraungi da</string>
+    <string name="session_expired_body">Saioa iraungi edo itxi egin da. Hasi saioa berriro jarraitzeko.</string>
+    <string name="session_expired_preserved">Saioa iraungi da. Hasi saioa berriro; zain zeuden argazkia, bideoa edo testua gordeta daude.</string>
+    <string name="settings_section_account">Kontu aktiboa</string>
+    <string name="active_account_subtitle">Kontua: %1$s</string>
+    <string name="account_role_admin">Administrazioa</string>
+    <string name="account_role_basic">Kontu estandarra</string>
+    <string name="logout_btn">Itxi saioa</string>
+    <string name="logout_loading">Saioa ixten…</string>
+    <string name="pending_upload_title">Zain dagoen bideo-igoera</string>
+    <string name="pending_upload_body">%1$s · %% %2$d igota</string>
+    <string name="resume_upload_btn">Jarraitu igotzen</string>
 </resources>

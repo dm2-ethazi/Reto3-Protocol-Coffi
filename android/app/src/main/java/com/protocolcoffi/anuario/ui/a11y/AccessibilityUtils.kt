@@ -28,6 +28,7 @@ import kotlin.math.pow
 
 internal val LocalReducedMotion = staticCompositionLocalOf<Boolean?> { null }
 
+/** Observa la escala de animaciones del sistema para respetar la preferencia de movimiento reducido. */
 @Composable
 fun rememberReducedMotion(): Boolean {
     LocalReducedMotion.current?.let { return it }
@@ -53,6 +54,7 @@ fun rememberReducedMotion(): Boolean {
     return reducedMotion
 }
 
+/** Añade un borde de foco visible (teclado o lector de pantalla) al componente. */
 fun Modifier.anuarioFocusBorder(
     shape: Shape,
     focusColor: Color = Color(0xFFB08D57),
@@ -63,6 +65,7 @@ fun Modifier.anuarioFocusBorder(
         .then(if (focused) Modifier.border(width, focusColor, shape) else Modifier)
 }
 
+/** Aplica etiqueta, error y descripción de estado accesibles para TalkBack. */
 fun Modifier.accessibleFieldSemantics(
     label: String,
     error: String? = null,

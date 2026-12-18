@@ -47,7 +47,7 @@
     <string name="error_network_title">Sem conexão</string>
     <string name="error_network_body">Não foi possível conectar ao servidor. Verifique sua conexão com a internet e tente novamente.</string>
     <string name="error_token_title">Acesso não autorizado</string>
-    <string name="error_token_body">Não foi possível validar o acesso com o servidor. Revise as configurações de conexão em Configurações.</string>
+    <string name="error_token_body">A sessão já não é válida. Inicie sessão novamente.</string>
     <string name="error_rate_limit_title">Muitas solicitações</string>
     <string name="error_rate_limit_body">Aguarde %1$d segundos antes de tentar novamente.</string>
     <string name="error_generic_title">Serviço indisponível</string>
@@ -162,26 +162,15 @@
     <string name="coords_line">%1$s, %2$s</string>
 
     <!-- Configurações -->
-    <string name="settings_section_status">Conexão e status</string>
-    <string name="settings_section_advanced">Configurações avançadas</string>
-    <string name="settings_advanced_subtitle">Necessário apenas se você quiser trocar de servidor ou renovar a chave de acesso.</string>
-    <string name="settings_advanced_expand">Mostrar configurações avançadas</string>
-    <string name="settings_advanced_collapse">Ocultar configurações avançadas</string>
-    <string name="settings_api_url">Endereço do servidor</string>
-    <string name="settings_token_new">Nova chave de acesso</string>
-    <string name="settings_token_new_placeholder">Deixe em branco para manter a chave deste servidor</string>
-    <string name="settings_token_hint">A chave salva é protegida e nunca é exibida. Se trocar de servidor, informe uma chave para esse servidor.</string>
-    <string name="settings_security_active">Conexão segura protegida</string>
-    <string name="settings_security_missing">Acesso pendente de configuração</string>
+    <string name="settings_section_status">Estado do serviço</string>
+    <string name="settings_security_active">Sessão cifrada neste dispositivo</string>
+    <string name="settings_security_missing">Sessão temporária apenas em memória</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_health_btn">Verificar conexão</string>
     <string name="settings_footer_title">Anuário de Hogwarts · Versão 1.0</string>
     <string name="settings_footer_data">Os dados são sincronizados em tempo real com segurança.</string>
-    <string name="settings_saved">Alterações salvas e conexão atualizada.</string>
-    <string name="settings_save_btn">Salvar alterações</string>
-    <string name="settings_url_invalid">Informe um endereço HTTPS válido (ou local para testes).</string>
     <string name="health_checking">Verificando conexão com o servidor…</string>
     <string name="health_ok_title">Serviço disponível</string>
     <string name="health_attention_title">Serviço com problemas parciais</string>
@@ -224,7 +213,6 @@
     <string name="crop_pan_right">Mover imagem para a direita</string>
     <string name="crop_pan_up">Mover imagem para cima</string>
     <string name="crop_pan_down">Mover imagem para baixo</string>
-    <string name="settings_key_invalid">Informe uma chave sem espaços nem caracteres incompatíveis (até 256 caracteres).</string>
     <string name="house_scan_continue">Pesquisar em mais páginas</string>
     <plurals name="house_scan_count">
         <item quantity="one">%1$d personagem encontrado até agora</item>
@@ -273,4 +261,29 @@
     <!-- Línea F · Anuario -->
     <string name="refreshing_yearbook">Atualizando o anuário…</string>
     <string name="loading_more_characters">Carregando mais personagens…</string>
+    <!-- Sesión y reanudación -->
+    <string name="login_title">Iniciar sessão</string>
+    <string name="login_subtitle">Entre com a sua conta do anuário para consultar e atualizar fichas.</string>
+    <string name="login_username_label">Utilizador</string>
+    <string name="login_username_placeholder">Nome de utilizador</string>
+    <string name="login_password_label">Palavra-passe</string>
+    <string name="login_password_placeholder">A sua palavra-passe</string>
+    <string name="login_submit_btn">Iniciar sessão</string>
+    <string name="login_loading">A iniciar sessão…</string>
+    <string name="login_required_field">Preencha este campo.</string>
+    <string name="login_invalid_credentials">Utilizador ou palavra-passe incorretos.</string>
+    <string name="login_show_password_cd">Mostrar palavra-passe</string>
+    <string name="login_hide_password_cd">Ocultar palavra-passe</string>
+    <string name="session_expired_title">Sessão expirada</string>
+    <string name="session_expired_body">A sua sessão expirou ou foi encerrada. Inicie sessão novamente para continuar.</string>
+    <string name="session_expired_preserved">A sua sessão expirou. Inicie sessão novamente; a foto, o vídeo ou o texto pendentes mantêm-se.</string>
+    <string name="settings_section_account">Conta ativa</string>
+    <string name="active_account_subtitle">Conta: %1$s</string>
+    <string name="account_role_admin">Administração</string>
+    <string name="account_role_basic">Conta padrão</string>
+    <string name="logout_btn">Terminar sessão</string>
+    <string name="logout_loading">A terminar sessão…</string>
+    <string name="pending_upload_title">Envio de vídeo pendente</string>
+    <string name="pending_upload_body">%1$s · %2$d %% enviado</string>
+    <string name="resume_upload_btn">Continuar envio</string>
 </resources>

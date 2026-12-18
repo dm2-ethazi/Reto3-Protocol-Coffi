@@ -47,7 +47,7 @@
     <string name="error_network_title">Keine Verbindung</string>
     <string name="error_network_body">Wir konnten den Server nicht erreichen. Prüfe deine Internetverbindung und versuche es erneut.</string>
     <string name="error_token_title">Zugriff nicht autorisiert</string>
-    <string name="error_token_body">Der Zugriff auf den Server konnte nicht bestätigt werden. Prüfe die Verbindungseinstellungen in den Einstellungen.</string>
+    <string name="error_token_body">Ihre Sitzung ist nicht mehr gültig. Bitte melden Sie sich erneut an.</string>
     <string name="error_rate_limit_title">Zu viele Anfragen</string>
     <string name="error_rate_limit_body">Bitte warte %1$d Sekunden, bevor du es erneut versuchst.</string>
     <string name="error_generic_title">Dienst nicht verfügbar</string>
@@ -162,26 +162,15 @@
     <string name="coords_line">%1$s, %2$s</string>
 
     <!-- Einstellungen -->
-    <string name="settings_section_status">Verbindung &amp; Status</string>
-    <string name="settings_section_advanced">Erweiterte Einstellungen</string>
-    <string name="settings_advanced_subtitle">Nur nötig, wenn du den Server wechseln oder den Zugangsschlüssel erneuern möchtest.</string>
-    <string name="settings_advanced_expand">Erweiterte Einstellungen anzeigen</string>
-    <string name="settings_advanced_collapse">Erweiterte Einstellungen ausblenden</string>
-    <string name="settings_api_url">Serveradresse</string>
-    <string name="settings_token_new">Neuer Zugangsschlüssel</string>
-    <string name="settings_token_new_placeholder">Leer lassen, um den Schlüssel dieses Servers zu behalten</string>
-    <string name="settings_token_hint">Der gespeicherte Schlüssel ist geschützt und wird nie angezeigt. Wenn du den Server wechselst, gib einen Schlüssel für diesen Server ein.</string>
-    <string name="settings_security_active">Gesicherte Verbindung aktiv</string>
-    <string name="settings_security_missing">Zugang muss noch eingerichtet werden</string>
+    <string name="settings_section_status">Dienststatus</string>
+    <string name="settings_security_active">Sitzung auf diesem Gerät verschlüsselt</string>
+    <string name="settings_security_missing">Temporäre Sitzung im Arbeitsspeicher</string>
     <string name="settings_language">Sprache</string>
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_health_btn">Verbindung prüfen</string>
     <string name="settings_footer_title">Hogwarts-Jahrbuch · Version 1.0</string>
     <string name="settings_footer_data">Die Daten werden in Echtzeit sicher synchronisiert.</string>
-    <string name="settings_saved">Änderungen gespeichert und Verbindung aktualisiert.</string>
-    <string name="settings_save_btn">Änderungen speichern</string>
-    <string name="settings_url_invalid">Gib eine gültige HTTPS-Adresse ein (oder eine lokale Adresse für Tests).</string>
     <string name="health_checking">Verbindung zum Server wird geprüft…</string>
     <string name="health_ok_title">Dienst verfügbar</string>
     <string name="health_attention_title">Dienst mit kleineren Problemen</string>
@@ -224,7 +213,6 @@
     <string name="crop_pan_right">Bild nach rechts verschieben</string>
     <string name="crop_pan_up">Bild nach oben verschieben</string>
     <string name="crop_pan_down">Bild nach unten verschieben</string>
-    <string name="settings_key_invalid">Gib einen Schlüssel ohne Leerzeichen oder unzulässige Zeichen ein (bis 256 Zeichen).</string>
     <string name="house_scan_continue">Weitere Seiten durchsuchen</string>
     <plurals name="house_scan_count">
         <item quantity="one">%1$d Charakter bisher gefunden</item>
@@ -273,4 +261,29 @@
     <!-- Línea F · Anuario -->
     <string name="refreshing_yearbook">Jahrbuch wird aktualisiert…</string>
     <string name="loading_more_characters">Weitere Figuren werden geladen…</string>
+    <!-- Sesión y reanudación -->
+    <string name="login_title">Anmelden</string>
+    <string name="login_subtitle">Melden Sie sich mit Ihrem Jahrbuch-Konto an, um Einträge anzusehen und zu bearbeiten.</string>
+    <string name="login_username_label">Benutzername</string>
+    <string name="login_username_placeholder">Ihr Benutzername</string>
+    <string name="login_password_label">Passwort</string>
+    <string name="login_password_placeholder">Ihr Passwort</string>
+    <string name="login_submit_btn">Anmelden</string>
+    <string name="login_loading">Anmeldung läuft…</string>
+    <string name="login_required_field">Bitte füllen Sie dieses Feld aus.</string>
+    <string name="login_invalid_credentials">Benutzername oder Passwort ist falsch.</string>
+    <string name="login_show_password_cd">Passwort anzeigen</string>
+    <string name="login_hide_password_cd">Passwort verbergen</string>
+    <string name="session_expired_title">Sitzung abgelaufen</string>
+    <string name="session_expired_body">Ihre Sitzung ist abgelaufen oder wurde beendet. Melden Sie sich erneut an.</string>
+    <string name="session_expired_preserved">Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an; ausstehende Fotos, Videos oder Texte bleiben erhalten.</string>
+    <string name="settings_section_account">Aktives Konto</string>
+    <string name="active_account_subtitle">Konto: %1$s</string>
+    <string name="account_role_admin">Verwaltung</string>
+    <string name="account_role_basic">Standardkonto</string>
+    <string name="logout_btn">Abmelden</string>
+    <string name="logout_loading">Abmeldung läuft…</string>
+    <string name="pending_upload_title">Ausstehender Video-Upload</string>
+    <string name="pending_upload_body">%1$s · %2$d %% hochgeladen</string>
+    <string name="resume_upload_btn">Upload fortsetzen</string>
 </resources>

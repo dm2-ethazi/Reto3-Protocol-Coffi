@@ -47,15 +47,19 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
 
     internal val depth: Int get() = backStack.size + 1
 
+    /** Selecciona una pestaña raíz y vacía la pila secundaria. */
     fun selectTab(tab: TabId) {
         backStack = emptyList()
         current = AppDestination.Tab(tab)
     }
 
+    /** Navega a la ficha del personaje [slug]. */
     fun openDetail(slug: String) = open(AppDestination.Detail(slug))
 
+    /** Abre la captura de [tab] fijada al personaje [slug]. */
     fun openCapture(tab: TabId, slug: String) = open(AppDestination.Capture(tab, slug))
 
+    /** Abre la pantalla de ajustes. */
     fun openSettings() = open(AppDestination.Settings)
 
     private fun open(destination: AppDestination) {
@@ -77,11 +81,13 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
         current = destination
     }
 
+    /** Retrocede un nivel en la pila o vuelve a la pestaña del anuario. */
     fun back() {
         current = backStack.lastOrNull() ?: AppDestination.Tab(TabId.ANUARIO)
         backStack = backStack.dropLast(1)
     }
 
+    /** Serializa la pila de navegación actual para conservarla entre recreaciones. */
     fun encode(): String =
         (backStack + current).joinToString("#") { it.encodeDestination() }
 
@@ -119,6 +125,7 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
             else -> null
         }
 
+        /** Reconstruye un [AppNavigator] desde la cadena generada por [encode]. */
         fun decode(raw: String): AppNavigator {
             val parts = raw.split('#').takeLast(MAX_BACKSTACK + 1)
             val navigator = AppNavigator(

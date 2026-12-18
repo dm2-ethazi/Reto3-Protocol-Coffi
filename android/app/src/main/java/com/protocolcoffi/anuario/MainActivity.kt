@@ -17,9 +17,9 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioTheme
 /**
  * Actividad única de la app.
  *
- * Aplica el idioma guardado (ES/EN) antes de componer, habilita dibujo de borde a borde
- * coordinado con la paleta (verde profundo arriba, pergamino abajo) y delega toda la
- * interfaz en [AppRoot].
+ * Aplica el idioma guardado (entre los 12 disponibles) antes de componer, habilita dibujo de
+ * borde a borde coordinado con la paleta (verde profundo arriba, pergamino abajo) y delega toda
+ * la interfaz en [AppRoot].
  */
 class MainActivity : AppCompatActivity() {
 
@@ -31,7 +31,7 @@ class MainActivity : AppCompatActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, AnuarioColors.VerdeOscuro.toArgb())
         )
 
-        // Idioma de interfaz ES/EN sin reiniciar la app a mano (AppCompat per-app locales).
+        // Idioma de interfaz en caliente sin reiniciar la app (AppCompat per-app locales).
         val stored = SettingsStore(this).language
         val current = AppCompatDelegate.getApplicationLocales().toLanguageTags()
         if (current.substringBefore('-').substringBefore('_') != stored) {

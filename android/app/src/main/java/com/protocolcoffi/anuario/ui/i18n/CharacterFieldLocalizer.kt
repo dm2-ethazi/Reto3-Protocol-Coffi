@@ -50,6 +50,7 @@ object CharacterFieldLocalizer {
         else -> null
     }
 
+    /** Traduce los roles reconocidos (`profesorado`, `alumnado`, `otros`) manteniendo el resto igual. */
     fun localizeRole(context: Context, raw: String?): String? {
         val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return when (roleKey(trimmed)) {
@@ -60,6 +61,7 @@ object CharacterFieldLocalizer {
         }
     }
 
+    /** Traduce los valores de género reconocidos manteniendo otros valores sin alterar. */
     fun localizeGender(context: Context, raw: String?): String? {
         val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return when (genderKey(trimmed)) {
@@ -69,6 +71,7 @@ object CharacterFieldLocalizer {
         }
     }
 
+    /** Traduce los 12 patronus conocidos manteniendo el texto original en otros casos. */
     fun localizePatronus(context: Context, raw: String?): String? {
         val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return when (patronusKey(trimmed)) {
@@ -88,6 +91,7 @@ object CharacterFieldLocalizer {
         }
     }
 
+    /** Formatea la varita traduciendo las etiquetas de madera, núcleo y longitud. */
     fun formatWand(context: Context, varita: Varita?): String? {
         if (varita == null) return null
         val parts = buildList {
