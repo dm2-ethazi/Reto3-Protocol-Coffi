@@ -64,6 +64,7 @@ final class FichaControllerTest {
         server.on("GET /api/v1/characters/harry-potter", exchange -> FakeApiServer.json(exchange, 200, """
                 {
                   "slug": "harry-potter",
+                  "import_id": "00000000-0000-4000-8000-000000000001",
                   "nombre": "Harry Potter",
                   "nombre_original": "Harry James Potter",
                   "casa": "Gryffindor",
