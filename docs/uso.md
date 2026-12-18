@@ -56,7 +56,7 @@ En la vista previa, cambia de página o ajusta la ampliación. Pulsa **Guardar P
 
 ### Ajustes
 
-Cambia el idioma, el tema y el tamaño de letra. Activa la reducción de movimiento si te resulta más cómodo. En la misma pantalla puedes configurar la conexión al servidor.
+Cambia el idioma y el tema. Activa la reducción de movimiento si te resulta más cómodo. En la misma pantalla puedes configurar la conexión al servidor.
 
 ![Ajustes](evidencias/desktop/maquetacion/es-light-ajustes-1024x700.png)
 
