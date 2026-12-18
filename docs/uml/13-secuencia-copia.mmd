@@ -26,6 +26,6 @@ sequenceDiagram
   alt algo no cuadra
     S-->>A: BINARY_CORRUPTED, sin cambios
   else correcto
-    S->>B: carga en una transacción y compara row_hash
+    S->>B: carga en una transacción y compara todas las filas
     S-->>A: resumen
   end

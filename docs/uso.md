@@ -117,7 +117,7 @@ En **Ajustes** se cambian el idioma (hay doce), el tema claro u oscuro y la redu
 Escribe tu usuario y contraseña. La sesión se mantiene hasta 30 días, aunque cierres la aplicación. Para salir, ve a
 **Ajustes** y pulsa **Cerrar sesión**.
 
-<img src="evidencias/android/01-login.png" alt="Inicio de sesión en Android" width="240"> <img src="evidencias/android/02-anuario-logueado.png" alt="Anuario en Android" width="240">
+<img src="evidencias/android/01-login.png" alt="Inicio de sesión en Android" width="240"> <img src="evidencias/android/02-anuario.png" alt="Anuario en Android" width="240">
 
 ## Buscar y abrir una ficha
 
@@ -138,7 +138,7 @@ vídeo o el lugar de esa persona; al terminar vuelves a su ficha.
 **Si se corta la conexión**, la subida queda pendiente. Pulsa **Continuar subida** y seguirá por donde iba, aunque hayas
 cerrado la aplicación.
 
-<img src="evidencias/android/07-continuar-subida-tras-reinicio.png" alt="Subida pendiente en Android" width="240">
+<img src="evidencias/android/07-continuar-subida.png" alt="Subida pendiente en Android" width="240">
 
 ## Lugar
 
