@@ -105,6 +105,7 @@ class DetailPlayback internal constructor(
     private var started = false
     private var released = false
 
+    /** Prepara el vídeo para reproducirlo. */
     internal fun prepare() {
         if (started || url.isBlank()) return
         started = true
@@ -115,6 +116,7 @@ class DetailPlayback internal constructor(
         player.prepare()
     }
 
+    /** Conecta el reproductor a la vista. */
     internal fun attach(target: PlayerView) {
         if (target === view) return
         view?.player = null
@@ -122,6 +124,7 @@ class DetailPlayback internal constructor(
         target.player = player
     }
 
+    /** Suelta la vista sin perder la posición. */
     internal fun detach(target: PlayerView) {
         if (target !== view) return
         target.player = null
@@ -135,10 +138,12 @@ class DetailPlayback internal constructor(
         updatePosition()
     }
 
+    /** Actualiza el tiempo mostrado. */
     internal fun updatePosition() {
         positionMs = player.currentPosition
     }
 
+    /** Reproduce o pausa. */
     internal fun togglePlayback() {
         if (playing) {
             pause()
@@ -148,11 +153,13 @@ class DetailPlayback internal constructor(
         }
     }
 
+    /** Va al instante indicado. */
     internal fun seek(fraction: Float) {
         player.seekTo((fraction.coerceIn(0f, 1f) * durationMs).toLong())
         updatePosition()
     }
 
+    /** Vuelve a cargar el vídeo tras un fallo. */
     internal fun retry() {
         failed = false
         loading = true
@@ -186,6 +193,7 @@ class DetailPlayback internal constructor(
         return false
     }
 
+    /** Libera el reproductor. */
     internal fun release() {
         released = true
         view?.let(::detach)
@@ -234,6 +242,7 @@ internal fun rememberDetailPlayback(
     return session
 }
 
+/** Vídeo dentro de la ficha. */
 @Composable
 internal fun DetailVideo(
     playback: DetailPlayback,
@@ -278,6 +287,7 @@ internal fun DetailVideo(
     }
 }
 
+/** Vídeo a pantalla completa, con el mismo reproductor. */
 @Composable
 internal fun FullscreenDetailVideo(playback: DetailPlayback, onDismiss: () -> Unit) {
     Dialog(
@@ -400,11 +410,14 @@ private fun VideoPosition(playback: DetailPlayback, onDark: Boolean) {
     )
 }
 
+/** Indica si se ve lo suficiente para seguir reproduciendo. */
 internal fun videoIsVisible(width: Float, height: Float): Boolean = width > 0f && height > 0f
 
+/** Avance del vídeo, de 0 a 1. */
 internal fun videoFraction(positionMs: Long, durationMs: Long): Float =
     if (durationMs <= 0) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
 
+/** Tiempo en minutos y segundos. */
 internal fun formatVideoTime(milliseconds: Long): String {
     val seconds = milliseconds.coerceAtLeast(0) / 1000
     return String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60)

@@ -132,22 +132,26 @@ private const val MAX_ALIAS_ITEMS = 50
 private const val MAX_PAGE_ITEMS = 200
 private const val MAX_SCOPES = 32
 
+/** Texto del campo, o null si falta o está vacío. */
 internal fun JSONObject.text(name: String): String? {
     if (!has(name) || isNull(name)) return null
     val raw = optString(name).trim()
     return raw.ifEmpty { null }
 }
 
+/** Número del campo, o null si falta. */
 internal fun JSONObject.number(name: String): Double? {
     if (!has(name) || isNull(name)) return null
     return optString(name).trim().toDoubleOrNull()?.takeIf { it.isFinite() }
 }
 
+/** Entero largo del campo, o null si falta. */
 internal fun JSONObject.longNumber(name: String): Long? {
     if (!has(name) || isNull(name)) return null
     return optString(name).trim().toLongOrNull()
 }
 
+/** Valor lógico del campo, o null si falta. */
 internal fun JSONObject.bool(name: String): Boolean? {
     if (!has(name) || isNull(name)) return null
     return when (val value = opt(name)) {
@@ -201,6 +205,7 @@ private fun parseUbicacion(json: JSONObject): Ubicacion? {
     return Ubicacion(lat, lon, nombre)
 }
 
+/** Convierte el JSON de la API en una ficha. */
 internal fun parsePersonaje(json: JSONObject): Personaje {
     val alias = mutableListOf<String>()
     json.firstArray("alias", "alias_names")?.let { array ->
@@ -238,6 +243,7 @@ internal fun parsePersonaje(json: JSONObject): Personaje {
     )
 }
 
+/** Convierte el JSON de la API en una página de personajes. */
 internal fun parseCharacterPage(body: JSONObject, maxItems: Int = 100): CharacterPage {
     val array = body.optJSONArray("items")
         ?: body.optJSONArray("data")

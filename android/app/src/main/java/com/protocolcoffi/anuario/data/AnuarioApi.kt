@@ -112,14 +112,17 @@ object ApiHttp {
 
     internal val mediaPartition: String get() = session.mediaPartition
 
+    /** Indica si la dirección es de la API y puede llevar la sesión. */
     internal fun isAuthorizedUrl(url: HttpUrl): Boolean =
         session.origin == SettingsStore.credentialOrigin(url)
 
+    /** Sesión que corresponde a la dirección, o nada si es ajena. */
     internal fun tokenFor(url: HttpUrl): String {
         val active = session
         return if (active.origin == SettingsStore.credentialOrigin(url)) active.token else ""
     }
 
+    /** Cabeceras de acceso para la dirección. */
     internal fun authHeadersFor(url: String): Map<String, String> {
         val value = url.toHttpUrlOrNull()?.let(::tokenFor).orEmpty()
         if (value.isEmpty() || SettingsStore.sanitizeToken(value) != value) return emptyMap()
@@ -366,12 +369,14 @@ class AnuarioApi(private val client: OkHttpClient = ApiHttp.client) {
             .coerceIn(MIN_CHUNK_BYTES, DEFAULT_CHUNK_BYTES)
         var offset = 0L
 
+        /** Avisa del avance de la subida. */
         fun reportProgress(bytes: Long) {
             val clamped = bytes.coerceIn(0L, total)
             onBytesUploaded(clamped, total)
             onProgress(clamped.toFloat() / total.toFloat())
         }
 
+        /** Abre una subida nueva cuando la anterior ya no sirve. */
         suspend fun openFreshSession(): Pair<String, Int> {
             val opened = runWithBackoff(retryDelaysMs, delayFn) {
                 // Completar el POST en curso permite registrar o descartar su ID si se cancela justo al abrir.

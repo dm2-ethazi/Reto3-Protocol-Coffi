@@ -15,11 +15,14 @@ enum class TabId { ANUARIO, RETRATO, VIDEO, GPS }
  * pestaña y tres pantallas hijas: [Detail], [Capture] y [Settings].
  */
 sealed interface AppDestination {
+    /** Pantalla de la barra inferior. */
     data class Tab(val tab: TabId) : AppDestination
+    /** Ficha de un personaje. */
     data class Detail(val slug: String) : AppDestination
 
     /** Retrato, vídeo o GPS abierto desde una ficha: el personaje queda fijo y Atrás vuelve a ella. */
     data class Capture(val tab: TabId, val slug: String) : AppDestination
+    /** Pantalla de ajustes. */
     data object Settings : AppDestination
 
     /** Pestaña a la que pertenece este destino (para la barra inferior). */

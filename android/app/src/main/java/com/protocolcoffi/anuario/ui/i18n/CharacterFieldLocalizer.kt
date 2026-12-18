@@ -15,12 +15,16 @@ import java.util.Locale
  */
 object CharacterFieldLocalizer {
 
+    /** Roles con traducción. */
     internal enum class RoleKey { STAFF, STUDENT, OTHER }
+    /** Géneros con traducción. */
     internal enum class GenderKey { MALE, FEMALE }
+    /** Patronus con traducción. */
     internal enum class PatronusKey {
         STAG, DOE, OTTER, TERRIER, PHOENIX, CAT, WOLF, DOG, HARE, SWAN, LYNX, BOAR
     }
 
+    /** Reconoce el rol que llega de la API. */
     internal fun roleKey(raw: String?): RoleKey? = when (normalizeToken(raw)) {
         "profesorado", "profesor", "profesora", "staff", "teacher", "faculty" -> RoleKey.STAFF
         "alumnado", "alumno", "alumna", "estudiante", "student" -> RoleKey.STUDENT
@@ -28,12 +32,14 @@ object CharacterFieldLocalizer {
         else -> null
     }
 
+    /** Reconoce el género que llega de la API. */
     internal fun genderKey(raw: String?): GenderKey? = when (normalizeToken(raw)) {
         "male", "man", "boy", "hombre", "masculino" -> GenderKey.MALE
         "female", "woman", "girl", "mujer", "femenino" -> GenderKey.FEMALE
         else -> null
     }
 
+    /** Reconoce el patronus que llega de la API. */
     internal fun patronusKey(raw: String?): PatronusKey? = when (normalizeToken(raw)) {
         "stag", "ciervo" -> PatronusKey.STAG
         "doe", "cierva" -> PatronusKey.DOE

@@ -28,14 +28,20 @@ object VideoValidator {
 
     /** Resultado de validar o importar un vídeo desde cámara o galería. */
     sealed interface Result {
+        /** El vídeo cumple los límites. */
         data class Ok(val video: ValidatedVideo) : Result
+        /** El vídeo dura demasiado. */
         data class TooLong(val durationS: Int) : Result
+        /** El vídeo ocupa demasiado. */
         data class TooLarge(val megabytes: String) : Result
+        /** El vídeo no se puede leer. */
         data class Unreadable(val message: String) : Result
     }
 
+    /** Resultado de comprobar los límites. */
     internal enum class ValidationStatus { OK, TOO_LONG, TOO_LARGE, UNREADABLE }
 
+    /** Comprueba duración y tamaño. */
     internal fun validateMetrics(durationMs: Long, bytes: Long): ValidationStatus = when {
         bytes > MAX_ORIGINAL_BYTES -> ValidationStatus.TOO_LARGE
         durationMs <= 0 || bytes <= 0 -> ValidationStatus.UNREADABLE
@@ -143,9 +149,11 @@ object VideoValidator {
         }
     }.getOrNull()
 
+    /** Tamaño en megabytes para mostrar. */
     fun formatMegabytes(bytes: Long): String =
         String.format(Locale.US, "%.1f", bytes / 1048576.0)
 
+    /** Duración en minutos y segundos para mostrar. */
     fun formatClock(seconds: Int): String {
         val elapsed = seconds.coerceAtLeast(0)
         return String.format(Locale.US, "%02d:%02d", elapsed / 60, elapsed % 60)

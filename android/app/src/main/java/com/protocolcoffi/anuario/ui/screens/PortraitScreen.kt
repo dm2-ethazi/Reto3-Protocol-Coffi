@@ -194,18 +194,21 @@ fun PortraitScreen(
         (minSide / PortraitProcessor.MIN_SIDE.toFloat()).coerceIn(1f, PortraitProcessor.MAX_ZOOM)
     }
 
+    /** Vuelve al recorte inicial. */
     fun resetCrop() {
         cropZoom = 1f
         cropPanX = 0f
         cropPanY = 0f
     }
 
+    /** Descarta el recorte y libera la imagen. */
     fun discardCrop() {
         processed?.file?.let(vm::releasePortraitDraft)
         processed = null
         processedTransform = null
     }
 
+    /** Quita la foto elegida. */
     fun clearPhoto() {
         vm.clearPortraitDraft(deleteFile = true)
         sourcePhoto?.file?.delete()
@@ -442,6 +445,7 @@ fun PortraitScreen(
         }
     }
 
+    /** Hace la foto. */
     fun capture() {
         val capture = imageCapture ?: return
         val dir = File(context.cacheDir, "camara").apply { mkdirs() }

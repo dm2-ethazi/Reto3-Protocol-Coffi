@@ -6,6 +6,7 @@ object HouseFilter {
     /** Valor especial que la UI envía para pedir los personajes sin casa. */
     const val NONE = "NONE"
 
+    /** Una opción del filtro de casas. */
     data class Option(val value: String?)
 
     val all: List<Option> = listOf(

@@ -222,6 +222,7 @@ fun GpsScreen(
         var listening = false
         var latestFix = 0L
 
+        /** Copia la ubicación recibida al formulario. */
         fun applyLocation(location: Location?) {
             if (!listening || location == null || location.elapsedRealtimeNanos < latestFix) return
             latestFix = location.elapsedRealtimeNanos
@@ -234,12 +235,14 @@ fun GpsScreen(
             override fun onLocationResult(result: LocationResult) = applyLocation(result.lastLocation)
         }
 
+        /** Deja de pedir la ubicación. */
         fun stop() {
             if (!listening) return
             listening = false
             client.removeLocationUpdates(callback)
         }
 
+        /** Empieza a pedir la ubicación. */
         fun start() {
             val permitted = hasLocationPermission(context)
             locationGranted = permitted
@@ -248,6 +251,7 @@ fun GpsScreen(
             val precise = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
                 PackageManager.PERMISSION_GRANTED
             val priority = if (precise) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
+            /** Avisa de que no hay ubicación disponible. */
             fun unavailable() {
                 if (!listening) return
                 stop()

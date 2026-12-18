@@ -27,8 +27,11 @@ object LocationHelper {
 
     /** Resultado de validar latitud, longitud y nombre de lugar muggle. */
     sealed interface ValidationResult {
+        /** Ubicación válida. */
         data class Valid(val lat: Double, val lon: Double, val name: String) : ValidationResult
+        /** Coordenadas fuera de rango. */
         data object InvalidRange : ValidationResult
+        /** Falta el nombre del lugar. */
         data object InvalidName : ValidationResult
     }
 
@@ -53,6 +56,7 @@ object LocationHelper {
                 withTimeoutOrNull(GEOCODE_TIMEOUT_MS) {
                     suspendCancellableCoroutine { continuation ->
                         val delivered = AtomicBoolean()
+                        /** Entrega el resultado una sola vez. */
                         fun deliver(address: Address?) {
                             if (continuation.isActive && delivered.compareAndSet(false, true)) {
                                 continuation.resume(address)

@@ -256,6 +256,7 @@ fun VideoScreen(
         }
     }
 
+    /** Comprueba el vídeo y lo muestra si es válido. */
     fun accept(result: VideoValidator.Result) {
         when (result) {
             is VideoValidator.Result.Ok -> {
@@ -375,11 +376,13 @@ fun VideoScreen(
         }
     }
 
+    /** Termina la grabación. */
     fun stopRecording() {
         recordingActive = false
         recording?.stop()
     }
 
+    /** Empieza a grabar. */
     fun startRecording() {
         val capture = videoCapture ?: return
         val dir = File(context.cacheDir, "videos").apply { mkdirs() }

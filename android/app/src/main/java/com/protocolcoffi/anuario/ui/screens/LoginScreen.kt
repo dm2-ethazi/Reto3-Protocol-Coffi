@@ -113,6 +113,7 @@ fun LoginScreen(
     val passwordError = triedSubmit && password.isEmpty()
     val requiredMessage = stringResource(R.string.login_required_field)
 
+    /** Envía los datos de acceso. */
     fun submit() {
         triedSubmit = true
         val cleanUser = username.trim()

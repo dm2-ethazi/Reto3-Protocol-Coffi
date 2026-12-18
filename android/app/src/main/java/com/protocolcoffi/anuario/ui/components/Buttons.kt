@@ -306,6 +306,7 @@ data class SegmentOption<T>(
     val icon: ImageVector? = null
 )
 
+/** Selector de una opción entre varias. */
 @Composable
 fun <T> SegmentedControl(
     options: List<SegmentOption<T>>,

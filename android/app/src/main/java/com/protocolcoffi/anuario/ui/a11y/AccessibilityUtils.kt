@@ -34,6 +34,7 @@ fun rememberReducedMotion(): Boolean {
     LocalReducedMotion.current?.let { return it }
     val resolver = LocalContext.current.contentResolver
     val scale = Settings.Global.ANIMATOR_DURATION_SCALE
+    /** Lee el ajuste de animaciones del sistema. */
     fun readSetting() = runCatching {
         Settings.Global.getFloat(resolver, scale, 1f) == 0f
     }.getOrDefault(false)
@@ -78,7 +79,9 @@ fun Modifier.accessibleFieldSemantics(
 
 /** Contraste WCAG 2.1 entre dos colores sRGB opacos. */
 fun contrastRatio(foregroundArgb: Int, backgroundArgb: Int): Double {
+    /** Luminancia del color, según WCAG. */
     fun luminance(argb: Int): Double {
+        /** Valor lineal de un canal de color. */
         fun channel(shift: Int): Double {
             val encoded = ((argb ushr shift) and 0xFF) / 255.0
             return if (encoded <= 0.04045) encoded / 12.92 else ((encoded + 0.055) / 1.055).pow(2.4)

@@ -235,6 +235,7 @@ class SettingsStore internal constructor(
 
         private var memoryFallback: MemorySession? = null
 
+        /** Vacía los valores en memoria entre pruebas. */
         internal fun resetMemoryFallbackForTest() = synchronized(credentialLock) {
             memoryFallback = null
         }
