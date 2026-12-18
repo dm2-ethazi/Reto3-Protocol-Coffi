@@ -552,8 +552,11 @@ discrepan, manda la base y el snapshot se regenera.
 |---|---|---|
 | `manifest.json` | 0 · manifiesto | Generado al cerrar: id, fecha, versión de la API, fuentes, tablas, nº de entradas, `incluye_medios` y `sha256_conjunto` |
 | `csv/<tabla>.csv` | 1 · CSV | `COPY <tabla> TO STDOUT` de `casa`, `importacion`, `personaje` y `medio` (UTF-8, cabecera, RFC 4180, `\N` para NULL) |
-| `xml/<casa>/<slug>.xml` | 2 · XML | Documentos de la colección `anuario` de BaseX (llega con #12) |
+| `xml/<casa>/<slug>.xml` | 2 · XML | Documentos de la colección `anuario` de BaseX |
 | `media/<…>` | 3 · medio | Ficheros de `data/media`; se omiten con `incluir_medios: false` |
+
+Las cuentas, sus credenciales y las sesiones se gestionan por instalación. Su exclusión evita
+transportar hashes de contraseña y trasladar permisos o reactivar sesiones al recuperar datos.
 
 El CSV por tabla es el formato que acepta `COPY … FROM`, así que restaurar en una base limpia no
 necesita conversión. No es el CSV de 23 columnas de `/exports/csv` (#9), que es para personas.
@@ -628,23 +631,42 @@ dañada nunca devuelve datos parciales. El error nombra la entrada (`La entrada
 3. Cada ruta se resuelve y se confina a ese directorio; se rechazan rutas absolutas, `..`,
    barras invertidas y cualquier enlace simbólico en el camino o en `data/restored`.
 
-La carga de los CSV restaurados en una base limpia (`COPY … FROM` en el orden del manifiesto) y la
-comparación de `row_hash` quedan para la integración con las migraciones.
+### Carga en una instalación vacía
+
+Ejecuta el CLI desde `backend/` con PostgreSQL migrado, BaseX y `DATA_DIR` configurados.
+Mantén la instancia en mantenimiento durante la carga para impedir escrituras en las capas.
+
+```bash
+python -m app.cli.cargar_snapshot 20261127T080000Z-abcdef
+python -m app.cli.cargar_snapshot /ruta/copia.anr --aplicar
+```
+
+Por defecto el comando verifica el fichero y devuelve su resumen. Con `--aplicar`, exige que
+no haya personajes, documentos XML ni medios. Carga las tablas en el orden del manifiesto con
+COPY y cabecera exacta, sustituye las casas sembradas y ajusta las secuencias en la misma
+transacción. Vuelve a serializar todas las filas cargadas y compara el SHA-256 de cada CSV,
+incluida la columna `row_hash`. Este campo conserva la huella histórica de los campos de
+fuente y sigue identificando la última importación aunque haya ediciones locales. Los valores
+originales sobrescritos por esas ediciones no se pueden reconstruir desde ANR1 v2.
+
+BaseX valida los XML al guardarlos. Los medios se escriben en las rutas del almacén y sus
+bytes se comparan con el SHA-256 del índice. Un fallo revierte PostgreSQL y elimina los
+ficheros y documentos de la carga. Si se exportó con `incluir_medios: false`, la copia
+contiene los metadatos de medios y la recuperación de sus ficheros requiere otra fuente.
 
 ### API
 
+Todas las rutas de copias requieren permiso de administración.
+
 | Método | Ruta | Respuesta |
 |---|---|---|
-| POST | `/api/v1/snapshots` | `202 {snapshot_id, modo}`; `modo` = `export` o `restore` |
+| POST | `/api/v1/snapshots` | `202 {snapshot_id, modo}` para `export`, `verify` o `restore` |
+| GET | `/api/v1/snapshots` | `{items: [...]}` de más nueva a más antigua |
+| GET | `/api/v1/snapshots/{id}?modo=export\|verify\|restore` | Estado `en_curso`, `ok` o `error` |
+| GET | `/api/v1/snapshots/{id}/file` | Descarga por bloques con `application/octet-stream` y `Content-Length` |
 
-```bash
-curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"modo": "export", "incluir_medios": false}' http://127.0.0.1:8000/api/v1/snapshots
-```
-
-El resultado queda en el log (`anr1_exportado`, `anr1_restaurado`, `anr1_fallo`) y en
-`data/anr1/<id>.<modo>.json` (estado, cliente, fechas, resumen o código de error). El fichero
-`.anr` nunca se sirve por la API pública.
+`verify` y `restore` requieren `snapshot_id`. El estado queda en
+`data/anr1/<id>.<modo>.json` con el cliente, las fechas, el resumen o el código de error.
 
 `GET /characters/{slug}/trace` usa el último snapshot para la capa `anr1`: presente si contiene el
 XML o algún medio del personaje, con el sha256 del XML como checksum.
@@ -655,11 +677,12 @@ XML o algún medio del personaje, con el sha256 del XML como checksum.
 |---|---|---|
 | `BINARY_CORRUPTED` | 422 | Cabecera, índice o entrada que no cuadran; versión desconocida; snapshot truncado |
 | `SNAPSHOT_NOT_FOUND` | 404 | Id con formato inválido o snapshot inexistente |
-| `SNAPSHOT_IN_PROGRESS` | 409 | Ya hay un export o restore en curso |
+| `SNAPSHOT_IN_PROGRESS` | 409 | Ya hay una operación de copia en curso |
 
 ### Pruebas
 
-`tests/test_anr1_formato.py`, `test_snapshots.py` y `test_snapshots_api.py`:
+`tests/test_anr1_formato.py`, `test_snapshots.py`, `test_snapshots_api.py` y
+`test_cargar_snapshot.py`:
 
 - T-03: 100 entradas de ida y vuelta, bytes idénticos y acceso directo a la última por el índice.
 - T-04: un byte alterado da `BINARY_CORRUPTED` con el nombre de la entrada y las demás se siguen

@@ -437,6 +437,8 @@ class LectorAnr1:
             raise BinaryCorruptedError("Índice ANR1 ilegible") from exc
         if pos != len(cuerpo):
             raise BinaryCorruptedError("Índice ANR1 con bytes sobrantes")
+        if len({entrada.ruta for entrada in entradas}) != len(entradas):
+            raise BinaryCorruptedError("El índice ANR1 contiene rutas duplicadas")
         for entrada in entradas:
             limite = cab.index_offset
             if entrada.offset < TAM_CABECERA or entrada.offset + entrada.longitud > limite:
