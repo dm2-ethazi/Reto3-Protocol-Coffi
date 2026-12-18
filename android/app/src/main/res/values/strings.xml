@@ -99,11 +99,6 @@
     <string name="camera_front_tag">Cámara frontal · 1:1</string>
     <string name="camera_back_tag">Cámara trasera · 1:1</string>
     <string name="upload_portrait_btn">Enviar retrato</string>
-    <string name="portrait_rules">JPEG o PNG · máx. 8 MB · mínimo 512 px · encuadre cuadrado 1:1</string>
-    <string name="spec_format_image">JPEG / PNG</string>
-    <string name="spec_min_px">≥ 512 px</string>
-    <string name="spec_max_8mb">≤ 8 MB</string>
-    <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">Encuadre 1:1</string>
     <string name="crop_gesture_hint">Pellizca para hacer zoom y arrastra para encuadrar</string>
     <string name="crop_zoom_in_cd">Acercar imagen</string>
@@ -127,10 +122,6 @@
     <string name="camera_error_generic">No se pudo iniciar la cámara. Revisa los permisos o elige una imagen de la galería.</string>
 
     <!-- Vídeo -->
-    <string name="video_rules">Vídeo MP4 · máximo 60 s · hasta 200 MB</string>
-    <string name="spec_format_video">MP4</string>
-    <string name="spec_max_60s">≤ 60 s</string>
-    <string name="spec_max_200mb">≤ 200 MB</string>
     <string name="video_tab_record">Grabar</string>
     <string name="video_tab_gallery">Galería</string>
     <string name="pick_video_btn">Elegir vídeo</string>

@@ -99,11 +99,6 @@
     <string name="camera_front_tag">Frontkamera · 1:1</string>
     <string name="camera_back_tag">Rückkamera · 1:1</string>
     <string name="upload_portrait_btn">Porträt senden</string>
-    <string name="portrait_rules">JPEG oder PNG · max. 8 MB · mind. 512 px · quadratischer Ausschnitt 1:1</string>
-    <string name="spec_format_image">JPEG / PNG</string>
-    <string name="spec_min_px">≥ 512 px</string>
-    <string name="spec_max_8mb">≤ 8 MB</string>
-    <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">Ausschnitt 1:1</string>
     <string name="crop_gesture_hint">Mit zwei Fingern zoomen und ziehen, um den Ausschnitt festzulegen</string>
     <string name="crop_zoom_in_cd">Bild vergrößern</string>
@@ -127,10 +122,6 @@
     <string name="camera_error_generic">Die Kamera konnte nicht gestartet werden. Prüfe die Berechtigungen oder wähle ein Foto aus der Galerie.</string>
 
     <!-- Video -->
-    <string name="video_rules">MP4-Video · max. 60 s · bis 200 MB</string>
-    <string name="spec_format_video">MP4</string>
-    <string name="spec_max_60s">≤ 60 s</string>
-    <string name="spec_max_200mb">≤ 200 MB</string>
     <string name="video_tab_record">Aufnehmen</string>
     <string name="video_tab_gallery">Galerie</string>
     <string name="pick_video_btn">Video auswählen</string>

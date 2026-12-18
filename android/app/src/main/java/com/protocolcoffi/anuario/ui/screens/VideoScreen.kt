@@ -3,7 +3,6 @@ package com.protocolcoffi.anuario.ui.screens
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.net.Uri
 import android.provider.Settings
 import android.view.View
@@ -26,23 +25,18 @@ import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.FiberManualRecord
@@ -53,6 +47,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -63,7 +58,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,18 +66,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -92,30 +81,31 @@ import com.protocolcoffi.anuario.R
 import com.protocolcoffi.anuario.media.VideoValidator
 import com.protocolcoffi.anuario.ui.AppViewModel
 import com.protocolcoffi.anuario.ui.a11y.anuarioFocusBorder
-import com.protocolcoffi.anuario.ui.components.ActionButtonRow
+import com.protocolcoffi.anuario.ui.components.CaptureActionRow
+import com.protocolcoffi.anuario.ui.components.CappedFontScale
+import com.protocolcoffi.anuario.ui.components.CaptureButton
 import com.protocolcoffi.anuario.ui.components.CaptureSubject
 import com.protocolcoffi.anuario.ui.components.CharacterPicker
 import com.protocolcoffi.anuario.ui.components.DangerButton
 import com.protocolcoffi.anuario.ui.components.Feedback
 import com.protocolcoffi.anuario.ui.components.FeedbackCard
+import com.protocolcoffi.anuario.ui.components.LoadingIndicator
 import com.protocolcoffi.anuario.ui.components.OverlayCircleButton
 import com.protocolcoffi.anuario.ui.components.PermissionPanel
 import com.protocolcoffi.anuario.ui.components.PrimaryButton
 import com.protocolcoffi.anuario.ui.components.SecondaryButton
-import com.protocolcoffi.anuario.ui.components.SectionCard
 import com.protocolcoffi.anuario.ui.components.SegmentOption
 import com.protocolcoffi.anuario.ui.components.SegmentedControl
-import com.protocolcoffi.anuario.ui.components.SpecCheckPill
 import com.protocolcoffi.anuario.ui.components.VideoProgressTrack
 import com.protocolcoffi.anuario.ui.components.VideoTimerBadge
+import com.protocolcoffi.anuario.ui.components.ViewerBusy
+import com.protocolcoffi.anuario.ui.components.rememberDeviceRotation
 import com.protocolcoffi.anuario.ui.components.toFeedback
 import com.protocolcoffi.anuario.ui.state.AppState
 import com.protocolcoffi.anuario.ui.state.OpOutcome
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
-import com.protocolcoffi.anuario.ui.theme.AnuarioElevation
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
 import com.protocolcoffi.anuario.ui.theme.AnuarioStroke
-import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -123,10 +113,9 @@ import kotlinx.coroutines.withContext
 private enum class VideoSource { RECORD, GALLERY }
 
 /**
- * Estudio de vídeo mágico (máx. 60 s): visor 16:9 cinema con HUD tabular, barra de aviso
- * en los últimos 10 s, cambio de lente, vista previa y progreso de subida por trozos.
+ * Estudio de vídeo (máx. 60 s) sin desplazamiento: cámara grande con el botón de grabar pegado abajo
+ * a la derecha, temporizador y progreso superpuestos, vista previa con play y subida con progreso.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VideoScreen(
     state: AppState,
@@ -290,8 +279,9 @@ fun VideoScreen(
         }
     }
 
-    DisposableEffect(cameraGranted, source, lensFacing, lifecycleOwner, active) {
-        if (!active || !cameraGranted || source != VideoSource.RECORD) {
+    val hasClip = clip != null
+    DisposableEffect(cameraGranted, source, lensFacing, lifecycleOwner, active, hasClip, uploading) {
+        if (!active || !cameraGranted || source != VideoSource.RECORD || hasClip || uploading) {
             onDispose { }
         } else {
             val future = ProcessCameraProvider.getInstance(context)
@@ -413,15 +403,38 @@ fun VideoScreen(
     val shownSeconds = clip?.durationS ?: seconds
     val totalSeconds = (VideoValidator.MAX_DURATION_MS / 1000).toInt()
 
+    // La foto y el vídeo quedan derechos con el móvil tumbado; no se cambia a mitad de una grabación.
+    val rotation by rememberDeviceRotation()
+    LaunchedEffect(rotation, videoCapture, recordingActive) {
+        if (!recordingActive) videoCapture?.targetRotation = rotation
+    }
+
+    val needsPermission = source == VideoSource.RECORD && !cameraGranted
+    val previewing = clip != null && !recordingActive
+    val compactPermission = needsPermission && LocalDensity.current.fontScale >= 1.5f
+    val liveCamera = !previewing && source == VideoSource.RECORD && cameraGranted && active && !uploading
+    val opening = liveCamera && videoCapture == null && !preparing
+    val pickVideo = {
+        galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+    }
+    val discardClip = {
+        playing = false
+        clip?.file?.delete()
+        clip = null
+        seconds = 0
+        feedback = null
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(AnuarioColors.Pergamino)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (lockedSlug != null) {
+        if (compactPermission) {
+            // Con letra muy grande solo cabe el aviso; su botón secundario lleva a la galería.
+        } else if (lockedSlug != null) {
             state.personaje(lockedSlug)?.let { CaptureSubject(it) }
         } else {
             CharacterPicker(
@@ -437,7 +450,7 @@ fun VideoScreen(
             )
         }
 
-        SegmentedControl(
+        if (!previewing && !uploading && !compactPermission) SegmentedControl(
             options = listOf(
                 SegmentOption(VideoSource.RECORD, stringResource(R.string.video_tab_record), Icons.Filled.FiberManualRecord),
                 SegmentOption(VideoSource.GALLERY, stringResource(R.string.video_tab_gallery), Icons.Filled.PhotoLibrary)
@@ -446,18 +459,14 @@ fun VideoScreen(
             enabled = !recordingActive && !preparing && !uploading,
             onSelect = {
                 if (it != source) {
-                    playing = false
-                    clip?.file?.delete()
-                    clip = null
-                    seconds = 0
-                    feedback = null
+                    discardClip()
                     source = it
                 }
             }
         )
 
-        if (source == VideoSource.RECORD && !cameraGranted) {
-            PermissionPanel(
+        if (needsPermission) {
+            CappedFontScale(compactPermission) { PermissionPanel(
                 title = stringResource(
                     if (permissionAsked) R.string.permission_denied_title
                     else R.string.permission_camera_title
@@ -487,311 +496,298 @@ fun VideoScreen(
                 },
                 secondaryLabel = stringResource(R.string.use_gallery),
                 onSecondary = { source = VideoSource.GALLERY }
-            )
-        }
-
-        val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-        Surface(
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-                .widthIn(max = if (landscape) 420.dp else 680.dp)
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(AnuarioRadius.lg),
-            color = AnuarioColors.Tinta,
-            border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.BordeFuerte),
-            shadowElevation = AnuarioElevation.raised
-        ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .zIndex(2f)
-                        .background(AnuarioColors.Tinta)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
+            ) }
+        } else {
+            val shape = RoundedCornerShape(AnuarioRadius.lg)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(AnuarioColors.Tinta)
+                    .border(BorderStroke(AnuarioStroke.hairline, AnuarioColors.BordeFuerte), shape)
+            ) {
+                when {
+                    previewing -> {
+                        val path = clip?.file?.absolutePath
+                        key(path) {
+                            var previewPlayer by remember { mutableStateOf<VideoView?>(null) }
+                            DisposableEffect(path, lifecycleOwner) {
+                                val observer = LifecycleEventObserver { _, event ->
+                                    if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                                        previewPlayer?.pause()
+                                        playing = false
+                                    }
+                                }
+                                lifecycleOwner.lifecycle.addObserver(observer)
+                                onDispose {
+                                    lifecycleOwner.lifecycle.removeObserver(observer)
+                                    previewPlayer?.stopPlayback()
+                                }
+                            }
+                            AndroidView(
+                                factory = { ctx ->
+                                    VideoView(ctx).apply {
+                                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                                        // Se salta al primer fotograma para que la vista previa no sea negra.
+                                        setOnPreparedListener { it.seekTo(1) }
+                                        setOnCompletionListener { view ->
+                                            playing = false
+                                            view.seekTo(0)
+                                        }
+                                        setOnErrorListener { _, _, _ ->
+                                            playing = false
+                                            feedback = Feedback(false, context.getString(R.string.video_read_error))
+                                            true
+                                        }
+                                        setVideoPath(path)
+                                    }.also { previewPlayer = it }
+                                },
+                                update = { view ->
+                                    if (playing && !view.isPlaying) view.start()
+                                    else if (!playing && view.isPlaying) view.pause()
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         VideoTimerBadge(
                             shownSeconds = shownSeconds,
                             totalSeconds = totalSeconds,
-                            recordingActive = recordingActive,
-                            reducedMotion = reducedMotion
+                            recordingActive = false,
+                            reducedMotion = reducedMotion,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(10.dp)
                         )
-                    }
-                    if (clip != null && !recordingActive && !uploading) {
-                        OverlayCircleButton(
-                            icon = Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.retake_btn),
-                            onClick = {
-                                playing = false
-                                clip?.file?.delete()
-                                clip = null
-                                seconds = 0
-                                feedback = null
-                            }
-                        )
-                    } else if (clip == null && source == VideoSource.RECORD && cameraGranted &&
-                        !recordingActive && !preparing && canSwitchCamera && videoCapture != null
-                    ) {
-                        OverlayCircleButton(
-                            icon = Icons.Filled.Cameraswitch,
-                            contentDescription = stringResource(R.string.flip_camera_cd),
-                            onClick = {
-                                lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
-                                    CameraSelector.LENS_FACING_FRONT
-                                } else {
-                                    CameraSelector.LENS_FACING_BACK
-                                }
-                            }
-                        )
-                    }
-                }
-                Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clipToBounds()) {
-                    when {
-                        clip != null && !recordingActive -> {
-                            val path = clip?.file?.absolutePath
-                            key(path) {
-                                var previewPlayer by remember { mutableStateOf<VideoView?>(null) }
-                                DisposableEffect(path, lifecycleOwner) {
-                                    val observer = LifecycleEventObserver { _, event ->
-                                        if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
-                                            previewPlayer?.pause()
-                                            playing = false
-                                        }
-                                    }
-                                    lifecycleOwner.lifecycle.addObserver(observer)
-                                    onDispose {
-                                        lifecycleOwner.lifecycle.removeObserver(observer)
-                                        previewPlayer?.stopPlayback()
-                                    }
-                                }
-                                AndroidView(
-                                    factory = { ctx ->
-                                        VideoView(ctx).apply {
-                                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                                            setOnCompletionListener { view ->
-                                                playing = false
-                                                view.seekTo(0)
-                                            }
-                                            setOnErrorListener { _, _, _ ->
-                                                playing = false
-                                                feedback = Feedback(false, context.getString(R.string.video_read_error))
-                                                true
-                                            }
-                                            setVideoPath(path)
-                                        }.also { previewPlayer = it }
-                                    },
-                                    update = { view ->
-                                        if (playing && !view.isPlaying) view.start()
-                                        else if (!playing && view.isPlaying) view.pause()
-                                    },
-                                    modifier = Modifier.fillMaxSize()
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(64.dp),
+                            shape = CircleShape,
+                            color = AnuarioColors.Scrim,
+                            border = BorderStroke(AnuarioStroke.accent, AnuarioColors.Dorado)
+                        ) {
+                            IconButton(
+                                onClick = { playing = !playing },
+                                modifier = Modifier.anuarioFocusBorder(CircleShape)
+                            ) {
+                                Icon(
+                                    imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = stringResource(
+                                        if (playing) R.string.pause_video else R.string.play_video
+                                    ),
+                                    tint = AnuarioColors.Pergamino,
+                                    modifier = Modifier.size(34.dp)
                                 )
                             }
-                            Surface(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .size(56.dp),
-                                shape = CircleShape,
-                                color = AnuarioColors.Scrim,
-                                border = BorderStroke(AnuarioStroke.accent, AnuarioColors.Dorado)
-                            ) {
-                                IconButton(
-                                    onClick = { playing = !playing },
-                                    modifier = Modifier.anuarioFocusBorder(CircleShape)
-                                ) {
-                                    Icon(
-                                        imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                        contentDescription = stringResource(
-                                            if (playing) R.string.pause_video else R.string.play_video
-                                        ),
-                                        tint = AnuarioColors.Pergamino,
-                                        modifier = Modifier.size(30.dp)
-                                    )
-                                }
-                            }
                         }
-                        cameraGranted && source == VideoSource.RECORD && active -> AndroidView(
+                    }
+
+                    liveCamera -> {
+                        AndroidView(
                             factory = { previewView },
                             modifier = Modifier.fillMaxSize().clipToBounds()
                         )
-                        else -> Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            VideoTimerBadge(
+                                shownSeconds = shownSeconds,
+                                totalSeconds = totalSeconds,
+                                recordingActive = recordingActive,
+                                reducedMotion = reducedMotion
+                            )
+                            if (!micGranted) {
+                                Surface(
+                                    shape = RoundedCornerShape(AnuarioRadius.sm),
+                                    color = AnuarioColors.AvisoFondo,
+                                    border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Dorado.copy(alpha = 0.55f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.MicOff,
+                                            contentDescription = null,
+                                            tint = AnuarioColors.DoradoOscuro,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.permission_mic_body),
+                                            fontSize = 11.sp,
+                                            lineHeight = 14.sp,
+                                            color = AnuarioColors.TintaSecundaria
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        VideoProgressTrack(
+                            shownSeconds = shownSeconds,
+                            totalSeconds = totalSeconds,
+                            recordingActive = recordingActive,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        )
+                        if (!preparing && videoCapture != null) {
+                            if (recordingActive) {
+                                CaptureButton(
+                                    icon = Icons.Filled.Stop,
+                                    tint = AnuarioColors.Error,
+                                    contentDescription = stringResource(R.string.stop_recording),
+                                    onClick = { stopRecording() },
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(end = 16.dp, bottom = 30.dp)
+                                )
+                            } else {
+                                CaptureButton(
+                                    icon = Icons.Filled.FiberManualRecord,
+                                    tint = AnuarioColors.Error,
+                                    contentDescription = stringResource(R.string.start_recording),
+                                    onClick = { startRecording() },
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(end = 16.dp, bottom = 30.dp)
+                                )
+                            }
+                            if (!recordingActive && canSwitchCamera) {
+                                OverlayCircleButton(
+                                    icon = Icons.Filled.Cameraswitch,
+                                    contentDescription = stringResource(R.string.flip_camera_cd),
+                                    onClick = {
+                                        lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+                                            CameraSelector.LENS_FACING_FRONT
+                                        } else {
+                                            CameraSelector.LENS_FACING_BACK
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(start = 16.dp, bottom = 30.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    else -> Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = if (source == VideoSource.GALLERY) Icons.Filled.PhotoLibrary
+                            else Icons.Filled.Videocam,
+                            contentDescription = null,
+                            tint = AnuarioColors.Dorado,
+                            modifier = Modifier.size(36.dp)
+                        )
+                        if (!uploading) {
                             Text(
                                 text = stringResource(R.string.video_empty),
-                                fontSize = 13.sp,
-                                color = AnuarioColors.Pergamino.copy(alpha = 0.85f),
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                color = AnuarioColors.Pergamino.copy(alpha = 0.9f),
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(24.dp)
+                                modifier = Modifier.padding(top = 10.dp)
                             )
                         }
                     }
                 }
-                VideoProgressTrack(
-                    shownSeconds = shownSeconds,
-                    totalSeconds = totalSeconds,
-                    recordingActive = recordingActive,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                )
-            }
-        }
-
-        // Tarjeta de reglas y metadatos del clip
-        SectionCard {
-            val ready = clip != null
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                SpecCheckPill(stringResource(R.string.spec_format_video), verified = ready)
-                SpecCheckPill(stringResource(R.string.spec_max_60s), verified = ready)
-                SpecCheckPill(stringResource(R.string.spec_max_200mb), verified = ready)
-            }
-            val currentClip = clip
-            if (currentClip != null) {
-                Text(
-                    text = stringResource(
-                        R.string.video_meta,
-                        currentClip.durationS,
-                        currentClip.megabytes
-                    ),
-                    style = AnuarioTextStyles.TabularMeta,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AnuarioColors.Verde
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.video_rules),
-                    fontSize = 12.sp,
-                    color = AnuarioColors.TintaSecundaria
-                )
+                when {
+                    preparing -> ViewerBusy(stringResource(R.string.preparing_video))
+                    opening -> ViewerBusy(stringResource(R.string.opening_camera))
+                }
             }
 
-            if (source == VideoSource.RECORD && cameraGranted && !micGranted) {
-                Surface(
-                    shape = RoundedCornerShape(AnuarioRadius.sm),
-                    color = AnuarioColors.AvisoFondo,
-                    border = BorderStroke(AnuarioStroke.hairline, AnuarioColors.Dorado.copy(alpha = 0.55f))
+            when {
+                uploading -> Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
+                    LoadingIndicator(
+                        text = when {
+                            progress >= 1f -> stringResource(R.string.finishing_upload)
+                            progress > 0f -> stringResource(R.string.upload_progress, (progress * 100).toInt())
+                            else -> stringResource(R.string.video_uploading)
+                        }
+                    )
+                    LinearProgressIndicator(
+                        progress = { progress.coerceIn(0f, 1f) },
+                        color = AnuarioColors.Verde,
+                        trackColor = AnuarioColors.TarjetaAlt,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.MicOff,
-                            contentDescription = null,
-                            tint = AnuarioColors.DoradoOscuro,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.permission_mic_body),
-                            fontSize = 12.sp,
-                            color = AnuarioColors.TintaSecundaria
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(50))
+                    )
+                    if (state.activeVideoUploadCancelable) {
+                        DangerButton(
+                            text = stringResource(R.string.cancel_upload),
+                            onClick = vm::cancelVideoUpload,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
+
+                previewing -> CaptureActionRow { buttonModifier ->
+                    SecondaryButton(
+                        text = stringResource(
+                            if (source == VideoSource.RECORD) R.string.retake_btn else R.string.pick_video_btn
+                        ),
+                        icon = if (source == VideoSource.RECORD) Icons.Filled.Refresh else Icons.Filled.PhotoLibrary,
+                        onClick = {
+                            discardClip()
+                            if (source == VideoSource.GALLERY) pickVideo()
+                        },
+                        modifier = buttonModifier
+                    )
+                    PrimaryButton(
+                        text = stringResource(R.string.upload_video_btn),
+                        icon = Icons.Filled.Upload,
+                        enabled = selectedSlug != null,
+                        onClick = {
+                            val current = clip ?: return@PrimaryButton
+                            val slug = selectedSlug ?: return@PrimaryButton
+                            playing = false
+                            feedback = null
+                            vm.uploadVideo(
+                                slug = slug,
+                                file = current.file
+                            ) { outcome ->
+                                if (clip?.file != current.file) current.file.delete()
+                                feedback = if (outcome is OpOutcome.Failure && outcome.code == "UPLOAD_CANCELLED") {
+                                    Feedback(false, context.getString(R.string.video_upload_cancelled))
+                                } else {
+                                    outcome.toFeedback(context, context.getString(R.string.video_success))
+                                }
+                                if (outcome == OpOutcome.Ok) onOpenDetail(slug)
+                            }
+                        },
+                        modifier = buttonModifier
+                    )
+                }
+
+                source == VideoSource.GALLERY -> PrimaryButton(
+                    text = stringResource(R.string.pick_video_btn),
+                    icon = Icons.Filled.PhotoLibrary,
+                    enabled = !preparing,
+                    onClick = pickVideo,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
         feedback?.let { FeedbackCard(it) }
-
-        if (uploading) {
-            SectionCard(borderColor = AnuarioColors.Verde.copy(alpha = 0.45f)) {
-                Text(
-                    text = if (progress > 0f) {
-                        stringResource(R.string.upload_progress, (progress * 100).toInt())
-                    } else {
-                        stringResource(R.string.video_uploading)
-                    },
-                    style = AnuarioTextStyles.TabularMeta,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AnuarioColors.Verde,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                )
-                LinearProgressIndicator(
-                    progress = { progress.coerceIn(0f, 1f) },
-                    color = AnuarioColors.Verde,
-                    trackColor = AnuarioColors.TarjetaAlt,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(50))
-                )
-                if (state.activeVideoUploadCancelable) {
-                    DangerButton(
-                        text = stringResource(R.string.cancel_upload),
-                        onClick = vm::cancelVideoUpload,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
-
-        ActionButtonRow { buttonModifier ->
-            if (recordingActive) {
-                DangerButton(
-                    text = stringResource(R.string.stop_recording),
-                    icon = Icons.Filled.Stop,
-                    onClick = { stopRecording() },
-                    modifier = buttonModifier
-                )
-            } else {
-                SecondaryButton(
-                    text = stringResource(
-                        if (source == VideoSource.RECORD) R.string.start_recording else R.string.pick_video_btn
-                    ),
-                    icon = if (source == VideoSource.RECORD) Icons.Filled.FiberManualRecord else Icons.Filled.PhotoLibrary,
-                    iconTint = if (source == VideoSource.RECORD) AnuarioColors.Error else AnuarioColors.Verde,
-                    enabled = !uploading && !preparing &&
-                        (source == VideoSource.GALLERY || !cameraGranted || videoCapture != null),
-                    onClick = {
-                        if (source == VideoSource.GALLERY) {
-                            galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
-                        } else if (!cameraGranted) {
-                            permissionsLauncher.launch(
-                                arrayOf(
-                                    Manifest.permission.CAMERA,
-                                    Manifest.permission.RECORD_AUDIO
-                                )
-                            )
-                        } else {
-                            startRecording()
-                        }
-                    },
-                    modifier = buttonModifier
-                )
-            }
-
-            PrimaryButton(
-                text = stringResource(R.string.upload_video_btn),
-                icon = Icons.Filled.Upload,
-                enabled = clip != null && !uploading && !recordingActive && !preparing && selectedSlug != null,
-                onClick = {
-                    val current = clip ?: return@PrimaryButton
-                    val slug = selectedSlug ?: return@PrimaryButton
-                    feedback = null
-                    vm.uploadVideo(
-                        slug = slug,
-                        file = current.file
-                    ) { outcome ->
-                        if (clip?.file != current.file) current.file.delete()
-                        feedback = if (outcome is OpOutcome.Failure && outcome.code == "UPLOAD_CANCELLED") {
-                            Feedback(false, context.getString(R.string.video_upload_cancelled))
-                        } else {
-                            outcome.toFeedback(context, context.getString(R.string.video_success))
-                        }
-                        if (outcome == OpOutcome.Ok) onOpenDetail(slug)
-                    }
-                },
-                modifier = buttonModifier
-            )
-        }
     }
 }

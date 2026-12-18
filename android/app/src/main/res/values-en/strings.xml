@@ -99,11 +99,6 @@
     <string name="camera_front_tag">Front camera · 1:1</string>
     <string name="camera_back_tag">Rear camera · 1:1</string>
     <string name="upload_portrait_btn">Upload portrait</string>
-    <string name="portrait_rules">JPEG or PNG · max 8 MB · minimum 512 px · 1:1 square crop</string>
-    <string name="spec_format_image">JPEG / PNG</string>
-    <string name="spec_min_px">≥ 512 px</string>
-    <string name="spec_max_8mb">≤ 8 MB</string>
-    <string name="spec_ratio_1_1">1:1</string>
     <string name="crop_label">1:1 Framing</string>
     <string name="crop_gesture_hint">Pinch to zoom and drag to frame your portrait</string>
     <string name="crop_zoom_in_cd">Zoom in</string>
@@ -127,10 +122,6 @@
     <string name="camera_error_generic">Could not start the camera. Check permissions or pick a photo from your gallery.</string>
 
     <!-- Video -->
-    <string name="video_rules">MP4 video · max 60 s · up to 200 MB</string>
-    <string name="spec_format_video">MP4</string>
-    <string name="spec_max_60s">≤ 60 s</string>
-    <string name="spec_max_200mb">≤ 200 MB</string>
     <string name="video_tab_record">Record</string>
     <string name="video_tab_gallery">Gallery</string>
     <string name="pick_video_btn">Pick video</string>
