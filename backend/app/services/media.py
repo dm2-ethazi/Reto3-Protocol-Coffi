@@ -35,6 +35,7 @@ from app.core.errors import (
     VideoTooLongError,
     VideoUnreadableError,
 )
+from app.core.rutas import confinada
 from app.models.media import (
     EstadoSubida,
     Medio,
@@ -44,7 +45,7 @@ from app.models.media import (
     SesionSubida,
     TrozoSubido,
 )
-from app.models.personaje import Ubicacion
+from app.models.personaje import SLUG_PATTERN, Ubicacion
 from app.repositories.postgres import RepositorioPostgres
 
 logger = logging.getLogger("anuario.media")
@@ -57,6 +58,27 @@ _CODEC_VIDEO: Final[str] = "h264/aac"
 
 class _HerramientaError(Exception):
     """ffmpeg o ffprobe no han podido leer el fichero."""
+
+
+_MAX_PIXELES: Final = 25_000_000
+# Solo entradas autocontenidas. Quedan fuera HLS, DASH, concat e image2 (patrones).
+_ENTRADA: Final = (
+    "-protocol_whitelist",
+    "file",
+    "-format_whitelist",
+    "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,jpeg_pipe,png_pipe,webp_pipe",
+    "-max_pixels",
+    str(_MAX_PIXELES),
+    "-max_alloc",
+    "134217728",
+)
+
+
+def _dimensiones(info: dict[str, Any]) -> None:
+    """Acota la superficie antes de decodificar o reescalar."""
+    ancho, alto = info["ancho"], info["alto"]
+    if min(ancho, alto) <= 0 or max(ancho, alto) > 16384 or ancho * alto > _MAX_PIXELES:
+        raise MediaTooLargeError("Dimensiones de imagen o vídeo no admitidas")
 
 
 def _ejecutar(orden: list[str]) -> subprocess.CompletedProcess[bytes]:
@@ -78,9 +100,10 @@ def _sondear(ffprobe: str, ruta: Path) -> dict[str, Any]:
             "error",
             "-print_format",
             "json",
-            "-show_format",
-            "-show_streams",
-            str(ruta),
+            "-show_entries",
+            "stream=codec_type,codec_name,width,height,duration:format=duration,bit_rate",
+            *_ENTRADA,
+            str(ruta.absolute()),
         ]
     )
     if resultado.returncode != 0:
@@ -188,6 +211,7 @@ class ServicioMedios:
                 ) from exc
             if not info["video"] or info["codec"] not in FORMATOS_RETRATO:
                 raise MediaTypeUnsupportedError("El retrato debe ser JPEG, PNG o WebP")
+            _dimensiones(info)
             self._reescalar(entrada, salida, info)
             try:
                 final = self._sondear(salida)
@@ -235,7 +259,7 @@ class ServicioMedios:
         """Vídeo de hasta 60 s y 200 MB: H.264/AAC 1080p, póster, sha256 y Range."""
 
         self._repo.detalle(slug)
-        if not ruta_origen.is_file():
+        if ruta_origen.is_symlink() or not ruta_origen.is_file():
             raise VideoUnreadableError("No hay ningún fichero que subir")
         if ruta_origen.stat().st_size > self._settings.media_max_video_origen_bytes:
             raise MediaTooLargeError("El vídeo original supera los 200 MB")
@@ -245,6 +269,7 @@ class ServicioMedios:
             raise VideoUnreadableError("El fichero no es un vídeo legible") from exc
         if not info["video"] or info["duracion"] <= 0:
             raise VideoUnreadableError("El fichero no tiene pista de vídeo")
+        _dimensiones(info)
         if info["duracion"] > self._settings.video_max_s + 0.5:
             raise VideoTooLongError(
                 f"El vídeo dura {int(round(info['duracion']))} s; "
@@ -315,13 +340,23 @@ class ServicioMedios:
         fila = self._repo.medio(slug, tipo)
         if fila is None or not fila.get("ruta"):
             raise MediaNotFoundError(f"El personaje «{slug}» no tiene {tipo}")
-        raiz = self._settings.media_dir.resolve()
-        ruta = (self._settings.data_dir / str(fila["ruta"])).resolve()
-        if ruta != raiz and raiz not in ruta.parents:
-            raise MediaNotFoundError(f"El personaje «{slug}» no tiene {tipo}")
+        ruta = self._ruta_publicada(str(fila["ruta"]), slug)
         if not ruta.is_file():
             raise MediaNotFoundError(f"El fichero de {tipo} no está publicado")
-        return ruta, str(fila.get("mime") or "application/octet-stream"), fila.get("sha256")
+        mime = str(fila.get("mime") or "application/octet-stream")
+        huella = fila.get("sha256")
+        if not re.fullmatch(r"[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+", mime) or (
+            huella and not re.fullmatch(r"[a-zA-Z0-9_-]+", huella)
+        ):
+            raise MediaNotFoundError("Metadatos de medio no válidos")
+        return ruta, mime, huella
+
+    def _ruta_publicada(self, valor: str, slug: str) -> Path:
+        """Solo admite referencias relativas de la carpeta de la ficha, sin enlaces."""
+        ruta = confinada(self._settings.media_dir, valor, con_prefijo=True)
+        if ruta is None or ruta.parent.name != slug or len(valor.split("/")) != 3:
+            raise MediaNotFoundError("Referencia de medio no válida")
+        return ruta
 
     def medios(self, slug: str) -> list[Medio]:
         """Metadatos de los medios de un personaje vivo."""
@@ -341,14 +376,15 @@ class ServicioMedios:
         fila = self._repo.borrar_medio(slug, tipo)
         if fila is None:
             raise MediaNotFoundError(f"El personaje «{slug}» no tiene {tipo}")
-        raiz = self._settings.media_dir.resolve()
         for clave in ("ruta", "poster"):
             valor = fila.get(clave)
             if not valor:
                 continue
-            ruta = (self._settings.data_dir / str(valor)).resolve()
-            if raiz in ruta.parents:
-                ruta.unlink(missing_ok=True)
+            try:
+                ruta = self._ruta_publicada(str(valor), slug)
+            except MediaNotFoundError:
+                continue
+            ruta.unlink(missing_ok=True)
         self._repo.limpiar_referencias(slug, tipo)
 
     # -- subidas por trozos --------------------------------------------------
@@ -358,7 +394,7 @@ class ServicioMedios:
 
         self._repo.detalle(datos.slug)
         subida_id = secrets.token_hex(8)
-        carpeta = self._settings.uploads_dir / subida_id
+        carpeta = self._ruta_subida(subida_id)
         carpeta.mkdir(parents=True, exist_ok=False)
         meta = {
             "slug": datos.slug,
@@ -444,14 +480,27 @@ class ServicioMedios:
     # -- auxiliares ----------------------------------------------------------
 
     def _carpeta_personaje(self, slug: str) -> Path:
-        carpeta = self._settings.media_dir / slug
+        if not re.fullmatch(SLUG_PATTERN, slug):
+            raise ValidationFailedError("Slug no válido")
+        carpeta = self._settings.data_dir.resolve() / "media" / slug
+        if carpeta.resolve() != carpeta:
+            raise ValidationFailedError("Carpeta de medios no válida")
         carpeta.mkdir(parents=True, exist_ok=True)
         return carpeta
 
-    def _carpeta_sesion(self, subida_id: str) -> Path:
+    def _ruta_subida(self, subida_id: str) -> Path:
         if not PATRON_SUBIDA.fullmatch(subida_id):
             raise ValidationFailedError("Identificador de subida no válido")
-        carpeta = self._settings.uploads_dir / subida_id
+        carpeta = self._settings.data_dir.resolve() / "uploads" / subida_id
+        if any(
+            ruta.resolve() != ruta
+            for ruta in (carpeta, carpeta / "datos.bin", carpeta / "meta.json")
+        ):
+            raise ValidationFailedError("Ruta de subida no válida")
+        return carpeta
+
+    def _carpeta_sesion(self, subida_id: str) -> Path:
+        carpeta = self._ruta_subida(subida_id)
         if not carpeta.is_dir():
             raise MediaNotFoundError("La subida no existe o ya se cerró")
         return carpeta
@@ -479,14 +528,15 @@ class ServicioMedios:
             [
                 self._settings.ffmpeg_bin,
                 "-y",
+                *_ENTRADA,
                 "-i",
-                str(entrada),
+                str(entrada.absolute()),
                 *escala,
                 "-frames:v",
                 "1",
                 "-q:v",
                 "3",
-                str(salida),
+                str(salida.absolute()),
             ]
         )
         if resultado.returncode != 0 or not salida.is_file():
@@ -499,8 +549,9 @@ class ServicioMedios:
             [
                 self._settings.ffmpeg_bin,
                 "-y",
+                *_ENTRADA,
                 "-i",
-                str(entrada),
+                str(entrada.absolute()),
                 "-t",
                 str(self._settings.video_max_s),
                 "-vf",
@@ -523,7 +574,7 @@ class ServicioMedios:
                 "128k",
                 "-movflags",
                 "+faststart",
-                str(salida),
+                str(salida.absolute()),
             ]
         )
         if resultado.returncode != 0 or not salida.is_file() or salida.stat().st_size == 0:
@@ -539,13 +590,14 @@ class ServicioMedios:
                 "-y",
                 "-ss",
                 f"{segundo:.2f}",
+                *_ENTRADA,
                 "-i",
-                str(video),
+                str(video.absolute()),
                 "-frames:v",
                 "1",
                 "-q:v",
                 "3",
-                str(salida),
+                str(salida.absolute()),
             ]
         )
         if resultado.returncode != 0 or not salida.is_file():

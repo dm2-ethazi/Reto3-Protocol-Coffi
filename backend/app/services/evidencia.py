@@ -9,6 +9,7 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 from app.core.errors import SourceNotImportedError
+from app.core.rutas import confinada
 from app.models.fuentes import RecursoFuente
 from app.services.potterdb import INDICE
 
@@ -33,11 +34,10 @@ class FuenteJson:
     def recursos(self) -> Iterator[RecursoFuente]:
         """Recorre las páginas en orden; una página ilegible se avisa y se salta."""
 
-        raiz = self._directorio.resolve()
         for numero, meta in sorted(self._indice().items()):
             try:
-                ruta = (raiz / meta["fichero"]).resolve()
-                if raiz not in ruta.parents:
+                ruta = confinada(self._directorio, meta["fichero"])
+                if ruta is None:
                     raise ValueError("fuera de la carpeta de evidencia")
                 datos = json.loads(ruta.read_bytes())["data"]
             except (OSError, ValueError, KeyError, TypeError):
