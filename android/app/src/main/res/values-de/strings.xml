@@ -279,4 +279,7 @@
     <string name="video_fullscreen">Im Vollbild ansehen</string>
     <string name="video_exit_fullscreen">Vollbild beenden</string>
     <string name="video_position_cd">Videoposition</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">Jahrbuch wird aktualisiert…</string>
+    <string name="loading_more_characters">Weitere Figuren werden geladen…</string>
 </resources>

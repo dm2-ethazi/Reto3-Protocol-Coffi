@@ -73,7 +73,8 @@ fun ParchmentMapCard(
     onToggleFollowGps: () -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = 196.dp,
-    reducedMotion: Boolean = false
+    reducedMotion: Boolean = false,
+    waitingForFix: Boolean = false
 ) {
     val pulse = if (followGps && !reducedMotion) {
         val transition = rememberInfiniteTransition(label = "gpsPulse")
@@ -95,6 +96,7 @@ fun ParchmentMapCard(
     val startStop = stringResource(if (followGps) R.string.gps_stop_cd else R.string.gps_start_cd)
     val status = stringResource(
         when {
+            waitingForFix -> R.string.gps_waiting
             followGps -> R.string.gps_live_short
             locationGranted -> R.string.gps_inactive_cd
             else -> R.string.gps_manual_cd
