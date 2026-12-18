@@ -203,7 +203,7 @@ class PersonajePatch(BaseModel):
     escriben sin marca. `ubicacion` admite el nombre heredado `muggle` de los clientes.
     """
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     nombre: Nombre | None = Field(default=None, max_length=MAX_NOMBRE)
     nombre_original: Texto | None = None
@@ -258,7 +258,7 @@ class PersonajeNuevo(BaseModel):
     ficha documental en BaseX.
     """
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     slug: str = Field(min_length=1, max_length=MAX_SLUG, pattern=_SLUG_PATTERN)
     nombre: Nombre = Field(min_length=1, max_length=MAX_NOMBRE)

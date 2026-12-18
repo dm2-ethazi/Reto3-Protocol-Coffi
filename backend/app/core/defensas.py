@@ -1,17 +1,8 @@
 """Defensas contra el abuso: límite de peticiones y tamaño máximo de cuerpo (§6.1).
 
-Nada de esto cambia lo que la API devuelve cuando la petición es legítima. Solo corta tres
-escenarios que hoy tumbarían el servicio:
-
-- muchas peticiones seguidas desde el mismo cliente o la misma IP (fuerza bruta de tokens,
-  bucles de un cliente con un error, un raspador);
-- un cuerpo enorme en una ruta JSON, que se cargaría entero en memoria;
-- el intento de canjear contraseñas a gran velocidad en `/auth/token`.
-
-El límite se cuenta por cliente autenticado (hash del token) o, si no hay token, por IP.
-Así un cliente no gasta la cuota de otro y un atacante sin token no puede inundar el
-servicio con 401 baratos. Un cliente autenticado tiene más cuota que una IP anónima
-porque el móvil carga un retrato por personaje: 25 por página y varias páginas por minuto.
+La cuota de acceso se cuenta por dirección de conexión. Las demás peticiones con
+Bearer se cuentan tanto por dirección como por huella del token, antes de validarlo.
+El tamaño se verifica por ruta y se limita el anidamiento de los cuerpos JSON.
 """
 
 import hashlib
@@ -28,15 +19,32 @@ from app.core.context import get_request_id
 RUTAS_MEDIA = ("/media", "/portrait", "/video", "/uploads")
 
 
-class _CuerpoExcedido(Exception):
-    """El cliente envió más bytes de los permitidos en esta ruta."""
+def json_profundo(datos: bytes | bytearray) -> bool:
+    """Limita el anidamiento antes del decodificador e ignora los delimitadores en cadenas."""
+    nivel = 0
+    cadena = escape = False
+    for byte in datos:
+        if escape:
+            escape = False
+        elif cadena and byte == ord("\\"):
+            escape = True
+        elif byte == ord('"'):
+            cadena = not cadena
+        elif not cadena:
+            if byte in b"[{":
+                nivel += 1
+                if nivel > 64:
+                    return True
+            elif byte in b"]}":
+                nivel -= 1
+    return False
 
 
 class RateLimitMiddleware:
     """Ventana fija por cliente: si se pasa, responde 429 con `Retry-After`.
 
     La memoria está acotada: las ventanas caducadas se purgan y, si el número de clientes
-    distintos crece por encima del tope, se vacía el mapa. Un atacante con IPs rotativas no
+    distintos crece por encima del tope, se rechazan nuevas claves. Un atacante con IPs rotativas no
     puede hacer crecer el proceso sin límite.
     """
 
@@ -72,6 +80,10 @@ class RateLimitMiddleware:
         else:
             limite = self._limite if autenticado else self._limite_anonimo
         permitido, espera = self._consumir(clave, limite)
+        if permitido and autenticado:
+            # La cabecera aún no se ha verificado. Rotarla no renueva el presupuesto de la IP.
+            ip, _ = self._clave(scope, True)
+            permitido, espera = self._consumir("bearer:" + ip, self._limite)
         if not permitido:
             respuesta = JSONResponse(
                 {
@@ -103,7 +115,7 @@ class RateLimitMiddleware:
                     if token:
                         return "token:" + hashlib.sha256(token).hexdigest()[:32], True
         cliente = scope.get("client")
-        return "ip:" + (cliente[0] if cliente else "desconocida"), False
+        return ("auth:" if es_auth else "ip:") + (cliente[0] if cliente else "desconocida"), False
 
     def _consumir(self, clave: str, limite: int) -> tuple[bool, int]:
         """Suma una petición al cubo y dice si pasa; la espera va en segundos."""
@@ -116,7 +128,7 @@ class RateLimitMiddleware:
         if len(self._ventanas) >= self._max_claves and clave not in self._ventanas:
             self._purgar(ahora)
             if len(self._ventanas) >= self._max_claves:
-                self._ventanas.clear()
+                return False, max(1, round(self._ventana))
         self._ventanas[clave] = (inicio, cuenta)
         if cuenta > limite:
             return False, max(1, round(self._ventana - (ahora - inicio)))
@@ -153,7 +165,7 @@ class BodyLimitMiddleware:
         self._limite_media = limite_media
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
@@ -163,30 +175,46 @@ class BodyLimitMiddleware:
             await self._rechazar(scope, receive, send)
             return
 
-        recibido = 0
-        empezada = False
+        if scope["method"] in ("GET", "HEAD", "OPTIONS"):
+            await self.app(scope, receive, send)
+            return
 
-        async def send_controlado(mensaje: Message) -> None:
-            nonlocal empezada
-            if mensaje["type"] == "http.response.start":
-                empezada = True
-            await send(mensaje)
-
-        async def receive_controlado() -> Message:
-            nonlocal recibido
+        # Verifica también cuerpos por trozos antes de que FastAPI intente interpretarlos.
+        cuerpo = bytearray()
+        while True:
             mensaje = await receive()
-            if mensaje["type"] == "http.request":
-                recibido += len(mensaje.get("body", b""))
-                if recibido > limite:
-                    raise _CuerpoExcedido
-            return mensaje
+            if mensaje["type"] == "http.disconnect":
+                return
+            trozo = mensaje.get("body", b"")
+            if len(cuerpo) + len(trozo) > limite:
+                await self._rechazar(scope, receive, send)
+                return
+            cuerpo.extend(trozo)
+            if not mensaje.get("more_body"):
+                break
+        tipo = dict(scope["headers"]).get(b"content-type", b"").lower()
+        if not tipo and limite == self._limite:
+            tipo = b"application/json"
+        if b"json" in tipo and (0 in cuerpo or json_profundo(cuerpo)):
+            await JSONResponse(
+                {
+                    "code": "VALIDATION_ERROR",
+                    "message": "JSON inválido o demasiado profundo",
+                    "request_id": get_request_id(),
+                },
+                status_code=400,
+            )(scope, receive, send)
+            return
+        enviado = False
 
-        try:
-            await self.app(scope, receive_controlado, send_controlado)
-        except _CuerpoExcedido:
-            if empezada:
-                raise
-            await self._rechazar(scope, receive, send)
+        async def reproducir() -> Message:
+            nonlocal enviado
+            if enviado:
+                return await receive()
+            enviado = True
+            return {"type": "http.request", "body": bytes(cuerpo), "more_body": False}
+
+        await self.app(scope, reproducir, send)
 
     def _tope(self, ruta: str) -> int:
         return self._limite_media if any(parte in ruta for parte in RUTAS_MEDIA) else self._limite

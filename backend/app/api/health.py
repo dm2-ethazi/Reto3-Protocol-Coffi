@@ -1,4 +1,4 @@
-"""Ruta pública /health: versión de la API y estado de cada capa, sin pedir token."""
+"""Ruta pública /health: estado global, sin pedir token."""
 
 from fastapi import APIRouter, Request
 
@@ -12,11 +12,13 @@ router = APIRouter(tags=["salud"])
 @router.get(
     "/health",
     response_model=HealthResponse,
-    summary="Estado de la API y de sus capas",
+    response_model_exclude={"capas"},
+    summary="Estado global de la API",
     description="Ruta pública; no requiere token.",
 )
 def health(request: Request) -> HealthResponse:
-    """Devuelve la versión y el estado de cada capa de persistencia."""
+    """Mantiene la clave version por compatibilidad con Unity."""
 
     xml = get_xml_service(request)
-    return build_health(get_app_settings(request), xml.disponible if xml is not None else None)
+    resultado = build_health(get_app_settings(request), xml.disponible if xml is not None else None)
+    return resultado.model_copy(update={"version": ""})

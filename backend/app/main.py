@@ -109,7 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description="API del Anuario Digital de Hogwarts",
         openapi_url="/openapi.json",
         docs_url="/docs",
-        redoc_url=None,
+        redoc_url="/redoc",
         lifespan=lifespan,
     )
     app.state.settings = resolved
@@ -131,16 +131,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # El orden importa: el contexto se añade el último, así que envuelve a los demás y
     # registra también las respuestas 429 y 413.
     app.add_middleware(
+        BodyLimitMiddleware,
+        limite=resolved.api_max_body_bytes,
+        limite_media=resolved.api_max_body_media_bytes,
+    )
+    app.add_middleware(
         RateLimitMiddleware,
         limite=resolved.api_rate_limit_requests,
         limite_anonimo=resolved.api_rate_limit_anonymous,
         limite_auth=resolved.api_rate_limit_auth_requests,
         ventana_s=resolved.api_rate_limit_window_s,
-    )
-    app.add_middleware(
-        BodyLimitMiddleware,
-        limite=resolved.api_max_body_bytes,
-        limite_media=resolved.api_max_body_media_bytes,
     )
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)

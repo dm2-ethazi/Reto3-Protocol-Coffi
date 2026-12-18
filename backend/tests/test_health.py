@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
+from app.services.health import build_health
 from app.services.xml import ServicioXml
 from tests.basex_falso import BaseXFalso, repo_con
 
@@ -40,7 +41,8 @@ def test_health_is_public(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["estado"] == "degraded"
-    assert body["version"] == "test"
+    assert body == {"estado": "degraded", "version": ""}
+    body = build_health(client.app.state.settings).model_dump()
     assert set(body["capas"]) == {"json", "csv", "xml", "binary", "relational"}
     assert body["capas"]["binary"]["estado"] == BINARIA
     assert all(
@@ -56,7 +58,7 @@ def test_health_comprueba_postgres(
     settings.database_url = "postgresql://postgres:clave@db:5432/anuario"
     monkeypatch.setattr(psycopg, "connect", lambda *args, **kwargs: _Conexion())
 
-    body = client.get("/health").json()
+    body = build_health(settings).model_dump()
 
     assert body["estado"] == "degraded"  # las capas XML/binaria aún no existen
     assert body["capas"]["relational"]["estado"] == "ok"
@@ -75,7 +77,7 @@ def test_health_detecta_postgres_caido(
 
     monkeypatch.setattr(psycopg, "connect", caido)
 
-    body = client.get("/health").json()
+    body = build_health(settings).model_dump()
 
     assert body["estado"] == "degraded"
     assert body["capas"]["relational"] == {"estado": "down", "detalle": "PostgreSQL no responde"}
@@ -84,10 +86,17 @@ def test_health_detecta_postgres_caido(
 
 def test_health_comprueba_basex_de_verdad(client: TestClient, app: Any) -> None:
     app.state.xml_service = ServicioXml(repo_con(BaseXFalso()))
-    assert client.get("/health").json()["capas"]["xml"] == {"estado": "ok", "detalle": None}
+    assert build_health(app.state.settings, app.state.xml_service.disponible).model_dump()["capas"][
+        "xml"
+    ] == {"estado": "ok", "detalle": None}
 
     def caido(_peticion: Any) -> Any:
         raise httpx.ConnectError("sin BaseX")
 
     app.state.xml_service = ServicioXml(repo_con(caido))
-    assert client.get("/health").json()["capas"]["xml"]["estado"] == "down"
+    assert (
+        build_health(app.state.settings, app.state.xml_service.disponible).model_dump()["capas"][
+            "xml"
+        ]["estado"]
+        == "down"
+    )
