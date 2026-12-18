@@ -1,5 +1,6 @@
 package com.protocolcoffi.anuario.ui
 
+import com.protocolcoffi.anuario.ui.components.rememberDetailPlayback
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.BackHandler
@@ -56,6 +57,11 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val navigator = rememberSaveable(saver = AppNavigator.StateSaver) { AppNavigator() }
     val destination = navigator.current
+    val retainedCharacter = navigator.retainedDetailSlug?.let(state::personaje)
+    val playback = rememberDetailPlayback(retainedCharacter, state.authEpoch)
+    LaunchedEffect(destination, playback) {
+        if (destination !is AppDestination.Detail) playback?.pause()
+    }
     val reducedMotion = rememberReducedMotion()
     val showBottomNav = navigator.isRoot && WindowInsets.ime.getBottom(LocalDensity.current) == 0
 
@@ -106,8 +112,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                 active = active,
                 reducedMotion = reducedMotion,
                 vm = vm,
-                lockedSlug = lockedSlug,
-                onOpenDetail = openDetail
+                lockedSlug = lockedSlug
             )
 
             TabId.ANUARIO -> Unit
@@ -158,7 +163,8 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                         onOpenSettings = navigator::openSettings,
                         onOpenPortrait = { slug -> navigator.openCapture(TabId.RETRATO, slug) },
                         onOpenVideo = { slug -> navigator.openCapture(TabId.VIDEO, slug) },
-                        onOpenGps = { slug -> navigator.openCapture(TabId.GPS, slug) }
+                        onOpenGps = { slug -> navigator.openCapture(TabId.GPS, slug) },
+                        playback = playback?.takeIf { it.slug == currentDest.slug }
                     )
 
                     is AppDestination.Tab -> when (currentDest.tab) {

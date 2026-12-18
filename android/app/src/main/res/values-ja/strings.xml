@@ -275,4 +275,7 @@
     <string name="video_fullscreen">全画面で見る</string>
     <string name="video_exit_fullscreen">全画面を終了</string>
     <string name="video_position_cd">動画の再生位置</string>
+    <!-- Línea F · Anuario -->
+    <string name="refreshing_yearbook">年鑑を更新しています…</string>
+    <string name="loading_more_characters">さらにキャラクターを読み込んでいます…</string>
 </resources>

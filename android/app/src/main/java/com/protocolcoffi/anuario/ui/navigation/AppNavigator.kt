@@ -41,6 +41,10 @@ class AppNavigator(initial: AppDestination = AppDestination.Tab(TabId.ANUARIO)) 
     /** Estamos en una pestaña raíz (no en ficha ni ajustes). */
     val isRoot: Boolean get() = current is AppDestination.Tab
 
+    val retainedDetailSlug: String?
+        get() = (current as? AppDestination.Detail)?.slug
+            ?: backStack.filterIsInstance<AppDestination.Detail>().lastOrNull()?.slug
+
     internal val depth: Int get() = backStack.size + 1
 
     fun selectTab(tab: TabId) {
