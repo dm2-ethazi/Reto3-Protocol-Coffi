@@ -1,12 +1,9 @@
-"""Autenticación por Bearer con un token propio por cliente (§3.1).
-
-Los tokens salen de `API_TOKENS` y se comparan con `hmac.compare_digest` para que el tiempo
-de respuesta no delate cuántos caracteres coinciden.
-"""
+"""Autenticación por sesión temporal o token de cliente y permisos por ruta."""
 
 import hashlib
 import hmac
 import logging
+import re
 import secrets
 from dataclasses import dataclass
 from enum import StrEnum
@@ -45,13 +42,17 @@ RUTAS_ADMIN = ("/imports", "/snapshots", "/persistence/run")
 def scope_requerido(metodo: str, ruta: str) -> Scope:
     """Permiso mínimo que exige la petición, según su método y su ruta.
 
-    `read` para toda consulta, `admin` para importar, snapshotear, las ejecuciones de
-    persistencia y toda la gestión de usuarios, y `write` para el resto de altas,
+    `read` para consultas ordinarias, `admin` para importar, gestionar copias, ejecutar
+    persistencia y gestionar usuarios, y `write` para el resto de altas,
     cambios y borrados.
     """
 
     camino = ruta.removeprefix("/api/v1") or "/"
-    if camino == "/auth/users" or camino.startswith("/auth/users/"):
+    if (
+        camino.startswith("/snapshots")
+        or camino == "/auth/users"
+        or camino.startswith("/auth/users/")
+    ):
         return Scope.ADMIN
     if metodo in ("GET", "HEAD", "OPTIONS"):
         return Scope.READ
@@ -61,20 +62,18 @@ def scope_requerido(metodo: str, ruta: str) -> Scope:
 
 
 def scopes_de(settings: Settings, cliente: str) -> frozenset[Scope]:
-    """Scopes del cliente; si `API_SCOPES` no lo menciona, conserva todos (compatibilidad)."""
+    """Scopes del cliente; si `API_SCOPES` no lo menciona, solo lee."""
 
     configurados = settings.api_scopes.get(cliente)
     if configurados is None:
-        return TODOS_LOS_SCOPES
+        return frozenset({Scope.READ})
+    if cliente.casefold() == "unity":
+        return frozenset({Scope.READ}) if "read" in configurados else frozenset()
     return frozenset(Scope(scope) for scope in configurados)
 
 
 def hash_password(password: str, *, iterations: int = 600_000) -> str:
-    """Contraseña → `pbkdf2_sha256$iteraciones$sal$hash` para `API_USERS`.
-
-    La sal es aleatoria en cada llamada. El CLI `app.cli.usuarios` imprime la entrada
-    completa para pegar en `.env`; la contraseña no se guarda en claro.
-    """
+    """Deriva un hash PBKDF2 con sal aleatoria."""
 
     salt = secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
@@ -82,7 +81,7 @@ def hash_password(password: str, *, iterations: int = 600_000) -> str:
 
 
 def verificar_password(password: str, almacenado: str) -> bool:
-    """Comprueba una contraseña contra el hash de `API_USERS` en tiempo constante."""
+    """Comprueba una contraseña contra el hash PBKDF2 en tiempo constante."""
 
     try:
         algoritmo, iteraciones, salt, esperado = almacenado.split("$")
@@ -106,15 +105,25 @@ class ClientIdentity:
     name: str
     scopes: frozenset[Scope] = TODOS_LOS_SCOPES
     rol: str = ""
+    sesion_hash: str | None = None
 
     def puede(self, scope: Scope) -> bool:
+        """Indica si el cliente posee el permiso."""
         return scope in self.scopes
 
 
 def _autorizar(request: Request, identidad: ClientIdentity) -> ClientIdentity:
     """Comprueba el permiso de la ruta y deja el cliente en el estado de la petición."""
 
-    requerido = scope_requerido(request.method, request.url.path)
+    ruta = request.scope["path"]
+    requerido = scope_requerido(request.method, ruta)
+    if (
+        identidad.sesion_hash is None
+        and identidad.name.casefold() == "unity"
+        and not re.fullmatch(r"/api/v1/characters(?:/[^/]+(?:/media/[^/]+)?)?", ruta)
+        and requerido == Scope.READ
+    ):
+        raise ScopeRequiredError(identidad.name, Scope.ADMIN)
     if not identidad.puede(requerido):
         logger.warning(
             "token_sin_permiso",
@@ -137,7 +146,7 @@ def get_current_client(
         Depends(bearer_scheme),
     ],
 ) -> ClientIdentity:
-    """Valida el Bearer contra API_TOKENS o API_USERS y comprueba el permiso de la ruta."""
+    """Valida el Bearer contra API_TOKENS o sesiones y comprueba el permiso de la ruta."""
 
     token = credentials.credentials.strip() if credentials is not None else ""
     if not token:
@@ -145,7 +154,7 @@ def get_current_client(
 
     settings = get_app_settings(request)
     for name, expected in settings.api_tokens.items():
-        if hmac.compare_digest(token, expected):
+        if hmac.compare_digest(token.encode(), expected.encode()):
             scopes = scopes_de(settings, name)
             return _autorizar(
                 request,
@@ -168,25 +177,14 @@ def get_current_client(
         except Exception:
             logger.exception("token_sin_consulta_de_usuarios")
             guardado = None
-        if guardado is not None and guardado.activo and hmac.compare_digest(token, guardado.token):
+        if guardado is not None and guardado.activo:
             return _autorizar(
                 request,
                 ClientIdentity(
                     name=guardado.usuario,
                     scopes=frozenset(Scope(scope) for scope in SCOPES_POR_ROL[guardado.rol]),
                     rol=guardado.rol,
-                ),
-            )
-
-    for nombre, usuario in settings.api_users.items():
-        if hmac.compare_digest(token, usuario.token.get_secret_value()):
-            scopes = frozenset(Scope(scope) for scope in usuario.scopes)
-            return _autorizar(
-                request,
-                ClientIdentity(
-                    name=nombre,
-                    scopes=scopes,
-                    rol="admin" if Scope.ADMIN in scopes else "basico",
+                    sesion_hash=hashlib.sha256(token.encode()).hexdigest(),
                 ),
             )
 

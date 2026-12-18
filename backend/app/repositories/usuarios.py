@@ -7,7 +7,7 @@ El repositorio no cifra ni valida reglas de negocio: guarda y devuelve filas. El
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Final
 
 import psycopg
@@ -16,17 +16,18 @@ from app.core.errors import DBIntegrityError, UserAlreadyExistsError, UserProtec
 from app.models.auth import UsuarioGuardado
 from app.repositories.conexion import Conexion, Parametros
 
-_COLUMNAS: Final[str] = "usuario, rol, activo, token, creado_en, actualizado_en, protegido"
+_COLUMNAS: Final[str] = "usuario, rol, activo, creado_en, actualizado_en, protegido"
 
 _POR_NOMBRE: Final[str] = (
     f"SELECT {_COLUMNAS} FROM usuario WHERE usuario_normalizado = lower(%s::text)"
 )
-_POR_TOKEN: Final[str] = f"SELECT {_COLUMNAS} FROM usuario WHERE token = %s"
+_POR_TOKEN: Final[str] = f"""SELECT {_COLUMNAS} FROM usuario WHERE activo AND id = (
+ SELECT usuario_id FROM sesion WHERE token_hash = %s AND caduca_en > statement_timestamp())"""
 _LISTAR: Final[str] = f"SELECT {_COLUMNAS} FROM usuario ORDER BY usuario_normalizado"
 _INSERTAR: Final[str] = (
-    " INSERT INTO usuario (usuario, usuario_normalizado, password_hash, token, rol, protegido)"
+    " INSERT INTO usuario (usuario, usuario_normalizado, password_hash, rol, protegido)"
     " VALUES (%(usuario)s::varchar, lower(%(usuario)s::text), %(password_hash)s,"
-    " %(token)s, %(rol)s, %(protegido)s)"
+    " %(rol)s, %(protegido)s)"
     f" RETURNING {_COLUMNAS}"
 )
 _CONTAR: Final[str] = "SELECT count(*) AS total FROM usuario"
@@ -46,7 +47,6 @@ def _usuario(fila: Mapping[str, Any]) -> UsuarioGuardado:
         usuario=str(fila["usuario"]),
         rol=str(fila["rol"]),
         activo=bool(fila["activo"]),
-        token=str(fila["token"]),
         creado_en=fila["creado_en"],
         actualizado_en=fila["actualizado_en"],
         protegido=bool(fila.get("protegido", False)),
@@ -120,8 +120,42 @@ class RepositorioUsuarios:
 
         self._fila("SELECT set_config('anuario.admin_protegido', 'on', true)")
 
+    def guardar_sesion(
+        self, usuario: str, almacenado: str, huella: str, duracion: timedelta
+    ) -> datetime | None:
+        """Bloquea y vuelve a comprobar la cuenta por si cambió durante PBKDF2."""
+        fila = self._fila(
+            """INSERT INTO sesion (usuario_id,token_hash,caduca_en)
+            SELECT id,%s,statement_timestamp()+%s FROM usuario
+            WHERE usuario_normalizado=lower(%s::text) AND activo AND password_hash=%s
+            FOR UPDATE RETURNING caduca_en""",
+            [huella, duracion, usuario, almacenado],
+        )
+        return None if fila is None else fila["caduca_en"]
+
+    def purgar(self) -> None:
+        """Elimina sesiones caducadas sin materializar las filas."""
+        self._fila("WITH bajas AS (DELETE FROM sesion WHERE caduca_en <= now()) SELECT 1")
+
+    def cerrar(self, huella: str) -> None:
+        """Elimina solo la sesión presentada."""
+        self._fila("DELETE FROM sesion WHERE token_hash=%s RETURNING 1", [huella])
+
+    def revocar(self, usuario: str) -> bool:
+        """Revoca todas las sesiones y devuelve si existe la cuenta."""
+        return (
+            self._fila(
+                """WITH cuenta AS (
+            SELECT id FROM usuario WHERE usuario_normalizado=lower(%s::text) FOR UPDATE
+        ), bajas AS (DELETE FROM sesion USING cuenta WHERE usuario_id=cuenta.id)
+        SELECT id FROM cuenta""",
+                [usuario],
+            )
+            is not None
+        )
+
     def por_token(self, token: str) -> UsuarioGuardado | None:
-        """Cuenta dueña de un token fijo, o None si no existe."""
+        """Cuenta dueña de una sesión vigente, o None si no existe."""
 
         fila = self._fila(_POR_TOKEN, [token])
         return None if fila is None else _usuario(fila)
@@ -148,7 +182,6 @@ class RepositorioUsuarios:
         *,
         usuario: str,
         password_hash: str,
-        token: str,
         rol: str,
         creado_en: datetime | None = None,
         protegido: bool = False,
@@ -162,7 +195,6 @@ class RepositorioUsuarios:
                 {
                     "usuario": usuario,
                     "password_hash": password_hash,
-                    "token": token,
                     "rol": rol,
                     "protegido": protegido,
                 },
@@ -185,6 +217,8 @@ class RepositorioUsuarios:
 
         if not cambios:
             return self.por_nombre(usuario)
+        if cambios.keys() - {"password_hash", "rol", "activo", "protegido"}:
+            raise ValueError("Columna de usuario no permitida")
         asignaciones = ", ".join(f"{columna} = %({columna})s" for columna in cambios)
         parametros = {**cambios, "usuario": usuario}
         consulta = (

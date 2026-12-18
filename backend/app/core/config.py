@@ -9,36 +9,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 #: Longitud mínima de la contraseña del administrador protegido.
 MIN_PASSWORD_PROTEGIDA = 12
-
-
-class UsuarioApi(BaseModel):
-    """Usuario opcional de `API_USERS`: canjea contraseña por su token.
-
-    Es una extensión apagada por defecto. El contrato §2.4 deja fuera las cuentas con
-    registro y contraseña, así que `API_TOKENS` sigue siendo la vía principal.
-    """
-
-    password_hash: str = Field(min_length=1)
-    token: SecretStr
-    scopes: list[str] = Field(default_factory=lambda: ["read", "write", "admin"])
-
-    @field_validator("scopes")
-    @classmethod
-    def _scopes_conocidos(cls, valor: list[str]) -> list[str]:
-        """Rechaza permisos con nombre desconocido ya al arrancar."""
-
-        permitidos = {"read", "write", "admin"}
-        desconocidos = set(valor) - permitidos
-        if desconocidos:
-            raise ValueError(
-                f"permisos desconocidos {sorted(desconocidos)}; válidos: read, write, admin"
-            )
-        return valor
 
 
 class Settings(BaseSettings):
@@ -62,9 +37,11 @@ class Settings(BaseSettings):
     database_url: str | None = None
     db_timeout_s: int = 3
     api_tokens: dict[str, str] = Field(default_factory=dict)
-    api_scopes: dict[str, list[str]] = Field(default_factory=dict)
-    #: Usuarios opcionales con contraseña. Vacío = solo tokens por cliente.
-    api_users: Annotated[dict[str, UsuarioApi], NoDecode] = Field(default_factory=dict)
+    api_scopes: Annotated[dict[str, list[str]], NoDecode] = Field(default_factory=dict)
+    admin_inicial_password: SecretStr | None = None
+    sesion_horas: int = Field(default=12, ge=1, le=8760)
+    sesion_recordar_dias: int = Field(default=30, ge=1, le=365)
+    api_docs_publicas: bool = False
     #: Administrador protegido (migración 015): nombre y contraseña del `.env`. Sin
     #: contraseña no se crea y la API arranca igual; con menos de 12 caracteres no arranca.
     admin_protegido_usuario: str = "director"
@@ -104,36 +81,23 @@ class Settings(BaseSettings):
         limpio = valor.strip()
         if not limpio:
             return "director"
-        if any(caracter.isspace() for caracter in limpio) or len(limpio) > 120:
+        if any(not c.isprintable() or c.isspace() for c in limpio) or len(limpio) > 120:
             raise ValueError("ADMIN_PROTEGIDO_USUARIO no puede llevar espacios ni pasar de 120")
         return limpio
 
-    @field_validator("admin_protegido_password", mode="before")
+    @field_validator("admin_protegido_password", "admin_inicial_password", mode="before")
     @classmethod
-    def _password_protegida(cls, valor: object) -> object:
-        """Variable vacía = sin cuenta protegida; una contraseña corta impide arrancar."""
+    def _password_arranque(cls, valor: object, info: ValidationInfo) -> object:
+        """Una clave vacía omite la cuenta y una corta impide arrancar."""
 
         if valor is None or valor == "":
             return None
         texto = valor.get_secret_value() if isinstance(valor, SecretStr) else valor
         if not isinstance(texto, str) or len(texto) < MIN_PASSWORD_PROTEGIDA:
             raise ValueError(
-                f"ADMIN_PROTEGIDO_PASSWORD debe tener al menos {MIN_PASSWORD_PROTEGIDA} caracteres"
+                f"{info.field_name.upper() if info.field_name else 'Contraseña'} "
+                f"debe tener al menos {MIN_PASSWORD_PROTEGIDA} caracteres"
             )
-        return valor
-
-    @field_validator("api_users", mode="before")
-    @classmethod
-    def _usuarios_vacios(cls, valor: object) -> object:
-        """Acepta la variable vacía como «sin usuarios», igual que API_SCOPES."""
-
-        if valor is None or valor == "":
-            return {}
-        if isinstance(valor, str):
-            try:
-                return json.loads(valor)
-            except json.JSONDecodeError as exc:
-                raise ValueError("API_USERS debe ser un objeto JSON") from exc
         return valor
 
     @field_validator("api_scopes", mode="before")
@@ -143,6 +107,8 @@ class Settings(BaseSettings):
 
         if valor is None or valor == "":
             return {}
+        if isinstance(valor, str):
+            valor = json.loads(valor)
         permitidos = {"read", "write", "admin"}
         if isinstance(valor, dict):
             for cliente, scopes in valor.items():

@@ -1,9 +1,4 @@
-"""Modelos de autenticación: login por usuario y contraseña y gestión de usuarios.
-
-`POST /auth/token` canjea credenciales por el token fijo del usuario. Los usuarios viven
-en PostgreSQL (tabla `usuario`, migración 013) y `API_USERS` sigue valiendo como
-compatibilidad para configuraciones antiguas.
-"""
+"""Credenciales, sesiones y cuentas del anuario."""
 
 from datetime import datetime
 from typing import Literal
@@ -18,6 +13,8 @@ class Credenciales(BaseModel):
 
     usuario: str = Field(min_length=1, max_length=120)
     password: SecretStr
+    recordar: bool = Field(False, strict=True)
+    model_config = ConfigDict(extra="forbid")
 
 
 class TokenEmitido(BaseModel):
@@ -26,16 +23,16 @@ class TokenEmitido(BaseModel):
     token: str
     cliente: str
     scopes: list[str]
-    rol: str | None = None
+    rol: str
+    caduca_en: datetime
 
 
 class UsuarioGuardado(BaseModel):
-    """Fila completa de `usuario` tal y como la usa el servicio (incluye el token)."""
+    """Fila completa de `usuario` tal y como la usa el servicio."""
 
     usuario: str
     rol: str
     activo: bool
-    token: str
     creado_en: datetime
     actualizado_en: datetime
     protegido: bool = False
@@ -50,12 +47,6 @@ class UsuarioPublico(BaseModel):
     creado_en: datetime
     actualizado_en: datetime
     protegido: bool = False
-
-
-class UsuarioCreado(UsuarioPublico):
-    """Alta de usuario: incluye el token fijo una sola vez para entregarlo a la persona."""
-
-    token: str
 
 
 class UsuarioNuevo(BaseModel):
@@ -76,7 +67,9 @@ class UsuarioNuevo(BaseModel):
         """Sin espacios alrededor ni caracteres de control; el resto es libre."""
 
         limpio = valor.strip()
-        if not limpio or any(caracter.isspace() for caracter in limpio):
+        if not limpio or any(
+            not caracter.isprintable() or caracter.isspace() for caracter in limpio
+        ):
             raise ValueError("el usuario no puede estar vacío ni llevar espacios")
         return limpio
 
@@ -84,6 +77,7 @@ class UsuarioNuevo(BaseModel):
 class UsuarioCambio(BaseModel):
     """Cuerpo de `PATCH /auth/users/{usuario}`: todo opcional, al menos un campo."""
 
+    model_config = ConfigDict(extra="forbid")
     password: SecretStr | None = Field(default=None, min_length=8)
     rol: RolUsuario | None = None
     activo: bool | None = None

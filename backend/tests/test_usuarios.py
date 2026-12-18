@@ -29,7 +29,6 @@ class RepoFalso:
             usuario=nombre,
             rol=fila["rol"],
             activo=fila["activo"],
-            token=fila["token"],
             creado_en=AHORA,
             actualizado_en=AHORA,
         )
@@ -46,11 +45,20 @@ class RepoFalso:
                 return str(fila["password_hash"])
         return None
 
-    def por_token(self, token: str) -> UsuarioGuardado | None:
-        for nombre, fila in self.datos.items():
-            if fila["token"] == token:
-                return self._guardado(nombre)
+    def guardar_sesion(self, usuario, almacenado, huella, duracion):
+        """Simula una inserción con la cuenta activa."""
+        if self.datos[usuario]["activo"]:
+            self.datos[usuario]["huella"] = huella
+            return AHORA + duracion
         return None
+
+    def purgar(self):
+        """Simula la purga."""
+
+    def revocar(self, usuario):
+        """Elimina la sesión de prueba."""
+        self.datos[usuario].pop("huella", None)
+        return True
 
     def listar(self) -> list[UsuarioGuardado]:
         return [self._guardado(nombre) for nombre in sorted(self.datos)]
@@ -66,7 +74,6 @@ class RepoFalso:
         *,
         usuario: str,
         password_hash: str,
-        token: str,
         rol: str,
         creado_en: datetime | None = None,
     ) -> UsuarioGuardado:
@@ -75,7 +82,6 @@ class RepoFalso:
         self.datos[usuario] = {
             "rol": rol,
             "activo": True,
-            "token": token,
             "password_hash": password_hash,
         }
         return self._guardado(usuario)
@@ -119,7 +125,6 @@ def _servicio() -> tuple[ServicioUsuarios, RepoFalso]:
     repo.datos["admin"] = {
         "rol": "admin",
         "activo": True,
-        "token": "token-admin",
         "password_hash": hash_password("admln", iterations=1000),
     }
     return servicio, repo
@@ -136,19 +141,23 @@ def test_roles_y_scopes() -> None:
 def test_iniciar_sesion_verifica_password_y_estado() -> None:
     servicio, repo = _servicio()
 
-    assert servicio.iniciar_sesion("admin", "admln") is not None
+    assert servicio.iniciar_sesion("admin", "admln") is None
+    repo.datos["admin"]["password_hash"] = hash_password("nueva", iterations=1000)
+    assert servicio.iniciar_sesion("admin", "nueva") is not None
     assert servicio.iniciar_sesion("admin", "mala") is None
     assert servicio.iniciar_sesion("nadie", "admln") is None
     repo.datos["admin"]["activo"] = False
-    assert servicio.iniciar_sesion("admin", "admln") is None
+    assert servicio.iniciar_sesion("admin", "nueva") is None
 
 
-def test_crear_guarda_hash_y_token_y_duplica_da_409() -> None:
+def test_crear_guarda_hash_sin_token_y_duplica_da_409() -> None:
     servicio, repo = _servicio()
 
     creado = servicio.crear(UsuarioNuevo(usuario="jairo", password="secreto123", rol="basico"))
 
-    assert creado.usuario == "jairo" and creado.rol == "basico" and creado.token
+    assert (
+        creado.usuario == "jairo" and creado.rol == "basico" and "token" not in creado.model_dump()
+    )
     assert verificar_password("secreto123", repo.datos["jairo"]["password_hash"])
     with pytest.raises(UserAlreadyExistsError):
         servicio.crear(UsuarioNuevo(usuario="jairo", password="secreto123", rol="basico"))
@@ -186,12 +195,12 @@ def test_no_deja_quedarse_sin_admin_activo() -> None:
         servicio.borrar("admin", actor="admin")
 
 
-def test_rotar_token_cambia_el_token() -> None:
-    servicio, _ = _servicio()
-
-    renovado = servicio.rotar_token("admin", actor="admin")
-
-    assert renovado.token and renovado.token != "token-admin"
+def test_revoca_sesiones():
+    """Una cuenta puede quedarse sin sesiones."""
+    servicio, repo = _servicio()
+    repo.datos["admin"]["huella"] = "prueba"
+    servicio.revocar("admin")
+    assert "huella" not in repo.datos["admin"]
 
 
 def test_borrar_cuenta() -> None:
@@ -237,14 +246,15 @@ def test_admin_lista_crea_cambia_y_borra_usuarios(
         json={"usuario": "jairo", "password": "secreto123", "rol": "basico"},
     )
     assert creada.status_code == 201
-    assert creada.json()["usuario"] == "jairo" and creada.json()["token"]
+    assert creada.json()["usuario"] == "jairo" and "token" not in creada.json()
     assert "password" not in creada.json()
 
     cambio = client.patch("/api/v1/auth/users/jairo", headers=ADMIN, json={"rol": "admin"})
     assert cambio.status_code == 200 and cambio.json()["rol"] == "admin"
 
     rotado = client.post("/api/v1/auth/users/jairo/token", headers=ADMIN)
-    assert rotado.status_code == 200 and rotado.json()["token"] != creada.json()["token"]
+    assert rotado.status_code == 404
+    assert client.delete("/api/v1/auth/users/jairo/sessions", headers=ADMIN).status_code == 204
 
     lista = client.get("/api/v1/auth/users", headers=ADMIN)
     assert [u["usuario"] for u in lista.json()] == ["admin", "jairo"]
