@@ -12,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.testfx.api.FxRobot;
 import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.framework.junit5.Start;
+import org.testfx.util.NodeQueryUtils;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.time.LocalDate;
@@ -61,7 +62,7 @@ final class FiltrosDialogTest {
                 FiltrosDialog.show(i18n, owner, options, current, initialDate)));
 
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("filters.apply")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("filters.apply")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
                 () -> robot.lookup(i18n.t("filter.clear")).match(javafx.scene.Node::isVisible)
                         .tryQuery().map(n -> n.getScene() != null && n.getScene().getWindow().isShowing())
@@ -96,7 +97,7 @@ final class FiltrosDialogTest {
                 FiltrosDialog.show(i18n, owner, options, Map.of(), null)));
 
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.cancel")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.cancel")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.cancel"));
 
         assertTrue(future.get(5, TimeUnit.SECONDS).isEmpty());

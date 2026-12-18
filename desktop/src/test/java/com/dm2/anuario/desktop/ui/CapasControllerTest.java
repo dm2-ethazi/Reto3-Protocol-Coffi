@@ -20,6 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.testfx.api.FxRobot;
 import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.framework.junit5.Start;
+import org.testfx.util.NodeQueryUtils;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.nio.file.Path;
@@ -242,7 +243,7 @@ final class CapasControllerTest {
         assertTrue(robot.lookup("imp-2026").tryQuery().isEmpty(), "Al abrir no se pide el listado");
         robot.interact(() -> controller.refresh());
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup("imp-2026").tryQuery().isPresent());
+                () -> robot.lookup("imp-2026").match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
 
         robot.interact(() -> controller.refresh());
         WaitForAsyncUtils.waitForFxEvents();

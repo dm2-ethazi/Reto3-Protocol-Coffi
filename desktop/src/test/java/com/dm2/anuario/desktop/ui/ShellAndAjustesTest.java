@@ -19,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.testfx.api.FxRobot;
 import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.framework.junit5.Start;
+import org.testfx.util.NodeQueryUtils;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.nio.file.Path;
@@ -176,7 +177,7 @@ final class ShellAndAjustesTest {
         // Logout con confirmación
         robot.clickOn("#logoutButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("action.confirm")).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("action.confirm")).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.interact(() -> {
             Window dialog = Window.getWindows().stream()
                     .filter(Window::isShowing).filter(w -> w != primaryStage)
@@ -212,7 +213,7 @@ final class ShellAndAjustesTest {
         robot.interact(() -> table.getSelectionModel().selectFirst());
         robot.clickOn("#verifyButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
-                () -> robot.lookup(i18n.t("copias.done.verify", 12)).tryQuery().isPresent());
+                () -> robot.lookup(i18n.t("copias.done.verify", 12)).match(NodeQueryUtils.isVisible()).tryQuery().isPresent());
         robot.clickOn(i18n.t("action.close"));
 
         robot.interact(() -> {
