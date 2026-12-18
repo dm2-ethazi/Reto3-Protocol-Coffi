@@ -5,12 +5,12 @@
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.PasswordField?>
-<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
@@ -25,7 +25,6 @@
 
     <fx:define>
         <ToggleGroup fx:id="themeGroup"/>
-        <ToggleGroup fx:id="scaleGroup"/>
     </fx:define>
 
     <top>
@@ -52,9 +51,7 @@
                     <Insets top="22" right="22" bottom="20" left="22"/>
                 </padding>
 
-                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="index-scroll"
-                            VBox.vgrow="ALWAYS">
-                    <VBox spacing="16">
+                <VBox spacing="16" VBox.vgrow="ALWAYS">
                         <VBox spacing="6">
                             <Label minWidth="-Infinity" fx:id="languageLabel" text="%ajustes.language" styleClass="field-label"
                                    userData="languageBox"/>
@@ -79,18 +76,6 @@
                         </VBox>
 
                         <VBox spacing="6">
-                            <Label minWidth="-Infinity" fx:id="scaleLabel" styleClass="field-label"/>
-                            <HBox spacing="6" styleClass="segmented">
-                                <ToggleButton fx:id="scale100" userData="100" toggleGroup="$scaleGroup"
-                                              onAction="#scaleChanged" maxWidth="Infinity" HBox.hgrow="ALWAYS"
-                                              styleClass="segment-left"/>
-                                <ToggleButton fx:id="scale115" userData="115" toggleGroup="$scaleGroup"
-                                              onAction="#scaleChanged" maxWidth="Infinity" HBox.hgrow="ALWAYS"
-                                              styleClass="segment-left"/>
-                                <ToggleButton fx:id="scale130" userData="130" toggleGroup="$scaleGroup"
-                                              onAction="#scaleChanged" maxWidth="Infinity" HBox.hgrow="ALWAYS"
-                                              styleClass="segment-right"/>
-                            </HBox>
                             <CheckBox fx:id="motionBox" onAction="#motionChanged" wrapText="true"
                                       mnemonicParsing="false"/>
                         </VBox>
@@ -114,12 +99,8 @@
                                 <Label fx:id="sessionLabel" styleClass="value" wrapText="true" minHeight="-Infinity"
                                        HBox.hgrow="ALWAYS"/>
                             </HBox>
-                            <Label minWidth="-Infinity" fx:id="apiTokenLabel" text="%ajustes.token" styleClass="field-label"
-                                   userData="apiTokenField"/>
-                            <PasswordField fx:id="apiTokenField" promptText="%ajustes.tokenPrompt" maxWidth="320"/>
                         </VBox>
-                    </VBox>
-                </ScrollPane>
+                </VBox>
 
                 <HBox fx:id="footerBar" spacing="10" alignment="CENTER_LEFT">
                     <Button fx:id="logoutButton" text="%ajustes.logout" onAction="#logout"
@@ -150,33 +131,49 @@
                         <padding>
                             <Insets top="12" right="16" bottom="12" left="16"/>
                         </padding>
-                        <HBox styleClass="preview-head-row" spacing="10" maxWidth="Infinity" alignment="CENTER_LEFT">
-                            <Label fx:id="previewColName" styleClass="preview-col" alignment="CENTER_LEFT"
-                                   minWidth="0" wrapText="true" minHeight="-Infinity" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                            <Label fx:id="previewColHouse" styleClass="preview-col" minWidth="96" prefWidth="96" maxWidth="96" wrapText="true" minHeight="-Infinity"/>
-                            <Label fx:id="previewColRole" styleClass="preview-col" minWidth="84" prefWidth="84" maxWidth="84" wrapText="true" minHeight="-Infinity"/>
-                        </HBox>
-                        <HBox styleClass="preview-row" spacing="10" maxWidth="Infinity" alignment="CENTER_LEFT">
-                            <Label fx:id="previewName1" text="Harry Potter" styleClass="preview-cell" alignment="CENTER_LEFT"
-                                   minWidth="0" wrapText="true" minHeight="-Infinity" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                            <Label fx:id="previewHouse1" text="Gryffindor" styleClass="preview-cell" alignment="CENTER_LEFT"
-                                   minWidth="96" prefWidth="96" maxWidth="96" wrapText="true" minHeight="-Infinity"/>
-                            <Label fx:id="previewRole1" styleClass="preview-cell" alignment="CENTER_LEFT" minWidth="84" prefWidth="84" maxWidth="84" wrapText="true" minHeight="-Infinity"/>
-                        </HBox>
-                        <HBox styleClass="preview-row preview-row-alt" spacing="10" maxWidth="Infinity" alignment="CENTER_LEFT">
-                            <Label fx:id="previewName2" text="Hermione Granger" styleClass="preview-cell" alignment="CENTER_LEFT"
-                                   minWidth="0" wrapText="true" minHeight="-Infinity" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                            <Label fx:id="previewHouse2" text="Gryffindor" styleClass="preview-cell" alignment="CENTER_LEFT"
-                                   minWidth="96" prefWidth="96" maxWidth="96" wrapText="true" minHeight="-Infinity"/>
-                            <Label fx:id="previewRole2" styleClass="preview-cell" alignment="CENTER_LEFT" minWidth="84" prefWidth="84" maxWidth="84" wrapText="true" minHeight="-Infinity"/>
-                        </HBox>
-                        <HBox styleClass="preview-row" spacing="10" maxWidth="Infinity" alignment="CENTER_LEFT">
-                            <Label fx:id="previewName3" text="Draco Malfoy" styleClass="preview-cell" alignment="CENTER_LEFT"
-                                   minWidth="0" wrapText="true" minHeight="-Infinity" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                            <Label fx:id="previewHouse3" text="Slytherin" styleClass="preview-cell" alignment="CENTER_LEFT"
-                                   minWidth="96" prefWidth="96" maxWidth="96" wrapText="true" minHeight="-Infinity"/>
-                            <Label fx:id="previewRole3" styleClass="preview-cell" alignment="CENTER_LEFT" minWidth="84" prefWidth="84" maxWidth="84" wrapText="true" minHeight="-Infinity"/>
-                        </HBox>
+                        <GridPane styleClass="preview-grid" hgap="0" vgap="0" maxWidth="Infinity">
+                            <columnConstraints>
+                                <ColumnConstraints percentWidth="55" hgrow="ALWAYS"/>
+                                <ColumnConstraints percentWidth="25" hgrow="ALWAYS"/>
+                                <ColumnConstraints percentWidth="20" hgrow="ALWAYS"/>
+                            </columnConstraints>
+                            <Label fx:id="previewColName" styleClass="preview-col preview-head-row"
+                                   GridPane.columnIndex="0" GridPane.rowIndex="0"
+                                   alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+                            <Label fx:id="previewColHouse" styleClass="preview-col preview-head-row"
+                                   GridPane.columnIndex="1" GridPane.rowIndex="0"
+                                   alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+                            <Label fx:id="previewColRole" styleClass="preview-col preview-head-row"
+                                   GridPane.columnIndex="2" GridPane.rowIndex="0"
+                                   alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+                            <Label fx:id="previewName1" text="Harry Potter" styleClass="preview-cell preview-row"
+                                   GridPane.columnIndex="0" GridPane.rowIndex="1"
+                                   alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+                            <Label fx:id="previewHouse1" text="Gryffindor" styleClass="preview-cell preview-row"
+                                   GridPane.columnIndex="1" GridPane.rowIndex="1"
+                                   alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+                            <Label fx:id="previewRole1" styleClass="preview-cell preview-row"
+                                   GridPane.columnIndex="2" GridPane.rowIndex="1"
+                                   alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+                            <Label fx:id="previewName2" text="Hermione Granger" styleClass="preview-cell preview-row preview-row-alt"
+                                   GridPane.columnIndex="0" GridPane.rowIndex="2"
+                                   alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+                            <Label fx:id="previewHouse2" text="Gryffindor" styleClass="preview-cell preview-row preview-row-alt"
+                                   GridPane.columnIndex="1" GridPane.rowIndex="2"
+                                   alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+                            <Label fx:id="previewRole2" styleClass="preview-cell preview-row preview-row-alt"
+                                   GridPane.columnIndex="2" GridPane.rowIndex="2"
+                                   alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+                            <Label fx:id="previewName3" text="Draco Malfoy" styleClass="preview-cell preview-row"
+                                   GridPane.columnIndex="0" GridPane.rowIndex="3"
+                                   alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+                            <Label fx:id="previewHouse3" text="Slytherin" styleClass="preview-cell preview-row"
+                                   GridPane.columnIndex="1" GridPane.rowIndex="3"
+                                   alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+                            <Label fx:id="previewRole3" styleClass="preview-cell preview-row"
+                                   GridPane.columnIndex="2" GridPane.rowIndex="3"
+                                   alignment="CENTER_LEFT" minWidth="0" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+                        </GridPane>
                     </VBox>
                 </VBox>
 

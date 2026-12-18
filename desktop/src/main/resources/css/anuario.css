@@ -1192,7 +1192,6 @@ Text,
 .preview-head-row {
     -fx-background-color: #1E3B2F;
     -fx-padding: 7 10 7 10;
-    -fx-alignment: CENTER_LEFT;
 }
 
 .preview-col {
@@ -1203,7 +1202,6 @@ Text,
 
 .preview-row {
     -fx-padding: 7 10 7 10;
-    -fx-alignment: CENTER_LEFT;
     -fx-border-color: transparent transparent #EEE4CD transparent;
 }
 
@@ -1480,4 +1478,22 @@ Text,
 .usuarios-protegido-note .icon,
 .usuarios-list .list-cell .icon {
     -fx-fill: #856538;
+}
+
+/* --- Ficha multimedia --- */
+.video-controls {
+    -fx-background-color: #1B1B1B;
+    -fx-padding: 8 16;
+}
+
+.video-controls .label {
+    -fx-text-fill: #F5EFE1;
+}
+
+.video-slot .progress-indicator {
+    -fx-progress-color: #B08D57;
+}
+
+.portrait-frame .progress-indicator {
+    -fx-progress-color: #1E3B2F;
 }

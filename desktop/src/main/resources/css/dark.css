@@ -841,3 +841,8 @@
 .usuarios-list .list-cell .icon {
     -fx-fill: #D9B77A;
 }
+
+/* --- Ficha multimedia --- */
+.video-controls .label {
+    -fx-text-fill: #F5EFE1;
+}
