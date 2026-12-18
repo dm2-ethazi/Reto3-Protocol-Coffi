@@ -1464,3 +1464,17 @@ Text,
 .anuario-table .table-cell#actualizado_en {
     -fx-padding: 6 4 6 4;
 }
+
+/* --- Ficha multimedia --- */
+.video-controls {
+    -fx-background-color: #1B1B1B;
+    -fx-padding: 8 16;
+}
+
+.video-controls .label {
+    -fx-text-fill: #F5EFE1;
+}
+
+.video-slot .progress-indicator {
+    -fx-progress-color: #B08D57;
+}
