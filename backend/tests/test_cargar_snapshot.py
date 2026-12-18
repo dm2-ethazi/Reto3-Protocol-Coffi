@@ -1,10 +1,13 @@
 """Pruebas de verificación, carga y compensación de copias ANR1."""
 
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import MagicMock
 
+import psycopg
 import pytest
 
 from app.cli import cargar_snapshot as cli
@@ -41,8 +44,7 @@ def destino(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     settings.data_dir.mkdir()
     conexion = MagicMock()
     cursor = conexion.__enter__.return_value.cursor.return_value.__enter__.return_value
-    cursor.fetchone.side_effect = [(False,), (2,), (2,)]
-    cursor.copy.return_value.__enter__.return_value.__iter__.return_value = [CSV]
+    cursor.fetchone.side_effect = [(False,)] * 5 + [(2,), (2,)]
     basex = MagicMock()
     basex.documentos.return_value = []
     conectar = MagicMock(return_value=conexion)
@@ -108,7 +110,7 @@ def test_carga_y_limpieza_si_falla_commit(tmp_path: Path, destino: SimpleNamespa
     assert not destino.settings.media_dir.exists()
     assert destino.basex.consultar.call_args.args[1] == {"ruta": "gryffindor/harry.xml"}
     destino.conexion.__exit__.side_effect = None
-    destino.cursor.fetchone.side_effect = [(False,), (2,), (2,)]
+    destino.cursor.fetchone.side_effect = [(False,)] * 5 + [(2,), (2,)]
     carga.cargar_snapshot(destino.settings, ruta, aplicar=True)
     assert (destino.settings.media_dir / "harry" / "retrato.jpg").read_bytes() == b"foto"
     assert destino.cursor.copy.call_count == 16
@@ -127,7 +129,7 @@ def test_recupera_todos_los_medios_publicados(
 
 def test_rechaza_fila_distinta_despues_de_copy(tmp_path: Path, destino: SimpleNamespace) -> None:
     """La comprobación de filas ocurre dentro de la transacción y antes de escribir XML."""
-    destino.cursor.copy.return_value.__enter__.return_value.__iter__.return_value = [b"id\n2\n"]
+    destino.cursor.fetchone.side_effect = [(False,), (True,)]
     with pytest.raises(BinaryCorruptedError, match="difieren"):
         carga.cargar_snapshot(destino.settings, _copia(tmp_path / "copia.anr"), aplicar=True)
     destino.basex.guardar.assert_not_called()
@@ -153,3 +155,42 @@ def test_cli_id_fichero_y_error(
     ruta.unlink()
     assert cli.main() == 1
     assert "FileNotFoundError" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(not os.environ.get("POSTGRES_TEST_URL"), reason="Requiere POSTGRES_TEST_URL")
+def test_compara_filas_sin_depender_del_orden_ni_de_la_zona() -> None:
+    """Con PostgreSQL real: acepta la misma tabla y detecta una fila cambiada al entrar."""
+    with psycopg.connect(os.environ["POSTGRES_TEST_URL"]) as conexion, conexion.cursor() as cursor:
+        cursor.execute("DELETE FROM personaje")
+        cursor.execute("SET LOCAL timezone = 'Europe/Madrid'")
+        cursor.execute(
+            "INSERT INTO personaje (slug, nombre, descripcion, row_hash)"
+            " SELECT 'p-' || n, 'Nombre ' || n, repeat('x', n % 300), 'h' || n"
+            " FROM generate_series(1, 1500) n"
+        )
+        with cursor.copy(
+            "COPY (SELECT * FROM personaje ORDER BY row_hash) TO STDOUT"
+            " WITH (FORMAT csv, HEADER true, NULL '\\N')"
+        ) as salida:
+            datos = b"".join(bytes(bloque) for bloque in salida)
+        lector = cast(Any, SimpleNamespace(flujo=lambda _: iter([datos])))
+        entrada = cast(Any, None)
+        cursor.execute("DELETE FROM personaje")
+        cursor.execute("SET LOCAL timezone = 'UTC'")
+        carga._cargar_tabla(cursor, lector, "personaje", entrada)
+        cursor.execute("SELECT count(*) FROM personaje")
+        assert cursor.fetchone() == (1500,)
+
+        cursor.execute("DROP TABLE pg_temp.copia_personaje")
+        cursor.execute("DELETE FROM personaje")
+        cursor.execute(
+            "CREATE FUNCTION pg_temp.altera() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN"
+            " IF NEW.slug = 'p-7' THEN NEW.nombre := 'Otro'; END IF; RETURN NEW; END $$"
+        )
+        cursor.execute(
+            "CREATE TRIGGER altera BEFORE INSERT ON personaje"
+            " FOR EACH ROW EXECUTE FUNCTION pg_temp.altera()"
+        )
+        with pytest.raises(BinaryCorruptedError, match="difieren"):
+            carga._cargar_tabla(cursor, lector, "personaje", entrada)
+        conexion.rollback()

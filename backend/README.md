@@ -700,8 +700,8 @@ python -m app.cli.cargar_snapshot /ruta/copia.anr --aplicar
 Por defecto el comando verifica el fichero y devuelve su resumen. Con `--aplicar`, exige que
 no haya personajes, documentos XML ni medios. Carga las tablas en el orden del manifiesto con
 COPY y cabecera exacta, sustituye las casas sembradas y ajusta las secuencias en la misma
-transacción. Vuelve a serializar todas las filas cargadas y compara el SHA-256 de cada CSV,
-incluida la columna `row_hash`. Este campo conserva la huella histórica de los campos de
+transacción. Contrasta dentro de PostgreSQL todas las filas cargadas con las del CSV, incluida
+la columna `row_hash`, sin depender del orden físico ni de la zona horaria. Este campo conserva la huella histórica de los campos de
 fuente y sigue identificando la última importación aunque haya ediciones locales. Los valores
 originales sobrescritos por esas ediciones no se pueden reconstruir desde ANR1 v2.
 
