@@ -9,6 +9,7 @@ data class Varita(
     val nucleo: String?,
     val longitudCm: Double?
 ) {
+    /** Devuelve un resumen legible de la varita o un guion si no hay datos. */
     fun resumen(): String = listOfNotNull(
         madera,
         nucleo,
@@ -50,10 +51,14 @@ data class Personaje(
     val videoDuracionS: Int?,
     val actualizadoEn: String?
 ) {
+    /** Indica si el personaje dispone de retrato publicado. */
     val tieneRetrato: Boolean get() = retratoRef != null || retratoSha256 != null
+
+    /** Indica si el personaje dispone de vídeo de presentación publicado. */
     val tieneVideo: Boolean get() = videoRef != null || (videoDuracionS ?: 0) > 0
 }
 
+/** Página paginada devuelta por `GET /api/v1/characters`. */
 data class CharacterPage(
     val items: List<Personaje>,
     val page: Int,
@@ -75,15 +80,39 @@ data class Health(
     val capas: List<CapaEstado>
 )
 
+/** Respuesta de `PUT /api/v1/characters/{slug}/portrait`. */
 data class PortraitUpload(
     val sha256: String?,
     val ancho: Int?,
     val alto: Int?
 )
 
+/** Respuesta de `PUT /api/v1/characters/{slug}/video`. */
 data class VideoUpload(
     val duracionS: Int?,
     val sha256: String?
+)
+
+/**
+ * Sesión autenticada devuelta por `POST /api/v1/auth/token`.
+ *
+ * Su representación textual nunca incluye el token.
+ */
+data class AuthSession(
+    val token: String,
+    val cliente: String,
+    val scopes: List<String>,
+    val rol: String?,
+    val caducaEn: String?
+) {
+    override fun toString(): String = "AuthSession(cliente=$cliente, rol=$rol)"
+}
+
+/** Estado de una subida reanudable consultado mediante `GET /api/v1/uploads/{id}`. */
+data class UploadStatus(
+    val subidaId: String,
+    val recibido: Long,
+    val total: Long?
 )
 
 /** Error de la API tal como lo define el contrato: {code, message, request_id}. */
@@ -101,6 +130,7 @@ class ApiException(
 
 private const val MAX_ALIAS_ITEMS = 50
 private const val MAX_PAGE_ITEMS = 200
+private const val MAX_SCOPES = 32
 
 internal fun JSONObject.text(name: String): String? {
     if (!has(name) || isNull(name)) return null
@@ -111,6 +141,11 @@ internal fun JSONObject.text(name: String): String? {
 internal fun JSONObject.number(name: String): Double? {
     if (!has(name) || isNull(name)) return null
     return optString(name).trim().toDoubleOrNull()?.takeIf { it.isFinite() }
+}
+
+internal fun JSONObject.longNumber(name: String): Long? {
+    if (!has(name) || isNull(name)) return null
+    return optString(name).trim().toLongOrNull()
 }
 
 internal fun JSONObject.bool(name: String): Boolean? {
@@ -221,6 +256,37 @@ internal fun parseCharacterPage(body: JSONObject, maxItems: Int = 100): Characte
         size = body.optInt("size", maxItems).coerceIn(1, maxItems),
         total = body.optInt("total", items.size).coerceAtLeast(0)
     )
+}
+
+/** Parsea la respuesta de `POST /api/v1/auth/token`. */
+internal fun parseAuthSession(body: JSONObject, fallbackUser: String): AuthSession {
+    val token = SettingsStore.sanitizeToken(body.text("token").orEmpty())
+    if (token.isEmpty()) {
+        throw ApiException("INTERNAL_ERROR", 200, null, "Sesión sin credencial válida")
+    }
+    val scopes = mutableListOf<String>()
+    body.optJSONArray("scopes")?.let { array ->
+        val limit = minOf(array.length(), MAX_SCOPES)
+        for (i in 0 until limit) {
+            val scope = (array.opt(i) as? String)?.trim().orEmpty()
+            if (scope.isNotEmpty() && !scopes.contains(scope)) scopes += scope
+        }
+    }
+    return AuthSession(
+        token = token,
+        cliente = body.text("cliente") ?: fallbackUser.trim(),
+        scopes = scopes,
+        rol = body.text("rol"),
+        caducaEn = body.text("caduca_en")
+    )
+}
+
+/** Parsea la respuesta de `GET /api/v1/uploads/{id}` o `PUT /api/v1/uploads/{id}`. */
+internal fun parseUploadStatus(body: JSONObject, fallbackId: String): UploadStatus {
+    val id = body.text("subida_id")?.takeIf(AnuarioApi::isValidPathSegment) ?: fallbackId
+    val recibido = (body.longNumber("recibido") ?: body.longNumber("bytes_recibidos") ?: 0L).coerceAtLeast(0L)
+    val total = (body.longNumber("total") ?: body.longNumber("bytes_total"))?.takeIf { it >= 0L }
+    return UploadStatus(subidaId = id, recibido = recibido, total = total)
 }
 
 /**

@@ -111,6 +111,7 @@ fun AnuarioTextField(
     contentDescriptionLabel: String? = null,
     errorDescription: String? = null,
     tabularDigits: Boolean = false,
+    onImeAction: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
     val focusManager = LocalFocusManager.current
@@ -167,9 +168,10 @@ fun AnuarioTextField(
                         imeAction = imeAction
                     ),
                     keyboardActions = KeyboardActions(
-                        onDone = { focusManager.clearFocus() },
-                        onSearch = { focusManager.clearFocus() },
-                        onGo = { focusManager.clearFocus() }
+                        onDone = { onImeAction?.invoke() ?: focusManager.clearFocus() },
+                        onNext = { onImeAction?.invoke() ?: focusManager.clearFocus() },
+                        onSearch = { onImeAction?.invoke() ?: focusManager.clearFocus() },
+                        onGo = { onImeAction?.invoke() ?: focusManager.clearFocus() }
                     ),
                     visualTransformation = visualTransformation,
                     modifier = Modifier

@@ -89,6 +89,7 @@ import com.protocolcoffi.anuario.ui.components.SecondaryButton
 import com.protocolcoffi.anuario.ui.components.SectionCard
 import com.protocolcoffi.anuario.ui.components.toFeedback
 import com.protocolcoffi.anuario.ui.state.AppState
+import com.protocolcoffi.anuario.ui.state.GpsDraft
 import com.protocolcoffi.anuario.ui.state.OpOutcome
 import com.protocolcoffi.anuario.ui.theme.AnuarioColors
 import com.protocolcoffi.anuario.ui.theme.AnuarioRadius
@@ -128,9 +129,12 @@ fun GpsScreen(
     val selectedSlug = lockedSlug ?: state.selectedSlug ?: pickerCharacters.firstOrNull()?.slug
     val personaje = selectedSlug?.let(state::personaje)
 
-    var latText by remember { mutableStateOf("42.846718") }
-    var lonText by remember { mutableStateOf("-2.671635") }
-    var placeName by remember { mutableStateOf("Vitoria-Gasteiz") }
+    val restoredGps = remember(selectedSlug) {
+        state.gpsDraft?.takeIf { it.slug == selectedSlug && it.userEdited }
+    }
+    var latText by remember { mutableStateOf(restoredGps?.latText ?: "42.846718") }
+    var lonText by remember { mutableStateOf(restoredGps?.lonText ?: "-2.671635") }
+    var placeName by remember { mutableStateOf(restoredGps?.placeName ?: "Vitoria-Gasteiz") }
     var followGps by remember { mutableStateOf(false) }
     var hasFix by remember { mutableStateOf(false) }
     val waitingForFix = active && followGps && !hasFix
@@ -139,8 +143,8 @@ fun GpsScreen(
     var requestedCoordinates by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var lastGeocodeTapMs by remember { mutableStateOf(0L) }
     var validateForm by remember { mutableStateOf(false) }
-    var loadedSlug by remember { mutableStateOf<String?>(null) }
-    var userEdited by remember { mutableStateOf(false) }
+    var loadedSlug by remember { mutableStateOf(if (restoredGps != null) selectedSlug else null) }
+    var userEdited by remember { mutableStateOf(restoredGps != null) }
     val geocoding = requestedCoordinates != null
     val rangeError = stringResource(R.string.location_range_error)
     val nameError = stringResource(R.string.location_name_error)
@@ -179,6 +183,7 @@ fun GpsScreen(
         loadedSlug = selectedSlug
         if (slugChanged) {
             userEdited = false
+            vm.saveGpsDraft(null)
             followGps = false
             requestedCoordinates = null
             validateForm = false
@@ -194,6 +199,20 @@ fun GpsScreen(
             latText = coord(preset.lat)
             lonText = coord(preset.lon)
             placeName = preset.nombre
+        }
+    }
+
+    LaunchedEffect(selectedSlug, latText, lonText, placeName, userEdited) {
+        if (userEdited) {
+            vm.saveGpsDraft(
+                GpsDraft(
+                    slug = selectedSlug,
+                    latText = latText,
+                    lonText = lonText,
+                    placeName = placeName,
+                    userEdited = true
+                )
+            )
         }
     }
 

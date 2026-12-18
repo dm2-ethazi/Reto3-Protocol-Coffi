@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -57,8 +58,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -74,12 +77,16 @@ import com.protocolcoffi.anuario.ui.theme.AnuarioTextStyles
 import java.util.Locale
 import kotlinx.coroutines.delay
 
+/**
+ * Controlador de reproducción de vídeo con ExoPlayer sobre el cliente OkHttp autenticado.
+ */
 @androidx.annotation.OptIn(UnstableApi::class)
 class DetailPlayback internal constructor(
     val slug: String,
     private val player: ExoPlayer,
     private val url: String,
-    durationSeconds: Int?
+    durationSeconds: Int?,
+    private val onUnauthorized: () -> Unit = {}
 ) : Player.Listener {
     var playing by mutableStateOf(false)
         private set
@@ -121,6 +128,7 @@ class DetailPlayback internal constructor(
         view = null
     }
 
+    /** Pausa la reproducción si el reproductor sigue activo. */
     fun pause() {
         if (released) return
         player.pause()
@@ -152,7 +160,11 @@ class DetailPlayback internal constructor(
     }
 
     override fun onEvents(player: Player, events: Player.Events) {
-        failed = player.playerError != null
+        val error = player.playerError
+        if (error != null && isHttpUnauthorized(error)) {
+            onUnauthorized()
+        }
+        failed = error != null
         loading = !failed && (player.playbackState == Player.STATE_IDLE ||
             player.playbackState == Player.STATE_BUFFERING)
         playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED && !failed
@@ -160,6 +172,18 @@ class DetailPlayback internal constructor(
         if (player.duration > 0) durationMs = player.duration
         if (failed || player.playbackState == Player.STATE_ENDED) player.pause()
         updatePosition()
+    }
+
+    private fun isHttpUnauthorized(error: PlaybackException): Boolean {
+        var cause: Throwable? = error.cause
+        var depth = 0
+        while (cause != null && depth++ < 8) {
+            if (cause is HttpDataSource.InvalidResponseCodeException && cause.responseCode == 401) {
+                return true
+            }
+            cause = cause.cause
+        }
+        return false
     }
 
     internal fun release() {
@@ -170,9 +194,14 @@ class DetailPlayback internal constructor(
     }
 }
 
+/** Recuerda y gestiona el ciclo de vida del reproductor ExoPlayer de una ficha. */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-internal fun rememberDetailPlayback(personaje: Personaje?, authEpoch: Int): DetailPlayback? {
+internal fun rememberDetailPlayback(
+    personaje: Personaje?,
+    authEpoch: Int,
+    onUnauthorized: () -> Unit = {}
+): DetailPlayback? {
     if (personaje?.tieneVideo != true) return null
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -181,7 +210,7 @@ internal fun rememberDetailPlayback(personaje: Personaje?, authEpoch: Int): Deta
         ExoPlayer.Builder(context).build()
     }
     val session = remember(player) {
-        DetailPlayback(personaje.slug, player, url, personaje.videoDuracionS)
+        DetailPlayback(personaje.slug, player, url, personaje.videoDuracionS, onUnauthorized)
     }
     DisposableEffect(session) {
         player.addListener(session)
@@ -227,15 +256,22 @@ internal fun DetailVideo(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val frameModifier = if (playback.failed && !fullscreen) {
+            Modifier.fillMaxWidth().heightIn(min = 180.dp)
+        } else {
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+        }
         Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f).onGloballyPositioned {
+            frameModifier.onGloballyPositioned {
                 val bounds = it.boundsInWindow()
                 visible = videoIsVisible(bounds.width, bounds.height)
             }
         ) {
             if (!fullscreen) {
-                VideoFrame(playback, Modifier.fillMaxSize())
-                VideoSizeButton(false, onExpand, Modifier.align(Alignment.TopEnd))
+                VideoFrame(playback, if (playback.failed) Modifier.fillMaxWidth().heightIn(min = 180.dp) else Modifier.fillMaxSize())
+                if (!playback.failed) {
+                    VideoSizeButton(false, onExpand, Modifier.align(Alignment.TopEnd))
+                }
             }
         }
         if (!fullscreen) VideoPosition(playback, onDark = false)
@@ -297,9 +333,9 @@ private fun VideoFrame(playback: DetailPlayback, modifier: Modifier) {
         )
         when {
             playback.failed -> Column(
-                Modifier.fillMaxSize().background(AnuarioColors.Tarjeta).padding(12.dp),
+                Modifier.fillMaxWidth().background(AnuarioColors.Tarjeta).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
             ) {
                 Text(
                     stringResource(R.string.video_playback_error),
