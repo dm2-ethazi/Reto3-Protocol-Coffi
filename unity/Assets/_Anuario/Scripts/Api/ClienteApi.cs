@@ -19,14 +19,11 @@ namespace Anuario.Api
     {
         private const int Intentos = 4;          // 1 + 3 reintentos
         private const int TiempoLimite = 10;     // segundos por intento
-        private const int TiempoPrueba = 6;      // segundos de la prueba de conexión de Ajustes
+        private const int TiempoPrueba = 6;      // segundos de la comprobación al arrancar
 
         private static ClienteApi instancia;
         private readonly Dictionary<string, Personaje> fichas = new Dictionary<string, Personaje>();
         private readonly Dictionary<string, Texture2D> retratos = new Dictionary<string, Texture2D>();
-
-        /// <summary>Se lanza al guardar otra URL o token en Ajustes: los retratos vuelven a pedir ficha e imagen.</summary>
-        public static event Action Reconectar;
 
         private static ClienteApi Instancia
         {
@@ -66,13 +63,7 @@ namespace Anuario.Api
             Instancia.StartCoroutine(Instancia.Retrato(slug, alRecibir));
         }
 
-        /// <summary>Olvida lo guardado en memoria y avisa a los retratos para que pidan otra vez (tras cambiar la conexión).</summary>
-        public static void Reiniciar()
-        {
-            if (instancia != null) { instancia.fichas.Clear(); instancia.retratos.Clear(); }
-            Reconectar?.Invoke();
-        }
-
+        /// <summary>Pide la ficha y avisa del resultado o del fallo.</summary>
         private IEnumerator Ficha(string slug, Action<Personaje> alRecibir, Action<string> alFallar)
         {
             string url = $"{ConfigApi.Url}/api/v1/characters/{UnityWebRequest.EscapeURL(slug)}";
@@ -92,6 +83,7 @@ namespace Anuario.Api
             else alFallar?.Invoke(error ?? IdiomaApi.T("No se pudo leer la ficha.", "Could not read the profile."));
         }
 
+        /// <summary>Pide el retrato y entrega su textura.</summary>
         private IEnumerator Retrato(string slug, Action<Texture2D> alRecibir)
         {
             // 1) copia de disco al momento: sin red el cuadro no se queda vacío
@@ -154,6 +146,7 @@ namespace Anuario.Api
                 using (var r = crear())
                 {
                     r.timeout = TiempoLimite;
+                    r.redirectLimit = 0;     // el token no viaja a otra dirección
                     r.SetRequestHeader("Authorization", "Bearer " + ConfigApi.Token);
                     r.SetRequestHeader("Accept", "application/json");
                     yield return r.SendWebRequest();
@@ -169,7 +162,7 @@ namespace Anuario.Api
                     bool reintentable = http == 0 || http == 429 || http >= 500;
                     if (!reintentable || intento == Intentos)
                     {
-                        if (http != 404 || avisar404) Debug.LogWarning($"ClienteApi: {url} → {http} {codigo} ({r.error})");
+                        if (http != 404 || avisar404) Debug.LogWarning($"ClienteApi: {Recurso(url)} → {http} {codigo}");
                         mal(TextoFicha.MensajeError(http, codigo), http);
                         yield break;
                     }
@@ -179,74 +172,31 @@ namespace Anuario.Api
             }
         }
 
-        // ------------------------------------------------------------------ prueba de conexión (Ajustes)
+        /// <summary>La última parte de la ruta, para el registro: la dirección de la API no se escribe.</summary>
+        private static string Recurso(string url) => url.Substring(url.IndexOf("/characters/", StringComparison.Ordinal) + 1);
 
-        /// <summary>Resultado de <see cref="ProbarConexion"/>.</summary>
-        public enum EstadoConexion { Conectado, Degradado, TokenIncorrecto, NoEsElAnuario, SinConexion, SinConfigurar }
+        // ------------------------------------------------------------------ comprobación al arrancar
 
-        /// <summary>
-        /// Prueba una URL y un token sin guardarlos (mitigación del riesgo «Unity no alcanza la API» del contrato):
-        /// primero GET /health, que no pide token; después una ficha con el token. Un solo intento de 6 s cada uno.
-        /// El jugador no la ve: se hace sola al arrancar y el resultado va al registro (Player.log).
-        /// </summary>
-        public static void ProbarConexion(string url, string token, Action<EstadoConexion, string> fin)
-        {
-            url = (url ?? "").Trim().TrimEnd('/');
-            token = (token ?? "").Trim();
-            if (url.Length == 0 || token.Length == 0) { fin?.Invoke(EstadoConexion.SinConfigurar, IdiomaApi.T("Falta la dirección o el token.", "The address or the token is missing.")); return; }
-            Instancia.StartCoroutine(Instancia.Probar(url, token, fin));
-        }
-
+        /// <summary>Comprueba una vez que la API responde y acepta el token. El jugador no la ve: queda en Player.log.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void ComprobarAlArrancar()
         {
-            if (!ConfigApi.Configurada) return;
-            ProbarConexion(ConfigApi.Url, ConfigApi.Token, (estado, mensaje) =>
-            {
-                if (estado == EstadoConexion.Conectado) Debug.Log("ClienteApi: " + mensaje);
-                else Debug.LogWarning($"ClienteApi: {estado}: {mensaje}");
-            });
+            if (ConfigApi.Configurada) Instancia.StartCoroutine(Instancia.Comprobar());
         }
 
-        [Serializable] private class Salud { public string estado; public string version; }
-
-        private IEnumerator Probar(string url, string token, Action<EstadoConexion, string> fin)
+        /// <summary>Comprueba si la API responde.</summary>
+        private IEnumerator Comprobar()
         {
-            Salud salud = null;
-            using (var r = UnityWebRequest.Get(url + "/health"))
+            using (var r = UnityWebRequest.Get(ConfigApi.Url + "/api/v1/characters/harry-potter"))
             {
                 r.timeout = TiempoPrueba;
+                r.redirectLimit = 0;
+                r.SetRequestHeader("Authorization", "Bearer " + ConfigApi.Token);
                 yield return r.SendWebRequest();
-                if (r.result == UnityWebRequest.Result.ConnectionError || r.responseCode == 0)
-                { fin?.Invoke(EstadoConexion.SinConexion, IdiomaApi.T($"Sin conexión: no se llega a {Host(url)} ({r.error}).", $"No connection: cannot reach {Host(url)} ({r.error}).")); yield break; }
-                if (r.responseCode != 200)
-                { fin?.Invoke(EstadoConexion.NoEsElAnuario, IdiomaApi.T($"{Host(url)} responde, pero /health da {r.responseCode}. ¿Es la dirección del anuario?", $"{Host(url)} responds, but /health returns {r.responseCode}. Is this the yearbook address?")); yield break; }
-                try { salud = JsonUtility.FromJson<Salud>(r.downloadHandler.text); } catch { /* no es JSON */ }
-                if (salud == null || string.IsNullOrEmpty(salud.estado))
-                { fin?.Invoke(EstadoConexion.NoEsElAnuario, IdiomaApi.T($"{Host(url)} responde, pero no parece la API del anuario.", $"{Host(url)} responds, but it does not look like the yearbook API.")); yield break; }
+                // 404 también vale: el token se ha aceptado
+                if (r.responseCode == 200 || r.responseCode == 404) Debug.Log("ClienteApi: conectado al anuario.");
+                else Debug.LogWarning($"ClienteApi: el anuario no está disponible ({r.responseCode}).");
             }
-
-            // con el token: una ficha cualquiera (404 también vale: el token se ha aceptado)
-            string prueba = url + "/api/v1/characters/" + UnityWebRequest.EscapeURL("harry-potter");
-            using (var r = UnityWebRequest.Get(prueba))
-            {
-                r.timeout = TiempoPrueba;
-                r.SetRequestHeader("Authorization", "Bearer " + token);
-                r.SetRequestHeader("Accept", "application/json");
-                yield return r.SendWebRequest();
-                long http = r.responseCode;
-                if (http == 401 || http == 403) { fin?.Invoke(EstadoConexion.TokenIncorrecto, IdiomaApi.T("La API responde, pero no acepta el token.", "The API responds, but it does not accept the token.")); yield break; }
-                if (http == 0) { fin?.Invoke(EstadoConexion.SinConexion, IdiomaApi.T($"/health responde, pero la petición con token no llega ({r.error}).", $"/health responds, but the request with the token does not get through ({r.error}).")); yield break; }
-                if (http >= 500) { fin?.Invoke(EstadoConexion.Degradado, IdiomaApi.T($"La API responde con error {http} al pedir una ficha.", $"The API returns error {http} when requesting a profile.")); yield break; }
-            }
-            string v = string.IsNullOrEmpty(salud.version) ? "" : IdiomaApi.T($" · versión {salud.version}", $" · version {salud.version}");
-            if (salud.estado == "ok") fin?.Invoke(EstadoConexion.Conectado, IdiomaApi.T($"Conectado a {Host(url)}{v}.", $"Connected to {Host(url)}{v}."));
-            else fin?.Invoke(EstadoConexion.Degradado, IdiomaApi.T($"Conectado a {Host(url)}{v}, pero alguna capa no responde ({salud.estado}).", $"Connected to {Host(url)}{v}, but one layer is not responding ({salud.estado})."));
-        }
-
-        private static string Host(string url)
-        {
-            try { return new Uri(url).Host; } catch { return url; }
         }
     }
 }

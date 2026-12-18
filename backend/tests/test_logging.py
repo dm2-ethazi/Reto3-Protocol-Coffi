@@ -38,20 +38,14 @@ def test_request_log_has_id_and_no_token(
     assert "test-token" not in content
 
 
-def test_usuario_token_de_env_se_enmascara(tmp_path: Path) -> None:
+def test_password_inicial_de_env_se_enmascara(tmp_path: Path) -> None:
     from app.core.logging import configure_logging
 
     configure_logging(
         Settings(
             log_dir=tmp_path / "logs",
             api_tokens={},
-            api_users={
-                "jairo": {
-                    "password_hash": "x",
-                    "token": "token-usuario-1234",
-                    "scopes": ["read"],
-                }
-            },
+            admin_inicial_password="token-usuario-1234",
         )
     )
     logging.getLogger("anuario.prueba").warning("token token-usuario-1234")

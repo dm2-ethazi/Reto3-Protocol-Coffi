@@ -42,3 +42,8 @@ crashlytics-buildid.txt
 
 # Caché de Python de las herramientas
 Herramientas/__pycache__/
+
+# Conexión con la API: el origen y el fichero cifrado que se genera con él
+/api.local.json
+/Assets/_Anuario/Resources/ApiSellada.bytes
+/Assets/_Anuario/Resources/ApiSellada.bytes.meta

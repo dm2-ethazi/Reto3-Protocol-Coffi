@@ -14,6 +14,7 @@ namespace Anuario.Ambiente
     {
         private static Material material;
 
+        /// <summary>Se apunta a la carga de escenas al arrancar.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AlCargar()
         {
@@ -22,8 +23,10 @@ namespace Anuario.Ambiente
             Cambiar();
         }
 
+        /// <summary>Prepara la escena recién cargada.</summary>
         private static void AlCargarEscena(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) => Cambiar();
 
+        /// <summary>Cambia los muros agrietados de la escena.</summary>
         private static void Cambiar()
         {
             foreach (var d in Object.FindObjectsByType<DecalProjector>(FindObjectsSortMode.None))

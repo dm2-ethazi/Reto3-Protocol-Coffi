@@ -17,6 +17,7 @@ namespace Anuario.Jugador
     /// </summary>
     public class MenuAjustes : MonoBehaviour
     {
+        /// <summary>Pestañas de los ajustes.</summary>
         private enum Pestana { Pantalla, Graficos, Controles, Sonido, Accesibilidad }
         private static string[] NombresPestana => new[] { Idioma.T("Pantalla", "Display"), Idioma.T("Gráficos", "Graphics"), Idioma.T("Controles", "Controls"), Idioma.T("Sonido", "Sound"), Idioma.T("Accesibilidad", "Accessibility") };
 
@@ -69,18 +70,21 @@ namespace Anuario.Jugador
 
         private bool HayCambios => editando != null && !editando.Igual(AjustesJuego.Actual);
 
+        /// <summary>Vuelve atrás y pregunta si hay cambios sin aplicar.</summary>
         private void Volver()
         {
             if (HayCambios) { preguntarSalir = true; return; }
             Cerrar();
         }
 
+        /// <summary>Cierra los ajustes.</summary>
         private void Cerrar()
         {
             Abierto = false; preguntarSalir = false; FrameCierre = Time.frameCount;
             alCerrar?.Invoke();
         }
 
+        /// <summary>Aplica los cambios.</summary>
         private void Aplicar()
         {
             var antes = AjustesJuego.Actual.Copia();
@@ -90,6 +94,7 @@ namespace Anuario.Jugador
             if (pantalla && !Application.isEditor) { pantallaAnterior = antes; confirmarHasta = Time.unscaledTime + 15f; }
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
@@ -145,6 +150,7 @@ namespace Anuario.Jugador
 
         private Idioma.Lengua idiomaOpciones;
 
+        /// <summary>Crea las opciones de cada pestaña.</summary>
         private void CrearOpciones()
         {
             idiomaOpciones = Idioma.Actual;
@@ -229,6 +235,7 @@ namespace Anuario.Jugador
             };
         }
 
+        /// <summary>Copia solo los valores gráficos.</summary>
         private static void CopiarGraficos(AjustesJuego.Valores de, AjustesJuego.Valores a)
         {
             a.preajuste = de.preajuste; a.escalado = de.escalado; a.antialias = de.antialias; a.texturas = de.texturas;
@@ -252,6 +259,7 @@ namespace Anuario.Jugador
             }
         }
 
+        /// <summary>Cambia una opción un paso adelante o atrás.</summary>
         private void Cambiar(Opcion o, int paso)
         {
             var lista = o.valores(editando);
@@ -262,6 +270,7 @@ namespace Anuario.Jugador
         // ------------------------------------------------------------------ dibujo
         private static Texture2D Color1(Color c) { var t = new Texture2D(1, 1); t.SetPixel(0, 0, c); t.Apply(); return t; }
 
+        /// <summary>Prepara los estilos de texto.</summary>
         private void Estilos()
         {
             int h = Screen.height;
@@ -300,6 +309,7 @@ namespace Anuario.Jugador
             sFps = Etiqueta(0.02f, new Color(0.7f, 1f, 0.7f), TextAnchor.UpperLeft, FontStyle.Bold);
         }
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             if (Abierto && idiomaOpciones != Idioma.Actual) CrearOpciones();   // se acaba de aplicar otro idioma
@@ -453,6 +463,7 @@ namespace Anuario.Jugador
             }
         }
 
+        /// <summary>Dibuja una opción con flechas.</summary>
         private void DibujarSelector(Opcion o, Rect c)
         {
             var lista = o.valores(editando);
@@ -468,6 +479,7 @@ namespace Anuario.Jugador
                 GUI.DrawTexture(new Rect(px + k * (pw + 3f), c.yMax - 3, pw, 2), k == i ? tOro : tBarra);
         }
 
+        /// <summary>Dibuja una opción con barra.</summary>
         private void DibujarBarra(Opcion o, Rect c)
         {
             float v = o.leerF(editando), tw = c.width * 0.22f;
@@ -486,6 +498,7 @@ namespace Anuario.Jugador
             GUI.Label(new Rect(c.xMax - tw, c.y, tw, c.height), o.formato(v), sValor);
         }
 
+        /// <summary>Dibuja el fondo de un diálogo y devuelve su hueco.</summary>
         private Rect Dialogo(float w, float h)
         {
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), tFondo);
@@ -494,6 +507,7 @@ namespace Anuario.Jugador
             return r;
         }
 
+        /// <summary>Pregunta qué hacer con los cambios sin aplicar.</summary>
         private void DibujarPreguntaSalir()
         {
             float H = Screen.height;
@@ -505,6 +519,7 @@ namespace Anuario.Jugador
             if (EstiloUI.Boton(new Rect(r.x + 60 + 2 * bw, by, bw, bh), Idioma.T("Seguir editando", "Keep editing"), false, 0.019f)) preguntarSalir = false;
         }
 
+        /// <summary>Pide confirmar la nueva pantalla.</summary>
         private void DibujarConfirmarPantalla()
         {
             float H = Screen.height;

@@ -19,6 +19,7 @@ namespace Anuario.Magia
     [RequireComponent(typeof(BrazoVarita))]
     public class Hechizos : MonoBehaviour
     {
+        /// <summary>Hechizos disponibles.</summary>
         private enum Tipo { Rayo, Lumos, Abrir }
         private static string[] Nombres => new[] { Idioma.T("Rayo", "Bolt"), "Lumos", Idioma.T("Abrir", "Unlock") };
 
@@ -70,6 +71,7 @@ namespace Anuario.Magia
         private static Material matChispa;
         private static Texture2D texChispa;
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             control = GetComponent<ControladorPrimeraPersona>();
@@ -81,6 +83,7 @@ namespace Anuario.Magia
             fuente.volume = 0.7f;
         }
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             instancia = this;
@@ -100,6 +103,7 @@ namespace Anuario.Magia
             resaltado = ResaltadoAbrir.Crear(ColorAbrir);
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             // la luz de Lumos va un poco por delante de la punta: pegada a ella deslumbraría la mano
@@ -138,6 +142,7 @@ namespace Anuario.Magia
             }
         }
 
+        /// <summary>Elige el hechizo activo.</summary>
         private void Elegir(Tipo t)
         {
             if (t == actual) return;
@@ -205,6 +210,7 @@ namespace Anuario.Magia
             return f;
         }
 
+        /// <summary>Enciende o apaga la luz de la varita.</summary>
         private void AlternarLumos()
         {
             luzLumos.enabled = !luzLumos.enabled;
@@ -222,6 +228,7 @@ namespace Anuario.Magia
             return (it is Reja || it is Cofre || it is Sello || it is Anuario.Juego.LlaveEnCofre) && it.Disponible ? it : null;
         }
 
+        /// <summary>Lanza el hechizo que abre cerraduras.</summary>
         private void LanzarAbrir()
         {
             var blanco = BlancoAbrir(out var punto);
@@ -244,6 +251,7 @@ namespace Anuario.Magia
             });
         }
 
+        /// <summary>Muestra un aviso breve.</summary>
         private void Avisar(string texto) { aviso = texto; avisoHasta = Time.time + 1.2f; }
 
         // ---------- efectos
@@ -319,6 +327,7 @@ namespace Anuario.Magia
             return ps;
         }
 
+        /// <summary>Material compartido de las chispas.</summary>
         private static Material MatChispa()
         {
             if (matChispa != null) return matChispa;
@@ -393,6 +402,7 @@ namespace Anuario.Magia
 
         private static string TeclaAbrir => Anuario.Jugador.Entrada.UsandoMando ? Anuario.Jugador.Entrada.Boton("lt") : Idioma.T("Clic", "Click");
 
+        /// <summary>Dibuja un texto con sombra.</summary>
         private void Etiqueta(Rect zona, string texto, Color color)
         {
             estilo.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
@@ -410,6 +420,7 @@ namespace Anuario.Magia
         private Transform ignorar;
         private System.Action<Vector3> alChocar;
 
+        /// <summary>Crea un proyectil y avisa dónde choca.</summary>
         public static void Crear(Vector3 origen, Vector3 destino, float velocidad, Color color, Transform ignorar, System.Action<Vector3> alChocar)
         {
             var go = new GameObject("Proyectil_Hechizo");
@@ -438,6 +449,7 @@ namespace Anuario.Magia
             estela.Play();
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             float paso = velocidad * Time.deltaTime;
@@ -455,6 +467,7 @@ namespace Anuario.Magia
             transform.position = p + direccion * paso;
         }
 
+        /// <summary>Termina el vuelo en el punto indicado.</summary>
         private void Terminar(Vector3 p)
         {
             alChocar?.Invoke(p);
@@ -474,12 +487,14 @@ namespace Anuario.Magia
         private Light luz;
         private float pico, dura, t;
 
+        /// <summary>Fija la luz, su duración y la vida total.</summary>
         public void Iniciar(Light l, float intensidad, float duracion, float vidaTotal)
         {
             luz = l; pico = intensidad; dura = duracion;
             Destroy(gameObject, vidaTotal);
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             t += Time.deltaTime;

@@ -21,7 +21,9 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ValidationError
 
+from app.core.defensas import json_profundo
 from app.core.errors import ValidationFailedError
+from app.core.rutas import confinada
 from app.models.csv import COLUMNAS_CSV, NULO, FichaCsv, InformeCsv, ModoCsv
 from app.models.personaje import CampoEditado, Personaje, Ubicacion, Varita
 from app.repositories.postgres import CAMPOS_FUENTE, RepositorioPostgres
@@ -58,7 +60,22 @@ def _celda(valor: Any) -> str:
                 for elemento in valor
             ]
         )
-    return str(valor)
+    texto = str(valor)
+    return "'" + texto if _necesita_escape(texto) else texto
+
+
+def _necesita_escape(texto: str) -> bool:
+    """Escapa fórmulas, el indicador de nulo literal y el propio prefijo."""
+    return (
+        texto == NULO
+        or texto.startswith(("'", "\t", "\r", "\n"))
+        or texto.lstrip().startswith(("=", "+", "-", "@"))
+    )
+
+
+def _desescapar(texto: str) -> str:
+    """Retira exactamente un prefijo de exportación."""
+    return texto[1:] if texto.startswith("'") and _necesita_escape(texto[1:]) else texto
 
 
 def _celdas(personaje: Personaje) -> list[str]:
@@ -70,7 +87,7 @@ def _celdas(personaje: Personaje) -> list[str]:
 def _texto(valor: str) -> str | None:
     """Celda `\\N` → `None`; cualquier otro texto se respeta tal cual."""
 
-    return None if valor == NULO else valor
+    return None if valor == NULO else _desescapar(valor)
 
 
 def _json(valor: str, campo: str) -> Any:
@@ -79,8 +96,10 @@ def _json(valor: str, campo: str) -> Any:
     if valor == NULO:
         return None
     try:
+        if json_profundo(valor.encode()):
+            raise ValidationFailedError(f"«{campo}» supera la profundidad máxima")
         return json.loads(valor)
-    except json.JSONDecodeError as exc:
+    except (ValueError, RecursionError) as exc:
         raise ValidationFailedError(f"«{campo}» no es JSON válido") from exc
 
 
@@ -210,8 +229,8 @@ def _fila(celdas: Sequence[str], indices: Mapping[str, int], ancho: int) -> Fich
     try:
         return FichaCsv(
             slug=valor["slug"],
-            nombre=valor["nombre"],
-            row_hash=valor["row_hash"],
+            nombre=_desescapar(valor["nombre"]),
+            row_hash=_desescapar(valor["row_hash"]),
             potterdb_id=_texto(valor["potterdb_id"]),
             nombre_original=_texto(valor["nombre_original"]),
             especie=_texto(valor["especie"]),
@@ -246,13 +265,13 @@ def _con_ficheros(fila: FichaCsv, media_dir: Path | None) -> FichaCsv:
 
     if media_dir is None:
         return fila
-    datos = media_dir.parent
     cambios: dict[str, str | None] = {}
     for campo in ("retrato_ref", "video_ref"):
         referencia = getattr(fila, campo)
         if referencia is None:
             continue
-        if not (datos / referencia).is_file():
+        ruta = confinada(media_dir, referencia, con_prefijo=True)
+        if ruta is None or not ruta.is_file():
             cambios[campo] = None
     return fila.model_copy(update=cambios) if cambios else fila
 
@@ -323,7 +342,10 @@ class ServicioCsv:
             raise ValidationFailedError("El CSV no está en UTF-8") from exc
 
         lector = csv.reader(io.StringIO(texto, newline=""))
-        cabecera = next(lector, None)
+        try:
+            cabecera = next(lector, None)
+        except csv.Error as exc:
+            raise ValidationFailedError("Cabecera CSV inválida") from exc
         if cabecera is None:
             raise ValidationFailedError("El CSV está vacío")
         indices = _indices([nombre.strip().lstrip("\ufeff") for nombre in cabecera])

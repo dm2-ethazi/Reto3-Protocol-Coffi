@@ -13,6 +13,7 @@ namespace Anuario.Interaccion
     {
         private bool roto;
 
+        /// <summary>Se apunta a la carga de escenas al arrancar.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AlArrancar()
         {
@@ -21,6 +22,7 @@ namespace Anuario.Interaccion
             SceneManager.sceneLoaded += AlCargar;
         }
 
+        /// <summary>Prepara la escena recién cargada.</summary>
         private static void AlCargar(Scene s, LoadSceneMode m) => Preparar();
 
         /// <summary>Busca los montones (el objeto "Cascotes_*" más alto de cada uno) y los hace rompibles.</summary>

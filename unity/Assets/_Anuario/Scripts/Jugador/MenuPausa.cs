@@ -26,6 +26,7 @@ namespace Anuario.Jugador
         /// <summary>La pausa (o sus ajustes) está abierta: el reloj de la partida no corre.</summary>
         public static bool EnPausa => instancia != null && (instancia.abierto || (instancia.ajustes != null && instancia.ajustes.Abierto));
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             instancia = this;
@@ -42,6 +43,7 @@ namespace Anuario.Jugador
             avisoHasta = Time.unscaledTime + 2f;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
 
@@ -63,6 +65,7 @@ namespace Anuario.Jugador
             }
         }
 
+        /// <summary>Ejecuta el botón elegido.</summary>
         private void Pulsar(int boton)
         {
             if (boton == 0) Cerrar();
@@ -77,6 +80,7 @@ namespace Anuario.Jugador
             }
         }
 
+        /// <summary>Abre la pausa y detiene el juego.</summary>
         private void Abrir()
         {
             abierto = true; foco = 0;
@@ -84,6 +88,7 @@ namespace Anuario.Jugador
             control.BloquearCursor(false);
         }
 
+        /// <summary>Cierra la pausa y sigue el juego.</summary>
         private void Cerrar()
         {
             abierto = false;
@@ -91,6 +96,7 @@ namespace Anuario.Jugador
             control.BloquearCursor(true);
         }
 
+        /// <summary>Prepara los estilos de texto.</summary>
         private void Estilos()
         {
             int h = Screen.height;
@@ -105,6 +111,7 @@ namespace Anuario.Jugador
         private bool Boton(Rect r, string t, int i) =>
             EstiloUI.Boton(r, t, foco == i && Entrada.UsandoMando, 0.026f);   // con el ratón se ilumina solo al pasar sobre el texto
 
+        /// <summary>Dibuja la interfaz en pantalla.</summary>
         private void OnGUI()
         {
             EstiloUI.Empezar();

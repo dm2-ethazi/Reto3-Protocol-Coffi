@@ -50,6 +50,7 @@ namespace Anuario.Jugador
             TipoMando.PlayStation => "PlayStation (DualShock / DualSense)", TipoMando.Switch => "Nintendo Switch Pro", _ => Idioma.T("Xbox (y genéricos)", "Xbox (and generic)")
         };
 
+        /// <summary>Familia del mando conectado.</summary>
         private static TipoMando FamiliaDe(InputDevice d)
         {
             if (d == null) return TipoMando.Xbox;
@@ -267,8 +268,11 @@ namespace Anuario.Jugador
             return t.Length <= 3 ? t.ToUpperInvariant() : char.ToUpperInvariant(t[0]) + t.Substring(1);
         }
 
+        /// <summary>Indica si la acción se pulsó en este fotograma.</summary>
         private static bool Pulsado(InputAction a) => Listo() && a.WasPressedThisFrame();
+        /// <summary>Indica si la acción se mantiene pulsada.</summary>
         private static bool Mantenido(InputAction a) => Listo() && a.IsPressed();
+        /// <summary>Indica si la acción viene de un mando.</summary>
         private static bool DeMando(InputAction a) => a.activeControl != null && a.activeControl.device is Gamepad;
 
         // ------------------------------------------------------------------ juego
@@ -297,6 +301,7 @@ namespace Anuario.Jugador
         public static bool Usar => Pulsado(interact);
         public static bool Volver => Pulsado(close);
         public static bool Pausa => Pulsado(pause);
+        /// <summary>Indica si se lanza un hechizo; con ratón exige el cursor bloqueado.</summary>
         public static bool Lanzar(bool cursorBloqueado) => Pulsado(cast) && (cursorBloqueado || DeMando(cast));
         public static bool SiguientePreajuste => Pulsado(graphicsPreset);
 

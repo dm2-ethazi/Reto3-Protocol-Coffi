@@ -29,6 +29,7 @@ namespace Anuario.Interaccion
         public override bool Disponible => estado == 1 || estado == 2;
         public override string Aviso => estado == 1 ? Idioma.T("Una runa sella el sarcófago", "A rune seals the sarcophagus") : estado == 2 ? Idioma.T("El sello está agrietado", "The seal is cracked") : "";
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             runa = transform.Find(NombreRuna);
@@ -52,6 +53,7 @@ namespace Anuario.Interaccion
             CrearRuna();
         }
 
+        /// <summary>Crea la runa del sello.</summary>
         private Transform CrearRuna()
         {
             var q = GameObject.CreatePrimitive(PrimitiveType.Quad).transform;
@@ -74,8 +76,10 @@ namespace Anuario.Interaccion
             return q;
         }
 
+        /// <summary>Cambia el color de la runa.</summary>
         private void Tenir(Color c) { if (mat != null) mat.SetColor("_BaseColor", c); }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (runa == null || estado == 3) return;
@@ -109,6 +113,7 @@ namespace Anuario.Interaccion
             if (runa != null) Destroy(runa.gameObject);
         }
 
+        /// <summary>Dibuja la textura de la runa.</summary>
         private static Texture2D Runa(int n)
         {
             var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };

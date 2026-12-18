@@ -34,8 +34,10 @@ namespace Anuario.Herramientas
         private static readonly string[] ParedYSuelo = { "Estanteria", "Estante", "Armero", "Alacena" };   // muebles de pie contra el muro
         private static readonly string[] SinMedir = { "Candelabro_Central", "Candelabro_Torre", "Reja", "Fuego", "Chimenea", "Armero", "Utensilios", "Emblema", "Sello", "Escombros_Rompibles", "Raices", "Marco_Gotico", "Alacena", "Estante_Venenos", "Llave_", "Jaula_", "Elfo", "Salida_Cripta", "Pagina_" };   // cuelgan de una cadena / va en su hueco / sin malla / chimenea y armero: su base hueca da lecturas falsas / alacena y estante de venenos: la mediana mezcla zócalo y muro (comprobados a mano) / utensilios: colgados del muro
 
+        /// <summary>Superficie en la que se apoya un objeto.</summary>
         private enum Apoyo { Suelo, Pared, Techo }
 
+        /// <summary>Resultado de medir un objeto de la sala.</summary>
         private struct Medida
         {
             public string zona, nombre; public Apoyo apoyo; public float hueco; public int rayos, aciertos; public GameObject go;
@@ -119,6 +121,7 @@ namespace Anuario.Herramientas
                 CapturarCerca(m, Path.Combine(dir, $"{m.zona}_{m.nombre}.png"));
         }
 
+        /// <summary>Superficies admitidas para un objeto según su nombre.</summary>
         private static IEnumerable<Apoyo> TiposDe(string nombre)
         {
             if (nombre.Contains("Volcada")) yield return Apoyo.Suelo;   // estanteria tirada en el suelo
@@ -169,6 +172,7 @@ namespace Anuario.Herramientas
             return m;
         }
 
+        /// <summary>Guarda una imagen de cerca del objeto medido.</summary>
         private static void CapturarCerca(Medida m, string ruta)
         {
             var b = new Bounds(m.go.transform.position, Vector3.zero);
@@ -245,6 +249,7 @@ namespace Anuario.Herramientas
         private static bool fondoAnterior;
         private static readonly Dictionary<string, (int maxTri, string donde, float peorFps, float sumaFps, int nFps, float sumaGpu, float peorGpu)> resumen = new();
 
+        /// <summary>Mide el rendimiento de la sala desde varios puntos.</summary>
         [MenuItem("Anuario/Medir rendimiento (Play)")]
         public static void MedirRendimiento()
         {
@@ -291,6 +296,7 @@ namespace Anuario.Herramientas
             Debug.Log($"[Rendimiento] {muestras.Count} vistas con gráficos {Anuario.Juego.AjustesJuego.Actual.preajuste}…");
         }
 
+        /// <summary>Pasa al siguiente punto de medida.</summary>
         private static void Siguiente()
         {
             paso++;
@@ -301,6 +307,7 @@ namespace Anuario.Herramientas
             esperaHasta = Time.frameCount + 3; framesFps = 0; tiempoFps = 0f; peorFrame = 0f; gpuSuma = 0; gpuN = 0; gpuPeor = 0f;
         }
 
+        /// <summary>Avanza la medición en cada paso del editor.</summary>
         private static void Avanzar()
         {
             if (!EditorApplication.isPlaying) { EditorApplication.update -= Avanzar; Application.runInBackground = fondoAnterior; return; }
@@ -329,6 +336,7 @@ namespace Anuario.Herramientas
             Siguiente();
         }
 
+        /// <summary>Cierra la medición y muestra los resultados.</summary>
         private static void Terminar()
         {
             EditorApplication.update -= Avanzar;

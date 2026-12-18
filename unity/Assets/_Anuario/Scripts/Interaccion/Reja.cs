@@ -44,6 +44,7 @@ namespace Anuario.Interaccion
         /// <summary>Subida (abierta): el hechizo Abrir la bajaría.</summary>
         public bool Abierta => k > 0.5f;
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             if (modelo == null) modelo = transform.Find("Modelo");
@@ -64,6 +65,7 @@ namespace Anuario.Interaccion
             Anuario.Juego.Progreso.Cambio += AlCambiar;
         }
 
+        /// <summary>Libera lo creado y deja de escuchar eventos.</summary>
         private void OnDestroy() => Anuario.Juego.Progreso.Cambio -= AlCambiar;
 
         // al colocar el emblema en el atril, la reja que se desbloquea sube sola
@@ -89,6 +91,7 @@ namespace Anuario.Interaccion
             if (sonidoSubir != null) { fuente.pitch = sentido > 0 ? 1f : 1.08f; fuente.PlayOneShot(sonidoSubir); }
         }
 
+        /// <summary>Indica si hay alguien bajo la reja, para no cerrarla encima.</summary>
         private bool HayAlguienDebajo()
         {
             if (colision == null) return false;
@@ -98,6 +101,7 @@ namespace Anuario.Interaccion
             return false;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (sentido == 0) return;

@@ -20,7 +20,9 @@ from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Final, Protocol
+from typing import Final, Protocol
+
+from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.core.errors import (
@@ -28,7 +30,13 @@ from app.core.errors import (
     SnapshotInProgressError,
     SnapshotNotFoundError,
 )
-from app.models.snapshot import EstadoSnapshot, ResumenRestauracion, ResumenSnapshot
+from app.models.snapshot import (
+    PATRON_SNAPSHOT_ID,
+    EstadoSnapshot,
+    ItemSnapshot,
+    ResumenRestauracion,
+    ResumenSnapshot,
+)
 from app.models.trace import LayerTrace
 from app.repositories.anr1 import (
     RUTA_MANIFIESTO,
@@ -40,7 +48,7 @@ from app.repositories.anr1 import (
 
 logger = logging.getLogger("anuario.anr1")
 
-PATRON_ID: Final[re.Pattern[str]] = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{6}$")
+PATRON_ID: Final[re.Pattern[str]] = re.compile(PATRON_SNAPSHOT_ID)
 EXTENSION: Final[str] = ".anr"
 
 
@@ -286,7 +294,7 @@ class ServicioAnr1:
         """Ruta del snapshot o 404 si no está en disco."""
 
         ruta = self.ruta(snapshot_id)
-        if not ruta.is_file():
+        if ruta.is_symlink() or not ruta.is_file():
             raise SnapshotNotFoundError(f"No existe el snapshot '{snapshot_id}'")
         return ruta
 
@@ -298,7 +306,7 @@ class ServicioAnr1:
         candidatos = sorted(
             ruta
             for ruta in self._dir.glob(f"*{EXTENSION}")
-            if PATRON_ID.fullmatch(ruta.stem) and ruta.is_file()
+            if PATRON_ID.fullmatch(ruta.stem) and ruta.is_file() and not ruta.is_symlink()
         )
         return candidatos[-1] if candidatos else None
 
@@ -310,15 +318,67 @@ class ServicioAnr1:
     def _ruta_estado(self, snapshot_id: str, modo: str) -> Path:
         """El estado se guarda al lado del snapshot, con el modo en la extensión."""
 
+        if modo not in ("export", "verify", "restore"):
+            raise SnapshotNotFoundError("Modo de snapshot no válido")
         return self.ruta(snapshot_id).with_suffix(f".{modo}.json")
 
     def estado(self, snapshot_id: str, modo: str = "export") -> EstadoSnapshot:
         """Estado persistido de ese snapshot o 404 si no se registró."""
 
         ruta = self._ruta_estado(snapshot_id, modo)
-        if not ruta.is_file():
+        if ruta.is_symlink() or not ruta.is_file():
             raise SnapshotNotFoundError(f"No existe el snapshot '{snapshot_id}'")
-        return EstadoSnapshot.model_validate_json(ruta.read_text(encoding="utf-8"))
+        try:
+            estado = EstadoSnapshot.model_validate_json(ruta.read_bytes())
+        except (ValidationError, OSError) as exc:
+            raise BinaryCorruptedError("Estado del snapshot ilegible") from exc
+        if estado.snapshot_id != snapshot_id or estado.modo != modo:
+            raise BinaryCorruptedError("Estado del snapshot inconsistente")
+        return estado
+
+    def listar(self) -> list[ItemSnapshot]:
+        """Incluye exportaciones registradas y copias publicadas sin estado."""
+        ids = {
+            ruta.name.removesuffix(sufijo)
+            for sufijo in (EXTENSION, ".export.json")
+            for ruta in self._dir.glob(f"*{sufijo}")
+            if ruta.is_file() and not ruta.is_symlink()
+        }
+        items: list[ItemSnapshot] = []
+        for snapshot_id in ids:
+            if not PATRON_ID.fullmatch(snapshot_id):
+                continue
+            try:
+                creado = datetime.strptime(snapshot_id.split("-")[0], "%Y%m%dT%H%M%SZ")
+            except ValueError:
+                continue
+            item = ItemSnapshot(
+                snapshot_id=snapshot_id, creado_en=creado.replace(tzinfo=UTC), estado="ok"
+            )
+            try:
+                estado = self.estado(snapshot_id)
+            except (SnapshotNotFoundError, BinaryCorruptedError):
+                estado = None
+            if estado is not None:
+                item.estado = estado.estado
+                item.error = estado.error
+            try:
+                ruta = self.existente(snapshot_id)
+                item.bytes = ruta.stat().st_size
+                resumen = estado.resumen if estado else None
+                if not isinstance(resumen, ResumenSnapshot):
+                    with LectorAnr1(ruta) as lector:
+                        resumen = resumen_snapshot(snapshot_id, lector)
+                item.entradas = resumen.entradas
+                item.incluye_medios = resumen.incluye_medios
+                item.sha256_conjunto = resumen.sha256_conjunto
+            except SnapshotNotFoundError:
+                if item.estado == "ok":
+                    item.estado, item.error = "error", "SNAPSHOT_NOT_FOUND"
+            except (BinaryCorruptedError, OSError):
+                item.estado, item.error = "error", "BINARY_CORRUPTED"
+            items.append(item)
+        return sorted(items, key=lambda item: (item.creado_en, item.snapshot_id), reverse=True)
 
     def registrar_estado(self, estado: EstadoSnapshot) -> None:
         """Escribe el estado de forma atómica para poder consultarlo después."""
@@ -343,7 +403,7 @@ class ServicioAnr1:
                 for entrada in fuente.entradas():
                     esc.agregar(entrada.ruta, entrada.tipo, entrada.bloques())
             contenido = esc.entradas
-            entradas = esc.cerrar(
+            esc.cerrar(
                 {
                     "formato": "ANR1",
                     "version": 2,
@@ -354,7 +414,8 @@ class ServicioAnr1:
                     "tablas": [e.ruta for e in contenido if e.tipo is TipoEntrada.CSV],
                 }
             )
-        resumen = self._resumen(snapshot_id, destino, entradas)
+        with LectorAnr1(destino) as lector:
+            resumen = resumen_snapshot(snapshot_id, lector)
         logger.info(
             "anr1_exportado",
             extra={
@@ -379,7 +440,7 @@ class ServicioAnr1:
                 raise BinaryCorruptedError(
                     f"Entradas dañadas en el snapshot: {', '.join(erroneas[:5])}"
                 )
-            return self._resumen(snapshot_id, ruta, lector.entradas)
+            return resumen_snapshot(snapshot_id, lector)
 
     def restaurar(self, snapshot_id: str) -> ResumenRestauracion:
         """Extrae el snapshot en data/restored/<id> tras verificarlo entero.
@@ -464,27 +525,23 @@ class ServicioAnr1:
             for bloque in lector.flujo(entrada):
                 fichero.write(bloque)
 
-    def _resumen(
-        self, snapshot_id: str, ruta: Path, entradas: Sequence[EntradaIndice]
-    ) -> ResumenSnapshot:
-        """Resumen del snapshot ya escrito: entradas por tipo, bytes y huella del conjunto."""
 
-        with LectorAnr1(ruta) as lector:
-            manifiesto: dict[str, Any] = lector.manifiesto()
-            incluye_medios = lector.cabecera.incluye_medios
-        conteo: dict[str, int] = {}
-        for entrada in entradas:
-            if entrada.ruta != RUTA_MANIFIESTO:
-                clave = entrada.tipo.name.lower()
-                conteo[clave] = conteo.get(clave, 0) + 1
-        return ResumenSnapshot(
-            snapshot_id=snapshot_id,
-            entradas=len(entradas),
-            por_tipo=conteo,
-            bytes=ruta.stat().st_size,
-            incluye_medios=incluye_medios,
-            sha256_conjunto=str(manifiesto.get("sha256_conjunto", "")),
-        )
+def resumen_snapshot(snapshot_id: str, lector: LectorAnr1) -> ResumenSnapshot:
+    """Resume el índice y el manifiesto sin leer el contenido de cada entrada."""
+    manifiesto = lector.manifiesto()
+    conteo: dict[str, int] = {}
+    for entrada in lector.entradas:
+        if entrada.ruta != RUTA_MANIFIESTO:
+            clave = entrada.tipo.name.lower()
+            conteo[clave] = conteo.get(clave, 0) + 1
+    return ResumenSnapshot(
+        snapshot_id=snapshot_id,
+        entradas=len(lector.entradas),
+        por_tipo=conteo,
+        bytes=lector.tamano,
+        incluye_medios=lector.cabecera.incluye_medios,
+        sha256_conjunto=str(manifiesto.get("sha256_conjunto", "")),
+    )
 
 
 def _es_del_personaje(ruta: str, slug: str) -> bool:

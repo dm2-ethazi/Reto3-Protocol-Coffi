@@ -9,7 +9,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings, get_settings
-from app.core.security import hash_password
 
 
 def _variables_de_configuracion() -> list[str]:
@@ -42,14 +41,7 @@ def configuracion_aislada(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 def settings(tmp_path: Path) -> Settings:
     return Settings(
         api_tokens={"desktop": "test-token", "unity": "test-unity"},
-        api_scopes={"unity": ["read"]},
-        api_users={
-            "jairo": {
-                "password_hash": hash_password("secreto", iterations=1000),
-                "token": "test-jairo",
-                "scopes": ["read"],
-            }
-        },
+        api_scopes={"desktop": ["read", "write", "admin"], "unity": ["read"]},
         # Aísla del .env local (en CI no existe): ni PostgreSQL ni BaseX reales.
         database_url=None,
         basex_password=None,

@@ -56,6 +56,7 @@ namespace Anuario.Magia
         /// <summary>Punta de la varita: de aquí salen los hechizos y la luz de Lumos.</summary>
         public Transform Punta { get; private set; }
 
+        /// <summary>Prepara los componentes antes del primer fotograma.</summary>
         private void Awake()
         {
             control = GetComponent<ControladorPrimeraPersona>();
@@ -117,6 +118,7 @@ namespace Anuario.Magia
         /// <summary>Tirón hacia atrás y arriba al lanzar.</summary>
         public void Lanzar() => impulso += new Vector3(0f, tiron * 0.35f, -tiron);
 
+        /// <summary>Se ajusta en cada fotograma, después de moverse lo demás.</summary>
         private void LateUpdate()
         {
             float dt = Time.deltaTime;

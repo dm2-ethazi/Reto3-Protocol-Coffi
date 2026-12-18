@@ -128,3 +128,25 @@ def test_alta_rechaza_nombre_vacio() -> None:
 def test_patch_vacio_no_es_valido() -> None:
     with pytest.raises(ValidationError):
         PersonajePatch()
+
+
+def _peticion(ip_relevo: bytes | None) -> dict[str, object]:
+    """Petición que llega siempre desde el agente local del relevo."""
+
+    cabeceras = [] if ip_relevo is None else [(b"x-coffi-ip", ip_relevo)]
+    return {"type": "http", "client": ("127.0.0.1", 5000), "headers": cabeceras}
+
+
+def test_la_ip_del_relevo_solo_vale_si_se_confia_en_el() -> None:
+    """Sin activarlo, la cabecera no permite fingir otra IP."""
+
+    async def vacia(*_: object) -> None:
+        return None
+
+    cerrado = RateLimitMiddleware(vacia)
+    abierto = RateLimitMiddleware(vacia, confiar_relevo=True)
+    assert cerrado._ip(_peticion(b"203.0.113.7")) == "127.0.0.1"
+    assert abierto._ip(_peticion(b"203.0.113.7")) == "203.0.113.7"
+    assert abierto._ip(_peticion(b"no-es-una-ip")) == "127.0.0.1"
+    assert abierto._ip(_peticion(b"\xff")) == "127.0.0.1"
+    assert abierto._ip(_peticion(None)) == "127.0.0.1"

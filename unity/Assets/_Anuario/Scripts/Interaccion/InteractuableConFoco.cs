@@ -15,6 +15,7 @@ namespace Anuario.Interaccion
         [Tooltip("Duración total de la animación (cámara + lo propio de cada objeto)")]
         [SerializeField] protected float duracion = 1.4f;
 
+        /// <summary>Momento del acercamiento al objeto.</summary>
         private enum Estado { Cerrado, Entrando, Mirando, Saliendo }
         private Estado estado = Estado.Cerrado;
         private float t;
@@ -35,7 +36,9 @@ namespace Anuario.Interaccion
         protected abstract Vector3 PosicionCamara { get; }
         /// <summary>Animación propia; k suavizado de 0 a 1 (va por detrás de la cámara al entrar).</summary>
         protected virtual void AlAvanzar(float k) { }
+        /// <summary>Se llama al empezar a mirar el objeto.</summary>
         protected virtual void AlEmpezar() { }
+        /// <summary>Se llama al dejar de mirarlo.</summary>
         protected virtual void AlTerminar() { }
 
         public override void Interactuar(InteraccionJugador j)
@@ -57,6 +60,7 @@ namespace Anuario.Interaccion
             if (estado == Estado.Mirando) estado = Estado.Saliendo;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         protected virtual void Update()
         {
             if (estado == Estado.Cerrado || estado == Estado.Mirando) return;

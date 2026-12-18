@@ -33,6 +33,7 @@ namespace Anuario.Interaccion
         public bool Pendiente => !Progreso.PaginaEncontrada(numero);
         private bool Visible => !Progreso.PaginaEncontrada(numero) && (cofre == null || cofre.Abierto);
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             int.TryParse(name.Substring(name.LastIndexOf('_') + 1), out numero);
@@ -51,6 +52,7 @@ namespace Anuario.Interaccion
             Mostrar(0f);
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             aparicion = Mathf.MoveTowards(aparicion, Visible ? 1f : 0f, Time.deltaTime * 1.2f);
@@ -68,6 +70,7 @@ namespace Anuario.Interaccion
             transform.Rotate(0f, 30f * Time.deltaTime, 0f, Space.World);
         }
 
+        /// <summary>Muestra la página con el avance indicado, de 0 a 1.</summary>
         private void Mostrar(float k)
         {
             bool ver = k > 0.02f;
@@ -84,6 +87,7 @@ namespace Anuario.Interaccion
         }
 
         private static Material matHoja;
+        /// <summary>Material compartido de las hojas.</summary>
         private static Material MaterialHoja() => matHoja != null ? matHoja : (matHoja = Anuario.Ambiente.Efectos.Liso(new Color(0.78f, 0.68f, 0.5f), 0.15f));
 
         // ------------------------------------------------------------------ una página en cada cofre
@@ -95,6 +99,7 @@ namespace Anuario.Interaccion
             RellenarCofres();
         }
 
+        /// <summary>Prepara la escena recién cargada.</summary>
         private static void AlCargarEscena(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) => RellenarCofres();
 
         /// <summary>Pone una página suelta en cada cofre que no tenga ya una (el del anuario no: ese guarda el libro).</summary>

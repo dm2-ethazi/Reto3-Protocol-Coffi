@@ -41,6 +41,7 @@ namespace Anuario.Interaccion
             && (sello == null || sello.Roto)
             && (jaula != null || !soloLumos || (Hechizos.LumosActivo && Vector3.Distance(Hechizos.PosicionVarita, transform.position) < distanciaLumos));
 
+        /// <summary>Configura el estado inicial al entrar en la escena.</summary>
         private void Start()
         {
             Progreso.TryCasa(name, out casa);
@@ -90,6 +91,7 @@ namespace Anuario.Interaccion
             return mejor;
         }
 
+        /// <summary>Actualiza el estado en cada fotograma.</summary>
         private void Update()
         {
             if (jaula != null && !Progreso.Encontrado(casa))
@@ -119,6 +121,7 @@ namespace Anuario.Interaccion
             }
         }
 
+        /// <summary>Muestra el emblema con el avance indicado, de 0 a 1.</summary>
         private void Mostrar(float k)
         {
             bool ver = k > 0.02f;

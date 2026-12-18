@@ -17,6 +17,7 @@ namespace Anuario.Juego
     /// </summary>
     public static class AjustesJuego
     {
+        /// <summary>Niveles de calidad gráfica.</summary>
         public enum Preajuste { Baja, Media, Alta, Ultra, Personalizada }
 
         /// <summary>Todos los valores de una vez (se copia para el menú: se edita la copia y se aplica al aceptar).</summary>
@@ -55,7 +56,9 @@ namespace Anuario.Juego
             public int tamTexto = 1;            // 0 pequeño, 1 normal, 2 grande, 3 muy grande
             public int idioma;                  // 0 español, 1 inglés (Interfaz/Idioma)
 
+            /// <summary>Copia independiente de los ajustes.</summary>
             public Valores Copia() => (Valores)MemberwiseClone();
+            /// <summary>Indica si todos los valores coinciden.</summary>
             public bool Igual(Valores o) => JsonUtility.ToJson(this) == JsonUtility.ToJson(o);
         }
 
@@ -131,6 +134,7 @@ namespace Anuario.Juego
             actual = DePreajuste(PlayerPrefs.GetString(ClaveVieja, "") == "Clase" ? Preajuste.Media : Preajuste.Alta);
         }
 
+        /// <summary>Carga y aplica los ajustes al arrancar.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void AlArrancar()
         {
@@ -158,6 +162,7 @@ namespace Anuario.Juego
         /// <summary>Cambia solo el preajuste de gráficos (F1 y la medición de rendimiento).</summary>
         public static void AplicarPreajuste(Preajuste p, bool guardar = true) => Aplicar(DePreajuste(p, Actual), guardar);
 
+        /// <summary>Aplica resolución, modo de ventana y sincronización.</summary>
         private static void AplicarPantalla(Valores v)
         {
 #if !UNITY_EDITOR
@@ -171,6 +176,7 @@ namespace Anuario.Juego
             Application.targetFrameRate = v.vsync || limite <= 0 ? -1 : limite;
         }
 
+        /// <summary>Aplica la calidad gráfica.</summary>
         private static void AplicarGraficos(Valores v)
         {
             int nivel = Array.IndexOf(QualitySettings.names, NivelUnity);
@@ -220,6 +226,7 @@ namespace Anuario.Juego
         /// <summary>Factor de las distancias de detalle (escombros): 0,45 / 0,6 / 1 / 1,4.</summary>
         public static float FactorDetalle => new[] { 0.45f, 0.6f, 1f, 1.4f }[Mathf.Clamp(Actual.detalle, 0, 3)];
 
+        /// <summary>Activa o desactiva un efecto del motor gráfico.</summary>
         private static void ActivarFeature(UniversalRenderPipelineAsset urp, string tipo, bool activa)
         {
             foreach (var rd in urp.rendererDataList)
@@ -238,6 +245,7 @@ namespace Anuario.Juego
 
         // ------------------------------------------------------------------ deshacer en el editor
 #if UNITY_EDITOR
+        /// <summary>Valores del proyecto que se recuperan al dejar de jugar.</summary>
         private class Estado
         {
             public int mip, lod; public float lodBias; public AnisotropicFiltering aniso; public int vsync;
@@ -268,6 +276,7 @@ namespace Anuario.Juego
             Guardados[n] = e;
         }
 
+        /// <summary>Recupera los valores del proyecto al salir del modo de juego.</summary>
         private static void AlSalirDePlay(UnityEditor.PlayModeStateChange cambio)
         {
             if (cambio != UnityEditor.PlayModeStateChange.ExitingPlayMode) return;
@@ -286,6 +295,7 @@ namespace Anuario.Juego
             Guardados.Clear(); FeaturesGuardadas.Clear();
         }
 #else
+        /// <summary>Fuera del editor no hay nada que recordar.</summary>
         private static void Recordar() { }
 #endif
     }

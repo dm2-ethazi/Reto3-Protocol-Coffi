@@ -105,3 +105,43 @@ def test_fallo_en_segundo_plano_queda_registrado(
         assert estado.estado == "error"
         assert estado.error == codigo
         assert estado.terminado_en is not None
+
+
+def test_listado_estado_verify_y_descarga(
+    client: TestClient, auth_headers: dict[str, str], settings: Settings
+) -> None:
+    """Consulta y descarga un fichero aunque se pierda su estado de exportación."""
+    sid = client.post("/api/v1/snapshots", json={"modo": "export"}, headers=auth_headers).json()[
+        "snapshot_id"
+    ]
+    estado = settings.anr1_dir / f"{sid}.export.json"
+    assert client.get(f"/api/v1/snapshots/{sid}", headers=auth_headers).json()["estado"] == "ok"
+    estado.write_text("{", encoding="utf-8")
+    listado = client.get("/api/v1/snapshots", headers=auth_headers).json()
+    assert listado["items"][0]["snapshot_id"] == sid
+    assert listado["items"][0]["estado"] == "ok"
+    estado.unlink()
+    ruta = f"/api/v1/snapshots/{sid}"
+    descargado = client.get(f"{ruta}/file", headers=auth_headers)
+    assert descargado.headers["content-type"] == "application/octet-stream"
+    assert descargado.headers["content-disposition"] == f'attachment; filename="{sid}.anr"'
+    assert int(descargado.headers["content-length"]) == len(descargado.content)
+    assert descargado.content == (settings.anr1_dir / f"{sid}.anr").read_bytes()
+    verificado = client.post(
+        "/api/v1/snapshots", json={"modo": "verify", "snapshot_id": sid}, headers=auth_headers
+    )
+    assert verificado.status_code == 202
+    assert (
+        client.get(ruta, params={"modo": "verify"}, headers=auth_headers).json()["estado"] == "ok"
+    )
+    assert client.get("/api/v1/snapshots/invalido/file", headers=auth_headers).status_code == 400
+    assert client.get(f"{ruta}/file").status_code == 401
+
+
+def test_listado_requiere_admin(client: TestClient, settings: Settings) -> None:
+    """Un cliente con lectura no puede consultar ninguna ruta de copias."""
+    settings.api_tokens["limitado"] = "limitado"
+    settings.api_scopes["limitado"] = ["read"]
+    headers = {"Authorization": "Bearer limitado"}
+    for sufijo in ("", "/20261127T080000Z-abcdef", "/20261127T080000Z-abcdef/file"):
+        assert client.get(f"/api/v1/snapshots{sufijo}", headers=headers).status_code == 403

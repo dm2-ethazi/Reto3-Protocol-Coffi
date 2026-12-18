@@ -14,8 +14,10 @@ namespace Anuario.Herramientas
     /// </summary>
     public static class InformePoligonos
     {
+        /// <summary>Datos de una malla dentro del informe.</summary>
         private class Fila { public string malla, objeto, ruta; public int vertices, triangulos, veces; }
 
+        /// <summary>Muestra las mallas con más polígonos de la escena.</summary>
         [MenuItem("Anuario/Informe de polígonos")]
         public static void Informe()
         {

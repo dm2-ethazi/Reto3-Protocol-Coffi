@@ -8,6 +8,7 @@ namespace Anuario.Juego
     /// </summary>
     public static class Recuerdos
     {
+        /// <summary>Texto y pista de una página.</summary>
         public struct Recuerdo { public string titulo, texto, pista; }
 
         private static Recuerdo[] lista => new[]
@@ -59,6 +60,7 @@ namespace Anuario.Juego
         };
 
         public static int Cuantos => lista.Length;
+        /// <summary>Recuerdo de la página indicada.</summary>
         public static Recuerdo De(int pagina) => lista[((pagina % lista.Length) + lista.Length) % lista.Length];
     }
 }

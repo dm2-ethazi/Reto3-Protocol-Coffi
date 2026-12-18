@@ -28,6 +28,23 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
     ) -> Response:
         """Fija el request_id, mide la petición y la registra al terminar."""
 
+        ruta = request.scope["path"].rstrip("/")
+        if (
+            ruta in {"/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
+            and not request.app.state.settings.api_docs_publicas
+            and any(
+                k.startswith("x-forwarded-") or k in {"forwarded", "x-real-ip", "cf-connecting-ip"}
+                for k in request.headers
+            )
+        ):
+            return Response(status_code=404)
+        for nombre in ("host", "x-forwarded-host"):
+            if nombre in request.headers and not re.fullmatch(
+                r"(?:[a-zA-Z0-9._-]+|\[[0-9a-fA-F:]+\])(?::[0-9]{1,5})?", request.headers[nombre]
+            ):
+                return Response(status_code=400)
+        if request.headers.get("x-forwarded-proto", "http") not in {"http", "https"}:
+            return Response(status_code=400)
         incoming = request.headers.get("X-Request-ID", "").strip()
         request_id = incoming if _REQUEST_ID.fullmatch(incoming) else uuid4().hex
         token = set_request_id(request_id)
@@ -45,7 +62,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                 "http_request",
                 extra={
                     "method": request.method,
-                    "path": request.url.path,
+                    "path": request.scope["path"],
                     "status": status_code,
                     "duration_ms": duration_ms,
                     "client": getattr(request.state, "client", "anonymous"),

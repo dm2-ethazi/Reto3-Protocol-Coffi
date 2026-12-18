@@ -102,11 +102,18 @@ def a_xml(documento: DocumentoPersonaje) -> str:
     return ET.tostring(raiz, encoding="unicode")
 
 
+def sin_dtd(texto: str) -> str:
+    """Rechaza declaraciones de entidades antes de cualquier análisis local o remoto."""
+    if "<!DOCTYPE" in texto or "<!ENTITY" in texto or "\x00" in texto:
+        raise XmlValidationFailedError("No se admiten DTD ni entidades XML")
+    return texto
+
+
 def desde_xml(texto: str) -> DocumentoPersonaje:
     """Interpreta un documento ya validado por BaseX (o por las pruebas con el XSD)."""
 
     try:
-        raiz = ET.fromstring(texto)
+        raiz = ET.fromstring(sin_dtd(texto))
     except ET.ParseError as exc:
         raise XmlValidationFailedError(f"XML mal formado: {exc}") from exc
     if raiz.tag != "personaje":

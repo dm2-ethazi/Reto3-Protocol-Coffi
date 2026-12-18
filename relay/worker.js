@@ -10,7 +10,7 @@ const HOP_BY_HOP = new Set([
   'host', 'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
   'te', 'trailer', 'transfer-encoding', 'upgrade', 'content-length',
   'cf-connecting-ip', 'cf-ray', 'cf-visitor', 'cf-ipcountry', 'cf-worker',
-  'x-forwarded-for', 'x-forwarded-proto', 'x-real-ip', 'accept-encoding'
+  'x-forwarded-for', 'x-forwarded-proto', 'x-real-ip', 'x-coffi-ip', 'accept-encoding'
 ]);
 
 // Los frames del WebSocket van limitados a 1 MiB; se envían trozos de 128 KiB.
@@ -198,6 +198,9 @@ export class Relay {
     for (const [nombre, valor] of request.headers) {
       if (!HOP_BY_HOP.has(nombre.toLowerCase())) cabeceras.push([nombre, valor]);
     }
+    // Cloudflare fija esta IP; la API la usa para limitar a cada visitante por separado.
+    const ip = request.headers.get('cf-connecting-ip');
+    if (ip) cabeceras.push(['x-coffi-ip', ip]);
 
     let resolverCabeceras;
     const cabecerasListas = new Promise((resolver) => { resolverCabeceras = resolver; });
