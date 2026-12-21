@@ -47,7 +47,7 @@ final class MapaEsquematicoTest {
         robot.interact(() -> mapa.mostrar(c, i));
         assertEquals("Mapa: Edimburgo · 55,95 N · 3,19 O", mapa.getAccessibleText());
         assertEquals(3, mapa.lookupAll("Circle").size());
-        assertTrue(robot.lookup("Lugar muggle: sí").tryQuery().isPresent());
+        assertFalse(robot.lookup("Lugar muggle: sí").tryQuery().isPresent());
         robot.interact(() -> mapa.mostrar(new Character(), i));
         assertEquals(i.t("map.empty"), mapa.getAccessibleText());
         assertTrue(mapa.lookupAll("Circle").isEmpty());

@@ -86,12 +86,5 @@ public final class MapaEsquematico extends VBox {
         texto.getStyleClass().add("value");
         texto.setWrapText(true);
         tarjeta.getChildren().add(texto);
-        if (c.tieneUbicacion() || c.muggle != null) {
-            String valor = i.t(c.muggle == null ? "ficha.unknown" : c.muggle ? "capas.yes" : "capas.no");
-            Label muggle = new Label(i.t("editor.muggle") + ": " + valor);
-            muggle.getStyleClass().add("value");
-            muggle.setWrapText(true);
-            tarjeta.getChildren().add(muggle);
-        }
     }
 }
