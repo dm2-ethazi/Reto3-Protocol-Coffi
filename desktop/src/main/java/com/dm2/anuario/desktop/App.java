@@ -92,7 +92,6 @@ public final class App extends Application {
         Async.setOnSessionExpired(error -> sessionExpired());
         // Alt sola muestra los atajos en cualquier ventana, también en las que se abran después.
         ShortcutsOverlay.install(i18n);
-        Theme.configure(config.reduceMotion());
 
         scene = new Scene(new StackPane(), 1280, 820);
         Theme.apply(scene, config.theme());
