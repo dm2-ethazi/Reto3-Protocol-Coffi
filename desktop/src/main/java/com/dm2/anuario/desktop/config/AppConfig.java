@@ -12,7 +12,7 @@ import java.util.Properties;
 /**
  * Configuración local del escritorio.
  *
- * <p>Solo se guardan en disco las preferencias de la persona usuaria: idioma, tema y movimiento
+ * <p>Solo se guardan en disco las preferencias de la persona usuaria: idioma y tema
  * reducido. La dirección de la API se fija al compilar y la sesión (token, cuenta y rol) vive
  * únicamente en memoria: nunca se lee ni se escribe en {@code config.properties}. Si un fichero de
  * una versión anterior aún trae {@code baseUrl}, {@code token}, {@code usuario} o {@code rol}, se
@@ -52,9 +52,6 @@ public final class AppConfig {
 
     /** Tema activo: {@code light} o {@code dark}. */
     private String theme = DEFAULT_THEME;
-
-    /** Sin transiciones ni indicadores animados. */
-    private boolean reduceMotion;
 
     /** Configuración del perfil del usuario ({@code ~/.anuario-desktop/config.properties}). */
     public AppConfig() {
@@ -133,16 +130,6 @@ public final class AppConfig {
         this.theme = "dark".equalsIgnoreCase(value) ? "dark" : DEFAULT_THEME;
     }
 
-    /** ¿Se ha pedido reducir el movimiento? */
-    public boolean reduceMotion() {
-        return reduceMotion;
-    }
-
-    /** Guarda la preferencia de movimiento reducido. */
-    public void reduceMotion(boolean value) {
-        this.reduceMotion = value;
-    }
-
     /** Cuenta con la que se inició sesión; vacío si no hay sesión. */
     public String usuario() {
         return usuario;
@@ -204,7 +191,6 @@ public final class AppConfig {
         }
         language(properties.getProperty("language"));
         theme(properties.getProperty("theme"));
-        reduceMotion(Boolean.parseBoolean(properties.getProperty("reduceMotion")));
         boolean obsolete = OBSOLETE_KEYS.stream().anyMatch(properties::containsKey);
         if (obsolete) {
             try {
@@ -217,7 +203,7 @@ public final class AppConfig {
 
     /**
      * Escribe primero un temporal y lo mueve encima al final: si el proceso muere a mitad, no
-     * queda un fichero a medias. Solo contiene idioma, tema y movimiento reducido.
+     * queda un fichero a medias. Solo contiene idioma y tema.
      */
     public void save() throws IOException {
         Path parent = file.getParent();
@@ -227,7 +213,6 @@ public final class AppConfig {
         Properties properties = new Properties();
         properties.setProperty("language", language);
         properties.setProperty("theme", theme);
-        properties.setProperty("reduceMotion", Boolean.toString(reduceMotion));
 
         Path temporary = file.resolveSibling(FILE_NAME + ".tmp");
         try (OutputStream out = Files.newOutputStream(temporary)) {
