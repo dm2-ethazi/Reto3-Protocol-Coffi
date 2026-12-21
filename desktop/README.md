@@ -1,6 +1,6 @@
 # Anuario Digital · Cliente de escritorio
 
-Cliente JavaFX 21 para consultar y editar el anuario, explorar las capas de datos y ejecutar las consultas Q1–Q6. Desde el anuario o una ficha se pueden previsualizar, guardar e imprimir informes JasperReports. En Ajustes se eligen el idioma, el tema y el movimiento reducido.
+Cliente JavaFX 21 para consultar y editar el anuario, explorar las capas de datos y ejecutar las consultas Q1–Q6. Desde el anuario o una ficha se pueden previsualizar, guardar e imprimir informes JasperReports. En Ajustes se eligen el idioma y el tema.
 
 Con JDK 21 y Maven, desde este directorio:
 

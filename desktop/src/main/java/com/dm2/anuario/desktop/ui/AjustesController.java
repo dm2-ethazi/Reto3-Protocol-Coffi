@@ -17,7 +17,7 @@ import javafx.util.StringConverter;
 import java.io.IOException;
 
 /**
- * Ajustes: idioma, tema, movimiento reducido y sesión, con vista previa. Todo se aplica al elegirlo
+ * Ajustes: idioma, tema y sesión, con vista previa. Todo se aplica al elegirlo
  * (§6.2). La dirección de la API no se muestra ni se cambia: va fijada en la compilación.
  * Desde el shell ofrece «Cerrar sesión» y «Volver al anuario»; abierto desde la portada es una
  * ventana pequeña que solo se cierra.
@@ -45,7 +45,6 @@ public final class AjustesController extends BaseController implements RoutedScr
     @FXML private ToggleButton lightButton;
     @FXML private ToggleButton darkButton;
     @FXML private ToggleGroup themeGroup;
-    @FXML private javafx.scene.control.CheckBox motionBox;
     @FXML private Button logoutButton;
     @FXML private Button backButton;
     @FXML private javafx.scene.layout.HBox footerBar;
@@ -73,7 +72,6 @@ public final class AjustesController extends BaseController implements RoutedScr
         languageBox.setConverter(languageConverter());
         fillLanguages();
         fillTheme();
-        motionBox.setSelected(config.reduceMotion());
         applyTexts();
         A11y.combo(languageBox, i18n.t("ajustes.language"));
         applyMode();
@@ -108,28 +106,6 @@ public final class AjustesController extends BaseController implements RoutedScr
         if (scene.getRoot() instanceof javafx.scene.layout.Region root) {
             root.setStyle("-fx-background-color: " + color + ";");
         }
-    }
-
-    /** Activa o quita el movimiento reducido. */
-    @FXML
-    private void motionChanged() {
-        config.reduceMotion(motionBox.isSelected());
-        applyAccessibility();
-    }
-
-    /** Guarda el movimiento reducido y vuelve a aplicar las hojas de estilo. */
-    private void applyAccessibility() {
-        saveQuietly();
-        Theme.configure(config.reduceMotion());
-        if (nav != null) {
-            nav.themeChanged();
-            return;
-        }
-        Theme.apply(languageBox.getScene(), config.theme());
-        if (window() instanceof Stage stage) {
-            Ui.fitStage(stage, 700, 500);
-        }
-        onThemeChanged.run();
     }
 
     /** Conecta el aviso de cambio de tema para la ventana principal. */
@@ -269,9 +245,6 @@ public final class AjustesController extends BaseController implements RoutedScr
         previewRole2.setText(i18n.role("alumnado"));
         previewRole3.setText(i18n.role("alumnado"));
 
-        motionBox.setText(i18n.t("ajustes.reduceMotion"));
-        motionBox.setAccessibleText(motionBox.getText());
-        motionBox.setAccessibleHelp(i18n.t("ajustes.reduceMotionHelp"));
         lightButton.setAccessibleText(i18n.t("ajustes.theme") + ": " + i18n.t("theme.light"));
         darkButton.setAccessibleText(i18n.t("ajustes.theme") + ": " + i18n.t("theme.dark"));
         Ui.tooltip(logoutButton, i18n, "tip.logout");
@@ -298,7 +271,7 @@ public final class AjustesController extends BaseController implements RoutedScr
         };
     }
 
-    /** Guarda idioma, tema y movimiento reducido en el perfil; si falla, avisa sin cortar el cambio. */
+    /** Guarda idioma y tema en el perfil; si falla, avisa sin cortar el cambio. */
     private void saveQuietly() {
         try {
             config.save();

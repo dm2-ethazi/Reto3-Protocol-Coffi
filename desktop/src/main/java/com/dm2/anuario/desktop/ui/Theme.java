@@ -9,8 +9,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Tema claro (pergamino) u oscuro (tinta) sobre el mismo CSS (contrato §7.1), con el foco visible
- * y el ajuste de movimiento reducido (§7.2).
+ * Tema claro (pergamino) u oscuro (tinta) sobre el mismo CSS (contrato §7.1), con el foco visible.
  */
 public final class Theme {
 
@@ -20,16 +19,8 @@ public final class Theme {
     /** Familia de la interfaz para un idioma CJK, si está disponible. */
     private static String cjkFamily;
 
-    /** Sin transiciones ni indicadores animados. */
-    private static boolean reduceMotion;
-
     /** Utilidad estática: no se instancia. */
     private Theme() {
-    }
-
-    /** Guarda el ajuste de accesibilidad que se aplica a todas las ventanas. */
-    public static void configure(boolean reduce) {
-        reduceMotion = reduce;
     }
 
     /** Selecciona la familia de la interfaz antes de crear las escenas. */
@@ -37,9 +28,9 @@ public final class Theme {
         cjkFamily = Fonts.cjkFamily(language);
     }
 
-    /** ¿Pidió el usuario reducir el movimiento? */
+    /** El usuario ya no puede pedir movimiento reducido desde Ajustes. */
     public static boolean reduceMotion() {
-        return reduceMotion;
+        return false;
     }
 
     /** Hojas de estilo del tema: la base, la oscura si toca, el foco y los ajustes. */
@@ -87,7 +78,7 @@ public final class Theme {
         return Objects.requireNonNull(Theme.class.getResource(path)).toExternalForm();
     }
 
-    /** Hoja generada: familia CJK si toca y sin animaciones si se ha pedido. */
+    /** Hoja generada: familia CJK si toca. */
     private static String overrides() {
         StringBuilder css = new StringBuilder();
         if (cjkFamily != null) {
@@ -96,9 +87,6 @@ public final class Theme {
                     + ".about-body .label, .help-action, .token-box .password-field .prompt-text, "
                     + ".password-row .password-field .prompt-text { -fx-font-family: \"")
                     .append(cjkFamily).append("\"; }\n");
-        }
-        if (reduceMotion) {
-            css.append(".tab-pane { -fx-open-tab-animation: NONE; -fx-close-tab-animation: NONE; }\n");
         }
         return css.toString();
     }
